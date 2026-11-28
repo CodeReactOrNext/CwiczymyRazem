@@ -256,6 +256,12 @@
     "failed": "Examen suspendido",
     "flawless": "Interpretación impecable.",
     "nice_work": "Buen trabajo: unos intentos más y clavarás cada nota.",
+    "next_star": {
+      "2": "2.ª estrella",
+      "3": "3.ª estrella"
+    },
+    "need_accuracy": "{{target}} de precisión (tienes {{value}})",
+    "need_on_time": "{{target}} a tiempo (tienes {{value}})",
     "missed_by": "Te faltó un {{points}} para el 93 % de precisión necesario. ¡Inténtalo otra vez!",
     "total_score": "Puntuación total",
     "grade": "Nota",

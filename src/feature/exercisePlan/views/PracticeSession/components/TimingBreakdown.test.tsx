@@ -16,6 +16,12 @@ describe("TimingBreakdown", () => {
     expect(screen.getByText("5")).toBeTruthy();
   });
 
+  it("gives the same on-time share the exam stars are judged on", () => {
+    // 57 of 58 graded on time, but one of those 57 was never measured: the stars see 97%.
+    render(<TimingBreakdown timing={{ 3: 57, 2: 0, 1: 1 }} onTimePct={97} />);
+    expect(screen.getByText("97% on time")).toBeTruthy();
+  });
+
   it("explains the lower score only when something was off the beat", () => {
     const { rerender } = render(<TimingBreakdown timing={{ 3: 12, 2: 0, 1: 0 }} />);
     expect(screen.queryByText(/still counts, but for less/)).toBeNull();

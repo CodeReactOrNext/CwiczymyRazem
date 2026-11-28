@@ -256,6 +256,12 @@
     "failed": "試験不合格",
     "flawless": "完璧な演奏です。",
     "nice_work": "いい感じ — あと何回か弾けば、全部の音を決められます。",
+    "next_star": {
+      "2": "2つ目の星",
+      "3": "3つ目の星"
+    },
+    "need_accuracy": "正確さ{{target}}（今は{{value}}）",
+    "need_on_time": "ジャスト{{target}}（今は{{value}}）",
     "missed_by": "合格に必要な正確さ93%まであと{{points}}。もう一度挑戦しよう！",
     "total_score": "合計スコア",
     "grade": "評価",

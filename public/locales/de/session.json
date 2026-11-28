@@ -256,6 +256,12 @@
     "failed": "Prüfung nicht bestanden",
     "flawless": "Fehlerfreie Leistung.",
     "nice_work": "Gute Arbeit – noch ein paar Durchgänge, dann sitzt jede Note.",
+    "next_star": {
+      "2": "2. Stern",
+      "3": "3. Stern"
+    },
+    "need_accuracy": "{{target}} Genauigkeit (du hast {{value}})",
+    "need_on_time": "{{target}} pünktlich (du hast {{value}})",
     "missed_by": "{{points}} unter den 93 % Trefferquote, die du brauchst. Versuch es noch einmal!",
     "total_score": "Gesamtscore",
     "grade": "Note",

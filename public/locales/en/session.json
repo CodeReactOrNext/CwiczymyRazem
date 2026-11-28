@@ -256,6 +256,12 @@
     "failed": "Exam Failed",
     "flawless": "Flawless performance.",
     "nice_work": "Nice work — a couple more runs and you'll nail every note.",
+    "next_star": {
+      "2": "2nd star",
+      "3": "3rd star"
+    },
+    "need_accuracy": "{{target}} accuracy (you have {{value}})",
+    "need_on_time": "{{target}} on time (you have {{value}})",
     "missed_by": "{{points}} short of the 93% accuracy you need. Give it another shot!",
     "total_score": "Total score",
     "grade": "Grade",

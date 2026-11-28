@@ -25,3 +25,34 @@ export function accuracyToStars(accuracy: number, onTimePct: number | null = nul
   }
   return stars === 0 ? null : (stars as ExamStars);
 }
+
+/** One thing the next star asks for that the run did not reach. */
+export interface StarGap {
+  kind: "accuracy" | "onTime";
+  target: number;
+  /** What the run got, rounded down so it never reads as the target itself. */
+  value: number;
+}
+
+/**
+ * What a passed run is missing for its next star — only the requirements it
+ * fell short of, so a met one does not read as a task. null for a fail (its
+ * own message names the pass mark) and for three stars.
+ */
+export function nextStarGaps(
+  accuracy: number,
+  onTimePct: number | null = null,
+): { star: 2 | 3; gaps: StarGap[] } | null {
+  const stars = accuracyToStars(accuracy, onTimePct);
+  if (stars === null || stars === 3) return null;
+  const gaps: StarGap[] = [];
+  const accuracyTarget = EXAM_STAR_ACCURACY[stars];
+  if (accuracy < accuracyTarget) {
+    gaps.push({ kind: "accuracy", target: accuracyTarget, value: Math.floor(accuracy) });
+  }
+  const onTimeTarget = EXAM_STAR_ON_TIME[stars];
+  if (onTimeTarget !== null && onTimePct !== null && onTimePct < onTimeTarget) {
+    gaps.push({ kind: "onTime", target: onTimeTarget, value: Math.floor(onTimePct) });
+  }
+  return { star: (stars + 1) as 2 | 3, gaps };
+}

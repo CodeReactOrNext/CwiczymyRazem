@@ -256,6 +256,12 @@
     "failed": "Egzamin niezdany",
     "flawless": "Bezbłędne wykonanie.",
     "nice_work": "Dobra robota — jeszcze kilka podejść i zagrasz każdy dźwięk.",
+    "next_star": {
+      "2": "2. gwiazdka",
+      "3": "3. gwiazdka"
+    },
+    "need_accuracy": "{{target}} trafień (masz {{value}})",
+    "need_on_time": "{{target}} na czas (masz {{value}})",
     "missed_by": "Do zaliczenia (93% trafień) zabrakło {{points}}. Spróbuj jeszcze raz!",
     "total_score": "Łączny wynik",
     "grade": "Ocena",

@@ -46,6 +46,11 @@ interface TimingBreakdownProps {
   /** Where the run's notes landed (median signed cents) — adds a "flat /
    *  sharp" line. Intonation only. */
   biasCents?: number | null;
+  /** The run's on-time share as the exam stars judge it — only notes whose
+   *  attack was measured (onTimePercent). Shown in place of the share of the
+   *  counts, so the summary and the star verdict never give two numbers for
+   *  one timing. Timing only; null falls back to the counts. */
+  onTimePct?: number | null;
   className?: string;
 }
 
@@ -53,12 +58,12 @@ interface TimingBreakdownProps {
  * How the run's hits split across grades — and why the score came out lower
  * than the hit count suggests when some of them were off.
  */
-export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCents, className }: TimingBreakdownProps) => {
+export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCents, onTimePct = null, className }: TimingBreakdownProps) => {
   const { t } = useTranslation("session");
   const copy = COPY[variant];
   const total = timing[3] + timing[2] + timing[1];
   if (total === 0) return null;
-  const topPct = Math.round((timing[3] / total) * 100);
+  const topPct = variant === "timing" && onTimePct !== null ? onTimePct : Math.round((timing[3] / total) * 100);
   const lean = variant === "timing" && precision && Math.abs(precision.biasMs) >= MIN_LEAN_MS ? precision.biasMs : null;
   const pitchLean = variant === "intonation" && typeof biasCents === "number" && Math.abs(biasCents) >= MIN_INTONATION_LEAN_CENTS
     ? biasCents

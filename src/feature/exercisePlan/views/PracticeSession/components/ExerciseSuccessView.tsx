@@ -4,7 +4,7 @@ import { cn } from "assets/lib/utils";
 import confetti from "canvas-confetti";
 import { AnimeChip, AnimeMoment } from "components/AnimeMoment/AnimeMoment";
 import { Kostek } from "components/Mascot/Kostek";
-import { accuracyToStars, EXAM_STAR_ACCURACY, EXAM_STAR_ON_TIME } from "feature/journey/utils/examStars";
+import { accuracyToStars, EXAM_STAR_ACCURACY, nextStarGaps } from "feature/journey/utils/examStars";
 import { animate, AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
 import { Interpolate } from "lib/i18n/Interpolate";
@@ -124,28 +124,6 @@ const getTierFromAccuracy = (accuracy: number): TierKey => {
   return 'D';
 };
 
-// One requirement of the next star: how far the run got against what it asks.
-function StarRequirement({ label, value, target, progress }: { label: string; value: number; target: number; progress: number }) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-4 text-[11px]">
-        <span className="font-semibold text-zinc-500">{label}</span>
-        <span className="tabular-nums text-zinc-400">
-          <span className={cn("font-semibold", value >= target ? "text-emerald-400" : "text-zinc-200")}>{value}%</span> / {target}%
-        </span>
-      </div>
-      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-zinc-800">
-        <motion.div
-          className={cn("h-full rounded-full", value >= target ? "bg-emerald-500" : "bg-amber-500")}
-          initial={{ width: 0 }}
-          animate={{ width: `${progress}%` }}
-          transition={{ delay: 1.2, duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </div>
-    </div>
-  );
-}
-
 const SEGMENTS = 12;
 
 function buildChartData(timeline: ('hit' | 'miss' | 'perfect' | 'early' | 'late')[]) {
@@ -262,27 +240,8 @@ export const ExerciseSuccessView = ({
   // when the screen is laid on its side: the moment would come in the wrong way up.
   const [moment, setMoment] = useState(isExam && stars === 3 && !turned);
 
-  // What the next star asks for, each against how far this run got.
-  const nextStar: { label: string; value: number; target: number; progress: number }[] = [];
-  if (isExam && stars < 3) {
-    const from = stars === 0 ? 0 : EXAM_STAR_ACCURACY[stars - 1];
-    const to = EXAM_STAR_ACCURACY[stars as 0 | 1 | 2];
-    nextStar.push({
-      label: t("session:success.accuracy"),
-      value: Math.round(passAccuracy),
-      target: to,
-      progress: Math.min(100, Math.max(0, ((passAccuracy - from) / (to - from)) * 100)),
-    });
-    const onTimeTarget = EXAM_STAR_ON_TIME[stars as 0 | 1 | 2];
-    if (onTimeTarget !== null && examOnTimePct !== null) {
-      nextStar.push({
-        label: t("session:timing_breakdown.title", "Timing"),
-        value: examOnTimePct,
-        target: onTimeTarget,
-        progress: Math.min(100, (examOnTimePct / onTimeTarget) * 100),
-      });
-    }
-  }
+  // What the next star still asks for — only what the run fell short of.
+  const nextStar = isExam ? nextStarGaps(passAccuracy, examOnTimePct) : null;
 
   const hasTimeline = !!timeline && timeline.length > 0;
   // Graded runs chart what they were graded on, note by note; exams keep the
@@ -392,15 +351,6 @@ export const ExerciseSuccessView = ({
                   ))}
                 </div>
 
-                {/* Progress to next star */}
-                {nextStar.length > 0 && (
-                  <div className="w-full max-w-[15rem] space-y-3 text-left">
-                    {nextStar.map(requirement => (
-                      <StarRequirement key={requirement.label} {...requirement} />
-                    ))}
-                  </div>
-                )}
-
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
                   <h2 className={cn('text-2xl font-bold tracking-tight',
                     stars === 3 ? 'text-amber-400' : isPassed ? 'text-zinc-100' : 'text-red-400'
@@ -422,6 +372,28 @@ export const ExerciseSuccessView = ({
                         )
                     }
                   </p>
+                  {/* One line for the empty star: what it still asks for. A
+                      requirement already met is left out, so it doesn't read as a task. */}
+                  {nextStar && nextStar.gaps.length > 0 && (
+                    <p className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-zinc-400">
+                      <span className="inline-flex items-center gap-1.5 text-zinc-500">
+                        <Star className="h-3.5 w-3.5" aria-hidden />
+                        {t(`session:success.next_star.${nextStar.star}`)}
+                      </span>
+                      {nextStar.gaps.map((gap, i) => (
+                        <span key={gap.kind}>
+                          {i > 0 && <span className="mr-2 text-zinc-600">·</span>}
+                          <Interpolate
+                            text={t(gap.kind === "accuracy" ? "session:success.need_accuracy" : "session:success.need_on_time")}
+                            values={{
+                              target: <span className="font-semibold text-zinc-100">{gap.target}%</span>,
+                              value: `${gap.value}%`,
+                            }}
+                          />
+                        </span>
+                      ))}
+                    </p>
+                  )}
                 </motion.div>
               </div>
             ) : (
@@ -562,7 +534,7 @@ export const ExerciseSuccessView = ({
               {intonation ? (
                 <TimingBreakdown timing={intonation} variant="intonation" biasCents={intonationBiasCents} />
               ) : (
-                timing && <TimingBreakdown timing={timing} precision={timingPrecision} />
+                timing && <TimingBreakdown timing={timing} precision={timingPrecision} onTimePct={examOnTimePct} />
               )}
             </motion.div>
           )}
@@ -599,7 +571,7 @@ export const ExerciseSuccessView = ({
                   <YAxis hide domain={[0, 100]} />
                   {isExam && (
                     <ReferenceLine
-                      y={80}
+                      y={EXAM_STAR_ACCURACY[0]}
                       stroke="rgba(255,255,255,0.1)"
                       strokeDasharray="4 3"
                       label={{ value: t("session:success.pass"), position: 'right', fontSize: 9, fill: 'rgba(255,255,255,0.2)' }}
