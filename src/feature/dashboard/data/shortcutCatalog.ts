@@ -104,7 +104,7 @@ export const SHORTCUTS = [
   },
   {
     id: "practice-gp-tabs",
-    label: "Guitar Pro Files",
+    label: "My Tabs",
     href: "/gp-tabs",
     icon: FileMusic,
     group: "practice",

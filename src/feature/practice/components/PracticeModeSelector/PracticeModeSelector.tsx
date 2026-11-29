@@ -13,6 +13,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
+  FileMusic,
   Heart,
   ListChecks,
   ListTree,
@@ -32,7 +33,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
-import { SiGuitarpro } from "react-icons/si";
 
 interface ModeRowProps {
   /** The mode id, as `data-tour` — the first-day tour points at one of these. */
@@ -125,7 +125,7 @@ const MODE_GROUPS: { id: string; modes: Mode[] }[] = [
     id: "music",
     modes: [
       { id: "songs", Icon: CassetteTape, href: "/songs?view=board" },
-      { id: "gp", Icon: SiGuitarpro, href: "/gp-tabs" },
+      { id: "gp", Icon: FileMusic, href: "/gp-tabs" },
     ],
   },
   {

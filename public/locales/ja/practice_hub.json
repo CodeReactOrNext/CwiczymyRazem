@@ -38,8 +38,8 @@
       "description": "あなたの時間に合わせてその場で作成"
     },
     "gp": {
-      "title": "Guitar Proファイル",
-      "description": "あなたのTAB譜を再生付きで"
+      "title": "マイTAB譜",
+      "description": "Guitar Proファイルを再生付きで"
     },
     "learning_path": {
       "title": "ラーニングパス",

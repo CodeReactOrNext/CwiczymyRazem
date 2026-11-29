@@ -35,7 +35,6 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import { SiGuitarpro } from "react-icons/si";
 import { toast } from "sonner";
 
 // Each mode is one big key — the subtle face with its lip, like the app's other
@@ -201,7 +200,7 @@ export function SongPracticePickerModal({
               className={MODE_KEY}
             >
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15">
-                <SiGuitarpro className="h-5 w-5 text-cyan-400" />
+                <FileMusic className="h-5 w-5 text-cyan-400" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-white">{t("picker.gp_practice")}</p>
