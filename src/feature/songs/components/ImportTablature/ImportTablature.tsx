@@ -2,6 +2,13 @@ import { Button } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import type { BackingTrack,TablatureMeasure } from "feature/exercisePlan/types/exercise.types";
 import { TablatureViewer } from "feature/exercisePlan/views/PracticeSession/components/TablatureViewer";
+import {
+  ARRANGEMENT_AUDIO_EXTENSIONS,
+  ArrangementImportError,
+  hasArrangementXml,
+  isArrangementImportAvailable,
+} from "feature/songPack/services/arrangementImport";
+import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
 import { useInstrumentPreferenceStore } from "feature/tuner/store/instrumentPreferenceStore";
 import { useTranslation } from "hooks/useTranslation";
 import { Drum,FileMusic, Music as MusicIcon, Upload, Zap } from "lucide-react";
@@ -27,6 +34,12 @@ interface ImportTablatureProps {
     /** What the picked track is played on — a bass track's strings are 1 (G) … 4 (E). */
     instrument: Instrument
   ) => void;
+  /**
+   * Takes arrangement XML files and their recording, dropped together or as
+   * their folder, when the caller can keep them: both stay on this computer,
+   * so only a place that never uploads what it is given passes this.
+   */
+  onArrangement?: (files: File[]) => Promise<void>;
   className?: string;
 }
 
@@ -58,7 +71,7 @@ function buildBackingTracks(data: ParsedGp, selectedIdx: number): BackingTrack[]
 const instrumentOf = (track: ParsedGp["tracks"][number]): Instrument =>
   track.trackType === 'bass' ? 'bass' : 'guitar';
 
-export const ImportTablature = ({ onImported, className }: ImportTablatureProps) => {
+export const ImportTablature = ({ onImported, onArrangement, className }: ImportTablatureProps) => {
   const { t } = useTranslation("songs");
   const [isParsing, setIsParsing] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -74,8 +87,24 @@ export const ImportTablature = ({ onImported, className }: ImportTablatureProps)
     return parsedData.tracks[selectedTrackIndex].measures;
   }, [parsedData, selectedTrackIndex]);
 
+  const takesArrangements = !!onArrangement && isArrangementImportAvailable();
+
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    const selectedFile = acceptedFiles[0];
+    if (onArrangement && hasArrangementXml(acceptedFiles)) {
+      setIsParsing(true);
+      try {
+        await onArrangement(acceptedFiles);
+      } catch (error) {
+        const reason = error instanceof ArrangementImportError ? error.reason : null;
+        toast.error(t(reason === "desktop_only" ? "import_tab.arrangement_desktop_only" : "import_tab.arrangement_error"));
+      } finally {
+        setIsParsing(false);
+      }
+      return;
+    }
+
+    // Several files only come in where arrangements are taken: a tab among them is still a tab.
+    const selectedFile = acceptedFiles.find((candidate) => isGpFile(candidate.name)) ?? acceptedFiles[0];
     if (!selectedFile) return;
 
     if (!isGpFile(selectedFile.name)) {
@@ -103,7 +132,7 @@ export const ImportTablature = ({ onImported, className }: ImportTablatureProps)
     } finally {
       setIsParsing(false);
     }
-  }, [onImported, preferredInstrument, t]);
+  }, [onArrangement, onImported, preferredInstrument, t]);
 
   const handleTrackSelect = (index: number) => {
     setSelectedTrackIndex(index);
@@ -115,10 +144,15 @@ export const ImportTablature = ({ onImported, className }: ImportTablatureProps)
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: {
-      'application/octet-stream': GP_EXTENSIONS,
-    },
-    multiple: false,
+    accept: takesArrangements
+      ? {
+          'application/octet-stream': GP_EXTENSIONS,
+          'text/xml': [ARRANGEMENT_XML_EXTENSION],
+          'audio/*': ARRANGEMENT_AUDIO_EXTENSIONS,
+        }
+      : { 'application/octet-stream': GP_EXTENSIONS },
+    // An arrangement comes as several files: one XML per part plus the recording.
+    multiple: takesArrangements,
     disabled: isParsing
   });
 
@@ -263,6 +297,11 @@ export const ImportTablature = ({ onImported, className }: ImportTablatureProps)
               <div className="text-xs text-zinc-500">
                 Guitar Pro (Multi-Track)
               </div>
+              {takesArrangements && (
+                <p className="max-w-xs text-xs text-zinc-500">
+                  {t("import_tab.arrangement_note")}
+                </p>
+              )}
             </>
           )}
         </div>

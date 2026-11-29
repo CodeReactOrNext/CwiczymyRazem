@@ -164,7 +164,11 @@
     "drop": "Upuść plik tutaj",
     "import": "Importuj tabulaturę",
     "analyzing": "Analizuję ścieżki i tempo...",
-    "upload": "Wgraj plik GP3 / GP4 / GP5 / GPX / GP"
+    "upload": "Wgraj plik GP3 / GP4 / GP5 / GPX / GP",
+    "arrangement_note": "Działa też XML aranżacji (EOF): przeciągnij pliki XML razem z nagraniem albo cały folder. Tab i nagranie zostają na tym komputerze i nie można ich udostępniać.",
+    "arrangement_desktop_only": "XML aranżacji otwiera tylko aplikacja desktopowa.",
+    "arrangement_error": "W tych plikach nie ma aranżacji gitary ani basu.",
+    "arrangement_no_audio": "Tab zaimportowany bez nagrania. Dodaj plik audio, żeby grać z podkładem."
   },
   "power": {
     "songs_learned": "Nauczone utwory: {{done}}/{{total}}",

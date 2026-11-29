@@ -165,7 +165,11 @@
     "drop": "Drop file here",
     "import": "Import Tablature",
     "analyzing": "Analyzing tracks and tempo...",
-    "upload": "Upload GP3 / GP4 / GP5 / GPX / GP file"
+    "upload": "Upload GP3 / GP4 / GP5 / GPX / GP file",
+    "arrangement_note": "Arrangement XML (EOF) works too: drop the XML files together with the recording, or the whole folder. Both stay on this computer and can't be shared.",
+    "arrangement_desktop_only": "Arrangement XML only opens in the desktop app.",
+    "arrangement_error": "No guitar or bass arrangement was found in these files.",
+    "arrangement_no_audio": "Tab imported without a recording. Add the audio file to play along with it."
   },
   "power": {
     "songs_learned": "{{done}}/{{total}} songs learned",

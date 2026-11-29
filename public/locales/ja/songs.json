@@ -165,7 +165,11 @@
     "drop": "ここにファイルをドロップ",
     "import": "TAB譜を取り込む",
     "analyzing": "トラックとテンポを解析中...",
-    "upload": "GP3 / GP4 / GP5 / GPX / GPファイルをアップロード"
+    "upload": "GP3 / GP4 / GP5 / GPX / GPファイルをアップロード",
+    "arrangement_note": "アレンジメントXML(EOF)も使えます。XMLファイルと音源をまとめて、またはフォルダごとドロップしてください。タブと音源はこのパソコンに保存され、共有はできません。",
+    "arrangement_desktop_only": "アレンジメントXMLはデスクトップアプリでのみ開けます。",
+    "arrangement_error": "これらのファイルにギターまたはベースのアレンジメントが見つかりませんでした。",
+    "arrangement_no_audio": "音源なしでタブを取り込みました。音源ファイルを追加すると一緒に演奏できます。"
   },
   "power": {
     "songs_learned": "{{total}}曲中{{done}}曲をマスター",

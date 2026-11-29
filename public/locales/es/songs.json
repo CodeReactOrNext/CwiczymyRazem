@@ -164,7 +164,11 @@
     "drop": "Suelta el archivo aquí",
     "import": "Importar tablatura",
     "analyzing": "Analizando pistas y tempo...",
-    "upload": "Sube un archivo GP3 / GP4 / GP5 / GPX / GP"
+    "upload": "Sube un archivo GP3 / GP4 / GP5 / GPX / GP",
+    "arrangement_note": "También funciona el XML de arreglo (EOF): arrastra los archivos XML junto con la grabación, o la carpeta entera. La tablatura y la grabación se quedan en este ordenador y no se pueden compartir.",
+    "arrangement_desktop_only": "El XML de arreglo solo se abre en la app de escritorio.",
+    "arrangement_error": "No se encontró ningún arreglo de guitarra o bajo en estos archivos.",
+    "arrangement_no_audio": "Tablatura importada sin grabación. Añade el archivo de audio para tocar con ella."
   },
   "power": {
     "songs_learned": "{{done}}/{{total}} canciones aprendidas",

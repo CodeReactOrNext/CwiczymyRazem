@@ -4,6 +4,7 @@ import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import type { BackingTrack,TablatureMeasure } from "feature/exercisePlan/types/exercise.types";
+import { importArrangement } from "feature/songPack/services/arrangementImport";
 import { alignSongPackRecording } from "feature/songPack/services/songPackBridge";
 import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
 import { ArrangementPicker } from "feature/songs/components/Arrangements/ArrangementPicker";
@@ -412,9 +413,22 @@ function GpFileImporter({
     }
   };
 
+  // Arrangement files go straight into the desktop app's local libraries: they
+  // never go through the upload a Guitar Pro file can take.
+  const handleArrangement = async (files: File[]) => {
+    setIsSaving(true);
+    try {
+      const { file, audioMissing } = await importArrangement(files);
+      if (audioMissing) toast.warning(t("import_tab.arrangement_no_audio"));
+      await onAttached(file.id, file.name);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div className="relative">
-      <ImportTablature onImported={handleImported} />
+      <ImportTablature onImported={handleImported} onArrangement={handleArrangement} />
       {isSaving && (
         <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-zinc-950/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-2 text-zinc-400">

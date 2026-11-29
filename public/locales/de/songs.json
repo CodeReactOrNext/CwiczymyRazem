@@ -164,7 +164,11 @@
     "drop": "Datei hier ablegen",
     "import": "Tabulatur importieren",
     "analyzing": "Spuren und Tempo werden analysiert...",
-    "upload": "GP3- / GP4- / GP5- / GPX- / GP-Datei hochladen"
+    "upload": "GP3- / GP4- / GP5- / GPX- / GP-Datei hochladen",
+    "arrangement_note": "Arrangement-XML (EOF) geht auch: Zieh die XML-Dateien zusammen mit der Aufnahme hierher oder gleich den ganzen Ordner. Tab und Aufnahme bleiben auf diesem Computer und können nicht geteilt werden.",
+    "arrangement_desktop_only": "Arrangement-XML lässt sich nur in der Desktop-App öffnen.",
+    "arrangement_error": "In diesen Dateien wurde kein Gitarren- oder Bass-Arrangement gefunden.",
+    "arrangement_no_audio": "Tab ohne Aufnahme importiert. Füge die Audiodatei hinzu, um dazu zu spielen."
   },
   "power": {
     "songs_learned": "{{done}}/{{total}} Songs gelernt",
