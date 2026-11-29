@@ -19,8 +19,8 @@ export type SongStatus = "wantToLearn" | "learning" | "learned";
 export type SongPart = "riff" | "solo" | "wholeSong";
 
 /**
- * Which guitar part of a song the player practises — Rocksmith-style
- * arrangements. Each one keeps its own play time, sessions, part marks and
+ * Which guitar part of a song the player practises: lead, rhythm or bass.
+ * Each one keeps its own play time, sessions, part marks and
  * section mastery; the song-level figures stay the sum of all of them.
  */
 export type SongArrangement = "lead" | "rhythm" | "bass";

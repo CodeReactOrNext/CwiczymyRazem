@@ -27,7 +27,7 @@ interface CardData {
 }
 
 /**
- * Rocksmith-style arrangement cards: the whole song plus Lead / Rhythm / Bass,
+ * Arrangement cards: the whole song plus Lead / Rhythm / Bass,
  * each with its own play time, sessions and section mastery. Picking one scopes
  * the mastery panel below to that arrangement.
  */

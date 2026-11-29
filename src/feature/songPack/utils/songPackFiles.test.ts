@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { isSongPackFile, isSongPackSource, isSongPackTab, readSongPackTab } from "./songPackFiles";
+import { isSongPackTab, readSongPackTab } from "./songPackFiles";
 
-describe("song package file names", () => {
-  it("tells a package and its tab from a Guitar Pro file", () => {
-    expect(isSongPackSource("Song_p.SONGPACK")).toBe(true);
+describe("isSongPackTab", () => {
+  it("tells a song package tab from a Guitar Pro file", () => {
     expect(isSongPackTab("The Band - Song.rqpack")).toBe(true);
-    expect(isSongPackFile("song.gp5")).toBe(false);
-    expect(isSongPackFile(undefined)).toBe(false);
-  });
-
-  it("counts both as something that must stay on the computer", () => {
-    expect(isSongPackFile("a.songpack")).toBe(true);
-    expect(isSongPackFile("a.rqpack")).toBe(true);
+    expect(isSongPackTab("Song.RQPACK")).toBe(true);
+    expect(isSongPackTab("song.gp5")).toBe(false);
+    expect(isSongPackTab(undefined)).toBe(false);
   });
 });
 

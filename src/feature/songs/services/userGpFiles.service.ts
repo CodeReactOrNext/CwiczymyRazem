@@ -1,4 +1,5 @@
-import { isSongPackFile, isSongPackTab, SongPackLocalOnlyError } from "feature/songPack/utils/songPackFiles";
+import { isSongPackTab, SongPackLocalOnlyError } from "feature/songPack/utils/songPackFiles";
+import { isGpFile } from "feature/songs/services/gp5Parser.service";
 import { getIdToken } from "firebase/auth";
 import {
   addDoc,
@@ -79,9 +80,12 @@ export const uploadUserGpFile = async (
   file: File,
   { folderId = null, onProgress }: UploadUserGpFileOptions = {}
 ): Promise<UserGpFile> => {
-  // Whatever came out of a song package stays on the computer it was imported
-  // on. Every upload goes through here, so this is where that is held.
-  if (isSongPackFile(file.name)) throw new SongPackLocalOnlyError();
+  // Only Guitar Pro files go to the cloud. A song package's tab carries a
+  // recording that stays on the computer it was imported on, and anything else
+  // (an audio file, an arrangement export) has no business in storage either.
+  // Every upload goes through here, so this is where that is held.
+  if (isSongPackTab(file.name)) throw new SongPackLocalOnlyError();
+  if (!isGpFile(file.name)) throw new Error(`"${file.name}" is not a Guitar Pro file.`);
 
   const fileId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const storagePath = `gp5-files/${userId}/${fileId}/${file.name}`;

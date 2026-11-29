@@ -332,10 +332,6 @@ export const fadeToBlack: SongGuide = {
       label: "JustinGuitar community: Fade to Black lesson (Grade 3 song)",
       url: "https://community.justinguitar.com/t/fade-to-black-by-metallica-lesson/3363",
     },
-    {
-      label: "CustomsForge thread (studio recording slightly off A440)",
-      url: "https://customsforge.com/topic/36913-fade-to-black-tuning/",
-    },
   ],
   videoLessons: [
     {
