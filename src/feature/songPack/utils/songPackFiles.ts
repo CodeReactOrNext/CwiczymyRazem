@@ -1,6 +1,9 @@
 import type { SongPackTab } from "../types/songPack.types";
 
-/** A song package as it is downloaded. Opened by the desktop app only. */
+/**
+ * A game's encrypted song package. The app does not open these; the extension
+ * is only known so one never gets uploaded to the cloud library by mistake.
+ */
 export const SONG_PACK_SOURCE_EXTENSION = ".songpack";
 
 /** The tab the desktop app makes out of one and keeps in its local library. */

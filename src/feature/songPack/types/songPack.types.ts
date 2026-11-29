@@ -1,6 +1,6 @@
 /**
  * The tab of an imported song package, as the desktop app stores it
- * (electron/songPack). Times are seconds into the package's own recording —
+ * (.rqpack in the local GP library). Times are seconds into the package's own recording —
  * a package has no note values, only when each note is played.
  */
 

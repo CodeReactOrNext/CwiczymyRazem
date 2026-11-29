@@ -10,7 +10,7 @@ const { app } = require("electron");
 
 const FILE_DIR_NAME = "gp-files";
 
-// ".rqpack" is the tab of an imported song package (electron/songPack): not a
+// ".rqpack" is the tab of an imported song package: not a
 // Guitar Pro file, but kept in the same library so a song attaches it the same way.
 const SONG_PACK_TAB_EXTENSION = ".rqpack";
 

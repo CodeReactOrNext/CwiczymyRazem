@@ -115,8 +115,8 @@ function importTrack(filePath) {
 }
 
 /**
- * Stores a recording the app already holds in memory — the audio taken out of
- * a song package (electron/songPack), which never exists as a file to copy.
+ * Stores a recording the app already holds in memory, which never exists as a
+ * file to copy.
  * Same rules as importTrack: a container Chromium plays, within the size cap.
  */
 function importTrackData(fileName, data) {
