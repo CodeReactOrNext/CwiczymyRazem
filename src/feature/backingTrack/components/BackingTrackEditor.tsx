@@ -422,7 +422,7 @@ export function BackingTrackEditor({
           data-video-clip
           className='flex w-80 shrink-0 flex-col gap-6 overflow-y-auto pr-1'>
           <RecordingsPanel controller={controller} />
-          <VideoPanel controller={controller} videoSlotRef={videoSlotRef} />
+          {controller.videoAvailable && <VideoPanel controller={controller} videoSlotRef={videoSlotRef} />}
           {mixTracks.length > 0 && onMixerChange && (
             // Folded by default: a Guitar Pro file can carry ten instruments,
             // and their sliders used to push everything else off the column.

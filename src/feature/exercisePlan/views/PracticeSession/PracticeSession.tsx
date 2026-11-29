@@ -498,13 +498,19 @@ const PracticeSessionInner = ({
     [metronome, isExamMode],
   );
 
-  // ── Backing track (song practice only) ────────────────────────────────────
+  // ── Backing track (song practice, or a tab from My Tabs) ──────────────────
   // Owns an <audio> element / YouTube iframe, so it lives here rather than in a
   // view: the desktop and mobile views mount simultaneously, and two copies
   // would play the same recording twice. Idle unless the plan is a song — or
-  // the current item of the routine is one (the recording follows the item).
+  // the current item of the routine is one (the recording follows the item) —
+  // or a tab practised on its own, which keeps a recording of its own.
+  const songBackingId = songItemTabId ?? plan.song?.id ?? null;
+  const tabBackingId = songBackingId ? null : (plan.tabBackingKey ?? null);
   const backingTrack = useBackingTrackSession({
-    songId:       songItemTabId ?? plan.song?.id ?? null,
+    songId:       songBackingId ?? tabBackingId,
+    // A video's settings live on the player's song, so a tab with no song
+    // keeps only the recordings on this computer.
+    videoAvailable: !tabBackingId,
     userId:       userId ?? null,
     gpTempo,
     isPlaying:    isAudioPlaying,

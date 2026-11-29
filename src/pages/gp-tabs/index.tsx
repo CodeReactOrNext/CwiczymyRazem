@@ -20,6 +20,8 @@ import { EmptyState } from "components/EmptyState/EmptyState";
 import { PAGE_CONTENT, PageShell } from "components/PageShell/PageShell";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
+import { getBackingTrackApi } from "feature/backingTrack/services/backingTrackBridge";
+import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
 import type {
   Exercise,
   ExercisePlan,
@@ -27,7 +29,15 @@ import type {
 import { PracticeSession } from "feature/exercisePlan/views/PracticeSession/PracticeSession";
 import { PremiumFeaturePreview } from "feature/premium/components/PremiumFeaturePreview";
 import { useSessionEntryGate } from "feature/sessionEntry/useSessionEntryGate";
-import { SONG_PACK_TAB_EXTENSION } from "feature/songPack/utils/songPackFiles";
+import {
+  ARRANGEMENT_AUDIO_EXTENSIONS,
+  hasArrangementXml,
+  importArrangement,
+  isArrangementImportAvailable,
+} from "feature/songPack/services/arrangementImport";
+import { ensureSongPackRecording } from "feature/songPack/services/songPackBridge";
+import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
+import { isSongPackTab, SONG_PACK_TAB_EXTENSION } from "feature/songPack/utils/songPackFiles";
 import { SongThumb } from "feature/songs/components/SongRow/SongRow";
 import {
   GP_EXTENSIONS,
@@ -90,6 +100,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
 import type { NextPageWithLayout } from "types/page.d";
+import { readDroppedFiles } from "utils/droppedFiles";
 import { db } from "utils/firebase/client/firebase.utils";
 
 interface LinkedSong {
@@ -205,6 +216,13 @@ const GpTabsPage: NextPageWithLayout = () => {
   // The desktop app saves files on this computer: no size or count cap. Read
   // after hydration so the server-rendered markup (always "cloud") matches.
   const isLocalLibrary = useSyncExternalStore(noopSubscribe, isLocalGpLibraryAvailable, () => false);
+  // The desktop also takes a song's arrangement XMLs with its recording.
+  const takesArrangements = useSyncExternalStore(noopSubscribe, isArrangementImportAvailable, () => false);
+  const uploadAccept = (
+    takesArrangements
+      ? [...GP_EXTENSIONS, ARRANGEMENT_XML_EXTENSION, ...ARRANGEMENT_AUDIO_EXTENSIONS]
+      : [...GP_EXTENSIONS]
+  ).join(",");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [files, setFiles] = useState<UserGpFile[]>([]);
@@ -336,8 +354,12 @@ const GpTabsPage: NextPageWithLayout = () => {
     if (!staged) return;
     setIsStarting(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const { parsed, rawFile, gpFile, selectedTrackIndex } = staged;
+      // The tab keeps its own recording here, no song needed. One that came
+      // with its recording gets it lined up the first time it is opened.
+      const backingKey = tabBackingKey(gpFile.id);
+      if (isSongPackTab(rawFile.name)) await ensureSongPackRecording(rawFile, backingKey).catch(() => false);
       const trackName = parsed.tracks[selectedTrackIndex].name;
       const exercise = buildExercise(gpFile.name, parsed.tempo, trackName, t);
       exercise.timeInMinutes = config.freeMode ? 999 : config.timeInMinutes;
@@ -350,6 +372,7 @@ const GpTabsPage: NextPageWithLayout = () => {
         exercises: [exercise],
         userId: "system",
         image: null,
+        tabBackingKey: backingKey,
       };
       setSessionFreeMode(config.freeMode);
       setSessionPlan(plan);
@@ -359,8 +382,26 @@ const GpTabsPage: NextPageWithLayout = () => {
     }, 100);
   };
 
+  // A song's arrangement XMLs and its recording, dropped together or as their
+  // folder, become one tab with its recording, kept on this computer.
+  const handleArrangementImport = async (incoming: File[]) => {
+    if (!userId) return;
+    try {
+      const { file, audioMissing } = await importArrangement(incoming, { folderId: currentFolderId });
+      setFiles(await getUserGpFiles(userId));
+      toast.success(t("gp.uploaded_one", { name: file.name }));
+      if (audioMissing) toast.warning(t("songs:import_tab.arrangement_no_audio"));
+    } catch {
+      toast.error(t("songs:import_tab.arrangement_error"));
+    }
+  };
+
   const handleFilesSelected = async (incoming: File[]) => {
     if (!userId || incoming.length === 0) return;
+    if (takesArrangements && hasArrangementXml(incoming)) {
+      await handleArrangementImport(incoming);
+      return;
+    }
 
     const validFiles: File[] = [];
     const invalidNames: string[] = [];
@@ -476,8 +517,10 @@ const GpTabsPage: NextPageWithLayout = () => {
     // Internal file-row drag (move to folder) — not an OS file upload.
     if (e.dataTransfer.types.includes(DRAG_FILE_MIME)) return;
     e.preventDefault();
-    const dropped = Array.from(e.dataTransfer.files ?? []);
-    if (dropped.length > 0) handleFilesSelected(dropped);
+    // Folders are opened, so a song's whole folder can be dropped at once.
+    void readDroppedFiles(e.dataTransfer).then((dropped) => {
+      if (dropped.length > 0) handleFilesSelected(dropped);
+    });
   };
 
   const handleDelete = async (file: UserGpFile) => {
@@ -487,6 +530,9 @@ const GpTabsPage: NextPageWithLayout = () => {
     try {
       await deleteUserGpFile(userId, file);
       setFiles((prev) => prev.filter((f) => f.id !== file.id));
+      // How its recording lined up goes with it; the recording itself stays
+      // in the backing tracks, where a song may still use it.
+      getBackingTrackApi()?.clearAssignment(tabBackingKey(file.id)).catch(() => {});
       toast.success(t("gp.deleted", { name: file.name }));
     } catch {
       toast.error(t("gp.delete_failed"));
@@ -649,7 +695,7 @@ const GpTabsPage: NextPageWithLayout = () => {
       <input
         ref={fileInputRef}
         type="file"
-        accept={GP_EXTENSIONS.join(",")}
+        accept={uploadAccept}
         multiple
         className="hidden"
         onChange={handleFileInput}

@@ -46,7 +46,10 @@ const fileLabel = (text: string) =>
 /** True when the files include something this importer reads. */
 export const hasArrangementXml = (files: readonly File[]): boolean => files.some((file) => isArrangementXml(file.name));
 
-export async function importArrangement(files: readonly File[]): Promise<ImportedArrangement> {
+export async function importArrangement(
+  files: readonly File[],
+  { folderId = null }: { folderId?: string | null } = {},
+): Promise<ImportedArrangement> {
   const library = gpLibrary();
   const backing = getBackingTrackApi();
   if (!library || !backing) throw new ArrangementImportError("desktop_only", "Arrangement files only open in the desktop app.");
@@ -76,7 +79,11 @@ export async function importArrangement(files: readonly File[]): Promise<Importe
   try {
     const stored = JSON.stringify({ ...tab, audioTrackId });
     const data = new TextEncoder().encode(stored);
-    const file = await library.saveFile(`${label}${SONG_PACK_TAB_EXTENSION}`, data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    const file = await library.saveFile(
+      `${label}${SONG_PACK_TAB_EXTENSION}`,
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+      folderId,
+    );
     return { file, audioMissing: audioTrackId === null };
   } catch (error) {
     // No tab, so nothing would ever play this recording.

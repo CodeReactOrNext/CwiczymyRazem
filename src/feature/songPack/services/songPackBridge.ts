@@ -30,3 +30,16 @@ export async function alignSongPackRecording(tabFile: File, songId: string): Pro
   });
   return !!stored;
 }
+
+/**
+ * The same, for a tab practised on its own (see tabBackingKey), but only the
+ * first time: once a recording is in place, a hand-made alignment of it is
+ * the player's and is kept.
+ */
+export async function ensureSongPackRecording(tabFile: File, key: string): Promise<boolean> {
+  const backing = getBackingTrackApi();
+  if (!backing) return false;
+  const stored = await backing.getAssignment(key);
+  if (stored?.stems?.length) return true;
+  return alignSongPackRecording(tabFile, key);
+}

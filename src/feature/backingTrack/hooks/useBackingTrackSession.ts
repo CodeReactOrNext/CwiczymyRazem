@@ -66,8 +66,18 @@ const readStoredVideoOverlay = (songId: string): boolean | null => {
 };
 
 interface UseBackingTrackSessionOptions {
-  /** Null outside a song practice session — the hook then stays completely idle. */
+  /**
+   * The song the recording belongs to, or a tab's own key (tabBackingKey) when
+   * a tab is practised with no song. Null otherwise — the hook then stays
+   * completely idle.
+   */
   songId: string | null;
+  /**
+   * False for a tab with no song: a video's settings are kept on the player's
+   * song, so such a tab has only the recordings on this computer, and the
+   * session has no backing at all where there are none (the web build).
+   */
+  videoAvailable?: boolean;
   userId: string | null;
   /** The Guitar Pro file's own tempo, used as the default tempo of a recording. */
   gpTempo: number | null;
@@ -101,6 +111,8 @@ export interface BackingTrackController {
   /** False on the web build: no local files there, so no backing audio — the
    *  video still works, since it is only ever a picture. */
   desktopAvailable: boolean;
+  /** False for a tab with no song: no video to add (see the hook's options). */
+  videoAvailable: boolean;
 
   library: BackingTrackMeta[];
   isImporting: boolean;
@@ -213,6 +225,7 @@ function useSongScopedState<T>(
  */
 export function useBackingTrackSession({
   songId,
+  videoAvailable = true,
   userId,
   gpTempo,
   isPlaying,
@@ -221,13 +234,12 @@ export function useBackingTrackSession({
   startTime,
   effectiveBpm,
 }: UseBackingTrackSessionOptions): BackingTrackController {
-  const enabled = !!songId;
-
   const desktopAvailable = useSyncExternalStore(
     subscribeNever,
     isDesktopBackingAvailable,
     noDesktopOnServer,
   );
+  const enabled = !!songId && (videoAvailable || desktopAvailable);
   const storedVideoOverlay = useSyncExternalStore(
     subscribeNever,
     () => (songId ? readStoredVideoOverlay(songId) : null),
@@ -282,7 +294,7 @@ export function useBackingTrackSession({
   }, [songId, desktopAvailable, setAssignment]);
 
   useEffect(() => {
-    if (!songId || !userId) return;
+    if (!songId || !userId || !videoAvailable) return;
 
     let cancelled = false;
     getYouTubeBackingConfig(userId, songId)
@@ -296,7 +308,7 @@ export function useBackingTrackSession({
     return () => {
       cancelled = true;
     };
-  }, [songId, userId, setYouTube]);
+  }, [songId, userId, videoAvailable, setYouTube]);
 
   const refreshLibrary = useCallback(() => {
     const api = getBackingTrackApi();
@@ -365,12 +377,12 @@ export function useBackingTrackSession({
         /* best-effort — the in-memory state already reflects the change */
       });
     }
-    if (userId && Object.keys(yt).length > 0) {
+    if (userId && videoAvailable && Object.keys(yt).length > 0) {
       saveYouTubeBackingConfig(userId, songId, yt).catch(() => {
         /* best-effort */
       });
     }
-  }, [songId, userId]);
+  }, [songId, userId, videoAvailable]);
 
   const schedulePersist = useCallback(() => {
     if (persistTimerRef.current !== null) window.clearTimeout(persistTimerRef.current);
@@ -782,6 +794,7 @@ export function useBackingTrackSession({
   return {
     enabled,
     desktopAvailable,
+    videoAvailable,
     library,
     isImporting,
     importTracks,

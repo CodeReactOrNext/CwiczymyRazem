@@ -21,6 +21,7 @@ export function buildController(
   const base: Omit<BackingTrackController, "tempoMap" | "videoTempoMap"> = {
     enabled: true,
     desktopAvailable: true,
+    videoAvailable: true,
     library: [
       {
         id: "bt_1",
