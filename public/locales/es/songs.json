@@ -192,8 +192,10 @@
     "master_more": "Domina más canciones para evaluar tu nivel."
   },
   "board": {
-    "map_available": "Mapa de secciones de la comunidad disponible",
-    "map": "Mapa",
+    "backing": "Acompañamiento",
+    "backing_none": "Ninguno",
+    "backing_unplayed": "sin tocar",
+    "backing_best": "Mejor resultado con acompañamiento",
     "not_practiced": "Aún sin practicar",
     "sessions": "Sesiones",
     "play_time": "Tiempo tocado",
@@ -258,6 +260,7 @@
   },
   "parts": {
     "riff": {
+      "short": "Riff",
       "label": "Riff / fragmento",
       "hint": "Sabes tocar el riff principal o un fragmento de esta canción."
     },
@@ -269,6 +272,8 @@
       "label": "Canción completa",
       "hint": "Sabes tocar esta canción de principio a fin, riff y solo incluidos."
     },
+    "can_play": "Sé tocar",
+    "none": "Marcar",
     "marked": "marcado",
     "covered": "Incluido en «Canción completa»: ya tocas el tema entero.",
     "tap_unmark": "Toca para desmarcar.",

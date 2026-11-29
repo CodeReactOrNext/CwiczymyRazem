@@ -32,10 +32,10 @@ import { SongDetailView } from "feature/songs/components/SongBoard/SongDetailVie
 import { SongPracticePickerModal } from "feature/songs/components/SongPracticePickerModal/SongPracticePickerModal";
 import { SongSearchAutocomplete } from "feature/songs/components/SongSearch/SongSearchAutocomplete";
 import { SongsGrid } from "feature/songs/components/SongsGrid/SongsGrid";
+import { useSongBackingTabs } from "feature/songs/hooks/useSongBackingTabs";
 import { useSongs } from "feature/songs/hooks/useSongs";
 import { useSongsStatusChange } from "feature/songs/hooks/useSongsStatusChange";
 import { useUserSongProgress } from "feature/songs/hooks/useUserSongProgress";
-import { useVerifiedSongSectionMaps } from "feature/songs/hooks/useVerifiedSongSectionMaps";
 import { getGlobalGenres } from "feature/songs/services/getGlobalMetadata";
 import { updateUserSongOrder } from "feature/songs/services/updateUserSongOrder";
 import type { Song } from "feature/songs/types/songs.type";
@@ -87,7 +87,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
   const { progressMap, attachGpFile, detachGpFile, setSongParts } = useUserSongProgress(
     userAuth ?? null
   );
-  const { bySongId: verifiedSectionMaps } = useVerifiedSongSectionMaps();
+  const backingTabs = useSongBackingTabs(progressMap);
   const {
     page,
     isLoading,
@@ -578,13 +578,17 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                         </div>
 
                         {activeSection.songs.length > 0 ? (
-                          <div className="space-y-2">
+                          <div className="space-y-3">
                             {activeSection.songs.map((song) => (
                               <SongBoardRow
                                 key={song.id}
                                 song={song}
                                 progress={progressMap[song.id] ?? null}
-                                hasSectionMap={verifiedSectionMaps.has(song.id)}
+                                hasBacking={
+                                  backingTabs
+                                    ? backingTabs.has(progressMap[song.id]?.gpFileId ?? "")
+                                    : undefined
+                                }
                                 onOpenDetails={() => setDetailsTarget(song)}
                                 onPractice={() => setPracticeTarget(song)}
                                 onPartsChange={(parts) => setSongParts(song.id, parts)}

@@ -1,190 +1,76 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { BackingTrackImportResult, BackingTracksApi } from "types/backingTracks";
+import type { MutableRefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import {
   createTrackObjectUrl,
   getBackingTrackApi,
   isDesktopBackingAvailable,
 } from "../services/backingTrackBridge";
-import {
-  getYouTubeBackingConfig,
-  saveYouTubeBackingConfig,
-} from "../services/songBackingSync.service";
 import type {
   BackingAlignment,
   BackingStem,
   BackingTrackAssignment,
-  BackingTrackMeta,
-  YouTubeBackingConfig,
 } from "../types/backingTrack.types";
-import { DEFAULT_ALIGNMENT, DEFAULT_STEM } from "../types/backingTrack.types";
+import { DEFAULT_ALIGNMENT } from "../types/backingTrack.types";
 import type { ScoreClock } from "../utils/backingSync";
 import type { RecordingTempoMap } from "../utils/tempoMap";
 import { createRecordingTempoMap } from "../utils/tempoMap";
 import type { PlayableStem } from "./useFileStemsPlayer";
 import { useFileStemsPlayer } from "./useFileStemsPlayer";
-import { useYouTubeBackingPlayer } from "./useYouTubeBackingPlayer";
 
-/** Slider drags fire continuously — settle before touching disk or Firestore. */
+/** Volume drags fire continuously — settle before touching disk. */
 const PERSIST_DEBOUNCE_MS = 400;
 
-// Neither the preload bridge nor the stored choices ever change for the life of
-// the page, so there is nothing to subscribe to. useSyncExternalStore is here
-// purely for its server snapshot: reading window/localStorage during the first
-// client render would otherwise disagree with the server's HTML.
+// The preload bridge never changes for the life of the page. useSyncExternalStore
+// is here for its server snapshot: reading window during the first client
+// render would disagree with the server's HTML.
 const subscribeNever = () => () => {};
 const noDesktopOnServer = () => false;
-const noCinemaOnServer = () => false;
-const noVideoOverlayOnServer = () => null;
 
-/** Stable identity, so deriving "no stems loaded" never looks like a change. */
 const EMPTY_URLS: Record<string, string> = {};
-
-/** Whether the song's video is on screen above the tab. Per song, unlike
- *  cinema: it depends on there being a video worth watching for *this* song. */
-const videoOverlayStorageKey = (songId: string) => `rq_backing_video_${songId}`;
-/** Cinema is a way of practising, not a property of one song — stored globally. */
-const CINEMA_STORAGE_KEY = "rq_backing_cinema";
-
-const readStoredCinema = (): boolean => {
-  try {
-    return localStorage.getItem(CINEMA_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-/** Null when never chosen — a video someone added is a video they want to see. */
-const readStoredVideoOverlay = (songId: string): boolean | null => {
-  try {
-    const raw = localStorage.getItem(videoOverlayStorageKey(songId));
-    return raw === "1" ? true : raw === "0" ? false : null;
-  } catch {
-    return null;
-  }
-};
 
 interface UseBackingTrackSessionOptions {
   /**
-   * The song the recording belongs to, or a tab's own key (tabBackingKey) when
-   * a tab is practised with no song. Null otherwise — the hook then stays
-   * completely idle.
+   * Where to look for the recording, first hit wins: the tab's own key
+   * (tabBackingKey) — a recording and its sync belong to the tab, set up in My
+   * Tabs — then the song's id, where recordings used to be kept. Empty keeps
+   * the hook idle.
    */
-  songId: string | null;
-  /**
-   * False for a tab with no song: a video's settings are kept on the player's
-   * song, so such a tab has only the recordings on this computer, and the
-   * session has no backing at all where there are none (the web build).
-   */
-  videoAvailable?: boolean;
-  userId: string | null;
-  /** The Guitar Pro file's own tempo, used as the default tempo of a recording. */
+  keys: readonly string[];
+  /** The tab's own tempo, the recording's nominal tempo when nothing is stored. */
   gpTempo: number | null;
   isPlaying: boolean;
   startTime: number | null;
   /**
-   * The session's tempo curve, when the tab has one.
-   *
-   * Wall time from `startTime` counts *warped* beats — the metronome's own
-   * coordinate — and every bar of tempo automation makes that a different
-   * number from the bar of the score being played. Every clock in here needs
-   * the score beat, so the crossing has to come from the session that owns it.
-   *
-   * A ref because it is rebuilt whenever a bar is pinned: a value would restart
-   * the sync loops on every pixel of a drag.
+   * The session's tempo curve, when the tab has one. Wall time from
+   * `startTime` counts warped beats, and the recording needs the score beat.
+   * A ref, so a rebuilt curve doesn't restart the player's sync loop.
    */
   scoreClockRef: MutableRefObject<ScoreClock | null>;
-  /**
-   * Score beat the next Play will start from, asked at draw time.
-   *
-   * Only consulted while the transport is stopped — see `sessionBeats`. A
-   * function rather than a value because seeking while stopped moves it without
-   * touching any React state, so a rendered copy would go stale silently.
-   */
   getResumeBeat?: () => number;
   effectiveBpm: number;
+  /** Told once per set of keys when a recording turns up, with what was stored. */
+  onRecordingFound?: (assignment: BackingTrackAssignment) => void;
 }
 
 export interface BackingTrackController {
+  /** A recording is set up for this tab on this computer. */
   enabled: boolean;
-  /** False on the web build: no local files there, so no backing audio — the
-   *  video still works, since it is only ever a picture. */
-  desktopAvailable: boolean;
-  /** False for a tab with no song: no video to add (see the hook's options). */
-  videoAvailable: boolean;
-
-  library: BackingTrackMeta[];
-  isImporting: boolean;
-  /** Opens a multi-select picker and adds everything chosen as stems. */
-  importTracks: () => Promise<void>;
-  /** Imports audio files dropped anywhere on the alignment screen. */
-  importDroppedFiles: (files: File[]) => Promise<void>;
-  deleteTrack: (trackId: string) => Promise<void>;
-  /** Layers of the recording, in listening order. */
   stems: BackingStem[];
-  addStem: (trackId: string) => void;
-  removeStem: (trackId: string) => void;
-  setStem: (
-    trackId: string,
-    patch: Partial<Omit<BackingStem, "trackId">>,
-    options?: { realign?: boolean },
-  ) => void;
-  /** Only this stem audible, or all of them again when it already was. */
-  soloStem: (trackId: string) => void;
-
-  /**
-   * The song's video. Picture only, always muted: the sound is the files.
-   * Two takes of one song playing at once is noise, so YouTube is never a
-   * source of audio here.
-   */
-  youtubeVideoId: string | null;
-  setYouTubeVideoId: (videoId: string | null) => void;
-  /** Pass to react-youtube's onReady so the sync loop can drive the iframe. */
-  onYouTubePlayerReady: (event: { target: unknown }) => void;
-  /** False when the video cannot hold the session tempo, so it free-runs. */
-  youtubeCanFollowTempo: boolean;
-  /** Cinema mode: the video fills the session behind the notation. */
-  isCinema: boolean;
-  setCinema: (on: boolean) => void;
-
-  /** Whether the video is on screen. The user's choice, not its effect: it
-   *  stays on while a video is still being pasted in. */
-  videoOverlay: boolean;
-  setVideoOverlay: (on: boolean) => void;
-  /** The video's own alignment — a video and a local recording are usually
-   *  two different takes, so each sits where it sits against the tab. */
-  videoAlignment: BackingAlignment;
-  setVideoAlignment: (patch: Partial<BackingAlignment>, options?: { realign?: boolean }) => void;
-  /** The video layer's own tempo map — see `tempoMap`. */
-  videoTempoMap: RecordingTempoMap;
-
-  /** Alignment of the recording — the files, all layers together. */
+  /** How the recording lines up with the tab — written by the sync tool in My Tabs. */
   alignment: BackingAlignment;
-  /** `realign: false` skips the immediate re-seek — for continuous gestures like
-   *  dragging the alignment grid, where one seek per pointer event would stutter. */
-  setAlignment: (patch: Partial<BackingAlignment>, options?: { realign?: boolean }) => void;
-  /**
-   * Where the tab's bars fall inside the active recording, anchors and all.
-   *
-   * The single source of truth for that mapping: with a drifting band,
-   * `sourceBpm` and `offsetMs` no longer describe the timeline between them, so
-   * every lane, clock and player reads this instead of doing its own arithmetic.
-   */
+  /** For the session's own small changes: the [ ] nudge and the volume. */
+  setAlignment: (patch: Partial<BackingAlignment>) => void;
+  /** Where the tab's bars fall inside the recording, pins and all. */
   tempoMap: RecordingTempoMap;
-  /** Blob URL per stem, so each lane can draw its own waveform. */
-  stemUrls: Record<string, string>;
-  /** The session clock, forwarded so alignment tools can measure against it. */
-  startTime: number | null;
-  effectiveBpm: number;
-
-  /** Live sync error in ms — polled by the panel, never rendered from the session. */
   driftMsRef: MutableRefObject<number>;
-  /** Handed straight back out so the alignment screen's lanes read the same
-   *  clock the players do — see the option of the same name. */
-  scoreClockRef: MutableRefObject<ScoreClock | null>;
-  /** Handed back out for the lanes — see the option of the same name. */
-  getResumeBeat?: () => number;
   playbackRate: number;
   durationSec: number | null;
   isTrackLoading: boolean;
@@ -192,220 +78,66 @@ export interface BackingTrackController {
 }
 
 /**
- * State that belongs to one song. Read for any other song it is the initial
- * value again, and a write is filed under the song it was made for — so a
- * routine stepping from one song to the next never shows the first one's stored
- * alignment or video against the second one's tab while its own is loading.
- */
-function useSongScopedState<T>(
-  songId: string | null,
-  initial: T,
-): [T, Dispatch<SetStateAction<T>>] {
-  const [entry, setEntry] = useState<{ songId: string | null; value: T }>({ songId, value: initial });
-  const value = entry.songId === songId ? entry.value : initial;
-  const setValue = useCallback<Dispatch<SetStateAction<T>>>(
-    (update) =>
-      setEntry((prev) => {
-        const prevValue = prev.songId === songId ? prev.value : initial;
-        const next = typeof update === "function" ? (update as (previous: T) => T)(prevValue) : update;
-        return { songId, value: next };
-      }),
-    [songId, initial],
-  );
-  return [value, setValue];
-}
-
-/**
- * One place that owns the session's backing track: which recordings play, how
- * they are aligned with the tab, and the players that keep it there.
- *
- * Mounted once per session (in PracticeSession, never in a view component —
- * the desktop and mobile views both mount at the same time, so anything holding
- * audio has to live above them).
+ * Plays a tab's recording under the session, lined up the way the sync tool
+ * left it. Mounted once per session (in PracticeSession, never in a view —
+ * the desktop and mobile views mount at the same time, and two copies would
+ * play the recording twice).
  */
 export function useBackingTrackSession({
-  songId,
-  videoAvailable = true,
-  userId,
+  keys,
   gpTempo,
   isPlaying,
   scoreClockRef,
-  getResumeBeat,
   startTime,
   effectiveBpm,
+  onRecordingFound,
 }: UseBackingTrackSessionOptions): BackingTrackController {
   const desktopAvailable = useSyncExternalStore(
     subscribeNever,
     isDesktopBackingAvailable,
     noDesktopOnServer,
   );
-  const enabled = !!songId && (videoAvailable || desktopAvailable);
-  const storedVideoOverlay = useSyncExternalStore(
-    subscribeNever,
-    () => (songId ? readStoredVideoOverlay(songId) : null),
-    noVideoOverlayOnServer,
-  );
+  const keysId = keys.join("|");
 
-  const [library, setLibrary] = useState<BackingTrackMeta[]>([]);
-  const [isImporting, setIsImporting] = useState(false);
-  const [assignment, setAssignment] = useSongScopedState<BackingTrackAssignment | null>(songId, null);
-  const [youtube, setYouTube] = useSongScopedState<YouTubeBackingConfig | null>(songId, null);
+  // What was read, and under which keys — a routine stepping from one song to
+  // the next must never show the first one's recording against the second.
+  const [loaded, setLoaded] = useState<{
+    keysId: string;
+    key: string | null;
+    assignment: BackingTrackAssignment | null;
+  } | null>(null);
+  const current = loaded?.keysId === keysId ? loaded : null;
+  const assignment = current?.assignment ?? null;
   const [error, setError] = useState<string | null>(null);
-  // Object URLs for the loaded stems, tagged with the stem list they belong to
-  // so a stale set is never shown against a changed one.
-  const [loadedUrls, setLoadedUrls] = useState<{
-    key: string;
-    urls: Record<string, string>;
-  } | null>(null);
-  // Bumped on every offset change so the players re-align at once instead of
-  // waiting for their correction loop — a nudge has to be audible immediately.
-  // One key per layer: shifting the video must not re-seek the audio, which
-  // would put an audible glitch into the very thing being aligned against.
-  const [realignKey, setRealignKey] = useState(0);
-  const [videoRealignKey, setVideoRealignKey] = useState(0);
-  const [cinemaOverride, setCinemaOverride] = useState<boolean | null>(null);
-  const [videoOverlayOverride, setVideoOverlayOverride] = useState<{
-    songId: string;
-    on: boolean;
-  } | null>(null);
-
-  // A recording of this song was played at the score's tempo unless told
-  // otherwise, so that is the default divisor for the playback rate.
-  const defaultSourceBpm = gpTempo && gpTempo > 0 ? gpTempo : DEFAULT_ALIGNMENT.sourceBpm;
-
-  // ── Stored config for this song ───────────────────────────────────────────
+  const foundRef = useRef(onRecordingFound);
+  useEffect(() => {
+    foundRef.current = onRecordingFound;
+  });
 
   useEffect(() => {
-    if (!songId) return;
     const api = getBackingTrackApi();
-
+    if (!api || !keysId) return;
     let cancelled = false;
-    Promise.resolve(api ? api.getAssignment(songId) : null)
-      .then((stored) => {
-        if (!cancelled) setAssignment(stored);
-      })
-      .catch(() => {
-        if (!cancelled) setAssignment(null);
-      });
-
+    const list = keysId.split("|");
+    (async () => {
+      for (const key of list) {
+        const stored = await api.getAssignment(key).catch(() => null);
+        if (stored?.stems?.length) return { key, assignment: stored };
+      }
+      return { key: list[0] ?? null, assignment: null };
+    })().then((found) => {
+      if (cancelled) return;
+      setLoaded({ keysId, ...found });
+      if (found.assignment) foundRef.current?.(found.assignment);
+    });
     return () => {
       cancelled = true;
     };
-  }, [songId, desktopAvailable, setAssignment]);
+  }, [keysId, desktopAvailable]);
 
-  useEffect(() => {
-    if (!songId || !userId || !videoAvailable) return;
-
-    let cancelled = false;
-    getYouTubeBackingConfig(userId, songId)
-      .then((stored) => {
-        if (!cancelled) setYouTube(stored);
-      })
-      .catch(() => {
-        if (!cancelled) setYouTube(null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [songId, userId, videoAvailable, setYouTube]);
-
-  const refreshLibrary = useCallback(() => {
-    const api = getBackingTrackApi();
-    if (!api) return;
-    api
-      .listTracks()
-      .then(setLibrary)
-      .catch(() => setLibrary([]));
-  }, []);
-
-  useEffect(() => {
-    if (enabled && desktopAvailable) refreshLibrary();
-  }, [enabled, desktopAvailable, refreshLibrary]);
-
-  // ── Video on screen ───────────────────────────────────────────────────────
-  const videoOverlay =
-    videoOverlayOverride && videoOverlayOverride.songId === songId
-      ? videoOverlayOverride.on
-      : (storedVideoOverlay ?? true);
-
-  // localStorage can't be read during the first client render without
-  // disagreeing with the server's HTML — same reason as the stored video choice above.
-  const storedCinema = useSyncExternalStore(subscribeNever, readStoredCinema, noCinemaOnServer);
-  // Only while a video is actually on screen — cinema over sound alone would be
-  // a black rectangle.
-  const isCinema = (cinemaOverride ?? storedCinema) && !!youtube?.videoId && videoOverlay;
-
-  const setCinema = useCallback((on: boolean) => {
-    setCinemaOverride(on);
-    try {
-      localStorage.setItem(CINEMA_STORAGE_KEY, on ? "1" : "0");
-    } catch {
-      /* private mode — the choice just won't survive a reload */
-    }
-  }, []);
-
-  const setVideoOverlay = useCallback(
-    (on: boolean) => {
-      if (!songId) return;
-      setVideoOverlayOverride({ songId, on });
-      try {
-        localStorage.setItem(videoOverlayStorageKey(songId), on ? "1" : "0");
-      } catch {
-        /* private mode — the choice just won't survive a reload */
-      }
-    },
-    [songId],
-  );
-
-  // ── Persistence (debounced — sliders fire on every pixel) ─────────────────
-
-  const persistTimerRef = useRef<number | null>(null);
-  const pendingRef = useRef<{
-    file: Partial<BackingTrackAssignment>;
-    yt: Partial<YouTubeBackingConfig>;
-  }>({ file: {}, yt: {} });
-
-  const flushPersist = useCallback(() => {
-    const { file, yt } = pendingRef.current;
-    pendingRef.current = { file: {}, yt: {} };
-    if (!songId) return;
-
-    const api = getBackingTrackApi();
-    if (api && Object.keys(file).length > 0) {
-      api.saveAssignment(songId, file).catch(() => {
-        /* best-effort — the in-memory state already reflects the change */
-      });
-    }
-    if (userId && videoAvailable && Object.keys(yt).length > 0) {
-      saveYouTubeBackingConfig(userId, songId, yt).catch(() => {
-        /* best-effort */
-      });
-    }
-  }, [songId, userId, videoAvailable]);
-
-  const schedulePersist = useCallback(() => {
-    if (persistTimerRef.current !== null) window.clearTimeout(persistTimerRef.current);
-    persistTimerRef.current = window.setTimeout(() => {
-      persistTimerRef.current = null;
-      flushPersist();
-    }, PERSIST_DEBOUNCE_MS);
-  }, [flushPersist]);
-
-  // Leaving the session mid-drag must not lose the last change.
-  useEffect(
-    () => () => {
-      if (persistTimerRef.current !== null) {
-        window.clearTimeout(persistTimerRef.current);
-        flushPersist();
-      }
-    },
-    [flushPersist],
-  );
-
-  // ── Alignment: the recording's, and the video's own ─────────────────────────
-
-  const fileAlignment = useMemo<BackingAlignment>(
+  const defaultSourceBpm =
+    gpTempo && gpTempo > 0 ? gpTempo : DEFAULT_ALIGNMENT.sourceBpm;
+  const alignment = useMemo<BackingAlignment>(
     () => ({
       offsetMs: assignment?.offsetMs ?? DEFAULT_ALIGNMENT.offsetMs,
       sourceBpm: assignment?.sourceBpm ?? defaultSourceBpm,
@@ -416,27 +148,6 @@ export function useBackingTrackSession({
     [assignment, defaultSourceBpm],
   );
 
-  const videoAlignment = useMemo<BackingAlignment>(
-    () => ({
-      offsetMs: youtube?.offsetMs ?? DEFAULT_ALIGNMENT.offsetMs,
-      sourceBpm: youtube?.sourceBpm ?? defaultSourceBpm,
-      tempoAnchors: youtube?.tempoAnchors ?? [],
-      volume: youtube?.volume ?? DEFAULT_ALIGNMENT.volume,
-      muted: youtube?.muted ?? DEFAULT_ALIGNMENT.muted,
-    }),
-    [youtube, defaultSourceBpm],
-  );
-
-  const alignment = fileAlignment;
-
-  /**
-   * Where the tab's bars fall inside whichever recording is playing.
-   *
-   * One object rather than passing `sourceBpm` and `offsetMs` around, because
-   * with anchors in play the two no longer describe the timeline between them —
-   * only the map does, and every lane, clock and player has to read the same one
-   * or they drift apart.
-   */
   const tempoMap = useMemo(
     () =>
       createRecordingTempoMap({
@@ -447,245 +158,72 @@ export function useBackingTrackSession({
     [alignment.tempoAnchors, alignment.offsetMs, alignment.sourceBpm],
   );
 
-  const videoTempoMap = useMemo(
-    () =>
-      createRecordingTempoMap({
-        anchors: videoAlignment.tempoAnchors,
-        offsetMs: videoAlignment.offsetMs,
-        sourceBpm: videoAlignment.sourceBpm,
-      }),
-    [videoAlignment.tempoAnchors, videoAlignment.offsetMs, videoAlignment.sourceBpm],
-  );
-
-  /**
-   * Writes one layer's alignment. The layers stay independent on purpose: with
-   * the video over a file, the recording and the video are two different takes
-   * of the song, and each sits where it sits against the tab.
-   */
-  const patchAlignment = useCallback(
-    (
-      layer: "file" | "youtube",
-      patch: Partial<BackingAlignment>,
-      options?: { realign?: boolean },
-    ) => {
-      if (layer === "youtube") {
-        setYouTube((prev) => ({
-          videoId: prev?.videoId ?? null,
-          offsetMs: prev?.offsetMs ?? DEFAULT_ALIGNMENT.offsetMs,
-          sourceBpm: prev?.sourceBpm ?? defaultSourceBpm,
-          tempoAnchors: prev?.tempoAnchors ?? [],
-          volume: prev?.volume ?? DEFAULT_ALIGNMENT.volume,
-          muted: prev?.muted ?? DEFAULT_ALIGNMENT.muted,
-          ...patch,
-        }));
-        pendingRef.current.yt = { ...pendingRef.current.yt, ...patch };
-      } else {
-        setAssignment((prev) => ({
-          stems: prev?.stems ?? [],
-          offsetMs: prev?.offsetMs ?? DEFAULT_ALIGNMENT.offsetMs,
-          sourceBpm: prev?.sourceBpm ?? defaultSourceBpm,
-          tempoAnchors: prev?.tempoAnchors ?? [],
-          volume: prev?.volume ?? DEFAULT_ALIGNMENT.volume,
-          muted: prev?.muted ?? DEFAULT_ALIGNMENT.muted,
-          ...patch,
-        }));
-        pendingRef.current.file = { ...pendingRef.current.file, ...patch };
+  // ── Persistence of the session's own changes ────────────────────────────────
+  const pendingRef = useRef<{
+    key: string | null;
+    patch: Partial<BackingTrackAssignment>;
+  }>({ key: null, patch: {} });
+  const timerRef = useRef<number | null>(null);
+  const flush = useCallback(() => {
+    const { key, patch } = pendingRef.current;
+    pendingRef.current = { key: null, patch: {} };
+    const api = getBackingTrackApi();
+    if (!api || !key || !Object.keys(patch).length) return;
+    api.saveAssignment(key, patch).catch(() => {
+      /* best effort — the session already plays the change */
+    });
+  }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        flush();
       }
-      if ("offsetMs" in patch && options?.realign !== false) {
-        if (layer === "youtube") setVideoRealignKey((key) => key + 1);
-        else setRealignKey((key) => key + 1);
-      }
-      schedulePersist();
     },
-    [defaultSourceBpm, schedulePersist, setAssignment, setYouTube],
+    [flush],
   );
 
+  const [realignKey, setRealignKey] = useState(0);
   const setAlignment = useCallback(
-    (patch: Partial<BackingAlignment>, options?: { realign?: boolean }) =>
-      patchAlignment("file", patch, options),
-    [patchAlignment],
+    (patch: Partial<BackingAlignment>) => {
+      if (!current?.key || !current.assignment) return;
+      const key = current.key;
+      setLoaded((prev) =>
+        prev && prev.keysId === current.keysId && prev.assignment
+          ? { ...prev, assignment: { ...prev.assignment, ...patch } }
+          : prev,
+      );
+      if (pendingRef.current.key !== key)
+        pendingRef.current = { key, patch: {} };
+      pendingRef.current.patch = { ...pendingRef.current.patch, ...patch };
+      if ("offsetMs" in patch || "tempoAnchors" in patch)
+        setRealignKey((value) => value + 1);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        flush();
+      }, PERSIST_DEBOUNCE_MS);
+    },
+    [current, flush],
   );
 
-  const setVideoAlignment = useCallback(
-    (patch: Partial<BackingAlignment>, options?: { realign?: boolean }) =>
-      patchAlignment("youtube", patch, options),
-    [patchAlignment],
-  );
-
-  // ── File source ───────────────────────────────────────────────────────────
-
-  // Off the desktop there is no library to play from, whatever was stored.
+  // ── The files ───────────────────────────────────────────────────────────────
   const stems = useMemo(
     () => (desktopAvailable ? (assignment?.stems ?? []) : []),
     [assignment, desktopAvailable],
   );
 
-  /** Writes a new stem list, keeping the alignment that describes it. */
-  const commitStems = useCallback(
-    (next: (previous: BackingStem[]) => BackingStem[]) => {
-      setAssignment((prev) => {
-        const stemsNext = next(prev?.stems ?? []);
-        pendingRef.current.file = {
-          ...pendingRef.current.file,
-          stems: stemsNext,
-        };
-        return {
-          // Alignment carries over on purpose: stems are layers of one
-          // performance, so adding or dropping one changes nothing about where
-          // that performance sits against the tab.
-          stems: stemsNext,
-          offsetMs: prev?.offsetMs ?? DEFAULT_ALIGNMENT.offsetMs,
-          sourceBpm: prev?.sourceBpm ?? defaultSourceBpm,
-          volume: prev?.volume ?? DEFAULT_ALIGNMENT.volume,
-          muted: prev?.muted ?? DEFAULT_ALIGNMENT.muted,
-        };
-      });
-      schedulePersist();
-      setError(null);
-    },
-    [defaultSourceBpm, schedulePersist, setAssignment],
-  );
-
-  const addStem = useCallback(
-    (trackId: string) => {
-      commitStems((previous) =>
-        previous.some((stem) => stem.trackId === trackId)
-          ? previous
-          : [...previous, { trackId, ...DEFAULT_STEM }],
-      );
-    },
-    [commitStems],
-  );
-
-  const removeStem = useCallback(
-    (trackId: string) => {
-      commitStems((previous) => previous.filter((stem) => stem.trackId !== trackId));
-    },
-    [commitStems],
-  );
-
-  const setStem = useCallback(
-    (
-      trackId: string,
-      patch: Partial<Omit<BackingStem, "trackId">>,
-      options?: { realign?: boolean },
-    ) => {
-      commitStems((previous) =>
-        previous.map((stem) => (stem.trackId === trackId ? { ...stem, ...patch } : stem)),
-      );
-      if ("offsetMs" in patch && options?.realign !== false) setRealignKey((key) => key + 1);
-    },
-    [commitStems],
-  );
-
-  const soloStem = useCallback(
-    (trackId: string) => {
-      commitStems((previous) => {
-        // Already soloed — this is the way back to hearing everything.
-        const isSoloed = previous.every((stem) => (stem.trackId === trackId) !== stem.muted);
-        return previous.map((stem) => ({
-          ...stem,
-          muted: isSoloed ? false : stem.trackId !== trackId,
-        }));
-      });
-    },
-    [commitStems],
-  );
-
-  /** Shared by the picker and by dropping files — only the source differs. */
-  const runImport = useCallback(
-    async (load: (api: BackingTracksApi) => Promise<BackingTrackImportResult[]>) => {
-      const api = getBackingTrackApi();
-      if (!api) return;
-
-      setIsImporting(true);
-      setError(null);
-      try {
-        const results = await load(api);
-        const imported = results.filter((result) => result.ok).map((result) => result.track);
-        const failures = results.filter((result) => !result.ok);
-
-        if (imported.length > 0) {
-          refreshLibrary();
-          commitStems((previous) => {
-            const known = new Set(previous.map((stem) => stem.trackId));
-            return [
-              ...previous,
-              ...imported
-                .filter((track) => !known.has(track.id))
-                .map((track) => ({ trackId: track.id, ...DEFAULT_STEM })),
-            ];
-          });
-        }
-
-        // Reported after the good ones are in, so a bad file costs nothing else.
-        if (failures.length > 0) {
-          setError(
-            failures.length === 1
-              ? `${failures[0].fileName}: ${failures[0].message}`
-              : `${failures.length} files could not be imported.`,
-          );
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Import failed.");
-      } finally {
-        setIsImporting(false);
-      }
-    },
-    [refreshLibrary, commitStems],
-  );
-
-  const importTracks = useCallback(() => runImport((api) => api.importTracks()), [runImport]);
-
-  /**
-   * Imports files dropped onto the app.
-   *
-   * The path has to be read in the preload: Electron removed the `path` it used
-   * to put on File objects, so the renderer alone cannot tell where a dropped
-   * file lives. A file with no path (dragged out of a browser, say) is reported
-   * rather than silently skipped.
-   */
-  const importDroppedFiles = useCallback(
-    async (files: File[]) => {
-      const api = getBackingTrackApi();
-      if (!api || files.length === 0) return;
-
-      const paths = files
-        .map((file) => api.pathForFile(file))
-        .filter((filePath): filePath is string => !!filePath);
-
-      if (paths.length === 0) {
-        setError("Those files have no path on disk — use “Add files” instead.");
-        return;
-      }
-      await runImport((backing) => backing.importPaths(paths));
-    },
-    [runImport],
-  );
-
-  const deleteTrack = useCallback(
-    async (trackId: string) => {
-      const api = getBackingTrackApi();
-      if (!api) return;
-      await api.deleteTrack(trackId).catch(() => {
-        /* already gone */
-      });
-      refreshLibrary();
-      removeStem(trackId);
-    },
-    [refreshLibrary, removeStem],
-  );
-
-  // Bytes → Blob URL, one per stem. Revoked as stems come and go so a long
-  // session doesn't leak a decoded copy of everything ever auditioned.
+  // Bytes → Blob URL, one per stem, revoked as they go.
+  const [loadedUrls, setLoadedUrls] = useState<{
+    key: string;
+    urls: Record<string, string>;
+  } | null>(null);
   const activeStemKey = stems.map((stem) => stem.trackId).join("|");
   useEffect(() => {
     if (!activeStemKey) return;
     const trackIds = activeStemKey.split("|");
-
     let cancelled = false;
     const created: string[] = [];
-
     Promise.all(
       trackIds.map((trackId) =>
         createTrackObjectUrl(trackId)
@@ -708,17 +246,18 @@ export function useBackingTrackSession({
         urls[trackId] = url;
       }
       setLoadedUrls({ key: activeStemKey, urls });
-      if (missing > 0) setError("Some stems are missing from the library.");
+      setError(
+        missing > 0 ? "Some recordings are missing from the library." : null,
+      );
     });
-
     return () => {
       cancelled = true;
       for (const url of created) URL.revokeObjectURL(url);
     };
   }, [activeStemKey]);
 
-  const stemUrls = loadedUrls?.key === activeStemKey ? loadedUrls.urls : EMPTY_URLS;
-
+  const stemUrls =
+    loadedUrls?.key === activeStemKey ? loadedUrls.urls : EMPTY_URLS;
   const playableStems = useMemo<PlayableStem[]>(
     () =>
       stems.map((stem) => ({
@@ -730,13 +269,10 @@ export function useBackingTrackSession({
       })),
     [stems, stemUrls],
   );
-
-  // "Loading" is simply the gap before every stem's bytes have arrived.
   const isTrackLoading =
     stems.length > 0 && playableStems.some((stem) => !stem.src) && !error;
 
-  // ── Players ───────────────────────────────────────────────────────────────
-
+  const enabled = desktopAvailable && stems.length > 0;
   const filePlayer = useFileStemsPlayer({
     stems: playableStems,
     isPlaying: enabled && isPlaying,
@@ -744,89 +280,20 @@ export function useBackingTrackSession({
     scoreClockRef,
     effectiveBpm,
     offsetMs: alignment.offsetMs,
-    // Carries the recording's own tempo, and its curve where bars have been
-    // pinned — so nothing here needs a second copy of it to disagree with.
     tempoMap,
     masterVolume: alignment.volume,
     masterMuted: alignment.muted,
     realignKey,
   });
 
-  // The video runs off its own alignment — that is what keeps the frame where
-  // it belongs against the tab.
-  const youtubePlayer = useYouTubeBackingPlayer({
-    videoId: videoOverlay ? (youtube?.videoId ?? null) : null,
-    isPlaying: enabled && isPlaying,
-    startTime,
-    scoreClockRef,
-    effectiveBpm,
-    sourceBpm: videoAlignment.sourceBpm,
-    offsetMs: videoAlignment.offsetMs,
-    tempoMap: videoTempoMap,
-    // Picture only: two takes of one song playing at once is noise, and the
-    // files are the take the user chose to hear.
-    volume: 0,
-    muted: true,
-    realignKey: videoRealignKey,
-  });
-
-  const setYouTubeVideoId = useCallback(
-    (videoId: string | null) => {
-      setYouTube((prev) => ({
-        offsetMs: prev?.offsetMs ?? DEFAULT_ALIGNMENT.offsetMs,
-        sourceBpm: prev?.sourceBpm ?? defaultSourceBpm,
-        volume: prev?.volume ?? DEFAULT_ALIGNMENT.volume,
-        muted: prev?.muted ?? DEFAULT_ALIGNMENT.muted,
-        videoId,
-      }));
-      pendingRef.current.yt = { ...pendingRef.current.yt, videoId };
-      schedulePersist();
-      setError(null);
-      // A video just added is a video someone wants to see.
-      if (videoId) setVideoOverlay(true);
-    },
-    [defaultSourceBpm, schedulePersist, setVideoOverlay, setYouTube],
-  );
-
-  const playbackRate = effectiveBpm / (alignment.sourceBpm || 1);
-
-
   return {
     enabled,
-    desktopAvailable,
-    videoAvailable,
-    library,
-    isImporting,
-    importTracks,
-    importDroppedFiles,
-    deleteTrack,
     stems,
-    addStem,
-    removeStem,
-    setStem,
-    soloStem,
-    youtubeVideoId: youtube?.videoId ?? null,
-    setYouTubeVideoId,
-    onYouTubePlayerReady:
-      youtubePlayer.handleReady as BackingTrackController["onYouTubePlayerReady"],
-    youtubeCanFollowTempo: youtubePlayer.canFollowTempo,
-    isCinema,
-    setCinema,
-    videoOverlay,
-    setVideoOverlay,
-    videoAlignment,
-    setVideoAlignment,
-    videoTempoMap,
     alignment,
     setAlignment,
     tempoMap,
-    stemUrls,
-    startTime,
-    effectiveBpm,
     driftMsRef: filePlayer.driftMsRef,
-    scoreClockRef,
-    getResumeBeat,
-    playbackRate,
+    playbackRate: effectiveBpm / (alignment.sourceBpm || 1),
     durationSec: filePlayer.durationSec,
     isTrackLoading,
     error: error ?? filePlayer.error,

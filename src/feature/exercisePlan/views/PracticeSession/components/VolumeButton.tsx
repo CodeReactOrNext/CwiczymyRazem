@@ -3,6 +3,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "assets/c
 import { Slider } from "assets/components/ui/slider";
 import { cn } from "assets/lib/utils";
 import { AutoBackingSection } from "feature/autoBacking/components/AutoBackingSection";
+import { useSessionRecordingStore } from "feature/backingTrack/store/sessionRecordingStore";
 import { useTranslation } from "hooks/useTranslation";
 import { AudioLines, ChevronDown, Headphones, Mic, Volume2, VolumeX } from "lucide-react";
 import type { ComponentType, Dispatch, ReactNode, SetStateAction } from "react";
@@ -130,6 +131,9 @@ export const VolumeButton = ({
 }: VolumeButtonProps) => {
   const { t } = useTranslation("session");
   const monitor = useGuitarMonitorStore();
+  // The tab's recording, when one plays under it (set up in My Tabs).
+  const recording = useSessionRecordingStore();
+  const showRecording = recording.available && !!recording.change;
   const showMetronome = !!metronome && !!setIsMetronomeMuted && metronome.volume !== undefined;
   const showMasterVolume = masterVolume !== undefined && !!onMasterVolumeChange;
   // Shown whenever there's at least the main (backing) track — a GP file with
@@ -140,7 +144,7 @@ export const VolumeButton = ({
   // one is why players hunted for a way to silence "the guitar" and found none.
   const tracksLabel = (audioTracks?.length ?? 0) > 1 ? t("volume.instruments") : t("media.guitar");
 
-  if (!showMetronome && !showMasterVolume && !showTracks && !guitarMonitor) return null;
+  if (!showMetronome && !showMasterVolume && !showTracks && !guitarMonitor && !showRecording) return null;
 
   const metronomeVolume = metronome?.volume ?? 0.5;
   const isBoosted = showMasterVolume && masterVolume! > 1;
@@ -227,6 +231,26 @@ export const VolumeButton = ({
                   if (isMetronomeMuted && v > 0) setIsMetronomeMuted!(false);
                   metronome?.setVolume?.(v);
                 }}
+                className={faderClass}
+              />
+            </MixRow>
+          )}
+
+          {showRecording && (
+            <MixRow
+              icon={AudioLines}
+              name={t("volume.recording")}
+              value={recording.muted ? t("volume.muted") : `${Math.round(recording.volume * 100)}%`}
+              muted={recording.muted}
+              onToggleMute={() => recording.change?.({ muted: !recording.muted })}
+              muteLabel={`${recording.muted ? t("volume.unmute") : t("volume.mute")}: ${t("volume.recording")}`}>
+              <Slider
+                value={[recording.muted ? 0 : recording.volume]}
+                min={0}
+                max={1}
+                step={0.05}
+                aria-label={t("volume.recording")}
+                onValueChange={([v]) => recording.change?.({ volume: v, muted: v === 0 })}
                 className={faderClass}
               />
             </MixRow>

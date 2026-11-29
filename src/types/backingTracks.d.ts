@@ -1,7 +1,7 @@
 // Injected by the Electron preload (electron/preload.js) as window.backingTracks.
-// Local audio library + per-song sync settings for playing a recording along with
-// a Guitar Pro tab. Desktop only — the files live on the user's machine, so the
-// web build gets the YouTube source instead (config in Firestore).
+// Local audio library + per-tab sync settings for playing a recording along with
+// a tab (keyed by tabBackingKey; older entries by song id). Desktop only — the
+// files live on the user's machine, so the web build has no recordings.
 import type { BackingTrackAssignment, BackingTrackMeta } from "feature/backingTrack/types/backingTrack.types";
 
 /** Raw bytes of one imported track, straight off disk. */

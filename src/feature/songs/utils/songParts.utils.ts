@@ -16,3 +16,12 @@ export const toggleSongPart = (parts: SongPart[], part: SongPart): SongPart[] =>
     ? parts.filter((p) => p !== part)
     : [...parts, part];
 };
+
+/**
+ * How far the song is from "I play all of it", out of three: riff and solo
+ * are a step each, the whole song fills every step.
+ */
+export const countPlayableSteps = (parts: SongPart[]): number =>
+  parts.includes("wholeSong")
+    ? SONG_PART_ORDER.length
+    : parts.filter((part) => part === "riff" || part === "solo").length;

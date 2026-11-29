@@ -1,5 +1,4 @@
 import { cn } from "assets/lib/utils";
-import type { BackingTrackStatus } from "feature/backingTrack/utils/backingTrackStatus";
 import React, { memo, useEffect, useRef } from "react";
 
 import type { Exercise, TablatureMeasure } from "../../../types/exercise.types";
@@ -103,19 +102,10 @@ interface ExerciseContentAreaProps {
   rewardAmount?: number;
   /** Playback controls (media toolbar + metronome) docked under the player, above the instructions. */
   controlsSlot?: React.ReactNode;
-  /** Backing-track bar, docked directly above the tablature — the video sits in
-   *  the same column as the notation you play along to. */
-  backingTrackSlot?: React.ReactNode;
-  /** See TablatureSection — the button under Calibrate timing. */
-  backingTrackStatus?: BackingTrackStatus;
-  onOpenBackingTrack?: () => void;
   /** A song item practised over its section map (video + sections) — built
    *  once in PracticeSession and handed to the view that is on screen, so the
    *  player never mounts twice (see MobileExerciseContent). */
   songSectionMapSlot?: React.ReactNode;
-  /** Cinema mode — see BackingTrackBar. Turns this card translucent so the
-   *  full-bleed video behind it is visible. */
-  cinema?: boolean;
   /** Stage mode — see StageRoom. Only the tab stays; the card around it goes. */
   stage?: boolean;
   /** The way into stage mode, where the session can offer it. */
@@ -176,11 +166,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   rewardSkillId,
   rewardAmount,
   controlsSlot,
-  backingTrackSlot,
-  backingTrackStatus,
-  onOpenBackingTrack,
   songSectionMapSlot,
-  cinema = false,
   stage = false,
   onEnterStage,
   obscured = false,
@@ -204,7 +190,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   return (
     <div className={cn(
       "relative w-full overflow-hidden rounded-xl",
-      cinema || stage ? "bg-transparent" : "bg-zinc-900 shadow-xl shadow-black/40"
+      stage ? "bg-transparent" : "bg-zinc-900 shadow-xl shadow-black/40"
     )}>
 
       {/* Tablature exercises dock the HUD next to their minimap; everything else gets it here.
@@ -316,19 +302,12 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
         </div>
       ) : hasTablature ? (
         <>
-        {/* The bar plays the backing track, so on stage it stays mounted and only leaves the picture. */}
-        <div className={stage ? "pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0" : "contents"}>
-          {backingTrackSlot}
-        </div>
         <div className='relative'>
         {startGate}
         {!suppressTablature && <TablatureSection
           exerciseId={currentExercise.id}
-          cinema={cinema}
           stage={stage}
           onEnterStage={onEnterStage}
-          backingTrackStatus={backingTrackStatus}
-          onOpenBackingTrack={onOpenBackingTrack}
           activeTablature={activeTablature!}
           rawGpFile={rawGpFile}
           baseTempo={currentExercise.metronomeSpeed?.recommended ?? effectiveBpm}
@@ -411,7 +390,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
       )}
       
       <div ref={belowRef}>
-      {controlsSlot && !cinema && !stage && (
+      {controlsSlot && !stage && (
         <div className="flex flex-row flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 pb-1 pt-5 [&>*]:!mb-0">
           {controlsSlot}
         </div>

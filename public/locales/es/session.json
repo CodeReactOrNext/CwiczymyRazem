@@ -472,7 +472,8 @@
     "monitor_on": "Oír mi guitarra",
     "monitor_off": "Dejar de oír mi guitarra",
     "monitor_hint": "Usa auriculares. Con altavoces el micro vuelve a captar la guitarra y se acopla.",
-    "monitor_off_hint": "Oye tu guitarra en los auriculares."
+    "monitor_off_hint": "Oye tu guitarra en los auriculares.",
+    "recording": "Grabación"
   },
   "auto_backing": {
     "toggle": "Acompañamiento generado",

@@ -192,8 +192,10 @@
     "master_more": "Opanuj więcej utworów, aby ocenić swój poziom."
   },
   "board": {
-    "map_available": "Dostępna mapa sekcji od społeczności",
-    "map": "Mapa",
+    "backing": "Podkład",
+    "backing_none": "Brak",
+    "backing_unplayed": "nie grany",
+    "backing_best": "Najlepszy wynik z podkładem",
     "not_practiced": "Jeszcze nie ćwiczony",
     "sessions": "Sesje",
     "play_time": "Czas gry",
@@ -258,6 +260,7 @@
   },
   "parts": {
     "riff": {
+      "short": "Riff",
       "label": "Riff / fragment",
       "hint": "Potrafisz zagrać główny riff albo fragment tego utworu."
     },
@@ -269,6 +272,8 @@
       "label": "Cały utwór",
       "hint": "Potrafisz zagrać ten utwór od początku do końca — z riffem i solówką."
     },
+    "can_play": "Umiem zagrać",
+    "none": "Zaznacz",
     "marked": "zaznaczone",
     "covered": "Obejmuje to „Cały utwór” — grasz już cały kawałek.",
     "tap_unmark": "Stuknij, aby odznaczyć.",

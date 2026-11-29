@@ -217,7 +217,9 @@
     "start": "Zacznij ćwiczyć",
     "desktop_only": "Tylko na tym komputerze",
     "desktop_only_hint": "Zapisany przez aplikację desktopową na tym komputerze, nie w chmurze. Nie zobaczysz go na riff.quest w przeglądarce ani na innym urządzeniu.",
-    "quota_desktop": "Pliki: {{count}} · zapisywane na tym komputerze, bez limitu rozmiaru"
+    "quota_desktop": "Pliki: {{count}} · zapisywane na tym komputerze, bez limitu rozmiaru",
+    "backing_track": "Podkład",
+    "add_backing_track": "Dodaj podkład"
   },
   "tab_editor": {
     "n_quarters": "{{n}} ćwierćnut",

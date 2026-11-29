@@ -2,7 +2,7 @@ import { PRESSABLE } from "assets/components/ui/button";
 import { Chip } from "assets/components/ui/chip";
 import { cn } from "assets/lib/utils";
 import { formatDistanceToNowStrict } from "date-fns";
-import { SongPartMarks } from "feature/songs/components/SongPartMarks/SongPartMarks";
+import { SongPartField } from "feature/songs/components/SongPartMarks/SongPartField";
 import {
   SONG_ARTIST_CLASS,
   SONG_TITLE_CLASS,
@@ -20,29 +20,80 @@ import { songCoverLayoutId } from "feature/songs/utils/songCoverLayout";
 import { useTranslation } from "hooks/useTranslation";
 import { useDateFnsLocale } from "lib/i18n/dateLocale";
 import { useSharedElement } from "lib/motion/useSharedElement";
-import { Heart, ListMusic, Play } from "lucide-react";
+import { Heart, Play } from "lucide-react";
+
+// Every cell of the row is a quiet label over a 30px value line, so numbers,
+// the "I can play" field and the backing ring all sit on the same two lines.
+const CELL_LABEL_CLASS = "whitespace-nowrap text-xs font-medium leading-4 text-zinc-500";
+const CELL_VALUE_CLASS =
+  "mt-1.5 flex h-[30px] items-center gap-1.5 whitespace-nowrap text-[15px] font-bold tabular-nums";
 
 const StatCell = ({
   label,
   value,
   muted,
+  quiet,
 }: {
   label: string;
   value: string;
   muted?: boolean;
+  /** A phrase rather than a figure ("3 days ago") — set lighter. */
+  quiet?: boolean;
 }) => (
   <div className='min-w-0'>
-    <p className='text-xs font-medium text-zinc-400'>
-      {label}
-    </p>
+    <p className={CELL_LABEL_CLASS}>{label}</p>
     <p
       className={cn(
-        "mt-0.5 truncate text-sm font-semibold tabular-nums",
-        muted ? "text-zinc-600" : "text-zinc-200",
+        CELL_VALUE_CLASS,
+        muted
+          ? "font-medium text-zinc-600"
+          : quiet
+            ? "text-sm font-medium text-zinc-200"
+            : "text-zinc-100",
       )}>
-      {value}
+      {/* The figure leads; its unit ("min") steps back. */}
+      {muted || quiet
+        ? value
+        : value.split(" ").map((token, index) =>
+            /^\d/.test(token) ? (
+              <span key={index}>{token}</span>
+            ) : (
+              <span key={index} className='text-[13px] font-medium text-zinc-400'>
+                {token}
+              </span>
+            ),
+          )}
     </p>
   </div>
+);
+
+const RING_RADIUS = 9;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/** Progress ring of the backing-track cell: how much of the song was hit. */
+const AccuracyRing = ({ percent }: { percent: number | null }) => (
+  <svg viewBox='0 0 24 24' aria-hidden className='h-[22px] w-[22px] shrink-0 -rotate-90'>
+    <circle
+      cx='12'
+      cy='12'
+      r={RING_RADIUS}
+      fill='none'
+      strokeWidth='3.5'
+      className='stroke-zinc-700'
+    />
+    {percent !== null && (
+      <circle
+        cx='12'
+        cy='12'
+        r={RING_RADIUS}
+        fill='none'
+        strokeWidth='3.5'
+        strokeLinecap='round'
+        strokeDasharray={`${(Math.min(100, Math.max(0, percent)) / 100) * RING_LENGTH} ${RING_LENGTH}`}
+        className='stroke-amber-400'
+      />
+    )}
+  </svg>
 );
 
 interface SongBoardRowProps {
@@ -54,8 +105,12 @@ interface SongBoardRowProps {
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   onPartsChange?: (parts: SongPart[]) => void;
-  /** A community-verified YouTube section map exists for this song. */
-  hasSectionMap?: boolean;
+  /**
+   * The song's pinned tab has a recording on this computer. Leave undefined
+   * where recordings don't exist (the browser) — the row then shows the best
+   * accuracy on its own, as it always did.
+   */
+  hasBacking?: boolean;
 }
 
 /**
@@ -70,7 +125,7 @@ export const SongBoardRow = ({
   isFavorite,
   onToggleFavorite,
   onPartsChange,
-  hasSectionMap,
+  hasBacking,
 }: SongBoardRowProps) => {
   const { t } = useTranslation("songs");
   const dateLocale = useDateFnsLocale();
@@ -92,7 +147,7 @@ export const SongBoardRow = ({
   return (
     <div
       onClick={() => runAfterSnapshot(onOpenDetails)}
-      className='group flex cursor-pointer items-center gap-3 rounded-lg bg-zinc-800/40 p-3 transition-background hover:bg-zinc-800/60 md:gap-4 md:px-4'>
+      className='group flex cursor-pointer items-center gap-4 rounded-xl bg-zinc-800/40 p-4 transition-background hover:bg-zinc-800/60 md:gap-6 md:px-5 md:py-[18px] 2xl:gap-8'>
       {/* Cover — morphs into the detail view's cover (see songCoverLayout) */}
       <SongThumb
         coverUrl={song.coverUrl}
@@ -109,19 +164,7 @@ export const SongBoardRow = ({
         <p translate='no' className={SONG_ARTIST_CLASS}>
           {song.artist}
         </p>
-        {/* The map badge leads this line instead of sharing the title row, so it
-            stays fully visible while long titles keep the whole width to truncate in. */}
-        <div className='mt-1 flex min-w-0 items-center gap-2'>
-          {hasSectionMap && (
-            <Chip
-              color='gray'
-              size='sm'
-              title={t("board.map_available")}
-              className='shrink-0'>
-              <ListMusic className='h-3 w-3' />
-              {t("board.map")}
-            </Chip>
-          )}
+        <div className='mt-2 flex min-w-0 items-center gap-2'>
           {practicedArrangements.map(({ arrangement, progress: slice }) => (
             <Chip
               key={arrangement}
@@ -164,12 +207,12 @@ export const SongBoardRow = ({
             )}
           </p>
         </div>
-        {/* Part marks below lg — the row is too tight for a separate column */}
+        {/* "I can play" below lg — the row is too tight for a separate column */}
         {onPartsChange && (
           <div
-            className='mt-1.5 lg:hidden'
+            className='mt-3 lg:hidden'
             onClick={(e) => e.stopPropagation()}>
-            <SongPartMarks
+            <SongPartField
               parts={progress?.parts ?? []}
               onChange={onPartsChange}
             />
@@ -177,12 +220,14 @@ export const SongBoardRow = ({
         )}
       </div>
 
-      {/* Part marks column (lg+) */}
+      {/* "I can play" column (lg+) */}
       {onPartsChange && (
         <div
-          className='hidden shrink-0 lg:block'
+          className='hidden w-[150px] shrink-0 lg:block'
           onClick={(e) => e.stopPropagation()}>
-          <SongPartMarks
+          <p className={CELL_LABEL_CLASS}>{t("parts.can_play")}</p>
+          <SongPartField
+            className='mt-1.5'
             parts={progress?.parts ?? []}
             onChange={onPartsChange}
           />
@@ -191,7 +236,7 @@ export const SongBoardRow = ({
 
       {/* Stats columns (2xl+) — below that the compact line under the title
           carries them, so the title keeps its width at common laptop sizes. */}
-      <div className='hidden w-[340px] shrink-0 grid-cols-3 gap-4 2xl:grid'>
+      <div className='hidden w-[340px] shrink-0 grid-cols-[56px_minmax(0,1fr)_minmax(0,1.4fr)] gap-8 2xl:grid'>
         <StatCell
           label={t("board.sessions")}
           value={hasPracticed ? String(sessionCount) : "—"}
@@ -206,28 +251,51 @@ export const SongBoardRow = ({
           label={t("board.last_practice")}
           value={lastPracticeLabel}
           muted={!lastPracticedAt}
+          quiet
         />
       </div>
 
-      {/* Best GP accuracy (sm+) */}
-      <div className='hidden w-16 shrink-0 flex-col items-end sm:flex'>
-        {bestAccuracy !== null ? (
-          <>
-            <span className='text-xs font-medium text-zinc-400'>
-              {t("board.best")}
+      {/* Backing track (sm+): is there one, and the best score played with it.
+          Where recordings don't exist the cell falls back to the best accuracy. */}
+      {hasBacking === undefined ? (
+        <div className='hidden w-16 shrink-0 flex-col items-end sm:flex'>
+          {bestAccuracy !== null ? (
+            <>
+              <span className={CELL_LABEL_CLASS}>{t("board.best")}</span>
+              <span className={cn(CELL_VALUE_CLASS, "text-xl font-black text-amber-400")}>
+                {Math.round(bestAccuracy)}%
+              </span>
+            </>
+          ) : (
+            <span
+              aria-label={t("board.no_accuracy")}
+              className='text-sm text-zinc-600'>
+              —
             </span>
-            <span className='text-xl font-black tabular-nums leading-tight text-amber-400'>
+          )}
+        </div>
+      ) : (
+        <div className='hidden w-[104px] shrink-0 sm:block'>
+          <p className={CELL_LABEL_CLASS}>{t("board.backing")}</p>
+          {!hasBacking ? (
+            <p className={cn(CELL_VALUE_CLASS, "font-medium text-zinc-600")}>
+              {t("board.backing_none")}
+            </p>
+          ) : bestAccuracy !== null ? (
+            <p
+              title={t("board.backing_best")}
+              className={cn(CELL_VALUE_CLASS, "gap-2 text-zinc-100")}>
+              <AccuracyRing percent={bestAccuracy} />
               {Math.round(bestAccuracy)}%
-            </span>
-          </>
-        ) : (
-          <span
-            aria-label={t("board.no_accuracy")}
-            className='text-sm text-zinc-600'>
-            —
-          </span>
-        )}
-      </div>
+            </p>
+          ) : (
+            <p className={cn(CELL_VALUE_CLASS, "gap-2 text-[13px] font-medium text-zinc-400")}>
+              <AccuracyRing percent={null} />
+              {t("board.backing_unplayed")}
+            </p>
+          )}
+        </div>
+      )}
 
       <TierBadge song={song} className='h-9 w-9 shrink-0 text-sm' />
 

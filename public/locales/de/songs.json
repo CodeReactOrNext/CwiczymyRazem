@@ -192,8 +192,10 @@
     "master_more": "Meistere mehr Songs, um dein Niveau zu bewerten."
   },
   "board": {
-    "map_available": "Community-Abschnittskarte verfügbar",
-    "map": "Karte",
+    "backing": "Begleitung",
+    "backing_none": "Keine",
+    "backing_unplayed": "nicht gespielt",
+    "backing_best": "Bestes Ergebnis mit Begleitung",
     "not_practiced": "Noch nicht geübt",
     "sessions": "Sessions",
     "play_time": "Spielzeit",
@@ -258,6 +260,7 @@
   },
   "parts": {
     "riff": {
+      "short": "Riff",
       "label": "Riff / Fragment",
       "hint": "Du kannst das Hauptriff oder einen Teil dieses Songs spielen."
     },
@@ -269,6 +272,8 @@
       "label": "Ganzer Song",
       "hint": "Du kannst diesen Song von Anfang bis Ende spielen – Riff und Solo inklusive."
     },
+    "can_play": "Kann ich spielen",
+    "none": "Markieren",
     "marked": "markiert",
     "covered": "Durch „Ganzer Song“ abgedeckt – du spielst schon den ganzen Track.",
     "tap_unmark": "Tippen zum Entfernen.",

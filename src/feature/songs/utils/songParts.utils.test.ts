@@ -1,7 +1,7 @@
 import type { SongPart } from "feature/songs/types/songs.type";
 import { describe, expect, it } from "vitest";
 
-import { isPartCovered, toggleSongPart } from "./songParts.utils";
+import { countPlayableSteps, isPartCovered, toggleSongPart } from "./songParts.utils";
 
 describe("toggleSongPart", () => {
   it("adds a part that is not marked yet", () => {
@@ -39,5 +39,18 @@ describe("isPartCovered", () => {
 
   it("never covers wholeSong itself", () => {
     expect(isPartCovered(["wholeSong"], "wholeSong")).toBe(false);
+  });
+});
+
+describe("countPlayableSteps", () => {
+  it("counts riff and solo as a step each", () => {
+    expect(countPlayableSteps([])).toBe(0);
+    expect(countPlayableSteps(["solo"])).toBe(1);
+    expect(countPlayableSteps(["riff", "solo"])).toBe(2);
+  });
+
+  it("fills every step once the whole song is marked", () => {
+    expect(countPlayableSteps(["wholeSong"])).toBe(3);
+    expect(countPlayableSteps(["riff", "wholeSong"])).toBe(3);
   });
 });

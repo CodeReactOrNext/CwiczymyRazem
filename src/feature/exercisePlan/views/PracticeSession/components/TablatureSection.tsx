@@ -1,7 +1,5 @@
 import { buttonVariants } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
-import { BackingTrackButton } from "feature/backingTrack/components/BackingTrackButton";
-import type { BackingTrackStatus } from "feature/backingTrack/utils/backingTrackStatus";
 import { useTranslation } from "hooks/useTranslation";
 import { Clapperboard, Repeat, Settings2, SlidersHorizontal, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 import React, {
@@ -59,7 +57,7 @@ const clampZoom = (z: number) =>
   Math.round(Math.min(NOTE_SPACING_MAX, Math.max(NOTE_SPACING_MIN, z)) * 100) /
   100;
 
-/** The small pressable chips beside the tab, matched to BackingTrackButton. */
+/** The small pressable chips beside the tab. */
 const TOOL_CHIP = cn(
   buttonVariants({ variant: "subtle", size: "sm" }),
   "justify-start gap-1.5 [&_svg]:size-3.5",
@@ -80,18 +78,11 @@ interface TablatureSectionProps {
   /** Tempo baked into the generated alphaTex when there's no rawGpFile (ignored otherwise). */
   baseTempo?: number;
   showAlphaTabScore: boolean;
-  /** Cinema mode: the backing video plays behind the notation, so the board
-   *  turns translucent instead of hiding it. */
-  cinema?: boolean;
   /** Stage mode (desktop): the board alone, hanging in the studio room —
    *  see StageRoom. Everything around it steps aside. */
   stage?: boolean;
   /** The way into stage mode; absent where the session cannot offer it. */
   onEnterStage?: () => void;
-  /** Song practice only: the backing track's state and the way into its
-   *  editor, shown as a button under Calibrate timing. */
-  backingTrackStatus?: BackingTrackStatus;
-  onOpenBackingTrack?: () => void;
   isAudioPlaying: boolean;
   onSeek?: (beatPosition: number) => void;
   onLoopRestart?: (loopStartBeat: number) => void;
@@ -203,11 +194,8 @@ export const TablatureSection = memo(function TablatureSection({
   rawGpFile,
   baseTempo,
   showAlphaTabScore,
-  cinema = false,
   stage = false,
   onEnterStage,
-  backingTrackStatus,
-  onOpenBackingTrack,
   isAudioPlaying,
   onSeek,
   onLoopRestart,
@@ -319,7 +307,7 @@ export const TablatureSection = memo(function TablatureSection({
   const boardRef = useRef<HTMLDivElement>(null);
   // Untouched, the board takes the room there is; dragged, it is as tall as the
   // player made it, even when that pushes the keys under it off the screen.
-  const fitHeight = useFitTabHeight(boardRef, belowRef, !cinema && !gameMode && !stage);
+  const fitHeight = useFitTabHeight(boardRef, belowRef, !gameMode && !stage);
   const stageHeight = useStageTabHeight(stage);
   const height = stage ? stageHeight : isCustom ? draggedHeight : (fitHeight ?? draggedHeight);
   // Where the board's cursor stands, for the stage's sparks — written by the worker, read on a hit.
@@ -475,19 +463,12 @@ export const TablatureSection = memo(function TablatureSection({
   // The section the navigator has open, so it can be looped in one press.
   const [openSection, setOpenSection] = useState<{ startBeat: number; endBeat: number } | null>(null);
 
-  // Cinema keeps the picture clear of the backing track's own chrome.
-  const showBackingButton = !!backingTrackStatus && !!onOpenBackingTrack && !cinema;
-
   // Song navigator strip — shared between the score (notation) view and the
   // canvas tab view, since both drive the same seek/loop wiring off `activeTablature`.
-  const minimapRow = !stage && (showMinimap || isMicEnabled || showBackingButton) && (
+  const minimapRow = !stage && (showMinimap || isMicEnabled) && (
     <div
       className={cn(
         "flex items-center gap-6",
-        // Cinema pins the tab to the bottom edge, so the bar navigator and the
-        // score go to the opposite one rather than floating in the picture.
-        // pt clears the Electron titlebar, which is portalled above this.
-        cinema && "fixed inset-x-0 top-0 z-20 px-6 pb-3 pt-12",
       )}>
       <div className='min-w-0 flex-1'>
         {showMinimap && (
@@ -539,7 +520,7 @@ export const TablatureSection = memo(function TablatureSection({
           </button>
         )}
       </div>
-      {(isMicEnabled || showBackingButton) && (
+      {isMicEnabled && (
         // One column, so the sync tools read as a pair and share a width.
         <div className='flex shrink-0 flex-col items-stretch gap-2'>
           {isMicEnabled && (
@@ -570,9 +551,6 @@ export const TablatureSection = memo(function TablatureSection({
               <span>{t("media.recalibrate")}</span>
             </button>
           )}
-          {showBackingButton && backingTrackStatus && onOpenBackingTrack && (
-            <BackingTrackButton status={backingTrackStatus} onClick={onOpenBackingTrack} />
-          )}
         </div>
       )}
       {isMicEnabled && !gameMode && <MicHud className='mr-1' />}
@@ -583,16 +561,11 @@ export const TablatureSection = memo(function TablatureSection({
     <div
       className={cn(
         "relative w-full rounded-lg",
-        // Cinema pins the board to the bottom edge and drops its panel entirely,
-        // so the picture owns the whole frame and only the notation sits on it.
-        // pb clears the session's bottom bar (fixed, ~65px tall).
         stage
           // Stage: the whole screen, the board low in it over the room (StageRoom).
           ? "force-dark pointer-events-none fixed inset-0 z-20 mb-0 rounded-none bg-transparent"
-          : cinema
-            ? "fixed inset-x-0 bottom-0 z-20 mb-0 bg-transparent px-6 pb-[80px]"
-            // The board keeps its own (dark) look in the light theme too.
-            : "force-dark mb-4 bg-[#0f0f12]",
+          // The board keeps its own (dark) look in the light theme too.
+          : "force-dark mb-4 bg-[#0f0f12]",
       )}>
       {canShowAlphaTabScore && scoreEverShown && (
         <div
@@ -659,7 +632,7 @@ export const TablatureSection = memo(function TablatureSection({
               stage && "pointer-events-auto rounded-2xl bg-zinc-950/55 bg-gradient-to-b from-amber-100/[0.05] to-transparent px-2 pb-1 pt-5 backdrop-blur-xl duration-slow animate-in fade-in slide-in-from-bottom-4",
             )}>
           {/* The hand for the current grip — draws nothing unless the notes carry fingering. */}
-          {settings.showFingeringHand && !hideNotes && !cinema && !stage && !obscured && (
+          {settings.showFingeringHand && !hideNotes && !stage && !obscured && (
             <FingeringHand
               measures={activeTablature}
               currentBeatRef={currentBeatRef}
@@ -706,7 +679,7 @@ export const TablatureSection = memo(function TablatureSection({
               tuningStrings={tuningStrings}
               stringCount={stringCount}
               style={tabStyle}
-              cinema={cinema || stage}
+              cinema={stage}
               bare={stage}
               onCursor={stage ? handleStageCursor : undefined}
               maxDpr={lite ? LITE_MAX_DPR : undefined}
@@ -716,7 +689,7 @@ export const TablatureSection = memo(function TablatureSection({
             />
             {!stage && (
             <div data-take-hide className='absolute bottom-3 right-3 z-20 flex items-center gap-2'>
-              {onEnterStage && !cinema && (
+              {onEnterStage && (
                 <button
                   type='button'
                   onClick={onEnterStage}

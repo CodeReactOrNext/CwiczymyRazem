@@ -5,10 +5,10 @@ import { BackLink } from "components/BackLink/BackLink";
 import type { BossScore } from "feature/autoBacking/bossBacking";
 import { useAutoBacking } from "feature/autoBacking/hooks/useAutoBacking";
 import { useAutoBackingStore } from "feature/autoBacking/store/autoBackingStore";
-import { BackingTrackBar } from "feature/backingTrack/components/BackingTrackBar";
+import { useBackingNudgeKeys } from "feature/backingTrack/hooks/useBackingNudgeKeys";
 import { useBackingTrackSession } from "feature/backingTrack/hooks/useBackingTrackSession";
-import { barBeatsOf } from "feature/backingTrack/utils/alignment";
-import { getBackingTrackStatus } from "feature/backingTrack/utils/backingTrackStatus";
+import { useSessionRecordingStore } from "feature/backingTrack/store/sessionRecordingStore";
+import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
 import { useCommunityPlayCount } from "feature/communityExercises/hooks/useCommunityPlayCount";
 import { useLocalizedPlan } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import { accuracyToStars } from "feature/journey/utils/examStars";
@@ -468,50 +468,36 @@ const PracticeSessionInner = ({
   const effectiveBpm           = metronome.bpm * sessionSpeed;
   const isAudioPlaying         = metronome.isPlaying && metronome.countInRemaining === 0 && !!metronome.startTime;
 
-  // ── Aligning a backing track is start-stop-start work ─────────────────────
-  //
-  // A count-in before every attempt costs more time than the alignment does, and
-  // it puts four clicks between the player and the thing they are listening for.
-  // Practice keeps its count-in; this transport does not.
-  /** True while the backing-track editor covers the session. */
-  const [isAligningBacking, setIsAligningBacking] = useState(false);
-
-  const toggleWithoutCountIn = useCallback(() => {
-    if (metronome.isPlaying) metronome.stopMetronome();
-    else metronome.startMetronome({ skipCountIn: true });
-  }, [metronome]);
-
-  /** Clicking the tab in the alignment screen plays from there. Mirrors the
-   *  session's own bar-click seek, count-in skipped for the same reason. */
-  const handleAlignSeek = useCallback(
-    (beat: number) => {
-      const at = Math.max(0, beat);
-      if (!metronome.isPlaying) {
-        metronome.seekToBeats?.(at);
-        return;
-      }
-      if (isExamMode) return;
-      metronome.stopMetronome();
-      metronome.seekToBeats(at);
-      setTimeout(() => metronome.startMetronome({ skipCountIn: true }), 0);
-    },
-    [metronome, isExamMode],
-  );
-
-  // ── Backing track (song practice, or a tab from My Tabs) ──────────────────
-  // Owns an <audio> element / YouTube iframe, so it lives here rather than in a
-  // view: the desktop and mobile views mount simultaneously, and two copies
-  // would play the same recording twice. Idle unless the plan is a song — or
-  // the current item of the routine is one (the recording follows the item) —
-  // or a tab practised on its own, which keeps a recording of its own.
+  // ── Backing track: the tab's recording ─────────────────────────────────────
+  // Owns <audio> elements, so it lives here rather than in a view: the desktop
+  // and mobile views mount simultaneously, and two copies would play the same
+  // recording twice. A recording and its sync belong to the tab (set up in My
+  // Tabs), so the tab's key comes first; a song's own key is where recordings
+  // were kept before, and still plays until the tab gets one. A routine's song
+  // item follows the item.
   const songBackingId = songItemTabId ?? plan.song?.id ?? null;
-  const tabBackingId = songBackingId ? null : (plan.tabBackingKey ?? null);
+  const tabKeyOfItem = songItemTabId
+    ? (songGpFile.gpFileId ? tabBackingKey(songGpFile.gpFileId) : null)
+    : (plan.tabBackingKey ?? null);
+  const backingKeys = useMemo(
+    () => [tabKeyOfItem, songBackingId].filter((key): key is string => !!key),
+    [tabKeyOfItem, songBackingId],
+  );
+  // A recording plays at its natural speed when the session runs at its
+  // nominal tempo, the tab's own (see alignmentFromState in tabSync). A song
+  // opens at a stock 120, so the session takes the recording's tempo — unless
+  // the player saved one of their own for this exercise.
+  const adoptRecordingTempo = useCallback(
+    (found: { sourceBpm: number }) => {
+      if (isExamMode || !(found.sourceBpm > 0)) return;
+      if (loadPracticeSessionSettings(currentExercise.id)?.metronomeBpm !== undefined) return;
+      metronome.setBpm(Math.round(found.sourceBpm));
+    },
+    [isExamMode, currentExercise.id, metronome],
+  );
   const backingTrack = useBackingTrackSession({
-    songId:       songBackingId ?? tabBackingId,
-    // A video's settings live on the player's song, so a tab with no song
-    // keeps only the recordings on this computer.
-    videoAvailable: !tabBackingId,
-    userId:       userId ?? null,
+    keys:         backingKeys,
+    onRecordingFound: adoptRecordingTempo,
     gpTempo,
     isPlaying:    isAudioPlaying,
     startTime:    metronome.startTime,
@@ -526,12 +512,23 @@ const PracticeSessionInner = ({
     effectiveBpm,
   });
 
-  // A string, so the tab section's memo only re-renders when it actually moves.
-  const backingTrackStatus = getBackingTrackStatus({
-    stemCount: backingTrack.stems.length,
-    alignment: backingTrack.alignment,
-  });
-  const openBackingTrack = useCallback(() => setIsAligningBacking(true), []);
+  useBackingNudgeKeys(backingTrack);
+  // The volume menu sits several views deep; it reads the recording from here.
+  const publishRecording = useSessionRecordingStore((state) => state.publish);
+  const { volume: recordingVolume, muted: recordingMuted } = backingTrack.alignment;
+  const setRecordingMix = backingTrack.setAlignment;
+  useEffect(() => {
+    publishRecording({
+      available: backingTrack.enabled,
+      volume: recordingVolume,
+      muted: recordingMuted,
+      change: setRecordingMix,
+    });
+  }, [publishRecording, backingTrack.enabled, recordingVolume, recordingMuted, setRecordingMix]);
+  useEffect(
+    () => () => publishRecording({ available: false, volume: 0.8, muted: false, change: null }),
+    [publishRecording],
+  );
 
   // ── Ear training ──────────────────────────────────────────────────────────
 
@@ -851,7 +848,7 @@ const PracticeSessionInner = ({
 
   // Whether this exercise opens behind the start gate over its tab.
   const hasTabGate = isWholeNeckHunt(currentExercise) || !!currentExercise.earQuizConfig
-    || !!activeTablature?.length && !bossFight && !backingTrack.isCinema
+    || !!activeTablature?.length && !bossFight
     && !currentExercise.customGoal && !currentExercise.earQuizConfig
     && currentExercise.id !== "metronome_gap_test" && !isEarTrainingRiddle;
 
@@ -941,7 +938,7 @@ const PracticeSessionInner = ({
   const learnProgress = useLearnModeMatcher({
     steps: learnSteps,
     active: learnEnabled && isListening && sessionPhase === "ready"
-      && !showSuccessView && !reportResult && !isAligningBacking,
+      && !showSuccessView && !reportResult,
     audioRefs, getAdjustedTargetFreq, tuningOffsets: guitarTuning.tuning.offsets,
     resetKey: tabResetKey + tabRestartKey,
     onNotePlayed: handleLearnNotePlayed,
@@ -1403,7 +1400,7 @@ const PracticeSessionInner = ({
     // The mic prompt and setup wizard sit over the session too: Space on one of
     // their buttons would otherwise start the run (and an exam's clock) behind them.
     // A verdict and the interlude hold the focus on Continue, so Space is theirs.
-    shortcutsDisabled: isAligningBacking || !!bossFight?.isOver || !!bossFight?.isHolding
+    shortcutsDisabled: !!bossFight?.isOver || !!bossFight?.isHolding
       || (sessionPhase !== "ready" && !(sessionPhase === "mic_prompt" && micAskedOnGate))
       || (showsVerdict && !isDrilling) || showInterlude || isQuizVerdictShown,
     isPlaying: isRunning, stopTimer: stopRun, startTimer, resetTimer, metronome,
@@ -1927,29 +1924,9 @@ const PracticeSessionInner = ({
         effectiveRawGpFile={effectiveRawGpFile} isRecordingTab={isRecordingTab} activeTablature={activeTablature}
         isAudioPlaying={isAudioPlaying} metronomeStartTime={metronome.startTime}
         effectiveBpm={effectiveBpm} isAudioMuted={isAudioMuted}
-        backingTrackSlot={backingTrack.enabled ? (
-          <BackingTrackBar
-            controller={backingTrack}
-            isPlaying={metronome.isPlaying}
-            onTogglePlay={toggleWithoutCountIn}
-            onSeekToBeat={handleAlignSeek}
-            isAligning={isAligningBacking}
-            onAligningChange={setIsAligningBacking}
-            onSessionBpmChange={isExamMode ? undefined : metronome.setBpm}
-            sessionBpm={metronome.bpm}
-            beatsPerBar={barBeatsOf(activeTablature, metronome.accentPattern?.length ?? 4)}
-            measures={activeTablature}
-            syncTracks={parsedGpTracks ?? undefined}
-            mixerTracks={audioTracks}
-            onMixerChange={handleMixerChange}
-          />
-        ) : undefined}
-        backingTrackStatus={backingTrack.enabled ? backingTrackStatus : undefined}
-        onOpenBackingTrack={openBackingTrack}
-        backingCinema={backingTrack.isCinema}
+        hasBackingTrack={backingTrack.enabled}
         songSectionMapSlot={isMobileView ? undefined : songSectionMapSlot}
         heroSlot={bossFight?.arena}
-        backingAligning={isAligningBacking}
         setupOpen={sessionPhase === "calibrating"}
         countInRemaining={(metronome as any).countInRemaining ?? 0}
         frequencyRef={audioRefs.frequencyRef} volumeRef={audioRefs.volumeRef}

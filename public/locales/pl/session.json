@@ -552,7 +552,8 @@
     "monitor_on": "Słysz swoją gitarę",
     "monitor_off": "Przestań słyszeć gitarę",
     "monitor_hint": "Załóż słuchawki. Na głośnikach mikrofon łapie gitarę z powrotem i zaczyna piszczeć.",
-    "monitor_off_hint": "Słysz swoją gitarę w słuchawkach."
+    "monitor_off_hint": "Słysz swoją gitarę w słuchawkach.",
+    "recording": "Nagranie"
   },
   "auto_backing": {
     "toggle": "Generowany podkład",

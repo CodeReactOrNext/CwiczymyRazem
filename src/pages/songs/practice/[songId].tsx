@@ -3,6 +3,7 @@ import "lib/i18n/fullCatalog";
 
 import { BackLink } from "components/BackLink/BackLink";
 import { markStepPracticed } from "feature/aiCoach/utils/roadmapEstimate";
+import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
 import type { Exercise, ExercisePlan } from "feature/exercisePlan/types/exercise.types";
 import { PracticeLoadingScreen } from "feature/exercisePlan/views/PracticeSession/components/PracticeLoadingScreen";
 import { PracticeSession } from "feature/exercisePlan/views/PracticeSession/PracticeSession";
@@ -114,6 +115,9 @@ export default function SongPracticePage() {
           exercises: [exercise],
           userId: "system",
           image: null,
+          // The tab's recording plays under the song: it and its sync belong
+          // to the tab, set up in My Tabs.
+          ...(rawGpFile && progress?.gpFileId ? { tabBackingKey: tabBackingKey(progress.gpFileId) } : {}),
           song: {
             id: song.id,
             title: song.title,

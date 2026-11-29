@@ -472,7 +472,8 @@
     "monitor_on": "Meine Gitarre hören",
     "monitor_off": "Gitarre nicht mehr hören",
     "monitor_hint": "Trag Kopfhörer. Über Lautsprecher nimmt das Mikro die Gitarre wieder auf und es pfeift.",
-    "monitor_off_hint": "Hör deine Gitarre in den Kopfhörern."
+    "monitor_off_hint": "Hör deine Gitarre in den Kopfhörern.",
+    "recording": "Aufnahme"
   },
   "auto_backing": {
     "toggle": "Generierter Backing Track",

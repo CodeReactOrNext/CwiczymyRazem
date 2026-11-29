@@ -5,6 +5,8 @@ import { getUserSongProgress } from "feature/songs/services/userSongProgress.ser
 interface SongGpFile {
   downloadUrl: string;
   fileName: string;
+  /** The tab in My Tabs — its recording plays under the song. */
+  fileId: string;
 }
 
 /**
@@ -19,7 +21,7 @@ export const resolveSongGpFile = async (
   if (!progress?.gpFileId || !progress.gpFileName) return null;
 
   const downloadUrl = await resolveUserGpFileUrl(userId, progress.gpFileId);
-  return downloadUrl ? { downloadUrl, fileName: progress.gpFileName } : null;
+  return downloadUrl ? { downloadUrl, fileName: progress.gpFileName, fileId: progress.gpFileId } : null;
 };
 
 /**
@@ -45,6 +47,7 @@ export function useSongExerciseGpFile(songId: string | undefined, userId: string
 
   return {
     gpFileUrl: enabled ? data?.downloadUrl : undefined,
+    gpFileId: enabled ? (data?.fileId ?? null) : null,
     isResolving: enabled && isPending,
   };
 }

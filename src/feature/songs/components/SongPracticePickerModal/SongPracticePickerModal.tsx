@@ -3,9 +3,10 @@ import { Dialog, DialogContent } from "assets/components/ui/dialog";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
+import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
 import type { BackingTrack,TablatureMeasure } from "feature/exercisePlan/types/exercise.types";
 import { importArrangement } from "feature/songPack/services/arrangementImport";
-import { alignSongPackRecording } from "feature/songPack/services/songPackBridge";
+import { ensureSongPackRecording } from "feature/songPack/services/songPackBridge";
 import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
 import { ArrangementPicker } from "feature/songs/components/Arrangements/ArrangementPicker";
 import { ImportTablature } from "feature/songs/components/ImportTablature/ImportTablature";
@@ -125,13 +126,14 @@ export function SongPracticePickerModal({
 
   const handleFileAttached = async (gpFileId: string, gpFileName: string) => {
     await onAttachGpFile(song.id, gpFileId, gpFileName);
-    // A song package's tab brings its own recording: put it under the tab for
-    // this song, already lined up. Without it the tab still plays, so a
-    // recording that cannot be placed does not stop the attach.
+    // A song package's tab brings its own recording: put it under the tab,
+    // already lined up — the song plays the tab's recording. Without it the
+    // tab still plays, so a recording that cannot be placed does not stop the
+    // attach.
     if (isSongPackTab(gpFileName)) {
       try {
         const url = await resolveUserGpFileUrl(userId, gpFileId);
-        if (url) await alignSongPackRecording(await fetchGpFileAsFile(url, gpFileName), song.id);
+        if (url) await ensureSongPackRecording(await fetchGpFileAsFile(url, gpFileName), tabBackingKey(gpFileId));
       } catch {
         // The tab is attached; the recording can still be added by hand.
       }

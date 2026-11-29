@@ -1,4 +1,6 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "assets/components/ui/button";
+import { Chip } from "assets/components/ui/chip";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +22,7 @@ import { EmptyState } from "components/EmptyState/EmptyState";
 import { PAGE_CONTENT, PageShell } from "components/PageShell/PageShell";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
-import { getBackingTrackApi } from "feature/backingTrack/services/backingTrackBridge";
+import { getBackingTrackApi, isDesktopBackingAvailable } from "feature/backingTrack/services/backingTrackBridge";
 import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
 import type {
   Exercise,
@@ -37,7 +39,7 @@ import {
 } from "feature/songPack/services/arrangementImport";
 import { ensureSongPackRecording } from "feature/songPack/services/songPackBridge";
 import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
-import { isSongPackTab, SONG_PACK_TAB_EXTENSION } from "feature/songPack/utils/songPackFiles";
+import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
 import { SongThumb } from "feature/songs/components/SongRow/SongRow";
 import {
   GP_EXTENSIONS,
@@ -45,6 +47,7 @@ import {
   type ParsedGp,
 } from "feature/songs/services/gp5Parser.service";
 import { parseTabFile } from "feature/songs/services/tabFile.service";
+import { readTabParts, rememberTabParts } from "feature/songs/services/tabPartsCache";
 import {
   deleteUserGpFile,
   fetchGpFileAsFile,
@@ -65,6 +68,8 @@ import {
   MAX_FOLDER_DEPTH,
 } from "feature/songs/services/userGpFolders.service";
 import { getAllUserSongProgress } from "feature/songs/services/userSongProgress.service";
+import { splitTabName, type TabPart, visibleParts } from "feature/songs/utils/tabFileCard.utils";
+import { readTabRecordingStatus } from "feature/tabSync/services/tabSyncStore";
 import { selectUserAuth, selectUserInfo } from "feature/user/store/userSlice";
 import { doc, getDoc } from "firebase/firestore";
 import { useTranslation } from "hooks/useTranslation";
@@ -74,10 +79,10 @@ import type { Translate } from "lib/i18n/translate";
 import { translateOr } from "lib/i18n/translate";
 import { Gauge, Music } from "lucide-react";
 import {
+  AudioLines,
   ChevronRight,
   Clock,
   Drum,
-  ExternalLink,
   FileMusic,
   Folder,
   FolderOpen,
@@ -88,6 +93,7 @@ import {
   Monitor,
   Music2,
   Play,
+  Plus,
   Trash2,
   Upload,
   X,
@@ -96,7 +102,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/router";
 import type { ReactElement } from "react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
 import type { NextPageWithLayout } from "types/page.d";
@@ -213,11 +219,16 @@ const GpTabsPage: NextPageWithLayout = () => {
   const userInfo = useAppSelector(selectUserInfo);
   const isPremium = userInfo?.role === "pro" || userInfo?.role === "master" || userInfo?.role === "admin";
   const router = useRouter();
+  const queryClient = useQueryClient();
   // The desktop app saves files on this computer: no size or count cap. Read
   // after hydration so the server-rendered markup (always "cloud") matches.
   const isLocalLibrary = useSyncExternalStore(noopSubscribe, isLocalGpLibraryAvailable, () => false);
   // The desktop also takes a song's arrangement XMLs with its recording.
   const takesArrangements = useSyncExternalStore(noopSubscribe, isArrangementImportAvailable, () => false);
+  // Recordings and their sync live in the desktop app (see feature/tabSync).
+  const hasRecordings = useSyncExternalStore(noopSubscribe, isDesktopBackingAvailable, () => false);
+  // "Practice now" from the sync tool comes back here with the tab to open.
+  const [practiceRequest] = useState(() => (typeof router.query.practice === "string" ? router.query.practice : null));
   const uploadAccept = (
     takesArrangements
       ? [...GP_EXTENSIONS, ARRANGEMENT_XML_EXTENSION, ...ARRANGEMENT_AUDIO_EXTENSIONS]
@@ -251,6 +262,28 @@ const GpTabsPage: NextPageWithLayout = () => {
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const [dragOverRoot, setDragOverRoot] = useState(false);
 
+  const loadForPractice = useCallback(
+    async (file: UserGpFile) => {
+      setLoadingFileId(file.id);
+      setStaged(null);
+      try {
+        const rawFile = await fetchGpFileAsFile(file.downloadUrl, file.name);
+        const parsed = await parseTabFile(rawFile);
+        const parts = rememberTabParts(file.id, parsed);
+        queryClient.setQueriesData<Record<string, TabPart[]>>({ queryKey: ["tab-parts"] }, (prev) =>
+          prev ? { ...prev, [file.id]: parts } : prev,
+        );
+        setStaged({ gpFile: file, rawFile, parsed, selectedTrackIndex: 0 });
+        setShowConfigModal(true);
+      } catch {
+        toast.error(t("gp.load_failed"));
+      } finally {
+        setLoadingFileId(null);
+      }
+    },
+    [t, queryClient],
+  );
+
   useEffect(() => {
     if (!userId) return;
 
@@ -264,6 +297,8 @@ const GpTabsPage: NextPageWithLayout = () => {
         ]);
         setFiles(gpFiles);
         setFolders(gpFolders);
+        const requested = practiceRequest ? gpFiles.find((file) => file.id === practiceRequest) : undefined;
+        if (requested) void loadForPractice(requested);
 
         const linked = progress.filter((p) => p.gpFileId);
         const gpToSongs: Record<string, LinkedSong[]> = {};
@@ -290,7 +325,23 @@ const GpTabsPage: NextPageWithLayout = () => {
     };
 
     load();
-  }, [userId]);
+  }, [userId, practiceRequest, loadForPractice]);
+
+  // Which tabs have a recording on this computer, and whether it is synced.
+  const fileIdsKey = files.map((file) => file.id).join("|");
+  const { data: recordingStatus } = useQuery({
+    queryKey: ["tab-recording-status", fileIdsKey],
+    queryFn: () => readTabRecordingStatus(files),
+    enabled: hasRecordings && !!fileIdsKey,
+    staleTime: 0,
+  });
+  // The parts inside each tab (Lead, Rhythm, Bass…), remembered on this device.
+  const { data: tabParts } = useQuery({
+    queryKey: ["tab-parts", fileIdsKey],
+    queryFn: () => readTabParts(files),
+    enabled: !!fileIdsKey,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
 
   const currentFolder = useMemo(
     () => folders.find((f) => f.id === currentFolderId) ?? null,
@@ -330,20 +381,7 @@ const GpTabsPage: NextPageWithLayout = () => {
     fileInputRef.current?.click();
   };
 
-  const handleLoadForPractice = async (file: UserGpFile) => {
-    setLoadingFileId(file.id);
-    setStaged(null);
-    try {
-      const rawFile = await fetchGpFileAsFile(file.downloadUrl, file.name);
-      const parsed = await parseTabFile(rawFile);
-      setStaged({ gpFile: file, rawFile, parsed, selectedTrackIndex: 0 });
-      setShowConfigModal(true);
-    } catch {
-      toast.error(t("gp.load_failed"));
-    } finally {
-      setLoadingFileId(null);
-    }
-  };
+  const handleLoadForPractice = (file: UserGpFile) => void loadForPractice(file);
 
   const handleTrackSelect = (index: number) => {
     if (!staged) return;
@@ -480,6 +518,9 @@ const GpTabsPage: NextPageWithLayout = () => {
             ),
         });
         uploaded.push(uploadedFile);
+        await parseTabFile(file)
+          .then((parsed) => rememberTabParts(uploadedFile.id, parsed))
+          .catch(() => null);
         setUploadQueue((prev) =>
           prev.map((item, idx) => (idx === i ? { ...item, status: "done", progress: 100 } : item))
         );
@@ -907,8 +948,10 @@ const GpTabsPage: NextPageWithLayout = () => {
 
             {/* Files */}
             {visibleFiles.map((file) => {
-              const ext =
-                [SONG_PACK_TAB_EXTENSION, ...GP_EXTENSIONS].find((e) => file.name.toLowerCase().endsWith(e)) ?? ".gp";
+              const { title, artist } = splitTabName(file.name);
+              const fileParts = tabParts?.[file.id] ?? [];
+              const { shown: shownParts, hidden: hiddenParts } = visibleParts(fileParts);
+              const hasBacking = !!recordingStatus?.[file.id];
               const linked = linkedSongs[file.id] ?? [];
               const isDeleting = deletingId === file.id;
               const isThisLoading = loadingFileId === file.id;
@@ -921,9 +964,9 @@ const GpTabsPage: NextPageWithLayout = () => {
                     e.dataTransfer.setData(DRAG_FILE_MIME, file.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  className="flex flex-col gap-3 rounded-lg bg-zinc-800/40 p-4 transition-colors hover:bg-zinc-700/40"
+                  className="rounded-lg bg-zinc-800/40 p-5 transition-colors hover:bg-zinc-700/40"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-4 sm:flex-nowrap">
                     {/* Drag handle */}
                     {folders.length > 0 && (
                       <GripVertical className="h-4 w-4 flex-shrink-0 cursor-grab text-zinc-600" />
@@ -939,25 +982,79 @@ const GpTabsPage: NextPageWithLayout = () => {
 
                     {/* Info */}
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-white truncate">
-                        {file.name}
+                      <p
+                        title={file.name}
+                        className="truncate text-base font-semibold leading-snug tracking-tight text-white">
+                        {title}
                       </p>
-                      <p className="text-xs text-zinc-400">
-                        {ext.replace(".", "").toUpperCase()} · {formatSize(file.size)} ·{" "}
-                        {formatDate(file.uploadedAt, intlLocale)}
-                      </p>
-                      {file.location === "local" && (
-                        <p
-                          title={t("gp.desktop_only_hint")}
-                          className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-amber-300/90">
-                          <Monitor className="h-3 w-3 shrink-0" />
-                          {t("gp.desktop_only")}
-                        </p>
+                      {(artist || file.location === "local") && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-normal text-zinc-400">
+                          {artist && <span className="min-w-0 truncate">{artist}</span>}
+                          {artist && file.location === "local" && <span className="text-zinc-600">·</span>}
+                          {file.location === "local" && (
+                            <span
+                              title={t("gp.desktop_only_hint")}
+                              className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
+                              <Monitor className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                              {t("gp.desktop_only")}
+                            </span>
+                          )}
+                        </div>
                       )}
+                      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs tabular-nums text-zinc-500">
+                        {shownParts.length > 0 && (
+                          <span
+                            title={fileParts.map((part) => part.name).join(", ")}
+                            className="inline-flex flex-wrap items-center gap-1.5">
+                            {shownParts.map((part, index) => (
+                              <Chip
+                                key={`${part.name}-${index}`}
+                                size="sm"
+                                color="gray"
+                                className="bg-zinc-700/50 font-medium hover:bg-zinc-700/50">
+                                {part.name}
+                              </Chip>
+                            ))}
+                            {hiddenParts > 0 && <span>+{hiddenParts}</span>}
+                          </span>
+                        )}
+                        <span>
+                          {formatSize(file.size)} · {formatDate(file.uploadedAt, intlLocale)}
+                        </span>
+                        {linked.map((song) => (
+                          <Link
+                            key={song.songId}
+                            href={`/songs/practice/${song.songId}`}
+                            className="inline-flex min-w-0 items-center gap-1.5 font-medium text-zinc-400 transition-colors hover:text-white">
+                            {song.coverUrl ? (
+                              <img src={song.coverUrl} alt="" className="h-4 w-4 flex-shrink-0 rounded object-cover" />
+                            ) : (
+                              <Music2 className="h-3 w-3 flex-shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {song.title} – {song.artist}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex w-full flex-shrink-0 items-center justify-end gap-2.5 sm:w-auto">
+                      {hasRecordings && (
+                        <Button
+                          asChild
+                          variant='ghost'
+                          className={cn(
+                            "mr-auto justify-start px-3 text-[13px] sm:mr-0 sm:w-48",
+                            hasBacking ? "font-medium text-zinc-400" : "text-white",
+                          )}>
+                          <Link href={`/gp-tabs/sync/${encodeURIComponent(file.id)}`}>
+                            {hasBacking ? <AudioLines className="text-emerald-400" /> : <Plus />}
+                            {hasBacking ? t("gp.backing_track") : t("gp.add_backing_track")}
+                          </Link>
+                        </Button>
+                      )}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -1004,12 +1101,11 @@ const GpTabsPage: NextPageWithLayout = () => {
                       </Button>
                       <Button
                         type="button"
-                        variant='ghost'
                         size='icon'
                         aria-label={t("gp.practice_file", { name: file.name })}
                         onClick={() => handleLoadForPractice(file)}
                         disabled={!!loadingFileId}
-                        className="shrink-0"
+                        className="w-11 shrink-0"
                       >
                         {isThisLoading ? (
                           <Loader2 className="animate-spin" />
@@ -1019,31 +1115,6 @@ const GpTabsPage: NextPageWithLayout = () => {
                       </Button>
                     </div>
                   </div>
-
-                  {/* Linked songs */}
-                  {linked.length > 0 && (
-                    <div className="pl-14 flex flex-wrap gap-2">
-                      {linked.map((song) => (
-                        <Link
-                          key={song.songId}
-                          href={`/songs/practice/${song.songId}`}
-                          className="flex items-center gap-1.5 pl-1 pr-3 py-1 rounded bg-orange-500/10 border border-orange-500/20 text-orange-400 text-[11px] font-bold hover:bg-orange-500/20 transition-colors"
-                        >
-                          {song.coverUrl ? (
-                            <img
-                              src={song.coverUrl}
-                              alt={song.title}
-                              className="h-5 w-5 rounded object-cover flex-shrink-0"
-                            />
-                          ) : (
-                            <Music2 className="h-3 w-3" />
-                          )}
-                          {song.title} – {song.artist}
-                          <ExternalLink className="h-2.5 w-2.5 opacity-60" />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
                 </div>
               );
             })}

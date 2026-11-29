@@ -193,8 +193,10 @@
     "master_more": "Master more songs to evaluate your level."
   },
   "board": {
-    "map_available": "Community section map available",
-    "map": "Map",
+    "backing": "Backing track",
+    "backing_none": "None",
+    "backing_unplayed": "not played",
+    "backing_best": "Best score with the backing track",
     "not_practiced": "Not practiced yet",
     "sessions": "Sessions",
     "play_time": "Play time",
@@ -259,6 +261,7 @@
   },
   "parts": {
     "riff": {
+      "short": "Riff",
       "label": "Riff / Fragment",
       "hint": "You can play the main riff or a fragment of this song."
     },
@@ -270,6 +273,8 @@
       "label": "Whole song",
       "hint": "You can play this song start to finish — riff and solo included."
     },
+    "can_play": "I can play",
+    "none": "Mark",
     "marked": "marked",
     "covered": "Covered by Whole song — you already play the full track.",
     "tap_unmark": "Tap to unmark.",

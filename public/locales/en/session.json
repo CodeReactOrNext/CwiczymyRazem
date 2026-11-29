@@ -548,7 +548,8 @@
     "monitor_on": "Hear my guitar",
     "monitor_off": "Stop hearing my guitar",
     "monitor_hint": "Wear headphones. Through speakers the mic picks your guitar up again and it howls.",
-    "monitor_off_hint": "Hear your guitar in your headphones."
+    "monitor_off_hint": "Hear your guitar in your headphones.",
+    "recording": "Recording"
   },
   "auto_backing": {
     "toggle": "Generated backing track",

@@ -205,7 +205,9 @@
     "start": "Start Practice",
     "desktop_only": "Only on this computer",
     "desktop_only_hint": "Saved by the desktop app on this computer, not in the cloud. It won't show up on riff.quest in a browser or on another device.",
-    "quota_desktop": "{{count}} files · saved on this computer, no size limit"
+    "quota_desktop": "{{count}} files · saved on this computer, no size limit",
+    "backing_track": "Backing track",
+    "add_backing_track": "Add backing track"
   },
   "tab_editor": {
     "n_quarters": "{{n}} quarter notes",

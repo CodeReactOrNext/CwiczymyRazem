@@ -1,6 +1,5 @@
 import { TooltipProvider } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
-import type { BackingTrackStatus } from "feature/backingTrack/utils/backingTrackStatus";
 import type { Exercise,ExercisePlan, ScoredRun } from "feature/exercisePlan/types/exercise.types";
 import { useElectronWindowControls } from "hooks/useElectronWindowControls";
 import RatingPopUp from "layouts/RatingPopUpLayout/RatingPopUpLayout";
@@ -127,21 +126,11 @@ interface DesktopSessionViewProps {
   planHasTablature:         boolean;
   planHasGpFile:            boolean;
   planHasStrumming:         boolean;
-  /** Backing-track bar — only a song practice session passes one. Rendered above
-   *  the tablature, but owned by PracticeSession, since it drives real audio. */
-  backingTrackSlot?:        React.ReactNode;
-  /** The button under Calibrate timing that opens the backing-track editor. */
-  backingTrackStatus?:      BackingTrackStatus;
-  onOpenBackingTrack?:      () => void;
+  /** A recording plays under the tab — the [ ] nudge keys are live. */
+  hasBackingTrack?:         boolean;
   songSectionMapSlot?:      React.ReactNode;
   /** Takes the place of the exercise's goals above the tab — a boss fight's arena. */
   heroSlot?:                React.ReactNode;
-  /** Cinema mode — the backing video fills the session behind the notation. */
-  backingCinema?:           boolean;
-  /** The backing-track alignment screen is open over the whole session. It plays
-   *  the session's own audio, so playback runs on — the notation just stops
-   *  drawing frames into pixels the overlay is covering. */
-  backingAligning?:         boolean;
   /** The mic setup wizard covers the session — the tab needn't draw under it. */
   setupOpen?:               boolean;
   skillRewardSkillId?:      string;
@@ -171,7 +160,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
   const stageRequested = useStageModeStore((s) => s.on);
   const setStageRequested = useStageModeStore((s) => s.setOn);
   const stageAvailable = !isMobile && !!p.activeTablature?.length && !p.showAlphaTabScore
-    && !p.backingCinema && !p.backingAligning && !p.setupOpen && !p.heroSlot
+    && !p.setupOpen && !p.heroSlot
     && !p.isExamMode && !learn?.enabled && !p.reportResult
     && p.currentExercise.riddleConfig?.mode !== "sequenceRepeat";
   // The end of a run is answered on the bottom bar, which the stage has put away.
@@ -186,7 +175,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
   const exitStage = React.useCallback(() => setStageRequested(false), [setStageRequested]);
 
   const showStartGate = startGate.open && !isMobile && !learn?.enabled && !p.heroSlot && !stage
-    && !p.backingCinema && !p.backingAligning && !p.setupOpen && !p.reportResult
+    && !p.setupOpen && !p.reportResult
     // A riddle's tab is the answer — it only comes up to be read.
     && p.currentExercise.riddleConfig?.mode !== "sequenceRepeat";
 
@@ -328,7 +317,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
             ) : (
               <>
                 {/* A game mode's arena carries the identity; the title row would repeat it. */}
-                {!p.backingCinema && !p.heroSlot && !stage && (
+                {!p.heroSlot && !stage && (
                 <div className="mb-8 space-y-5">
                   <ExerciseProgress
                     plan={p.plan} currentExerciseIndex={p.currentExerciseIndex}
@@ -350,10 +339,10 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                   {/* Above the content: a boss's arena hangs its boss down over
                       the top of the tab, past the overlays laid on the tab;
                       how far, and the gap under it, are the arena's. */}
-                  {!p.backingCinema && p.heroSlot && (
+                  {p.heroSlot && (
                     <div className="relative z-30 w-full">{p.heroSlot}</div>
                   )}
-                  {!p.backingCinema && !p.heroSlot && !stage && (
+                  {!p.heroSlot && !stage && (
                     <ExerciseHeroHeader
                       variant="goals"
                       exercise={p.currentExercise}
@@ -361,7 +350,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                       plan={p.plan}
                     />
                   )}
-                  {p.allGpTracks && !p.showAlphaTabScore && !p.backingCinema && !stage && (
+                  {p.allGpTracks && !p.showAlphaTabScore && !stage && (
                     <GpTrackSelector tracks={p.allGpTracks} selectedIdx={p.selectedGpTrackIdx} onChange={p.setSelectedGpTrackIdx} />
                   )}
                   <ExerciseContentArea
@@ -404,14 +393,10 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     rewardSkillId={p.skillRewardSkillId}
                     rewardAmount={p.skillRewardAmount}
                     controlsSlot={playbackControls}
-                    backingTrackSlot={p.backingTrackSlot}
-                    backingTrackStatus={p.backingTrackStatus}
-                    onOpenBackingTrack={p.onOpenBackingTrack}
                     songSectionMapSlot={p.songSectionMapSlot}
-                    cinema={p.backingCinema}
                     stage={stage}
                     onEnterStage={stageAvailable ? enterStage : undefined}
-                    obscured={p.backingAligning || p.setupOpen}
+                    obscured={p.setupOpen}
                     startGate={showStartGate ? (
                       <StartGate
                         onStart={p.handleToggleTimer}
@@ -439,7 +424,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     isLastExercise={p.isLastExercise} isPlaying={p.isPlaying}
                     toggleTimer={p.handleToggleTimer} handleRestart={p.handleRestart}
                     handleNextExerciseClick={p.handleNextExerciseClick}
-                    hasBackingTrack={!!p.backingTrackSlot}
+                    hasBackingTrack={!!p.hasBackingTrack}
                   
                     canFinishSession={p.canFinishSession}
                     hasLoggedPractice={p.hasLoggedPractice}

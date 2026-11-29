@@ -205,7 +205,9 @@
     "start": "練習を始める",
     "desktop_only": "このパソコンだけ",
     "desktop_only_hint": "クラウドではなく、このパソコンのデスクトップアプリに保存されています。ブラウザのriff.questやほかのデバイスには表示されません。",
-    "quota_desktop": "{{count}}ファイル · このパソコンに保存、サイズ制限なし"
+    "quota_desktop": "{{count}}ファイル · このパソコンに保存、サイズ制限なし",
+    "backing_track": "バッキングトラック",
+    "add_backing_track": "バッキングトラックを追加"
   },
   "tab_editor": {
     "n_quarters": "4分音符{{n}}個",

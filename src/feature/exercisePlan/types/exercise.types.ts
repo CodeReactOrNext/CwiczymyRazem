@@ -415,9 +415,10 @@ export interface ExercisePlan {
     /** Arrangement (lead / rhythm / bass) the session's time is booked on. */
     arrangement?: SongArrangement;
   };
-  /** Set when a tab from My Tabs is practised on its own, with no song: the
-   *  key its recording is kept under on this computer (see tabBackingKey).
-   *  Ignored when the plan has a song, whose recording wins. */
+  /** The key the tab's recording is kept under on this computer (see
+   *  tabBackingKey) — a tab practised from My Tabs, or the tab pinned to the
+   *  plan's song. A recording and its sync belong to the tab; a song's own key
+   *  is only read when the tab has none yet. */
   tabBackingKey?: string;
   /** Set when the session plays a duel (see feature/duels). Its scored runs go
    *  to the duel, and nothing public — Live now, the activity feed, the

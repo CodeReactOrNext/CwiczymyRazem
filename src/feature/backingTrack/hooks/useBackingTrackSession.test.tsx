@@ -1,38 +1,13 @@
 // @vitest-environment jsdom
 
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { BackingTrackAssignment } from "../types/backingTrack.types";
 import { useBackingTrackSession } from "./useBackingTrackSession";
 
-// The Firestore side is exercised through its own service; here it only has to
-// exist so mounting the hook doesn't drag a real client in.
-vi.mock("utils/firebase/client/firebase.utils", () => ({ db: {} }));
-vi.mock("../services/songBackingSync.service", () => ({
-  getYouTubeBackingConfig: vi.fn().mockResolvedValue(null),
-  saveYouTubeBackingConfig: vi.fn().mockResolvedValue(undefined),
-}));
-
-// What the video player is asked to do is the whole question for the video, so
-// the player is replaced by a recorder of its arguments.
-const youtubeCalls = vi.hoisted(() => [] as { videoId: string | null; volume: number; muted: boolean }[]);
-vi.mock("./useYouTubeBackingPlayer", () => ({
-  useYouTubeBackingPlayer: (options: { videoId: string | null; volume: number; muted: boolean }) => {
-    youtubeCalls.push(options);
-    return {
-      handleReady: () => {},
-      driftMsRef: { current: 0 },
-      appliedRate: 1,
-      canFollowTempo: true,
-      availableRates: [1],
-      getPlayerClock: () => null,
-    };
-  },
-}));
-
 const baseOptions = {
-  songId: "song-1",
-  userId: "user-1",
+  keys: ["tab_file-1", "song-1"],
   gpTempo: 96,
   isPlaying: false,
   startTime: null,
@@ -40,89 +15,83 @@ const baseOptions = {
   effectiveBpm: 96,
 };
 
-beforeEach(() => {
-  localStorage.clear();
-  youtubeCalls.length = 0;
+const assignment = (
+  patch: Partial<BackingTrackAssignment> = {},
+): BackingTrackAssignment => ({
+  stems: [{ trackId: "rec-1", volume: 1, muted: false, offsetMs: 0 }],
+  offsetMs: 1500,
+  sourceBpm: 96,
+  tempoAnchors: [{ beat: 64, sec: 41 }],
+  volume: 0.8,
+  muted: false,
+  ...patch,
+});
+
+function installBridge(store: Record<string, BackingTrackAssignment>) {
+  const saveAssignment = vi.fn(
+    async (key: string, patch: Partial<BackingTrackAssignment>) => ({
+      ...store[key],
+      ...patch,
+    }),
+  );
+  (window as { backingTracks?: unknown }).backingTracks = {
+    isAvailable: true,
+    getAssignment: vi.fn(async (key: string) => store[key] ?? null),
+    saveAssignment,
+    readTrack: vi.fn(async () => null),
+  };
+  return { saveAssignment };
+}
+
+afterEach(() => {
   delete (window as { backingTracks?: unknown }).backingTracks;
+  vi.useRealTimers();
 });
 
 describe("useBackingTrackSession", () => {
-  it("mounts on the web build, where there is no desktop bridge at all", () => {
+  it("has nothing to play in the browser, where recordings don't exist", () => {
     const { result } = renderHook(() => useBackingTrackSession(baseOptions));
-
-    expect(result.current.enabled).toBe(true);
-    expect(result.current.desktopAvailable).toBe(false);
-    expect(result.current.stems).toEqual([]);
-  });
-
-  it("stays idle for a plan that isn't a song", () => {
-    const { result } = renderHook(() =>
-      useBackingTrackSession({ ...baseOptions, songId: null }),
-    );
-
     expect(result.current.enabled).toBe(false);
-  });
-
-  it("seeds the recording tempo from the score rather than a hardcoded default", () => {
-    const { result } = renderHook(() => useBackingTrackSession(baseOptions));
-
+    expect(result.current.stems).toEqual([]);
     expect(result.current.alignment.sourceBpm).toBe(96);
   });
 
-  it("falls back to a sane tempo when the score has none", () => {
+  it("plays the tab's own recording before a song's old one", async () => {
+    installBridge({
+      "tab_file-1": assignment({ offsetMs: 1500 }),
+      "song-1": assignment({ offsetMs: 900 }),
+    });
+    const { result } = renderHook(() => useBackingTrackSession(baseOptions));
+    await waitFor(() => expect(result.current.stems).toHaveLength(1));
+    expect(result.current.alignment.offsetMs).toBe(1500);
+    expect(result.current.tempoMap.isConstant).toBe(false);
+  });
+
+  it("falls back to the song's recording when the tab has none yet", async () => {
+    installBridge({ "song-1": assignment({ offsetMs: 900 }) });
+    const { result } = renderHook(() => useBackingTrackSession(baseOptions));
+    await waitFor(() => expect(result.current.stems).toHaveLength(1));
+    expect(result.current.alignment.offsetMs).toBe(900);
+  });
+
+  it("stays idle with no keys", () => {
+    installBridge({ "tab_file-1": assignment() });
     const { result } = renderHook(() =>
-      useBackingTrackSession({ ...baseOptions, gpTempo: null }),
+      useBackingTrackSession({ ...baseOptions, keys: [] }),
     );
-
-    expect(result.current.alignment.sourceBpm).toBe(120);
-  });
-});
-
-describe("useBackingTrackSession video", () => {
-  it("shows a song's video unless it was hidden for that song", () => {
-    const { result, unmount } = renderHook(() => useBackingTrackSession(baseOptions));
-    expect(result.current.videoOverlay).toBe(true);
-    unmount();
-
-    localStorage.setItem("rq_backing_video_song-1", "0");
-    const hidden = renderHook(() => useBackingTrackSession(baseOptions));
-    expect(hidden.result.current.videoOverlay).toBe(false);
+    expect(result.current.enabled).toBe(false);
   });
 
-  it("remembers hiding it, per song", () => {
+  it("saves a nudge under the key the recording came from", async () => {
+    const { saveAssignment } = installBridge({
+      "song-1": assignment({ offsetMs: 900 }),
+    });
     const { result } = renderHook(() => useBackingTrackSession(baseOptions));
-    act(() => result.current.setVideoOverlay(false));
-
-    expect(result.current.videoOverlay).toBe(false);
-    expect(localStorage.getItem("rq_backing_video_song-1")).toBe("0");
-  });
-
-  it("brings a newly added video on screen", () => {
-    localStorage.setItem("rq_backing_video_song-1", "0");
-    const { result } = renderHook(() => useBackingTrackSession(baseOptions));
-
-    act(() => result.current.setYouTubeVideoId("abc123"));
-
-    expect(result.current.youtubeVideoId).toBe("abc123");
-    expect(result.current.videoOverlay).toBe(true);
-  });
-
-  it("never lets the video make a sound — it is only ever a picture", () => {
-    const { result } = renderHook(() => useBackingTrackSession(baseOptions));
-    act(() => result.current.setYouTubeVideoId("abc123"));
-
-    const last = youtubeCalls[youtubeCalls.length - 1];
-    expect(last.videoId).toBe("abc123");
-    expect(last.volume).toBe(0);
-    expect(last.muted).toBe(true);
-  });
-
-  it("keeps the two syncs apart: shifting the picture leaves the sound where it was", () => {
-    const { result } = renderHook(() => useBackingTrackSession(baseOptions));
-    act(() => result.current.setAlignment({ offsetMs: 120 }));
-    act(() => result.current.setVideoAlignment({ offsetMs: -400 }));
-
-    expect(result.current.alignment.offsetMs).toBe(120);
-    expect(result.current.videoAlignment.offsetMs).toBe(-400);
+    await waitFor(() => expect(result.current.stems).toHaveLength(1));
+    vi.useFakeTimers();
+    act(() => result.current.setAlignment({ volume: 0.4 }));
+    expect(result.current.alignment.volume).toBe(0.4);
+    act(() => vi.advanceTimersByTime(500));
+    expect(saveAssignment).toHaveBeenCalledWith("song-1", { volume: 0.4 });
   });
 });
