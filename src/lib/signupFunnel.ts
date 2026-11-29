@@ -25,7 +25,8 @@ export type SignupCtaLocation =
   | "feature_demo"
   | "feature_card"
   | "feature_final"
-  | "song_card";
+  | "song_card"
+  | "footer";
 
 const currentPath = (): string =>
   typeof window === "undefined" ? "" : window.location.pathname;

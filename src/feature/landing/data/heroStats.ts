@@ -3,11 +3,13 @@
  * Rerun the script (see scripts/updateHeroStats.test.ts) whenever the stats
  * feel stale; they don't need to be live, just occasionally refreshed.
  *
- * Last refreshed: 2026-10-29
- * Raw counts before rounding: users=3980, sessions=18635, hours=10549
+ * Last refreshed: 2026-11-29
+ * Raw counts before rounding: users=4714, sessions=23981, hours=11814
  */
+export const HERO_STATS_REFRESHED_AT = "2026-11-29";
+
 export const HERO_STATS = [
-  { value: 3980, label: "guitarists on board" },
-  { value: 10500, label: "hours practiced" },
-  { value: 18600, label: "sessions logged" },
+  { value: 4710, label: "guitarists on board" },
+  { value: 11800, label: "hours practiced" },
+  { value: 23900, label: "sessions logged" },
 ] as const;

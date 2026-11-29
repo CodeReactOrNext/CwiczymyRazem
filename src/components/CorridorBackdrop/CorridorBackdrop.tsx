@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 import { useId } from "react";
 
+import { CORRIDOR_WASH } from "./corridorWash";
 import type { DoodleItem } from "./doodleLayout";
 import { buildDoodleLayout, doodleRadius } from "./doodleLayout";
 
@@ -159,23 +160,6 @@ const DoodleWallpaper = ({ page }: { page: CorridorPage }) => {
   );
 };
 
-// Light falling from the ceiling, even across the whole width (no corner, so
-// ultrawide looks the same), fading out by under half the screen. Cyan because
-// these pages are about "next", but the muted 800 shade, not the neon one; the
-// light theme turns it into pale gold (cyan-800 → amber-200 in the palette).
-// Alpha eases out over many stops: a two-stop fade on near-black shows bands.
-const WASH_STOPS: [number, number][] = [
-  [0, 0.28],
-  [6, 0.23],
-  [13, 0.16],
-  [21, 0.1],
-  [30, 0.05],
-  [38, 0.02],
-  [46, 0],
-];
-const WASH = `linear-gradient(180deg, ${WASH_STOPS.map(
-  ([at, alpha]) => `rgb(var(--c-cyan-800) / ${alpha}) ${at}%`
-).join(", ")})`;
 
 /**
  * Wall behind Practice, What Next and Learning path. Drawn by the layout across
@@ -186,7 +170,7 @@ const WASH = `linear-gradient(180deg, ${WASH_STOPS.map(
  */
 export const CorridorBackdrop = ({ page }: { page: CorridorPage }) => (
   <div aria-hidden className='pointer-events-none absolute inset-0'>
-    <div className='absolute inset-0' style={{ background: WASH }} />
+    <div className='absolute inset-0' style={{ background: CORRIDOR_WASH }} />
     <DoodleWallpaper page={page} />
   </div>
 );

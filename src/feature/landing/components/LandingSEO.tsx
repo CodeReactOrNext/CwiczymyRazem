@@ -1,3 +1,4 @@
+import { ORGANIZATION_JSON_LD } from "constants/brand";
 import { useTranslation } from "hooks/useTranslation";
 import Head from "next/head";
 
@@ -64,10 +65,7 @@ export const LandingSEO = ({ faqQuestions }: LandingSEOProps) => {
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             "@context": "https://schema.org",
-            "@type": "Organization",
-            "name": "Riff Quest",
-            "url": siteUrl,
-            "logo": `${siteUrl}/favicon/apple-touch-icon.png`,
+            ...ORGANIZATION_JSON_LD,
           }),
         }}
       />

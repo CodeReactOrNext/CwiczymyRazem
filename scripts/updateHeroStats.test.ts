@@ -119,6 +119,8 @@ const isHeroStatsMode = (import.meta as any).env?.MODE === "hero-stats";
  * Last refreshed: ${new Date().toISOString().slice(0, 10)}
  * Raw counts before rounding: users=${totalUsers}, sessions=${sessionCount}, hours=${Math.round(totalHours)}
  */
+export const HERO_STATS_REFRESHED_AT = "${new Date().toISOString().slice(0, 10)}";
+
 export const HERO_STATS = [
   { value: ${rounded.guitaristsOnBoard}, label: "guitarists on board" },
   { value: ${rounded.hoursPracticed}, label: "hours practiced" },

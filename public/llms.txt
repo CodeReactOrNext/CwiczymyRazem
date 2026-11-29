@@ -1,40 +1,74 @@
-# Riff Quest (Ćwiczymy Razem)
+# Riff Quest
 
-> A comprehensive guitar exercise tracker and community platform designed to help musicians build consistent practice habits, track progress, and compete in a gamified environment. Riff Quest is 100% free — no subscriptions and no paywalls — and is funded entirely by the community through Buy Me a Coffee.
+> Riff Quest (riff.quest) is a free guitar practice tracker that plays like a game. Players log the practice they do, and every session turns into points, a streak multiplier and a level. It is free with no subscriptions, paywalls or ads, built by one developer who plays guitar, and funded by players' donations on Buy Me a Coffee.
 
-## Key Features
+## How it works
 
-- **Practice Tracking**: Log your guitar practice sessions with dynamic metronomes and stopwatches.
-- **Gamification**: Earn XP, level up, and unlock achievements as you practice.
-- **Leaderboards**: Compare your progress with the community and stay motivated.
-- **Activity Calendar**: Visual GitHub-style representation of your practice consistency.
-- **Songs & Exercises**: Access a library of songs and exercises to work on, with community-rated difficulty.
-- **Practice Plans**: Follow ready-made training plans or build your own structured routine.
-- **Personalized Stats**: Detailed breakdown of your practice history across different categories.
+The app stands on one loop: play, log it, come back tomorrow.
 
-## Main Content
+- **Log practice** with a stopwatch (Free Timer), by hand (Manual Log, up to 7 days back) or by playing exercises, routines and songs inside the app.
+- **Points** record work: roughly 22 per hour of practice, multiplied by the streak. They set the player's level and leaderboard place and cannot be spent.
+- **Streak**: consecutive days multiply what you log, from ×1.0 on day 1 up to ×1.5 from day 5. A missed day resets the streak but never takes away points, levels or gear.
+- **Four categories**: Technique, Theory, Hearing and Creative work, with 23 tracked skills. They pay the same; the split shows players what they keep avoiding.
+- **Fame** is a separate currency spent in the Arsenal (virtual gear). It is earned through practice, quests, challenges and seasons, and cannot be bought with real money.
+- **Note detection is optional.** A microphone or audio interface can rate timing, but points come from practice time, not accuracy. Everything works without connecting anything.
 
-- [Home](https://riff.quest/) - The landing page and entry point to the platform.
-- [How It Works](https://riff.quest/how-it-works) - A step-by-step overview of how to get started with Riff Quest.
-- [Beginner Guitar Exercises](https://riff.quest/beginner-guitar-exercises) - Free beginner drills with interactive tabs and a 15-minute starter routine.
-- [Guitar Speed & Hand Synchronization Exercises](https://riff.quest/guitar-speed-hand-synchronization-exercises) - 15 spider, chromatic, legato and string-skipping drills with tabs.
-- [Guitar Scale Practice Routine](https://riff.quest/guitar-scale-practice-routine) - How to practice scales, pentatonic drills, and a 15-minute CAGED fretboard plan.
-- [Intermediate Guitar Practice Routine](https://riff.quest/intermediate-guitar-practice-routine) - A structured 45-minute plan with advanced technique rotation.
-- [Daily Guitar Practice Plan](https://riff.quest/daily-guitar-practice-plan) - Ready-made 15/30/60-minute daily routines and consistency systems.
-- [Song Library](https://riff.quest/song-library) - Community song library with difficulty ratings rated by real guitarists.
-- [Blog](https://riff.quest/blog) - Knowledge hub for guitarists, featuring technique tips and practice psychology.
-- [Guitar Tuner](https://riff.quest/tools/tuner) and [Metronome](https://riff.quest/tools/metronome) - Free browser tools.
-- [Guitar Practice Tracker](https://riff.quest/blog/guitar-practice-tracker) - Detailed information on how to use the Riff Quest tracking features.
-- [FAQ](https://riff.quest/faq) - Answers to common questions about the platform.
-- [About](https://riff.quest/about) - Learn about the mission and vision behind Riff Quest.
-- [Privacy Policy](https://riff.quest/privacy-policy) - Information on how we handle and protect your data.
+## What is inside
+
+- **Exercises and plans**: 200+ exercises, 50+ ready-made routines, Auto Plan (a session that fits the time you have), a guided Learning Path, Scale Map and personal Mastery Roadmaps.
+- **Interactive tabs**: Guitar Pro files, a tab editor and a Learn mode that waits for each note.
+- **Songs**: a song library with difficulty rated by the community, playlists and "How to play" guides.
+- **Motivation**: daily quests, weekly milestones, monthly seasons and leaderboards, Monthly Challenges, anonymous 1v1 duels, boss fights and an exercise of the day.
+- **Community**: recordings, guilds, chat, an activity feed and a Discord server.
+- **Arsenal**: a collection game paid in Fame: cases, guitars, pedals and parts.
+- **Tone Studio**: a virtual rig with amp simulation, pedals and NAM models.
+- **Desktop app** for Windows, macOS (Apple Silicon) and Linux: direct input from an audio interface with lower latency, same account as the browser.
+- **AI assistant connection**: supporters can connect Claude or ChatGPT to their account.
+
+The interface is in English, with Polish, German, Spanish and Japanese translations.
+
+## Main pages
+
+- [Home](https://riff.quest/): what the app is and how to start.
+- [How It Works](https://riff.quest/how-it-works): the loop, scoring and every feature in one place.
+- [Practice guides](https://riff.quest/guides): the hub for the routines below.
+- [Guitar Practice Journal](https://riff.quest/guitar-practice-journal): how to keep a practice log, with a printable journal.
+- [Beginner Guitar Exercises](https://riff.quest/beginner-guitar-exercises): beginner drills with interactive tabs and a 15-minute starter routine.
+- [Daily Guitar Practice Plan](https://riff.quest/daily-guitar-practice-plan): 15/30/60-minute daily routines.
+- [Guitar Scale Practice Routine](https://riff.quest/guitar-scale-practice-routine): how to practise scales, with a CAGED fretboard plan.
+- [Guitar Speed & Hand Synchronization Exercises](https://riff.quest/guitar-speed-hand-synchronization-exercises): spider, chromatic, legato and string-skipping drills.
+- [Intermediate Guitar Practice Routine](https://riff.quest/intermediate-guitar-practice-routine): a structured 45-minute plan.
+- [Song Library](https://riff.quest/song-library): songs ranked by community difficulty ratings.
+- [Guitar Tools](https://riff.quest/tools): free browser [tuner](https://riff.quest/tools/tuner) and [metronome](https://riff.quest/tools/metronome).
+- [Knowledge base](https://riff.quest/wiki): a player's guide to every screen.
+- [Blog](https://riff.quest/blog): practice habits, technique and song guides.
+- [FAQ](https://riff.quest/faq): short answers to common questions.
+
+## Features in detail
+
+- [Interactive guitar practice](https://riff.quest/interactive-guitar-practice)
+- [Practice planner](https://riff.quest/guitar-practice-planner)
+- [Learning path](https://riff.quest/features/guitar-learning-path)
+- [Personal roadmaps](https://riff.quest/features/guitar-roadmap)
+- [Practice goals](https://riff.quest/features/guitar-practice-goals)
+- [Progress tracker](https://riff.quest/features/guitar-progress-tracker)
+- [Leaderboard](https://riff.quest/features/guitar-practice-leaderboard)
+- [Duels](https://riff.quest/features/guitar-duels)
+- [Boss fights](https://riff.quest/features/guitar-boss-fights)
+- [Rewards (Arsenal)](https://riff.quest/features/guitar-practice-rewards)
+- [Tab editor](https://riff.quest/features/guitar-tab-editor)
+- [Desktop app](https://riff.quest/features/desktop-guitar-practice-app)
+- [AI practice assistant](https://riff.quest/features/ai-guitar-practice-assistant)
 
 ## Pricing
 
-- Riff Quest is **free forever**. There are no premium tiers, subscriptions, or paywalls.
-- The project is sustained voluntarily by the community via [Buy Me a Coffee](https://buymeacoffee.com/riffquest).
-- Supporters (any donation) get extras on top: the supporter panel and [connecting an AI assistant](https://riff.quest/features/ai-guitar-practice-assistant) such as Claude or ChatGPT to their account. Practising itself is never behind a payment.
+- Riff Quest is **free forever**. There are no premium tiers, subscriptions or paywalls.
+- It is funded voluntarily by players through [Buy Me a Coffee](https://buymeacoffee.com/riffquest). Supporters (any donation) get extras on top, such as the supporter panel and [connecting an AI assistant](https://riff.quest/features/ai-guitar-practice-assistant). Practising itself is never behind a payment.
 
-## Technical Details
+## About and press
 
-- **Responsive Design**: Fully optimized for mobile and desktop devices.
+- [About](https://riff.quest/about): why the app exists and who builds it.
+- [Press kit](https://riff.quest/press): descriptions, numbers, logo and screenshots.
+- [Contact](https://riff.quest/contact): Discord and email.
+- Profiles: [Instagram](https://www.instagram.com/riff.quest/), [TikTok](https://www.tiktok.com/@riffquest), [YouTube](https://www.youtube.com/@riffquest-k3p), [Discord](https://discord.com/invite/6yJmsZW2Ne), [Buy Me a Coffee](https://buymeacoffee.com/riffquest).
+- [Privacy Policy](https://riff.quest/privacy-policy) and [Terms of Service](https://riff.quest/terms-of-service).

@@ -1,4 +1,5 @@
 import { MarketingNav } from "components/MarketingNav/MarketingNav";
+import { ORGANIZATION_JSON_LD, SUPPORT_EMAIL } from "constants/brand";
 import { DISCORD_INVITE_URL } from "constants/community";
 import { Footer } from "feature/landing/components/Footer";
 import { jakartaLanding } from "feature/landing/lib/fonts";
@@ -10,8 +11,6 @@ import { useSession } from "next-auth/react";
 import type { ReactElement } from "react";
 import { FaDiscord } from "react-icons/fa6";
 import type { NextPageWithLayout } from "types/page";
-
-const SUPPORT_EMAIL = "mjablonskidev@gmail.com";
 
 const BUG_REPORT_ITEMS = [
   "Where it happened — the screen or exercise you were on, and what you clicked just before.",
@@ -71,7 +70,7 @@ const ContactPage: NextPageWithLayout = () => {
               "@type": "ContactPage",
               name: "Contact Riff Quest",
               url: "https://riff.quest/contact",
-              mainEntity: { "@type": "Organization", name: "Riff Quest", url: "https://riff.quest", logo: "https://riff.quest/favicon/apple-touch-icon.png" },
+              mainEntity: ORGANIZATION_JSON_LD,
             },
             {
               "@type": "BreadcrumbList",
