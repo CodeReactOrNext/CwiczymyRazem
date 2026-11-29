@@ -52,7 +52,7 @@ export async function importArrangement(files: readonly File[]): Promise<Importe
   if (!library || !backing) throw new ArrangementImportError("desktop_only", "Arrangement files only open in the desktop app.");
 
   const xmlFiles = files.filter((file) => isArrangementXml(file.name));
-  const parts = (await Promise.all(xmlFiles.map(async (file) => parseArrangementXml(await file.text()))))
+  const parts = (await Promise.all(xmlFiles.map(async (file) => parseArrangementXml(await file.text(), file.name))))
     .filter((part) => part !== null);
   if (parts.length === 0) throw new ArrangementImportError("no_arrangement", "No guitar or bass arrangement in these files.");
 

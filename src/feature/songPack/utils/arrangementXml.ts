@@ -174,11 +174,36 @@ function fullArrangementNotes(song: Element, shapes: ChordShape[]): SongPackNote
   return notes;
 }
 
+const KNOWN_PARTS: Record<string, string> = { lead: "Lead", rhythm: "Rhythm", combo: "Combo", bass: "Bass" };
+
+/**
+ * The part's name as the track picker shows it. Editors write their own
+ * labels ("PART REAL_GUITAR_22"), so a plain Lead / Rhythm / Bass is looked
+ * for first: in the label itself, in the part's path flags, in the file name
+ * (song_rhythm.xml), and only then in the editor's own naming.
+ */
+function partName(label: string, properties: Element | null, kind: SongPackPart["kind"], fileName?: string): string {
+  const fromLabel = /^(lead|rhythm|combo|bass)\b/i.exec(label);
+  if (fromLabel) return label;
+  if (properties) {
+    if (flag(properties, "pathBass")) return "Bass";
+    if (flag(properties, "pathLead")) return "Lead";
+    if (flag(properties, "pathRhythm")) return "Rhythm";
+  }
+  const fromFile = /(?:^|[_\s-])(lead|rhythm|combo|bass)(?:\d*)(?:_rs2)?\.xml$/i.exec(fileName ?? "");
+  if (fromFile) return KNOWN_PARTS[fromFile[1].toLowerCase()];
+  if (/real_bass/i.test(label)) return "Bass";
+  if (/real_guitar/i.test(label)) return "Guitar";
+  const readable = label.replace(/_/g, " ").trim();
+  return readable || (kind === "bass" ? "Bass" : "Guitar");
+}
+
 /**
  * One arrangement XML → its part, or null when the file is something else:
  * lyrics, stage lights, a part with no notes, or not an arrangement at all.
+ * The file name, when given, only helps name the part.
  */
-export function parseArrangementXml(text: string): ArrangementXmlPart | null {
+export function parseArrangementXml(text: string, fileName?: string): ArrangementXmlPart | null {
   const doc = new DOMParser().parseFromString(text, "application/xml");
   const song = doc.documentElement;
   if (!song || song.tagName !== "song" || doc.getElementsByTagName("parsererror").length > 0) return null;
@@ -208,7 +233,7 @@ export function parseArrangementXml(text: string): ArrangementXmlPart | null {
   const lastTime = Math.max(...notes.map((note) => note.time + note.sustain), beats[beats.length - 1].time);
 
   return {
-    name: name || (kind === "bass" ? "Bass" : "Guitar"),
+    name: partName(name, properties, kind, fileName),
     kind,
     stringCount,
     tuning,

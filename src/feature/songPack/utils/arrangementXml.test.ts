@@ -181,6 +181,20 @@ describe("parseArrangementXml", () => {
     expect(part?.kind).toBe("bass");
   });
 
+  it("names a part plainly when the editor wrote its own label", () => {
+    const notes = oneLevel(`<note time="1.000" string="0" fret="3" sustain="0" />`);
+    const named = (arrangement: string, fileName?: string, extra = "") =>
+      parseArrangementXml(song(notes, { arrangement, extra }), fileName)?.name;
+
+    expect(named("Lead 2")).toBe("Lead 2");
+    expect(named("PART REAL_GUITAR", undefined, `<arrangementProperties pathLead="0" pathRhythm="1" pathBass="0" />`)).toBe("Rhythm");
+    expect(named("PART REAL_GUITAR", "anthem_rhythm.xml")).toBe("Rhythm");
+    expect(named("PART REAL_GUITAR", "PART REAL_GUITAR_lead_RS2.xml")).toBe("Lead");
+    expect(named("PART REAL_GUITAR_22", "PART REAL_GUITAR_22.xml")).toBe("Guitar");
+    expect(named("PART REAL_BASS_22")).toBe("Bass");
+    expect(named("Chords_Only")).toBe("Chords Only");
+  });
+
   it("returns null for anything that is not a playable part", () => {
     expect(parseArrangementXml(`<vocals count="1"><vocal time="1" note="60" length="1" lyric="la" /></vocals>`)).toBeNull();
     expect(parseArrangementXml(`<showlights count="0" />`)).toBeNull();
