@@ -1,4 +1,5 @@
 import type Soundfont from "soundfont-player";
+import { harmonicShift } from "utils/audio/harmonics";
 
 import type { TablatureNote } from "../../types/exercise.types";
 import { BASS_STRING_FREQS, BASS_STRING_MIDI, getCachedNoiseBuffer, GUITAR_STRING_FREQS, GUITAR_STRING_MIDI } from "./audio.constants";
@@ -116,8 +117,10 @@ export function playStringNote(
     const freqBase = isStandardBass ? BASS_STRING_FREQS[note.string - 1] : GUITAR_STRING_FREQS[note.string - 1];
     if (midiBase === undefined || freqBase === undefined) return;
     const offset = isStandardBass ? 0 : (tuningOffsets?.[note.string - 1] ?? 0);
-    midiNote = midiBase + note.fret + offset;
-    freq     = freqBase * Math.pow(2, (note.fret + offset) / 12);
+    // A harmonic rings above the fret it is touched at (harmonics.ts).
+    const fret = note.fret + harmonicShift(note);
+    midiNote = midiBase + fret + offset;
+    freq     = freqBase * Math.pow(2, (fret + offset) / 12);
   }
 
   if (!isFinite(freq) || freq <= 0 || midiNote < 0 || midiNote > 127) return;

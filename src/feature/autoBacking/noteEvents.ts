@@ -3,6 +3,7 @@ import type {
   TablatureMeasure,
   TablatureNote,
 } from "feature/exercisePlan/types/exercise.types";
+import { harmonicShift } from "utils/audio/harmonics";
 
 import { pcOf } from "./theory";
 
@@ -44,19 +45,6 @@ export interface TabContent {
 
 const EPS = 1e-6;
 
-// Natural harmonic → semitones above the open string, by the fret it is touched at.
-const HARMONIC_SEMITONES: Record<number, number> = {
-  12: 12,
-  7: 19,
-  19: 19,
-  5: 24,
-  24: 24,
-  4: 28,
-  9: 28,
-  16: 28,
-  3: 31,
-};
-
 function soundingPitch(
   note: TablatureNote,
   tuningOffsets?: readonly number[],
@@ -64,16 +52,12 @@ function soundingPitch(
   const open = GUITAR_STRING_MIDI[note.string - 1];
   let pitch: number;
   if (open !== undefined) {
-    pitch = open + (tuningOffsets?.[note.string - 1] ?? 0) + note.fret;
-    if (
-      note.harmonicType === 1 &&
-      HARMONIC_SEMITONES[note.fret] !== undefined
-    ) {
-      pitch =
-        open +
-        (tuningOffsets?.[note.string - 1] ?? 0) +
-        HARMONIC_SEMITONES[note.fret];
-    }
+    // A harmonic rings above the fret it is touched at (harmonics.ts).
+    pitch =
+      open +
+      (tuningOffsets?.[note.string - 1] ?? 0) +
+      note.fret +
+      harmonicShift(note);
   } else if (note.midiNote !== undefined) {
     pitch = note.midiNote;
   } else {

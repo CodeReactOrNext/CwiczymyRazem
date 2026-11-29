@@ -67,7 +67,7 @@ export interface TablatureNote {
   isPalmMute?: boolean;   // palm mute — heavy muting, very short decay
   isLetRing?: boolean;    // let ring — sustained beyond beat duration
   isStaccato?: boolean;   // staccato — very short, detached
-  harmonicType?: number;  // 0=None, 1=Natural, 2=Artificial, 3=Tapped, 4=Pinch, 5=Semi
+  harmonicType?: number;  // 0=None, 1=Natural, 2=Artificial, 3=Tapped, 4=Pinch, 5=Semi — the pitch that rings: utils/audio/harmonics
   slideIn?: number;       // 0=None, 1=IntoFromBelow, 2=IntoFromAbove
   slideOut?: number;      // 0=None, 1=Shift, 2=Legato, 3=SlideTo
   /** Fretting-hand finger: 1 = index, 2 = middle, 3 = ring, 4 = pinky. Drawn as a

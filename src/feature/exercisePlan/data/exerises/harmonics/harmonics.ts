@@ -5,23 +5,13 @@ import {
 } from "feature/exercisePlan/data/exerises/tabBuilders";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
 
-/** Open strings in standard tuning, string 1 (high E) first. */
-const OPEN_MIDI = [64, 59, 55, 50, 45, 40];
-
-/** Semitones above the open string a natural harmonic sounds at, by fret. */
-const HARMONIC_SEMITONES: Record<number, number> = { 12: 12, 7: 19, 5: 24 };
-
 /**
- * A natural harmonic. The tab shows the fret the finger touches, but the pitch
- * that sounds is not that fret's — at frets 7 and 5 it is far above it — so the
- * real pitch goes in `midiNote` for the mic to listen for.
+ * A natural harmonic. The tab shows the fret the finger touches; the pitch that
+ * sounds — far above that fret's at frets 7 and 5 — is worked out from
+ * `harmonicType` wherever the note is listened for or played (harmonics.ts).
  */
 const harmonic = (string: number, fret: number) =>
-  note(string, fret, {
-    harmonicType: 1,
-    isLetRing: true,
-    midiNote: OPEN_MIDI[string - 1] + HARMONIC_SEMITONES[fret],
-  });
+  note(string, fret, { harmonicType: 1, isLetRing: true });
 
 export const naturalHarmonicsExercise: Exercise = {
   id: "natural_harmonics_12_7_5",

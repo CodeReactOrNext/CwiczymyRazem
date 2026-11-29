@@ -1,3 +1,4 @@
+import { harmonicShift } from "utils/audio/harmonics";
 import { getFrequencyFromTab, midiToFrequency } from "utils/audio/noteUtils";
 
 import type { TablatureMeasure, TablatureNote } from "../../../types/exercise.types";
@@ -89,9 +90,11 @@ export function resolveLearnTargets(
     if (note.isDead) return { noteKey, freq: 0, isDead: true, hasAttack: true, readsAttack: false };
     // A bend is learned at the pitch it reaches, not the one it starts from.
     const bend = (note.isBend || note.isPreBend) && note.bendSemitones ? note.bendSemitones : 0;
+    // A harmonic rings above the fret it is touched at (harmonics.ts).
+    const shift = bend + harmonicShift(note);
     const base = typeof note.midiNote === "number"
-      ? midiToFrequency(note.midiNote + bend)
-      : getFrequencyFromTab(note.string, note.fret + bend, tuningOffsets);
+      ? midiToFrequency(note.midiNote + shift)
+      : getFrequencyFromTab(note.string, note.fret + shift, tuningOffsets);
     return {
       noteKey, freq: getAdjustedTargetFreq(note.string, base), isDead: false,
       hasAttack: hasOwnAttack(note), readsAttack: hasPlainAttack(note),

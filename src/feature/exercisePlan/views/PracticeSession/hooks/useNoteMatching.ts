@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { isAudioDebugOn, logAudioDebug } from "utils/audio/audioDebugLog";
 import type { Spectrum } from "utils/audio/chordTones";
 import { CHORD_TONE_HIT, CHORD_TONE_SUSTAIN, createChordToneEvidence, isChordToneSounding, spectrumPeak } from "utils/audio/chordTones";
+import { harmonicShift, matchesOvertone, soundsAtAnyOvertone } from "utils/audio/harmonics";
 import { correctOctaveForLowStrings, getAdaptiveVolumeGate, getBaseToleranceCents, getCentsDistance, getDetectionGates, getExpectationBiasedTolerance, getFrequencyFromTab, getSustainVolumeGate, midiToFrequency } from "utils/audio/noteUtils";
 
 import type { TablatureMeasure } from "../../../types/exercise.types";
@@ -308,10 +309,12 @@ export function useNoteMatching({
       const freqForOffset = (semitoneOffset: number) => typeof note.midiNote === "number"
         ? midiToFrequency(note.midiNote + semitoneOffset)
         : getFrequencyFromTab(note.string, note.fret + semitoneOffset, tuningOffsets);
+      // A harmonic rings above the fret it is touched at (harmonics.ts).
+      const harmonic = harmonicShift(note);
       return {
-        targetFreq: getAdjustedTargetFreq(note.string, freqForOffset(bendOffset)),
+        targetFreq: getAdjustedTargetFreq(note.string, freqForOffset(bendOffset + harmonic)),
         preBendTargetFreq: note.isBend && !note.isPreBend && bendOffset !== 0
-          ? getAdjustedTargetFreq(note.string, freqForOffset(0))
+          ? getAdjustedTargetFreq(note.string, freqForOffset(harmonic))
           : 0,
       };
     };
@@ -606,6 +609,10 @@ export function useNoteMatching({
             // the *target* is below 165 Hz, not to every note everywhere.
             const correctedFreq = correctOctaveForLowStrings(currentFreq, targetFreq);
             if (correctedFreq > 20 && Math.abs(getCentsDistance(correctedFreq, targetFreq)) <= tolerance) return true;
+
+            // A pinch harmonic rings at whichever overtone of the fretted note
+            // the thumb caught — any of them is the note played right.
+            if (soundsAtAnyOvertone(note.harmonicType) && matchesOvertone(currentFreq, targetFreq, tolerance)) return true;
 
             // A bend-in-progress (isBend, not isPreBend) physically starts at the
             // unbent pitch and rises to the full target sometime during the
