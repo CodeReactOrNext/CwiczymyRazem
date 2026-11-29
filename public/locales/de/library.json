@@ -207,7 +207,19 @@
     "desktop_only_hint": "Von der Desktop-App auf diesem Computer gespeichert, nicht in der Cloud. Im Browser auf riff.quest und auf anderen Geräten ist die Datei nicht sichtbar.",
     "quota_desktop": "{{count}} Dateien · auf diesem Computer gespeichert, ohne Größenlimit",
     "backing_track": "Backing-Track",
-    "add_backing_track": "Backing-Track hinzufügen"
+    "add_backing_track": "Backing-Track hinzufügen",
+    "upload_guide_title": "Was du hochladen kannst",
+    "upload_guide_gp_title": "Guitar-Pro-Dateien",
+    "upload_guide_pack_title": "Tab mit Aufnahme",
+    "upload_guide_pack_text": "Wähle die Arrangement-XML-Dateien eines Songs zusammen mit der Audiodatei aus oder zieh den ganzen Ordner hierher. Daraus wird ein Tab, der zur Aufnahme mitläuft.",
+    "upload_guide_pack_later": "Noch keine Aufnahme? Du kannst jedem Tab später einen Backing-Track hinzufügen und ihn direkt hier in der App mit dem Tab synchronisieren.",
+    "upload_guide_limit_cloud": "Bis zu {{max}} Dateien, je maximal {{size}}.",
+    "upload_guide_limit_desktop": "Die Dateien werden auf diesem Computer gespeichert, ohne Größenlimit.",
+    "upload_guide_drag": "Zieh Dateien oder einen ganzen Ordner hierher",
+    "upload_guide_choose": "Dateien auswählen",
+    "upload_guide_source_label": "Woher du sie bekommst:",
+    "upload_guide_gp_source": "Lade sie von Tab-Seiten wie Ultimate Guitar oder Songsterr herunter oder schreib deine eigenen in Guitar Pro oder dem kostenlosen TuxGuitar.",
+    "upload_guide_pack_source": "Arrangement-XML speichert der kostenlose Editor on Fire (EOF), in dem du einen Song ausnotierst. Die Aufnahme ist deine eigene Audiodatei dieses Songs."
   },
   "tab_editor": {
     "n_quarters": "{{n}} Viertelnoten",

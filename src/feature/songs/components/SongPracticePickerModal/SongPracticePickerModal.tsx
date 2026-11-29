@@ -1,52 +1,455 @@
-import { Button, buttonVariants, PRESSABLE } from "assets/components/ui/button";
-import { Dialog, DialogContent } from "assets/components/ui/dialog";
+import { Button, PRESSABLE } from "assets/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "assets/components/ui/dialog";
+import { Input } from "assets/components/ui/input";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
-import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
-import type { BackingTrack,TablatureMeasure } from "feature/exercisePlan/types/exercise.types";
-import { importArrangement } from "feature/songPack/services/arrangementImport";
+import {
+  ARRANGEMENT_AUDIO_EXTENSIONS,
+  ArrangementImportError,
+  hasArrangementXml,
+  importArrangement,
+  isArrangementImportAvailable,
+} from "feature/songPack/services/arrangementImport";
 import { ensureSongPackRecording } from "feature/songPack/services/songPackBridge";
+import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
 import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
-import { ArrangementPicker } from "feature/songs/components/Arrangements/ArrangementPicker";
-import { ImportTablature } from "feature/songs/components/ImportTablature/ImportTablature";
+import { SongThumb } from "feature/songs/components/SongRow/SongRow";
+import { TabUploadPanel, useTabFileDrop } from "feature/songs/components/TabUploadGuide/TabUploadGuide";
+import { GP_EXTENSIONS, isGpFile, parseGpFile } from "feature/songs/services/gp5Parser.service";
 import {
   fetchGpFileAsFile,
   getUserGpFiles,
   isLocalGpFileId,
   isLocalGpLibraryAvailable,
+  MAX_GP_FILE_SIZE_BYTES,
+  MAX_USER_GP_FILES,
   resolveUserGpFileUrl,
   saveUserGpFile,
   type UserGpFile,
 } from "feature/songs/services/userGpFiles.service";
 import type { UserSongProgress } from "feature/songs/services/userSongProgress.service";
 import type { Song, SongArrangement } from "feature/songs/types/songs.type";
+import { ARRANGEMENT_META, ARRANGEMENT_ORDER } from "feature/songs/utils/arrangements.utils";
+import { sortTabsForSong, tabMatchesSong } from "feature/songs/utils/tabsForSong";
 import { useTranslation } from "hooks/useTranslation";
-import {
-  ArrowLeft,
-  CassetteTape,
-  ChevronRight,
-  FileMusic,
-  FolderOpen,
-  Link2Off,
-  Loader2,
-  Monitor,
-  NotebookPen,
-  Upload,
-} from "lucide-react";
+import { ArrowLeft, Check, FileMusic, Link2Off, Loader2, Monitor, NotebookPen, Play } from "lucide-react";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import type { ChangeEvent, ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-// Each mode is one big key — the subtle face with its lip, like the app's other
-// buttons — rather than a bordered card. The icons keep their colour.
-const MODE_KEY = cn(
-  PRESSABLE,
-  "group flex w-full items-center gap-4 rounded-lg border-b-black/30 bg-white/10 p-4 text-left transition-colors hover:bg-white/15",
-);
-
 type Phase = "pick" | "attach";
-type AttachTab = "library" | "import";
+type Mode = "tab" | "free";
+
+/** Above this many tabs the list gets a search field. */
+const SEARCH_FROM = 8;
+
+const MAX_SIZE_LABEL = `${(MAX_GP_FILE_SIZE_BYTES / (1024 * 1024)).toFixed(1)} MB`;
+
+/** The filled or empty mark that makes a row of keys read as a choice. */
+function ChoiceMark({ selected, className }: { selected: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full",
+        selected ? "bg-emerald-400 text-emerald-950" : "bg-white/10 text-transparent",
+        className,
+      )}>
+      <Check className='h-2/3 w-2/3' strokeWidth={3} />
+    </span>
+  );
+}
+
+/**
+ * The part being played, as keys marked the same way as the mode tiles below,
+ * so both questions read as choices. The last key leaves the part unset.
+ */
+function PartKeys({
+  value,
+  onChange,
+  label,
+}: {
+  value: SongArrangement | null;
+  onChange: (arrangement: SongArrangement | null) => void;
+  label: string;
+}) {
+  const { t } = useTranslation("songs");
+  const options: (SongArrangement | null)[] = [...ARRANGEMENT_ORDER, null];
+
+  return (
+    <div role='radiogroup' aria-label={label} className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+      {options.map((option) => {
+        const selected = value === option;
+        const meta = option ? ARRANGEMENT_META[option] : null;
+        return (
+          <button
+            key={option ?? "none"}
+            type='button'
+            role='radio'
+            aria-checked={selected}
+            onClick={() => onChange(option)}
+            className={cn(
+              PRESSABLE,
+              "flex h-12 items-center gap-2.5 rounded-lg border-b-black/30 px-4 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              selected ? "bg-emerald-500/15 text-white" : "bg-white/5 text-zinc-300 hover:bg-white/10",
+            )}>
+            {meta && <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", meta.dot)} />}
+            <span className='min-w-0 flex-1 truncate'>
+              {option && meta ? t(`arrangements.${option}.label`, meta.label) : t("picker.any_part")}
+            </span>
+            <ChoiceMark selected={selected} className='h-5 w-5' />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One practice mode as a big key: a preview of the screen, then what it is. */
+function ModeTile({
+  selected,
+  onSelect,
+  title,
+  hint,
+  children,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  title: string;
+  /** One short line: what plays on screen in this mode. */
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type='button'
+      role='radio'
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        PRESSABLE,
+        "relative flex items-center gap-4 rounded-lg border-b-black/30 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:flex-col sm:items-stretch sm:gap-5 sm:p-5",
+        // The option not taken steps back, so the pair reads as one choice of two.
+        selected ? "bg-emerald-500/15" : "bg-white/5 hover:bg-white/10",
+      )}>
+      <span className='flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-900 sm:h-24 sm:w-full'>
+        {children}
+      </span>
+      <span className='min-w-0 flex-1 pr-9'>
+        <span className={cn("block text-base font-bold", selected ? "text-white" : "text-zinc-300")}>{title}</span>
+        <span className='mt-0.5 block text-[13px] font-normal leading-snug text-zinc-400'>{hint}</span>
+      </span>
+      {/* Both tiles carry the mark, filled on one: a radio pair at a glance. */}
+      <ChoiceMark
+        selected={selected}
+        className='absolute right-3 top-1/2 h-6 w-6 -translate-y-1/2 sm:bottom-5 sm:right-5 sm:top-auto sm:translate-y-0'
+      />
+    </button>
+  );
+}
+
+const TAB_STRINGS = [16, 30, 44, 58, 72, 86];
+// An open A minor arpeggio, one fret number per string crossed.
+const TAB_NOTES: [x: number, y: number, fret: number][] = [
+  [30, 72, 0],
+  [62, 58, 2],
+  [94, 44, 2],
+  [126, 30, 1],
+  [158, 16, 0],
+  [190, 30, 1],
+  [222, 44, 2],
+];
+
+/** A few bars of tablature; bare strings and a label while the song has no tab. */
+function TabPreview({ emptyLabel }: { emptyLabel?: string }) {
+  return (
+    <svg viewBox='0 0 252 102' aria-hidden className='h-full w-full'>
+      {TAB_STRINGS.map((y) => (
+        <line
+          key={y}
+          x1='10'
+          x2='242'
+          y1={y}
+          y2={y}
+          strokeWidth='1.5'
+          className={emptyLabel ? "stroke-zinc-800" : "stroke-zinc-700"}
+        />
+      ))}
+      {emptyLabel ? (
+        <>
+          <rect x='66' y='38' width='120' height='26' className='fill-zinc-900' />
+          <text x='126' y='56' textAnchor='middle' className='fill-zinc-500 text-[13px] font-semibold'>
+            {emptyLabel}
+          </text>
+        </>
+      ) : (
+        TAB_NOTES.map(([x, y, fret]) => (
+          <g key={x}>
+            <rect x={x - 8} y={y - 9} width='16' height='18' className='fill-zinc-900' />
+            <text x={x} y={y + 5} textAnchor='middle' className='fill-white text-sm font-bold'>
+              {fret}
+            </text>
+          </g>
+        ))
+      )}
+    </svg>
+  );
+}
+
+/** Free practice in small: the song's video with its sections along the scrubber. */
+function VideoPreview() {
+  return (
+    <span className='flex h-full w-full flex-col'>
+      <span className='flex flex-1 items-center justify-center'>
+        <span className='flex h-6 w-9 items-center justify-center rounded-md bg-red-500 sm:h-9 sm:w-14 sm:rounded-lg'>
+          <Play className='h-3 w-3 fill-white text-white sm:h-4 sm:w-4' />
+        </span>
+      </span>
+      <span className='flex gap-1 px-2 pb-2 sm:px-4 sm:pb-3'>
+        <span className='h-1 flex-[2] rounded-full bg-white/30 sm:h-1.5' />
+        <span className='h-1 flex-[4] rounded-full bg-white/10 sm:h-1.5' />
+        <span className='h-1 flex-[3] rounded-full bg-white/10 sm:h-1.5' />
+        <span className='h-1 flex-[2] rounded-full bg-white/10 sm:h-1.5' />
+      </span>
+    </span>
+  );
+}
+
+/** The tabs already in My Tabs: the song's own first, each one press from attached. */
+function UploadedTabs({
+  userId,
+  songTitle,
+  disabled,
+  onSelect,
+}: {
+  userId: string;
+  songTitle: string;
+  disabled: boolean;
+  onSelect: (gpFileId: string, gpFileName: string) => Promise<void>;
+}) {
+  const { t } = useTranslation("songs");
+  const [files, setFiles] = useState<UserGpFile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    getUserGpFiles(userId)
+      .then(setFiles)
+      .catch(() => toast.error(t("picker.load_error")))
+      .finally(() => setIsLoading(false));
+  }, [userId]);
+
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const sorted = sortTabsForSong(files, songTitle);
+    return query ? sorted.filter((file) => file.name.toLowerCase().includes(query)) : sorted;
+  }, [files, songTitle, search]);
+
+  if (isLoading) {
+    return (
+      <div className='grid gap-2 sm:grid-cols-2' aria-busy='true'>
+        <Skeleton className='h-12 rounded-lg' />
+        <Skeleton className='h-12 rounded-lg' />
+      </div>
+    );
+  }
+
+  // Nothing uploaded yet: the drop area above already says what to do.
+  if (files.length === 0) return null;
+
+  return (
+    <div className='space-y-3'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <p className='text-sm font-semibold text-white'>{t("picker.your_tabs")}</p>
+        {files.length > SEARCH_FROM && (
+          <Input
+            type='search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("picker.search_tabs")}
+            aria-label={t("picker.search_tabs")}
+            className='h-9 w-full sm:w-64'
+          />
+        )}
+      </div>
+
+      <div className='grid max-h-56 gap-2 overflow-y-auto pb-1 pr-1 sm:grid-cols-2'>
+        {visible.map((file) => (
+          <button
+            key={file.id}
+            type='button'
+            disabled={disabled || !!loadingId}
+            onClick={async () => {
+              setLoadingId(file.id);
+              try {
+                await onSelect(file.id, file.name);
+              } catch {
+                toast.error(t("picker.attach_error"));
+                setLoadingId(null);
+              }
+            }}
+            className={cn(
+              PRESSABLE,
+              "flex min-h-12 w-full items-center gap-3 rounded-lg border-b-black/30 bg-white/10 px-3 py-2 text-left transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+            )}>
+            {loadingId === file.id ? (
+              <Loader2 className='h-4 w-4 shrink-0 animate-spin text-zinc-300' />
+            ) : (
+              <FileMusic className='h-4 w-4 shrink-0 text-zinc-400' />
+            )}
+            <span className='min-w-0 flex-1'>
+              <span className='block truncate text-sm text-white'>{file.name}</span>
+              {tabMatchesSong(file.name, songTitle) ? (
+                <span className='block text-xs font-normal text-emerald-400'>{t("picker.matches_song")}</span>
+              ) : (
+                file.location === "local" && (
+                  <span className='flex items-center gap-1 text-xs font-normal text-amber-300/90'>
+                    <Monitor className='h-3 w-3 shrink-0' />
+                    {t("picker.desktop_only")}
+                  </span>
+                )
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Adding a tab to the song: the same drop area and formats as the upload in
+ * My Tabs, with the tabs already uploaded in between, one press from attached.
+ */
+function TabAttachDialog({
+  song,
+  userId,
+  onAttached,
+  onBack,
+  onClose,
+}: {
+  song: Song;
+  userId: string;
+  onAttached: (gpFileId: string, gpFileName: string) => Promise<void>;
+  onBack: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("songs");
+  const { t: tLibrary } = useTranslation("library");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const isLocalLibrary = isLocalGpLibraryAvailable();
+  // Arrangement files go straight into the desktop app's local libraries: they
+  // never go through the upload a Guitar Pro file can take.
+  const takesArrangements = isArrangementImportAvailable();
+  const accept = (
+    takesArrangements
+      ? [...GP_EXTENSIONS, ARRANGEMENT_XML_EXTENSION, ...ARRANGEMENT_AUDIO_EXTENSIONS]
+      : [...GP_EXTENSIONS]
+  ).join(",");
+
+  const handleFiles = async (incoming: File[]) => {
+    if (isSaving || incoming.length === 0) return;
+    setError(null);
+
+    if (takesArrangements && hasArrangementXml(incoming)) {
+      setIsSaving(true);
+      try {
+        const { file, audioMissing } = await importArrangement(incoming);
+        if (audioMissing) toast.warning(t("import_tab.arrangement_no_audio"));
+        await onAttached(file.id, file.name);
+      } catch (importError) {
+        const isDesktopOnly = importError instanceof ArrangementImportError && importError.reason === "desktop_only";
+        setError(t(isDesktopOnly ? "import_tab.arrangement_desktop_only" : "import_tab.arrangement_error"));
+        setIsSaving(false);
+      }
+      return;
+    }
+
+    // Several files only come in where arrangements are taken: a tab among them is still a tab.
+    const file = incoming.find((candidate) => isGpFile(candidate.name));
+    if (!file) {
+      setError(t("import_tab.unsupported", { formats: GP_EXTENSIONS.join(", ") }));
+      return;
+    }
+    if (!isLocalLibrary && file.size > MAX_GP_FILE_SIZE_BYTES) {
+      setError(tLibrary("gp.too_large", { max: MAX_SIZE_LABEL, names: file.name }));
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      // A file that cannot be read would only fail later, inside the session.
+      await parseGpFile(file);
+    } catch {
+      setError(t("import_tab.read_error"));
+      setIsSaving(false);
+      return;
+    }
+    try {
+      const uploaded = await saveUserGpFile(userId, file);
+      await onAttached(uploaded.id, uploaded.name);
+    } catch {
+      setError(t("picker.save_error"));
+      setIsSaving(false);
+    }
+  };
+
+  const { isDragging, dropProps } = useTabFileDrop((dropped) => void handleFiles(dropped));
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    void handleFiles(selected);
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {/* The whole dialog takes the drop, so a near miss still lands. */}
+      <DialogContent className='bg-zinc-950 sm:max-w-4xl' {...dropProps}>
+        <div className='flex items-center gap-3 pr-12'>
+          <Button type='button' variant='ghost' size='icon' aria-label={t("common:back")} onClick={onBack}>
+            <ArrowLeft />
+          </Button>
+          <div className='min-w-0'>
+            <DialogTitle className='text-lg font-semibold text-white'>{t("picker.add_tab")}</DialogTitle>
+            <p className='truncate text-sm text-zinc-400'>
+              {song.title} · {song.artist}
+            </p>
+          </div>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type='file'
+          accept={accept}
+          multiple={takesArrangements}
+          className='hidden'
+          onChange={handleFileInput}
+        />
+
+        <TabUploadPanel
+          isDragging={isDragging}
+          onChooseFiles={() => fileInputRef.current?.click()}
+          takesArrangements={takesArrangements}
+          limitNote={
+            isLocalLibrary
+              ? tLibrary("gp.upload_guide_limit_desktop")
+              : tLibrary("gp.upload_guide_limit_cloud", { max: MAX_USER_GP_FILES, size: MAX_SIZE_LABEL })
+          }
+          busyLabel={isSaving ? t("detail.saving") : undefined}
+          error={error}>
+          <UploadedTabs userId={userId} songTitle={song.title} disabled={isSaving} onSelect={onAttached} />
+        </TabUploadPanel>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 interface SongPracticePickerModalProps {
   song: Song;
@@ -68,7 +471,6 @@ export function SongPracticePickerModal({
   const { t } = useTranslation("songs");
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("pick");
-  const [attachTab, setAttachTab] = useState<AttachTab>("library");
   const [isDetaching, setIsDetaching] = useState(false);
   // The part being played is picked before the mode, so every route below
   // books its time on that arrangement. Starts on the last one played.
@@ -77,23 +479,21 @@ export function SongPracticePickerModal({
   );
 
   const hasGpFile = !!progress?.gpFileId;
+  // A song with a tab opens on the tab; the choice is one press away either way.
+  const [mode, setMode] = useState<Mode>(hasGpFile ? "tab" : "free");
   // Saved by the desktop app, which keeps GP files on that computer only.
   const isDesktopOnlyGpFile = isLocalGpFileId(progress?.gpFileId);
   const isGpFileElsewhere = isDesktopOnlyGpFile && !isLocalGpLibraryAvailable();
   const arrangementQuery = arrangement ? `?arrangement=${arrangement}` : "";
+  const needsTab = mode === "tab" && !hasGpFile;
 
-  const handleFreePractice = () => {
-    onClose();
-    router.push(`/timer/song/${song.id}${arrangementQuery}`);
-  };
-
-  const handleGp5Practice = () => {
-    if (hasGpFile) {
-      onClose();
-      router.push(`/songs/practice/${song.id}${arrangementQuery}`);
-    } else {
+  const handleStart = () => {
+    if (needsTab) {
       setPhase("attach");
+      return;
     }
+    onClose();
+    router.push(`${mode === "tab" ? "/songs/practice" : "/timer/song"}/${song.id}${arrangementQuery}`);
   };
 
   // Practice that already happened away from the app still belongs in the log —
@@ -143,301 +543,96 @@ export function SongPracticePickerModal({
     router.push(`/songs/practice/${song.id}${arrangementQuery}`);
   };
 
+  if (phase === "attach") {
+    return (
+      <TabAttachDialog
+        song={song}
+        userId={userId}
+        onAttached={handleFileAttached}
+        onBack={() => setPhase("pick")}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md bg-zinc-950 p-0 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center gap-3 px-5 pt-5">
-          {phase === "attach" && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon'
-              aria-label={t("common:back")}
-              onClick={() => setPhase("pick")}>
-              <ArrowLeft />
-            </Button>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-zinc-500">
-              {phase === "pick" ? t("picker.choose_mode") : t("picker.attach_gp")}
-            </p>
-            <p className="truncate text-sm font-bold text-white">
-              {song.title}
-              <span className="ml-2 font-normal text-zinc-400">{song.artist}</span>
-            </p>
+      <DialogContent className='gap-8 bg-zinc-950 sm:max-w-4xl sm:gap-10 sm:p-10'>
+        <div className='flex items-center gap-4 pr-12'>
+          <SongThumb coverUrl={song.coverUrl} />
+          <div className='min-w-0'>
+            <DialogTitle className='truncate text-xl font-bold text-white'>{song.title}</DialogTitle>
+            <p className='truncate text-sm text-zinc-400'>{song.artist}</p>
           </div>
         </div>
 
-        {/* Pick phase */}
-        {phase === "pick" && (
-          <div className="space-y-3 p-5">
-            <div className="space-y-2 pb-3">
-              <p className="text-xs font-semibold text-zinc-400">{t("picker.which_part")}</p>
-              <ArrangementPicker
-                value={arrangement}
-                onChange={setArrangement}
-                noneLabel={t("picker.any_part")}
-              />
-            </div>
+        <div className='space-y-3'>
+          <p className='text-sm font-semibold text-zinc-300'>{t("picker.which_part")}</p>
+          <PartKeys value={arrangement} onChange={setArrangement} label={t("picker.which_part")} />
+        </div>
 
-            {/* Free practice */}
-            <button
-              onClick={handleFreePractice}
-              className={MODE_KEY}
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-purple-500/15">
-                <CassetteTape size='1em' className="h-5 w-5 text-purple-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-white">{t("picker.free_practice")}</p>
-                <p className="text-[11px] text-zinc-400">{t("picker.free_practice_hint")}</p>
-              </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-zinc-300" />
-            </button>
+        <div className='space-y-3'>
+          <p className='text-sm font-semibold text-zinc-300'>{t("picker.how_practice")}</p>
+          <div role='radiogroup' aria-label={t("picker.how_practice")} className='grid gap-3 sm:grid-cols-2 sm:gap-4'>
+            <ModeTile
+              selected={mode === "tab"}
+              onSelect={() => setMode("tab")}
+              title={t("picker.tab_practice")}
+              hint={t("picker.tab_practice_hint")}>
+              <TabPreview emptyLabel={hasGpFile ? undefined : t("picker.no_tab")} />
+            </ModeTile>
+            <ModeTile
+              selected={mode === "free"}
+              onSelect={() => setMode("free")}
+              title={t("picker.free_practice")}
+              hint={t("picker.free_practice_hint")}>
+              <VideoPreview />
+            </ModeTile>
+          </div>
+        </div>
 
-            {/* GP5 practice */}
-            <button
-              onClick={handleGp5Practice}
-              className={MODE_KEY}
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15">
-                <FileMusic className="h-5 w-5 text-cyan-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-white">{t("picker.gp_practice")}</p>
-                {hasGpFile && isGpFileElsewhere ? (
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    <Monitor className="h-3 w-3 shrink-0 text-amber-300/90" />
-                    <span className="text-[11px] text-amber-300/90">{t("picker.desktop_only_missing")}</span>
-                  </div>
-                ) : hasGpFile ? (
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    {isDesktopOnlyGpFile ? (
-                      <Monitor className="h-3 w-3 shrink-0 text-amber-300/90" />
-                    ) : (
-                      <FileMusic className="h-3 w-3 shrink-0 text-cyan-400/70" />
-                    )}
-                    <span className="truncate text-[11px] text-cyan-400/70">{progress?.gpFileName}</span>
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-zinc-400">{t("picker.gp_practice_hint")}</p>
+        {/* The attached tab only matters once the tab is what gets played. */}
+        {hasGpFile && mode === "tab" && (
+          <div className='flex flex-wrap items-center gap-3 rounded-lg bg-zinc-800/40 py-3 pl-4 pr-3'>
+            <div className='flex min-w-0 flex-1 basis-48 items-center gap-2.5'>
+              {isDesktopOnlyGpFile ? (
+                <Monitor className='h-4 w-4 shrink-0 text-amber-300/90' />
+              ) : (
+                <FileMusic className='h-4 w-4 shrink-0 text-zinc-400' />
+              )}
+              <div className='min-w-0'>
+                <p className='truncate text-sm font-semibold text-zinc-200'>{progress?.gpFileName}</p>
+                {isGpFileElsewhere && (
+                  <p className='text-xs text-amber-300/90'>{t("picker.desktop_only_missing")}</p>
                 )}
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-zinc-300" />
-            </button>
-
-            {/* Change / detach GP file */}
-            {hasGpFile && (
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  onClick={() => setPhase("attach")}
-                  className={cn(buttonVariants({ variant: "subtle", size: "sm" }), "flex-1 font-bold text-zinc-400")}
-                >
-                  {t("picker.change_gp")}
-                </button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleDetach}
-                  loading={isDetaching}
-                  className="gap-1.5"
-                >
-                  {!isDetaching && <Link2Off />}
-                  Detach
-                </Button>
-              </div>
-            )}
-
-            {/* Manual log — for practice that happened outside the app */}
-            <button
-              onClick={handleManualLog}
-              className={cn(MODE_KEY, "mt-2")}
-            >
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15">
-                <NotebookPen className="h-5 w-5 text-emerald-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-white">{t("picker.log_practice")}</p>
-                <p className="text-[11px] text-zinc-400">{t("picker.log_practice_hint")}</p>
-              </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-zinc-300" />
-            </button>
+            </div>
+            <Button variant='subtle' size='sm' onClick={() => setPhase("attach")}>
+              {t("picker.change_tab")}
+            </Button>
+            <Button
+              variant='subtle'
+              size='icon-sm'
+              aria-label={t("picker.detach")}
+              title={t("picker.detach")}
+              onClick={handleDetach}
+              loading={isDetaching}>
+              {!isDetaching && <Link2Off />}
+            </Button>
           </div>
         )}
 
-        {/* Attach phase */}
-        {phase === "attach" && (
-          <div className="space-y-4 p-5">
-            {/* Tabs */}
-            <SegmentedControl<AttachTab>
-              label={t("picker.attach_gp")}
-              selected={[attachTab]}
-              onSelect={setAttachTab}
-              options={[
-                {
-                  value: "library",
-                  label: t("picker.my_files"),
-                  icon: <FolderOpen className="h-3.5 w-3.5 shrink-0" />,
-                },
-                {
-                  value: "import",
-                  label: t("picker.import"),
-                  icon: <Upload className="h-3.5 w-3.5 shrink-0" />,
-                },
-              ]}
-            />
-
-            {attachTab === "library" && (
-              <GpFileLibraryPicker userId={userId} onSelect={handleFileAttached} />
-            )}
-
-            {attachTab === "import" && (
-              <GpFileImporter userId={userId} onAttached={handleFileAttached} />
-            )}
-          </div>
-        )}
+        <div className='flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between'>
+          {/* Manual log — for practice that happened outside the app */}
+          <Button variant='ghost' size='lg' className='px-5' onClick={handleManualLog}>
+            <NotebookPen />
+            {t("picker.log_by_hand")}
+          </Button>
+          <Button size='lg' className='sm:min-w-48' onClick={handleStart}>
+            {needsTab ? t("picker.add_tab") : t("picker.start")}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-// ─── Sub-components ────────────────────────────────────────────────────────────
-
-function GpFileLibraryPicker({
-  userId,
-  onSelect,
-}: {
-  userId: string;
-  onSelect: (gpFileId: string, gpFileName: string) => Promise<void>;
-}) {
-  const { t } = useTranslation("songs");
-  const [files, setFiles] = useState<UserGpFile[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadingId, setLoadingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    getUserGpFiles(userId)
-      .then(setFiles)
-      .catch(() => toast.error(t("picker.load_error")))
-      .finally(() => setIsLoading(false));
-  }, [userId]);
-
-  if (isLoading) {
-    return (
-      <div className="space-y-2" aria-busy="true">
-        {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="flex items-center gap-3 rounded-lg bg-zinc-900/40 p-3">
-            <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (files.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-8 text-zinc-600">
-        <FolderOpen className="h-8 w-8 opacity-40" />
-        <p className="text-xs font-bold">{t("picker.no_files")}</p>
-        <p className="text-xs text-zinc-500">{t("picker.no_files_hint")}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
-      {files.map((file) => (
-        <button
-          key={file.id}
-          disabled={!!loadingId}
-          onClick={async () => {
-            setLoadingId(file.id);
-            try {
-              await onSelect(file.id, file.name);
-            } catch {
-              toast.error(t("picker.attach_error"));
-              setLoadingId(null);
-            }
-          }}
-          className="flex w-full items-center gap-3 rounded-lg bg-white/[0.02] p-3 text-left transition-colors hover:bg-white/[0.05] disabled:opacity-50"
-        >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10">
-            <FileMusic className="h-4 w-4 text-cyan-400" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-white">{file.name}</p>
-            {file.location === "local" && (
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-amber-300/90">
-                <Monitor className="h-3 w-3 shrink-0" />
-                {t("picker.desktop_only")}
-              </p>
-            )}
-          </div>
-          {loadingId === file.id ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
-          ) : (
-            <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600" />
-          )}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function GpFileImporter({
-  userId,
-  onAttached,
-}: {
-  userId: string;
-  onAttached: (gpFileId: string, gpFileName: string) => Promise<void>;
-}) {
-  const { t } = useTranslation("songs");
-  const [isSaving, setIsSaving] = useState(false);
-
-  const handleImported = async (
-    _measures: TablatureMeasure[],
-    fileName: string,
-    _tempo: number,
-    _trackName: string,
-    _backingTracks: BackingTrack[],
-    rawFile: File
-  ) => {
-    setIsSaving(true);
-    try {
-      const uploaded = await saveUserGpFile(userId, rawFile);
-      await onAttached(uploaded.id, uploaded.name);
-    } catch {
-      toast.error(t("picker.save_error"));
-      setIsSaving(false);
-    }
-  };
-
-  // Arrangement files go straight into the desktop app's local libraries: they
-  // never go through the upload a Guitar Pro file can take.
-  const handleArrangement = async (files: File[]) => {
-    setIsSaving(true);
-    try {
-      const { file, audioMissing } = await importArrangement(files);
-      if (audioMissing) toast.warning(t("import_tab.arrangement_no_audio"));
-      await onAttached(file.id, file.name);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  return (
-    <div className="relative">
-      <ImportTablature onImported={handleImported} onArrangement={handleArrangement} />
-      {isSaving && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-zinc-950/80 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-2 text-zinc-400">
-            <Loader2 className="h-5 w-5 animate-spin text-cyan-500" />
-            <span className="text-xs font-bold">{t("detail.saving")}</span>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }

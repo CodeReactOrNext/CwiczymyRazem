@@ -41,6 +41,7 @@ import { ensureSongPackRecording } from "feature/songPack/services/songPackBridg
 import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
 import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
 import { SongThumb } from "feature/songs/components/SongRow/SongRow";
+import { TabUploadGuide } from "feature/songs/components/TabUploadGuide/TabUploadGuide";
 import {
   GP_EXTENSIONS,
   isGpFile,
@@ -256,6 +257,7 @@ const GpTabsPage: NextPageWithLayout = () => {
   const [sessionFreeMode, setSessionFreeMode] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [showUploadGuide, setShowUploadGuide] = useState(false);
   const [showNewFolderDialog, setShowNewFolderDialog] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
@@ -378,7 +380,13 @@ const GpTabsPage: NextPageWithLayout = () => {
       );
       return;
     }
+    setShowUploadGuide(true);
+  };
+
+  const chooseFiles = () => {
+    // Opened from the click itself, or the browser blocks the picker.
     fileInputRef.current?.click();
+    setShowUploadGuide(false);
   };
 
   const handleLoadForPractice = (file: UserGpFile) => void loadForPractice(file);
@@ -1123,6 +1131,25 @@ const GpTabsPage: NextPageWithLayout = () => {
       </div>
 
       </div>
+
+      <TabUploadGuide
+        open={showUploadGuide}
+        onOpenChange={setShowUploadGuide}
+        onChooseFiles={chooseFiles}
+        onDropFiles={(dropped) => {
+          setShowUploadGuide(false);
+          void handleFilesSelected(dropped);
+        }}
+        takesArrangements={takesArrangements}
+        limitNote={
+          isLocalLibrary
+            ? t("gp.upload_guide_limit_desktop")
+            : t("gp.upload_guide_limit_cloud", {
+                max: MAX_USER_GP_FILES,
+                size: formatSize(MAX_GP_FILE_SIZE_BYTES),
+              })
+        }
+      />
 
       {/* ── New folder dialog ────────────────────────────────────────────── */}
       <Dialog open={showNewFolderDialog} onOpenChange={setShowNewFolderDialog}>

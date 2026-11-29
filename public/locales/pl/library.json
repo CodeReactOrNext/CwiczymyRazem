@@ -219,7 +219,19 @@
     "desktop_only_hint": "Zapisany przez aplikację desktopową na tym komputerze, nie w chmurze. Nie zobaczysz go na riff.quest w przeglądarce ani na innym urządzeniu.",
     "quota_desktop": "Pliki: {{count}} · zapisywane na tym komputerze, bez limitu rozmiaru",
     "backing_track": "Podkład",
-    "add_backing_track": "Dodaj podkład"
+    "add_backing_track": "Dodaj podkład",
+    "upload_guide_title": "Co możesz wgrać",
+    "upload_guide_gp_title": "Pliki Guitar Pro",
+    "upload_guide_pack_title": "Tab z nagraniem",
+    "upload_guide_pack_text": "Wybierz pliki XML z aranżacją utworu razem z plikiem audio albo upuść cały folder. Powstanie jeden tab, który gra razem z nagraniem.",
+    "upload_guide_pack_later": "Nie masz jeszcze nagrania? Podkład możesz dorzucić do każdego taba później i zsynchronizować go z tabem tutaj, w aplikacji.",
+    "upload_guide_limit_cloud": "Maksymalnie {{max}} plików, każdy do {{size}}.",
+    "upload_guide_limit_desktop": "Pliki zapisują się na tym komputerze, bez limitu rozmiaru.",
+    "upload_guide_drag": "Przeciągnij tutaj pliki albo cały folder",
+    "upload_guide_choose": "Wybierz pliki",
+    "upload_guide_source_label": "Skąd je wziąć:",
+    "upload_guide_gp_source": "pobierz ze stron z tabami, takich jak Ultimate Guitar czy Songsterr, albo napisz własny w Guitar Pro lub darmowym TuxGuitar.",
+    "upload_guide_pack_source": "pliki XML z aranżacją zapisuje darmowy Editor on Fire (EOF), w którym rozpisujesz utwór. Nagranie to twój własny plik audio z tym utworem."
   },
   "tab_editor": {
     "n_quarters": "{{n}} ćwierćnut",
