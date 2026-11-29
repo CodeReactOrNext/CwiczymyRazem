@@ -205,7 +205,8 @@
     "no_accuracy": "GPの正確さはまだありません",
     "remove_favorite": "お気に入りから外す",
     "add_favorite": "お気に入りに追加",
-    "practice_song": "{{title}}を練習"
+    "practice_song": "{{title}}を練習",
+    "show_progress": "{{title}}の進捗"
   },
   "detail": {
     "back_to_library": "ライブラリに戻る",

@@ -259,6 +259,7 @@
     "done_of": "{{done}} de {{total}}",
     "up_next": "A continuación",
     "start": "Empezar",
+    "progress": "Progreso",
     "preview": "Vista previa",
     "play_again": "Tocar otra vez",
     "skills_hidden_one": "{{count}} habilidad oculta",

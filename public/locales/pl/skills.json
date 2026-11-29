@@ -259,6 +259,7 @@
     "done_of": "{{done}} z {{total}}",
     "up_next": "Następne",
     "start": "Start",
+    "progress": "Postęp",
     "preview": "Podgląd",
     "play_again": "Zagraj ponownie",
     "skills_hidden_one": "{{count}} umiejętność ukryta",

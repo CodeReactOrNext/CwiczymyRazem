@@ -126,6 +126,30 @@ export const updateArrangementParts = async (
   );
 };
 
+/**
+ * A scored run of the song's tab: its accuracy, and the best one so far. Only
+ * the accuracy — the session and its time are counted once, at the end, by
+ * `recordPracticeSession`.
+ */
+export const recordSongAccuracy = async (
+  userId: string,
+  songId: string,
+  accuracy: number
+): Promise<void> => {
+  const snap = await getDoc(progressRef(userId, songId));
+  const best: number | null = snap.exists() ? snap.data().bestAccuracy ?? null : null;
+  await setDoc(
+    progressRef(userId, songId),
+    {
+      songId,
+      lastAccuracy: accuracy,
+      ...((best === null || accuracy > best) && { bestAccuracy: accuracy }),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+};
+
 export const recordPracticeSession = async (
   userId: string,
   songId: string,

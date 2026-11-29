@@ -6,6 +6,7 @@ import { recordPracticeRun } from "feature/exerciseGoals/services/exerciseGoals.
 import { judgedRunNotice } from "feature/exerciseGoals/utils/judgedRunNotice";
 import { submitRecordingTake } from "feature/guilds/services/guildRecording.service";
 import { getExerciseUserRank } from "feature/leadboard/services/getExerciseUserRank";
+import { recordSongAccuracy } from "feature/songs/services/userSongProgress.service";
 import { selectUserAuth, selectUserAvatar, selectUserName } from "feature/user/store/userSlice";
 import { updateQuestProgress } from "feature/user/store/userSlice.questActions";
 import { useTranslation } from "hooks/useTranslation";
@@ -57,6 +58,11 @@ interface UseScoreSavingOptions {
    */
   recording?: { partId: string; rehearsal: boolean } | null;
   /**
+   * The song this session plays the tab of, if any. Each scored run's accuracy
+   * is then kept on the song's own progress too (its best is on the song list).
+   */
+  songId?: string | null;
+  /**
    * True while the session is in learn mode — the tab waited for every note, so
    * nothing was played at tempo and the exercise is not done yet. Read at save
    * time, so a lesson never stamps the exercise as completed in the skill tree.
@@ -88,7 +94,7 @@ export interface ScoreRecords {
 export function useScoreSaving({
   activeExercise, currentExercise, isMicEnabled,
   earTrainingScore, getEarTrainingBoardScore, noteMatchingHandle, sessionBpm, recordGoalChartRuns = true,
-  videoDurationSeconds = null, duelId = null, recording = null, learnModeRef,
+  videoDurationSeconds = null, duelId = null, recording = null, songId = null, learnModeRef,
 }: UseScoreSavingOptions) {
   const dispatch = useAppDispatch();
   const userAuth   = useAppSelector(selectUserAuth);
@@ -216,6 +222,12 @@ export function useScoreSaving({
             const show = notice.tone === "success" ? toast.success : toast;
             show(notice.title, { description: notice.description });
           });
+      }
+      // A song's tab: the run's accuracy also goes on the song itself, which is
+      // what the song list shows. Not awaited, like the run history above.
+      if (songId && !learnModeRef?.current) {
+        void recordSongAccuracy(userAuth, songId, snap.accuracy)
+          .catch((error) => console.error("Song accuracy was not saved", error));
       }
       if (result.isNewRecord) {
         exerciseRecordsRef.current = {

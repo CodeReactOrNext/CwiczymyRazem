@@ -204,7 +204,8 @@
     "no_accuracy": "Noch keine GP-Genauigkeit",
     "remove_favorite": "Aus Favoriten entfernen",
     "add_favorite": "Zu Favoriten hinzufügen",
-    "practice_song": "{{title}} üben"
+    "practice_song": "{{title}} üben",
+    "show_progress": "Fortschritt bei {{title}}"
   },
   "detail": {
     "back_to_library": "Zurück zur Bibliothek",

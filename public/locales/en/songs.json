@@ -205,7 +205,8 @@
     "no_accuracy": "No GP accuracy yet",
     "remove_favorite": "Remove from favorites",
     "add_favorite": "Add to favorites",
-    "practice_song": "Practice {{title}}"
+    "practice_song": "Practice {{title}}",
+    "show_progress": "Progress on {{title}}"
   },
   "detail": {
     "back_to_library": "Back to library",

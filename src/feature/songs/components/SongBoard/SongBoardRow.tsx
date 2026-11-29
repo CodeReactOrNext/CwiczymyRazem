@@ -2,6 +2,7 @@ import { PRESSABLE } from "assets/components/ui/button";
 import { Chip } from "assets/components/ui/chip";
 import { cn } from "assets/lib/utils";
 import { formatDistanceToNowStrict } from "date-fns";
+import { SongProgressButton } from "feature/songs/components/SongBoard/SongProgressButton";
 import { SongPartField } from "feature/songs/components/SongPartMarks/SongPartField";
 import {
   SONG_ARTIST_CLASS,
@@ -316,6 +317,10 @@ export const SongBoardRow = ({
           <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
         </button>
       )}
+
+      {/* Only once the mic has scored a run of the tab — before that the
+          dialog has nothing to show. */}
+      {bestAccuracy !== null && <SongProgressButton song={song} />}
 
       <button
         type='button'

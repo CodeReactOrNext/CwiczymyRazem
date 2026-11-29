@@ -7,6 +7,7 @@ import { SearchInput } from "components/SearchInput/SearchInput";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { MAX_CUSTOM_SHORTCUT_LABEL } from "feature/dashboard/utils/dashboardLayout";
 import { ExercisePreviewDialog } from "feature/exercisePlan/components/CreatePlanDialog/steps/SelectExercisesStep/components/ExercisePreviewDialog";
+import { ExerciseProgressDialog } from "feature/exercisePlan/components/ExerciseProgressDialog";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { useLocalizeExercise } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { BpmProgressData } from "feature/exercisePlan/services/bpmProgressService";
@@ -31,7 +32,7 @@ import {
 import { selectUserAuth, selectUserInfo } from "feature/user/store/userSlice";
 import { toggleFavoriteExercise } from "feature/user/store/userSlice.favoriteActions";
 import { useTranslation } from "hooks/useTranslation";
-import { ArrowUpDown, Check, ChevronRight, Ear, Hand, Heart, Info, LayoutGrid, Lightbulb, Lock, Music, Pin, SlidersHorizontal, Timer, Trophy, X } from "lucide-react";
+import { ArrowUpDown, Check, ChevronRight, Ear, Hand, Heart, Info, LayoutGrid, Lightbulb, Lock, Music, Pin, SlidersHorizontal, Timer, TrendingUp, Trophy, X } from "lucide-react";
 import { useRouter } from "next/router";
 import { type SetStateAction, useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "store/hooks";
@@ -230,6 +231,7 @@ export const ExerciseBrowseTab = ({
   // first exercises show up under the search instead of below the fold.
   const setShowMoreFilters = (value: SetStateAction<boolean>) => setFilter("showMoreFilters", value);
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
+  const [progressExercise, setProgressExercise] = useState<Exercise | null>(null);
   const [leaderboardRanks, setLeaderboardRanks] = useState<Record<string, number>>({});
   // Mobile only - filters live in a bottom sheet so the list keeps the screen.
   const [showFilters, setShowFilters] = useState(false);
@@ -931,6 +933,20 @@ export const ExerciseBrowseTab = ({
           >
             <Info />
           </Button>
+          {/* Once it has been played at a tempo: the speeds mastered and the runs. */}
+          {stages.length > 0 && attempted && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setProgressExercise(exercise)}
+              className="text-zinc-400"
+              title="Progress"
+              aria-label="Progress"
+            >
+              <TrendingUp />
+            </Button>
+          )}
           {hasLeaderboard && (
             <Button
               type="button"
@@ -1294,6 +1310,13 @@ export const ExerciseBrowseTab = ({
           onClose={() => setPreviewExercise(null)}
           onStart={handleStartPreview}
         />
+
+        {progressExercise && (
+          <ExerciseProgressDialog
+            exercise={progressExercise}
+            onClose={() => setProgressExercise(null)}
+          />
+        )}
 
         {showPinDialog && (
           <PinFiltersDialog

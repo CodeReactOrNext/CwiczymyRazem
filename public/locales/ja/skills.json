@@ -259,6 +259,7 @@
     "done_of": "{{total}}中{{done}}",
     "up_next": "次はこれ",
     "start": "スタート",
+    "progress": "進捗",
     "preview": "プレビュー",
     "play_again": "もう一度弾く",
     "skills_hidden_one": "{{count}}スキルを非表示",

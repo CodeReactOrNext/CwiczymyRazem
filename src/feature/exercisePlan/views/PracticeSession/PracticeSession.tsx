@@ -1248,6 +1248,7 @@ const PracticeSessionInner = ({
     videoDurationSeconds: videoDuration ?? songTabSeconds,
     duelId: plan.duel?.id ?? null,
     recording: plan.recording ?? null,
+    songId: plan.song?.id ?? null,
     learnModeRef,
   });
 

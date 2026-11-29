@@ -2,6 +2,7 @@ import { Button } from "assets/components/ui/button";
 import { Chip, getChipCustomStyle } from "assets/components/ui/chip";
 import { cn } from "assets/lib/utils";
 import { ExercisePreviewDialog } from "feature/exercisePlan/components/CreatePlanDialog/steps/SelectExercisesStep/components/ExercisePreviewDialog";
+import { ExerciseProgressDialog } from "feature/exercisePlan/components/ExerciseProgressDialog";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { useLocalizeExercise } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { BpmProgressData } from "feature/exercisePlan/services/bpmProgressService";
@@ -10,7 +11,7 @@ import { generateBpmStages } from "feature/exercisePlan/utils/generateBpmStages"
 import { hasExerciseProgress } from "feature/exercisePlan/utils/hasExerciseProgress";
 import type { DashboardExercise } from "feature/skills/components/SkillDashboard";
 import { useTranslation } from "hooks/useTranslation";
-import { Eye } from "lucide-react";
+import { Eye, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -109,6 +110,7 @@ export const SkillRoadmapView = ({
   );
   const [hovered, setHovered] = useState<RoadmapNodeHover | null>(null);
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
+  const [progressExercise, setProgressExercise] = useState<Exercise | null>(null);
   const selectedId = picked === undefined ? currentId : picked;
 
   const layout = useMemo(
@@ -234,6 +236,20 @@ export const SkillRoadmapView = ({
             onClick={() => setPreviewExercise(exercise)}>
             <Eye />
           </Button>
+          {/* Once it has been played at a tempo: the speeds mastered and the runs. */}
+          {!!exercise.metronomeSpeed &&
+            hasExerciseProgress(progressMap.get(exerciseId)) && (
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                className='shrink-0'
+                aria-label={t("roadmap.progress")}
+                title={t("roadmap.progress")}
+                onClick={() => setProgressExercise(exercise)}>
+                <TrendingUp />
+              </Button>
+            )}
           <Button
             type='button'
             size='sm'
@@ -244,7 +260,7 @@ export const SkillRoadmapView = ({
         </div>
       );
     },
-    [exerciseById, progress.states, t, localizeExercise, startExercise],
+    [exerciseById, progress.states, progressMap, t, localizeExercise, startExercise],
   );
 
   const hoveredExercise = hovered ? exerciseById.get(hovered.id) : undefined;
@@ -385,6 +401,13 @@ export const SkillRoadmapView = ({
         onClose={() => setPreviewExercise(null)}
         onStart={handleStartPreview}
       />
+
+      {progressExercise && (
+        <ExerciseProgressDialog
+          exercise={progressExercise}
+          onClose={() => setProgressExercise(null)}
+        />
+      )}
     </div>
   );
 };

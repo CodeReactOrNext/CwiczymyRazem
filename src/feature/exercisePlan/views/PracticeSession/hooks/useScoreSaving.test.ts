@@ -5,6 +5,7 @@ import { submitDailyExerciseScore } from "feature/dailyExercise/services/dailyEx
 import { findDailyDayKeyFor } from "feature/dailyExercise/utils/dailyExercise";
 import { submitDuelRun } from "feature/duels/services/duels.service";
 import { getExerciseUserRank } from "feature/leadboard/services/getExerciseUserRank";
+import { recordSongAccuracy } from "feature/songs/services/userSongProgress.service";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { markExerciseCompleted, saveLeaderboardEntry, updateMicHighScore } from "../../../services/bpmProgressService";
@@ -34,6 +35,10 @@ vi.mock("feature/duels/services/duels.service", () => ({
 
 vi.mock("feature/leadboard/services/getExerciseUserRank", () => ({
   getExerciseUserRank: vi.fn(),
+}));
+
+vi.mock("feature/songs/services/userSongProgress.service", () => ({
+  recordSongAccuracy: vi.fn(() => Promise.resolve()),
 }));
 
 // The selectors only have to be distinguishable; `useAppSelector` runs them.
@@ -72,6 +77,7 @@ const saveRun = async ({
   runMs,
   playbackLeak,
   duelId,
+  songId,
 }: {
   score: number;
   previousBest: number;
@@ -81,6 +87,7 @@ const saveRun = async ({
   runMs?: number;
   playbackLeak?: boolean;
   duelId?: string;
+  songId?: string;
 }) => {
   vi.mocked(updateMicHighScore).mockResolvedValue({
     isNewRecord: score > previousBest,
@@ -96,6 +103,7 @@ const saveRun = async ({
       noteMatchingHandle: handleFor(score, minScoredBpm, runMs, playbackLeak),
       sessionBpm,
       duelId,
+      songId,
     })
   );
 
@@ -288,5 +296,30 @@ describe("useScoreSaving runs the mic heard the playback in", () => {
 
     expect(updateMicHighScore).toHaveBeenCalledWith("me", "ex1", 90_000, 99, "C Minor Pentatonic", "technique");
     expect(markExerciseCompleted).toHaveBeenCalled();
+  });
+});
+
+describe("useScoreSaving song accuracy", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getExerciseUserRank).mockResolvedValue(2);
+  });
+
+  it("keeps a scored run of a song's tab on the song", async () => {
+    await saveRun({ score: 21_375, previousBest: 0, songId: "song1" });
+
+    expect(recordSongAccuracy).toHaveBeenCalledWith("me", "song1", 99);
+  });
+
+  it("writes nothing to a song when the session isn't one", async () => {
+    await saveRun({ score: 21_375, previousBest: 0 });
+
+    expect(recordSongAccuracy).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when the run scored nothing", async () => {
+    await saveRun({ score: 0, previousBest: 0, songId: "song1" });
+
+    expect(recordSongAccuracy).not.toHaveBeenCalled();
   });
 });
