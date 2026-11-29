@@ -29,14 +29,14 @@ export const FeatureList = ({
       <li key={feature.label} className='flex items-start gap-5'>
         <span
           aria-hidden='true'
-          className='-mt-0.5 w-7 shrink-0 font-teko text-[26px] font-medium tabular-nums leading-none text-zinc-600'>
+          className='w-7 shrink-0 font-teko text-[28px] font-medium tabular-nums leading-none text-zinc-600'>
           {String(i + 1).padStart(2, "0")}
         </span>
         <div>
-          <div className='mb-1 text-sm font-bold text-white'>
+          <div className='mb-1 text-base font-bold text-white'>
             {feature.label}
           </div>
-          <div className='text-sm leading-relaxed text-zinc-400'>
+          <div className='text-[15px] leading-relaxed text-zinc-400'>
             {feature.desc}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { Reveal } from "feature/landing/components/Reveal";
+import { LANDING_H2 } from "feature/landing/lib/typography";
 import type { BlogFrontmatter } from "lib/blog";
 import { ArrowRight } from "lucide-react";
 import NextImage from "next/image";
@@ -12,10 +13,15 @@ interface BlogSectionProps {
 // free-apps one alone had 26k in three months at position ~8, GSC 2026-11-27);
 // keep the highest-authority page (homepage) permanently linking to both instead
 // of letting them rotate out as newer posts are published.
-const PINNED_SLUGS = ["best-free-apps-to-learn-guitar", "best-app-for-guitar-practice"];
+const PINNED_SLUGS = [
+  "best-free-apps-to-learn-guitar",
+  "best-app-for-guitar-practice",
+];
 
 export const BlogSection = ({ blogs }: BlogSectionProps) => {
-  const pinned = PINNED_SLUGS.flatMap((slug) => blogs.find((blog) => blog.slug === slug) ?? []);
+  const pinned = PINNED_SLUGS.flatMap(
+    (slug) => blogs.find((blog) => blog.slug === slug) ?? [],
+  );
   const rest = blogs.filter((blog) => !PINNED_SLUGS.includes(blog.slug));
   const latestBlogs = [...pinned, ...rest].slice(0, 4);
 
@@ -24,9 +30,7 @@ export const BlogSection = ({ blogs }: BlogSectionProps) => {
       <div className='mx-auto max-w-7xl px-6 lg:px-8'>
         <Reveal className='mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end'>
           <div>
-            <h2 className='font-landingHeading text-4xl font-extrabold leading-tight tracking-[-0.03em] text-white'>
-              Latest from the blog
-            </h2>
+            <h2 className={`${LANDING_H2} text-white`}>Latest from the blog</h2>
           </div>
           <Link
             href='/blog'

@@ -67,6 +67,7 @@ const PAGES: Record<string, PreviewPage> = {
   achievements: { load: () => import("../profile/achievements"), pageId: "profile" },
   myExercises: { load: () => import("../my-exercises"), pageId: "profile" },
   plans: { load: () => import("../timer/plans"), pageId: "profile" },
+  createPlan: { load: () => import("../plans/create"), pageId: "profile" },
   freeTimer: { load: () => import("../timer/practice"), pageId: "profile" },
   autoPlan: { load: () => import("../timer/auto"), pageId: "profile" },
   scaleTree: { load: () => import("../scale-tree"), pageId: "profile" },

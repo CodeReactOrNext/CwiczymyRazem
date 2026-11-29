@@ -5,6 +5,7 @@ import type {
   faqQuestionInterface,
 } from "feature/faq/components/FaqLayout";
 import { Reveal } from "feature/landing/components/Reveal";
+import { LANDING_H2 } from "feature/landing/lib/typography";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
@@ -60,7 +61,7 @@ export const FaqSection = ({
     <section className='bg-zinc-900 py-24'>
       <div className='mx-auto grid max-w-7xl grid-cols-1 gap-12 px-6 lg:grid-cols-[1fr_1.6fr] lg:gap-20 lg:px-8'>
         <Reveal className='lg:sticky lg:top-24 lg:self-start'>
-          <h2 className='font-landingHeading text-4xl font-extrabold leading-tight tracking-[-0.03em] text-white sm:text-5xl'>
+          <h2 className={`${LANDING_H2} text-white`}>
             Frequently asked questions
           </h2>
           {moreLink && (

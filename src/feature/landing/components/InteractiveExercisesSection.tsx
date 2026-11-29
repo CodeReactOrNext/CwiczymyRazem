@@ -1,7 +1,13 @@
 "use client";
 
+import { cn } from "assets/lib/utils";
 import { FeatureList } from "feature/landing/components/FeatureList";
 import { Reveal } from "feature/landing/components/Reveal";
+import {
+  LANDING_H2,
+  LANDING_H2_MUTED,
+  LANDING_LEAD,
+} from "feature/landing/lib/typography";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -28,19 +34,13 @@ const features = [
 export const InteractiveExercisesSection = () => {
   return (
     <section className='relative overflow-hidden bg-zinc-950 py-24'>
-      {/* Background ambience */}
-      <div className='pointer-events-none absolute inset-0'>
-        <div className='absolute right-0 top-1/3 h-[700px] w-[700px] rounded-full bg-cyan-500/5 blur-[160px]' />
-        <div className='absolute bottom-0 left-1/4 h-[500px] w-[500px] rounded-full bg-cyan-500/[0.03] blur-[130px]' />
-      </div>
-
       <div className='relative z-10 mx-auto max-w-7xl px-6 lg:px-8'>
         <Reveal className='mb-12 max-w-2xl'>
-          <h2 className='mb-6 font-landingHeading text-4xl font-extrabold leading-tight tracking-[-0.03em] text-white sm:text-5xl'>
+          <h2 className={cn(LANDING_H2, "mb-6 text-white")}>
             Practice with tabs. <br />
-            <span className='text-zinc-400'>Hear every note.</span>
+            <span className={LANDING_H2_MUTED}>Hear every note.</span>
           </h2>
-          <p className='max-w-xl text-lg leading-relaxed text-zinc-400'>
+          <p className={cn(LANDING_LEAD, "max-w-xl")}>
             Animated GP tablature, synced to real audio playback. Turn on pitch
             detection and it&apos;s Guitar Hero, on a real guitar: every note
             you hit lights up as you play.
@@ -62,8 +62,8 @@ export const InteractiveExercisesSection = () => {
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div className='relative rounded-lg p-1.5 glass-card'>
-            <div className='relative overflow-hidden rounded-lg'>
+          <div className='relative'>
+            <div className='relative overflow-hidden rounded-xl bg-zinc-950 ring-1 ring-white/10'>
               {/* The full 2336px-wide strip collapses into an unreadable
                   sliver on phones, so mobile gets a taller crop of the same
                   screenshot (playhead + detected notes + Pitch Detect). */}

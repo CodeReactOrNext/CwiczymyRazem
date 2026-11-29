@@ -1,33 +1,30 @@
 import type { DailyExerciseEntry, DailyExerciseLeaderboard } from "feature/dailyExercise/types/dailyExercise.types";
-import { DAILY_LEADERBOARD_SIZE, getDailyDayKey } from "feature/dailyExercise/utils/dailyExercise";
+import { DAILY_LEADERBOARD_SIZE, getDailyDayKey, isDailyDayKey } from "feature/dailyExercise/utils/dailyExercise";
 import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { pinDailyExercise } from "lib/dailyExercise/dailyBoard";
 import { getDailyPrize } from "lib/dailyExercise/dailyPrize";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { firestore } from "utils/firebase/api/firebase.config";
 
-const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
-
 /**
- * The top of one day's board, plus the asking player's own place. Scores are
- * public — the same names and numbers the board shows everyone — so the
- * player's id comes in as a plain query parameter.
+ * The top of one day's board, the exercise it is for, and the asking player's
+ * own place. Scores are public — the same names and numbers the board shows
+ * everyone — so the player's id comes in as a plain query parameter.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const dayKey = typeof req.query.day === "string" && DAY_KEY.test(req.query.day)
-    ? req.query.day
-    : getDailyDayKey();
+  const dayKey = isDailyDayKey(req.query.day) ? req.query.day : getDailyDayKey();
   const uid = typeof req.query.uid === "string" ? req.query.uid : null;
 
   try {
     const boardRef = firestore.collection("dailyExerciseLeaderboards").doc(dayKey);
     const entries = boardRef.collection("entries");
 
-    const [boardDoc, topSnap, countSnap, ownDoc] = await Promise.all([
-      boardRef.get(),
+    const [exerciseId, topSnap, countSnap, ownDoc] = await Promise.all([
+      pinDailyExercise(dayKey),
       entries.orderBy("score", "desc").limit(DAILY_LEADERBOARD_SIZE).get(),
       entries.count().get(),
       uid ? entries.doc(uid).get() : Promise.resolve(null),
@@ -47,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const body: DailyExerciseLeaderboard = {
       dayKey,
-      exerciseId: boardDoc.data()?.exerciseId ?? null,
+      exerciseId,
       top,
       me,
       players: countSnap.data().count,

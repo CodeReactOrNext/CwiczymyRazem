@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import type { DailyExerciseEntry } from "../types/dailyExercise.types";
 import {
+  boardExerciseId,
   canSettleDailyBoard,
   DAILY_EXERCISE_POOL,
   dailyPodium,
   dailyResultRows,
   findDailyDayKeyFor,
+  getDailyBoardExercise,
   getDailyDayKey,
   getDailyExercise,
   getMsUntilNextDailyExercise,
@@ -16,6 +18,7 @@ import {
   isDailyExerciseCandidate,
   pickDailyWinner,
   rankDailyBoard,
+  rememberDailyBoardExercise,
 } from "./dailyExercise";
 
 const fakePool = (size: number) =>
@@ -85,6 +88,41 @@ describe("findDailyDayKeyFor", () => {
     const yesterday = getDailyExercise("2026-09-29", pool)!.id;
     const other = pool.find((ex) => ex.id !== today && ex.id !== yesterday)!;
     expect(findDailyDayKeyFor(other.id, now, pool)).toBeNull();
+  });
+});
+
+describe("the exercise a board is for", () => {
+  const day = "2031-03-10";
+  const now = new Date(`${day}T12:00:00Z`);
+  const draw = getDailyExercise(day)!;
+  const yesterdayDraw = getDailyExercise("2031-03-09")!;
+  // What a board says when a deploy has moved the draw since it was written.
+  const written = DAILY_EXERCISE_POOL.find(
+    (ex) => ex.id !== draw.id && ex.id !== yesterdayDraw.id,
+  )!;
+
+  it("is the day's draw while nothing is written on the board", () => {
+    expect(boardExerciseId(undefined, day)).toBe(draw.id);
+    expect(boardExerciseId({}, day)).toBe(draw.id);
+  });
+
+  it("stays what was written on the board, wherever the draw has moved", () => {
+    expect(boardExerciseId({ exerciseId: written.id }, day)).toBe(written.id);
+    expect(getDailyBoardExercise(day, written.id)?.id).toBe(written.id);
+  });
+
+  it("falls back to the draw for an exercise this build does not have", () => {
+    expect(getDailyBoardExercise(day, "no_such_exercise")?.id).toBe(draw.id);
+  });
+
+  it("credits a run of the board's exercise, not the draw, once the server has said which it is", () => {
+    expect(findDailyDayKeyFor(draw.id, now)).toBe(day);
+
+    rememberDailyBoardExercise(day, written.id);
+
+    expect(getDailyBoardExercise(day)?.id).toBe(written.id);
+    expect(findDailyDayKeyFor(written.id, now)).toBe(day);
+    expect(findDailyDayKeyFor(draw.id, now)).toBeNull();
   });
 });
 

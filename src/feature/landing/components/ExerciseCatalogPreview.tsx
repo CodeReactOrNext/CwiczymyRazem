@@ -1,8 +1,14 @@
 "use client";
 
+import { cn } from "assets/lib/utils";
 import { LandingExerciseCard } from "feature/landing/components/LandingExerciseCard";
 import { Reveal } from "feature/landing/components/Reveal";
 import type { TabPreviewNote } from "feature/landing/lib/tabPreview";
+import {
+  LANDING_H2,
+  LANDING_H2_MUTED,
+  LANDING_LEAD,
+} from "feature/landing/lib/typography";
 import {
   getExerciseLandingPageKey,
   SEO_LANDING_PAGES,
@@ -33,19 +39,14 @@ export const ExerciseCatalogPreview: React.FC<ExerciseCatalogPreviewProps> = ({
 }) => {
   return (
     <section className='relative overflow-hidden bg-zinc-950 py-24'>
-      {/* Background ambience */}
-      <div className='pointer-events-none absolute inset-0'>
-        <div className='absolute right-0 top-1/3 h-[700px] w-[700px] rounded-full bg-cyan-500/5 blur-[160px]' />
-        <div className='absolute bottom-0 left-1/4 h-[500px] w-[500px] rounded-full bg-cyan-500/[0.03] blur-[130px]' />
-      </div>
-
       <div className='relative z-10 mx-auto max-w-7xl px-6 lg:px-8'>
         <Reveal className='mx-auto mb-12 max-w-2xl text-center'>
-          <h2 className='mb-6 font-landingHeading text-4xl font-extrabold leading-tight tracking-[-0.03em] text-white sm:text-5xl'>
-            {catalogSize} exercises ready to learn
+          <h2 className={cn(LANDING_H2, "mb-6 text-white")}>
+            {catalogSize} exercises{" "}
+            <span className={LANDING_H2_MUTED}>ready to learn</span>
           </h2>
 
-          <p className='mb-4 text-lg leading-relaxed text-zinc-400'>
+          <p className={cn(LANDING_LEAD, "mb-4")}>
             Browse the complete library, organized by skill category and
             difficulty. Each exercise comes with interactive tablature and audio
             playback.

@@ -2,13 +2,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CHALLENGE_SONG_COUNT } from "feature/challenges/types/challenge.types";
 import { currentChallengeId } from "feature/challenges/utils/challengeMonth";
 import {
+  getDailyBoardExercise,
   getDailyDayKey,
-  getDailyExercise,
 } from "feature/dailyExercise/utils/dailyExercise";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
 import { guitarSkills } from "feature/skills/data/guitarSkills";
 import fs from "fs";
 import matter from "gray-matter";
+import { pinDailyExercise } from "lib/dailyExercise/dailyBoard";
 import { EXERCISE_CATALOG } from "lib/roadmaps/generation/exerciseCatalog";
 import path from "path";
 import { z } from "zod";
@@ -533,7 +534,7 @@ export function registerCatalogTools(server: McpServer, context: McpContext) {
     () =>
       runTool("riffquest_get_daily_exercise", async () => {
         const day = getDailyDayKey();
-        const exercise = getDailyExercise(day);
+        const exercise = getDailyBoardExercise(day, await pinDailyExercise(day));
         if (!exercise) return errorResult("No exercise of the day today.");
         return jsonResult({
           day,

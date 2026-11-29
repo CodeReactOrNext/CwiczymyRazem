@@ -42,11 +42,13 @@ const headlineLine: Variants = {
 // Stats are rounded down before being written to heroStats.ts, so the
 // trailing "+" signals a floor, not a fake-precise exact count.
 const Stat = ({ value, label }: { value: number; label: string }) => (
-  <div className='flex flex-col items-center gap-1'>
-    <span className='font-teko text-5xl font-semibold tabular-nums leading-none text-white sm:text-6xl'>
+  <div className='flex flex-col items-center gap-1 text-center'>
+    <span className='font-teko text-4xl font-semibold tabular-nums leading-none text-white sm:text-6xl'>
       {`${value.toLocaleString("en-US")}+`}
     </span>
-    <span className='text-sm font-medium text-zinc-400'>{label}</span>
+    <span className='text-xs font-medium text-zinc-400 sm:text-sm'>
+      {label}
+    </span>
   </div>
 );
 
@@ -187,7 +189,7 @@ export const HeroSection = () => {
         <HeroPerspectiveStage shouldReduceMotion={!!shouldReduceMotion} />
       </motion.div>
 
-      <div className='relative z-20 mx-auto flex w-full max-w-4xl flex-col items-center gap-10 px-6 pb-24 pt-16 sm:flex-row sm:justify-center sm:gap-20 sm:pt-20'>
+      <div className='relative z-20 mx-auto grid w-full max-w-4xl grid-cols-3 items-start gap-4 px-6 pb-24 pt-16 sm:flex sm:justify-center sm:gap-20 sm:pt-20'>
         {HERO_STATS.map((stat) => (
           <Stat key={stat.label} value={stat.value} label={stat.label} />
         ))}

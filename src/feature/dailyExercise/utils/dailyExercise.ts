@@ -107,6 +107,57 @@ export const getDailyExercise = (
   return pool[cycleOrder(cycle, pool.length)[position]];
 };
 
+export const isDailyDayKey = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+const exerciseById = new Map(exercisesAgregat.map((exercise) => [exercise.id, exercise]));
+
+/**
+ * The exercise a board is for: the one written on it, else the day's draw.
+ *
+ * The draw alone is not enough. It depends on the whole pool, so a deploy that
+ * adds or drops one qualifying exercise reshuffles every day, today included.
+ * On 2026-11-28 that turned the day's Major Pentatonic into Finger
+ * Permutations at 10:53 UTC, and the runs already banked stayed on the board
+ * under the new title. So the server writes the draw onto the board the first
+ * time it is touched (lib/dailyExercise/dailyBoard), and from then on the board
+ * keeps that exercise.
+ */
+export const boardExerciseId = (
+  board: { exerciseId?: unknown } | undefined,
+  dayKey: string,
+): string | null =>
+  typeof board?.exerciseId === "string"
+    ? board.exerciseId
+    : (getDailyExercise(dayKey)?.id ?? null);
+
+/**
+ * Board exercises the client has heard from the server, by day. Filled from
+ * every board fetched (fetchDailyLeaderboard), so a session can tell a run of
+ * the board's exercise even on a day the draw moved under it.
+ */
+const knownBoardExercises = new Map<string, string>();
+
+export const rememberDailyBoardExercise = (
+  dayKey: string,
+  exerciseId: string | null | undefined,
+) => {
+  if (exerciseId) knownBoardExercises.set(dayKey, exerciseId);
+};
+
+/**
+ * The exercise `dayKey`'s board is for: `writtenId` (or the one last heard
+ * from the server) when this build knows it, else the day's draw.
+ */
+export const getDailyBoardExercise = (
+  dayKey: string,
+  writtenId?: string | null,
+  pool: Exercise[] = DAILY_EXERCISE_POOL,
+): Exercise | null => {
+  const id = writtenId ?? knownBoardExercises.get(dayKey);
+  return (id ? exerciseById.get(id) : undefined) ?? getDailyExercise(dayKey, pool);
+};
+
 /**
  * Which day's board a finished run of `exerciseId` counts for, if any. A
  * session started just before midnight UTC still counts for the day it was
@@ -118,9 +169,9 @@ export const findDailyDayKeyFor = (
   pool: Exercise[] = DAILY_EXERCISE_POOL,
 ): string | null => {
   const today = getDailyDayKey(now);
-  if (getDailyExercise(today, pool)?.id === exerciseId) return today;
+  if (getDailyBoardExercise(today, undefined, pool)?.id === exerciseId) return today;
   const yesterday = previousDayKey(today);
-  if (getDailyExercise(yesterday, pool)?.id === exerciseId) return yesterday;
+  if (getDailyBoardExercise(yesterday, undefined, pool)?.id === exerciseId) return yesterday;
   return null;
 };
 

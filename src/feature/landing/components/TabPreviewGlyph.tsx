@@ -13,6 +13,8 @@ const HEIGHT = PAD_Y * 2 + ROW * (STRINGS - 1);
 
 interface TabPreviewGlyphProps {
   notes: TabPreviewNote[];
+  /** Lights the notes one after another, in a loop, the way the tab plays. */
+  playing?: boolean;
   className?: string;
 }
 
@@ -23,7 +25,28 @@ interface TabPreviewGlyphProps {
  * a staircase for a shifting one, hollow dots for legato), which is the whole
  * point: the mark is derived from the content instead of stamped on it.
  */
-export const TabPreviewGlyph = ({ notes, className }: TabPreviewGlyphProps) => (
+const STEP_SECONDS = 0.22;
+
+// Dim, flash as the playhead reaches the note, fade back, wait for the loop.
+const Pulse = ({ index, count }: { index: number; count: number }) => {
+  const duration = count * STEP_SECONDS + 1.2;
+  return (
+    <animate
+      attributeName='opacity'
+      values='0.35;1;0.35;0.35'
+      keyTimes={`0;${(0.08).toFixed(2)};${(0.3).toFixed(2)};1`}
+      dur={`${duration}s`}
+      begin={`${index * STEP_SECONDS}s`}
+      repeatCount='indefinite'
+    />
+  );
+};
+
+export const TabPreviewGlyph = ({
+  notes,
+  playing = false,
+  className,
+}: TabPreviewGlyphProps) => (
   <svg
     viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
     width={WIDTH}
@@ -54,10 +77,13 @@ export const TabPreviewGlyph = ({ notes, className }: TabPreviewGlyphProps) => (
           cy={cy}
           r={2.2}
           className='fill-zinc-950 stroke-cyan-400'
-          strokeWidth={1.25}
-        />
+          strokeWidth={1.25}>
+          {playing && <Pulse index={i} count={TAB_PREVIEW_LENGTH} />}
+        </circle>
       ) : (
-        <circle key={i} cx={cx} cy={cy} r={2.6} className='fill-cyan-400' />
+        <circle key={i} cx={cx} cy={cy} r={2.6} className='fill-cyan-400'>
+          {playing && <Pulse index={i} count={TAB_PREVIEW_LENGTH} />}
+        </circle>
       );
     })}
   </svg>

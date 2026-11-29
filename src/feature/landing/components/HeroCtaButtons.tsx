@@ -145,7 +145,7 @@ export const HeroCtaButtons = ({
       <Roll
         showMember={isLoggedIn}
         delayMs={140}
-        className='mt-1 max-w-xs text-center [text-wrap:balance] text-xs font-medium leading-relaxed text-zinc-400'
+        className='mt-1 max-w-xs text-center text-xs font-medium leading-relaxed text-zinc-400 [text-wrap:balance] sm:max-w-none'
         visitor='No credit card. Funded by player donations, not subscriptions.'
         member='Welcome back. Your practice log is right where you left it.'
       />

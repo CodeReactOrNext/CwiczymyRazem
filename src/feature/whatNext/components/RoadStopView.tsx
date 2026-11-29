@@ -1,8 +1,8 @@
 import { Button } from "assets/components/ui/button";
 import type { RoadTone } from "components/RoadPath/RoadPathNode";
 import {
+  getDailyBoardExercise,
   getDailyDayKey,
-  getDailyExercise,
 } from "feature/dailyExercise/utils/dailyExercise";
 import { SOURCE_ICONS } from "feature/whatNext/components/sourceIcons";
 import {
@@ -31,7 +31,7 @@ export interface StopLook {
 /** Where a goal is done — the exercise of the day changes daily. */
 const goalHref = (goal: FeatureGoal): string => {
   if (goal.href) return goal.href;
-  const daily = getDailyExercise(getDailyDayKey());
+  const daily = getDailyBoardExercise(getDailyDayKey());
   return daily ? `/practice/exercise/${daily.id}` : "/dashboard";
 };
 

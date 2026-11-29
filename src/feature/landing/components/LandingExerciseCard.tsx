@@ -3,6 +3,7 @@
 import type { ExerciseCategory } from "feature/exercisePlan/types/exercise.types";
 import { TabPreviewGlyph } from "feature/landing/components/TabPreviewGlyph";
 import type { TabPreviewNote } from "feature/landing/lib/tabPreview";
+import { useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { formatMinutesDuration } from "utils/converter";
@@ -61,55 +62,59 @@ export const LandingExerciseCard: React.FC<LandingExerciseCardProps> = ({
   href,
   guideLabel,
 }) => {
+  const shouldReduceMotion = useReducedMotion();
   const level = DIFFICULTY_LEVEL[exercise.difficulty] ?? 1;
   const category =
     CATEGORY_LABEL[exercise.category as ExerciseCategory] ?? exercise.category;
 
   return (
     <Link href={href} className='group block h-full'>
-      <div className='relative flex h-full flex-col justify-between overflow-hidden rounded-lg p-6 transition-background glass-card hover:glass-card-hover'>
-        <div className='pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-cyan-500/[0.08] blur-2xl transition-opacity duration-base group-hover:opacity-100' />
-
-        <div className='relative'>
-          <div className='mb-6 flex items-center justify-between gap-6'>
-            <TabPreviewGlyph
-              notes={exercise.tabPreview ?? []}
-              className='h-auto w-40 max-w-[60%] opacity-80 transition-opacity duration-base group-hover:opacity-100'
-            />
-            <div
-              className='flex items-center gap-1'
-              aria-label={`Difficulty: ${exercise.difficulty}`}>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    i < level ? "bg-cyan-400" : "bg-zinc-700"
-                  }`}
-                />
-              ))}
-            </div>
+      <div className='flex h-full flex-col overflow-hidden rounded-xl bg-zinc-900 transition-colors duration-base group-hover:bg-zinc-800/80'>
+        {/* The opening bar is the picture of the card: full width on a darker
+            ground, the way the tab looks once the exercise is open. */}
+        <div className='relative bg-zinc-950/70 px-6 pb-7 pt-10'>
+          <TabPreviewGlyph
+            notes={exercise.tabPreview ?? []}
+            playing={!shouldReduceMotion}
+            className='h-auto w-full'
+          />
+          <div
+            className='absolute right-5 top-4 flex items-center gap-1'
+            aria-label={`Difficulty: ${exercise.difficulty}`}>
+            {Array.from({ length: 4 }).map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 w-1.5 rounded-full ${
+                  i < level ? "bg-cyan-400" : "bg-zinc-700"
+                }`}
+              />
+            ))}
           </div>
-
-          <h3 className='mb-2 text-lg font-bold tracking-tight text-white transition-colors group-hover:text-cyan-400'>
-            {exercise.title}
-          </h3>
-          <p className='line-clamp-2 text-sm leading-relaxed text-zinc-400'>
-            {exercise.description}
-          </p>
         </div>
 
-        <div className='relative mt-6 flex items-center justify-between gap-4'>
-          <span className='text-xs font-semibold text-zinc-500'>
-            <span className='font-teko text-base tabular-nums leading-none text-zinc-400'>
-              {formatDuration(exercise.timeInMinutes)}
+        <div className='flex flex-1 flex-col justify-between p-6'>
+          <div>
+            <h3 className='mb-2 text-lg font-bold tracking-tight text-white transition-colors group-hover:text-cyan-400'>
+              {exercise.title}
+            </h3>
+            <p className='line-clamp-2 text-sm leading-relaxed text-zinc-400'>
+              {exercise.description}
+            </p>
+          </div>
+
+          <div className='mt-6 flex items-center justify-between gap-4'>
+            <span className='text-xs font-semibold text-zinc-500'>
+              <span className='font-teko text-base tabular-nums leading-none text-zinc-400'>
+                {formatDuration(exercise.timeInMinutes)}
+              </span>
+              <span className='mx-1.5'>·</span>
+              {category}
             </span>
-            <span className='mx-1.5'>·</span>
-            {category}
-          </span>
-          <span className='flex items-center gap-1 text-xs font-bold text-cyan-400 transition-transform duration-base group-hover:translate-x-1'>
-            {guideLabel}
-            <ArrowRight className='h-3 w-3' />
-          </span>
+            <span className='flex items-center gap-1 text-xs font-bold text-cyan-400 transition-transform duration-base group-hover:translate-x-1'>
+              {guideLabel}
+              <ArrowRight className='h-3 w-3' />
+            </span>
+          </div>
         </div>
       </div>
     </Link>

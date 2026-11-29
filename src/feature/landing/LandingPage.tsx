@@ -1,7 +1,6 @@
 "use client";
 
 import { MarketingNav } from "components/MarketingNav/MarketingNav";
-import { SectionSeam } from "components/SectionSeam/SectionSeam";
 import type {
   faqGroupInterface,
   faqQuestionInterface,
@@ -158,7 +157,7 @@ const LandingPage = ({
       <LandingSEO faqQuestions={faqQuestions} />
       <main
         className={`${jakartaLanding.variable} relative min-h-screen overflow-x-hidden bg-zinc-950 font-sans text-zinc-100 selection:bg-cyan-500/30`}>
-        <MarketingNav />
+        <MarketingNav clearAtTop />
         <HeroSection />
         <InteractiveExercisesSection />
         {spotlightExercises.length > 0 && (
@@ -168,7 +167,6 @@ const LandingPage = ({
           />
         )}
         <StatisticsSection />
-        <SectionSeam from='900' to='950' />
         <SongsLibrarySection
           featuredGuides={featuredGuides}
           guideLiveData={guideLiveData}

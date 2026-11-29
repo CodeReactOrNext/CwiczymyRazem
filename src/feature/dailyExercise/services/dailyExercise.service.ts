@@ -3,6 +3,7 @@ import type {
   DailyExerciseLeaderboard,
   DailyExerciseSubmission,
 } from "feature/dailyExercise/types/dailyExercise.types";
+import { rememberDailyBoardExercise } from "feature/dailyExercise/utils/dailyExercise";
 import { auth } from "utils/firebase/client/firebase.utils";
 
 export const dailyLeaderboardQueryKey = (dayKey: string, uid: string | null) =>
@@ -16,6 +17,8 @@ export const fetchDailyLeaderboard = async (
     "/api/daily-exercise/leaderboard",
     { params: { day: dayKey, ...(uid ? { uid } : {}) } },
   );
+  // A session started from here banks its run by the board's exercise, not the draw.
+  rememberDailyBoardExercise(data.dayKey, data.exerciseId);
   return data;
 };
 

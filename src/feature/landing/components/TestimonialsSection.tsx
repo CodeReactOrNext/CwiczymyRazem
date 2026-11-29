@@ -3,6 +3,7 @@
 import { GuitarPatternBackground } from "components/GuitarPatternBackground/GuitarPatternBackground";
 import { DISCORD_INVITE_URL } from "constants/community";
 import { Reveal } from "feature/landing/components/Reveal";
+import { LANDING_H2 } from "feature/landing/lib/typography";
 import { ArrowRight, Clock, Quote } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -91,7 +92,7 @@ export const TestimonialsSection = () => {
 
       <div className='relative z-10 mx-auto max-w-7xl px-6 lg:px-8'>
         <Reveal className='mb-12 max-w-3xl'>
-          <h2 className='font-landingHeading text-3xl font-extrabold leading-tight tracking-[-0.03em] text-ivory-fg sm:text-4xl lg:text-5xl'>
+          <h2 className={`${LANDING_H2} text-ivory-fg`}>
             Loved by guitarists who show up.
           </h2>
           <p className='mt-4 max-w-xl text-base leading-relaxed text-ivory-muted'>
