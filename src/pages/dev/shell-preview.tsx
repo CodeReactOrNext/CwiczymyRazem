@@ -4,7 +4,7 @@ import "lib/i18n/fullCatalog";
 import { useQueryClient } from "@tanstack/react-query";
 import { statisticsInitial } from "constants/userStatisticsInitialData";
 import type { Song } from "feature/songs/types/songs.type";
-import { restoreUserSnapshot } from "feature/user/store/userSlice";
+import { restoreUserSnapshot, updateTimerTime } from "feature/user/store/userSlice";
 import type { UserSnapshot } from "feature/user/store/userSnapshot";
 import MainLoggedLayout from "layouts/MainLoggedLayout/MainLoggedLayout";
 import dynamic from "next/dynamic";
@@ -39,7 +39,7 @@ const DEMO_STATS: StatisticsDataInterface = {
 interface PreviewPage {
   load: () => Promise<{ default: ComponentType }>;
   pageId: NavPagesTypes;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "fullscreen";
   wide?: boolean;
 }
 
@@ -76,6 +76,10 @@ const PAGES: Record<string, PreviewPage> = {
   roadmap: { load: () => import("../roadmap"), pageId: "profile" },
   supporter: { load: () => import("../supporter"), pageId: "profile" },
   next: { load: () => import("../next"), pageId: "profile" },
+  // Courses need the desktop bridge (window.courses): stub it before the page loads.
+  shelf: { load: () => import("../shelf"), pageId: "shelf" },
+  shelfCourse: { load: () => import("../shelf/course/[id]"), pageId: "shelf" },
+  shelfWatch: { load: () => import("../shelf/watch/[id]"), pageId: "shelf", variant: "fullscreen" },
 };
 
 const LOADED: Record<string, ComponentType> = Object.fromEntries(
@@ -123,6 +127,10 @@ export default function ShellPreviewPage() {
         currentUserStats: DEMO_STATS,
       }),
     );
+    // `&timer=<ms>`: practice time already on the technique clock, so a
+    // course session opens part-way through.
+    const timer = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("timer");
+    if (timer) dispatch(updateTimerTime({ type: "technique", time: Number(timer) }));
     return true;
   });
 
