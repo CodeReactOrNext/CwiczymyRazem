@@ -104,8 +104,8 @@ export const SHORTCUTS = [
   },
   {
     id: "practice-gp-tabs",
-    label: "My Tabs",
-    href: "/gp-tabs",
+    label: "My Shelf",
+    href: "/shelf",
     icon: FileMusic,
     group: "practice",
   },

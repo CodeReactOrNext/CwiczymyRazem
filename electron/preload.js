@@ -284,6 +284,46 @@ contextBridge.exposeInMainWorld("gpLibrary", {
   deleteFile: (id) => ipcRenderer.invoke("gp:delete-file", id),
 });
 
+// Courses: folders of lesson videos on this computer (see electron/courseStore.js;
+// feature/courses on the renderer side). The page never gets a path: it names
+// lessons by id and plays them from rq-media://course/<courseId>/<fileId>.
+contextBridge.exposeInMainWorld("courses", {
+  isAvailable: true,
+
+  /** Opens a native folder picker and maps what is inside. Resolves the scan
+   *  preview, or null if the player cancels. Nothing is saved yet. */
+  pickFolder: () => ipcRenderer.invoke("courses:pick-folder"),
+  /** Same, for a folder that was dropped onto the window. */
+  scanPath: (folderPath) => ipcRenderer.invoke("courses:scan-path", folderPath),
+  /** Real path of a dropped folder (see backingTracks.pathForFile). */
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file) || null;
+    } catch {
+      return null;
+    }
+  },
+  /** Saves the confirmed courses of a scan: [{ index, title, category }]. */
+  addScanned: (scanId, choices) => ipcRenderer.invoke("courses:add-scanned", scanId, choices),
+
+  list: () => ipcRenderer.invoke("courses:list"),
+  get: (id) => ipcRenderer.invoke("courses:get", id),
+  /** Re-reads the folder; lessons that are new come back in `newLessonIds`. */
+  rescan: (id) => ipcRenderer.invoke("courses:rescan", id),
+  /** { pos, done, addMs }: where the lesson stopped, and practice time since the last save. */
+  saveProgress: (id, lessonId, patch) => ipcRenderer.invoke("courses:save-progress", id, lessonId, patch),
+  setDuration: (id, lessonId, seconds) => ipcRenderer.invoke("courses:set-duration", id, lessonId, seconds),
+  /** { title, category } */
+  update: (id, patch) => ipcRenderer.invoke("courses:update", id, patch),
+  /** Forgets the course; its folder is left alone. */
+  remove: (id) => ipcRenderer.invoke("courses:remove", id),
+  /** { name, data } of a tab or a PDF, or null. Videos are streamed instead. */
+  readFile: (id, fileId) => ipcRenderer.invoke("courses:read-file", id, fileId),
+  showFolder: (id) => ipcRenderer.invoke("courses:show-folder", id),
+  /** Opens a file in the system's default app. */
+  openFile: (id, fileId) => ipcRenderer.invoke("courses:open-file", id, fileId),
+});
+
 // App-shell integration: design-matched context menu + tray/dock quick actions
 // (see components/ElectronIntegrations on the renderer side).
 contextBridge.exposeInMainWorld("electronApp", {

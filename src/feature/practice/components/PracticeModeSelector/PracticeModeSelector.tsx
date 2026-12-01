@@ -13,8 +13,8 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
-  FileMusic,
   Heart,
+  Library,
   ListChecks,
   ListTree,
   Loader2,
@@ -125,7 +125,7 @@ const MODE_GROUPS: { id: string; modes: Mode[] }[] = [
     id: "music",
     modes: [
       { id: "songs", Icon: CassetteTape, href: "/songs?view=board" },
-      { id: "gp", Icon: FileMusic, href: "/gp-tabs" },
+      { id: "gp", Icon: Library, href: "/shelf" },
     ],
   },
   {

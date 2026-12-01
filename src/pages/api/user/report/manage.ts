@@ -1,6 +1,7 @@
 import { invalidateActivityLogsCache } from "feature/logs/services/getUserRaprotsLogs.service";
 import { isManualReport } from "feature/practiceLog/utils/isManualReport";
 import { FieldValue } from "firebase-admin/firestore";
+import { deleteCourseSession } from "lib/courses/courseSessions";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { auth, firestore } from "utils/firebase/api/firebase.config";
 
@@ -127,6 +128,8 @@ export default async function handler(
     // every report the user has for the season.
     await Promise.all([
       docRef.delete(),
+      // A course session keeps its lessons beside the report, under the same id.
+      deleteCourseSession(uid, reportId),
       seasonUserRef.set(
         {
           "time.technique": FieldValue.increment(

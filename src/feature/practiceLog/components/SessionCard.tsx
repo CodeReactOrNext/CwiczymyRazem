@@ -1,9 +1,10 @@
 import { Button, buttonVariants } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
+import { useCourseSessions } from "feature/courses/hooks/useCourseSessions";
 import { formatPracticed } from "feature/user/view/ReportView/helpers/sessionSongs";
 import { useTranslation } from "hooks/useTranslation";
 import { useIntlLocale } from "lib/i18n/dateLocale";
-import { Pencil, Play, Trash2 } from "lucide-react";
+import { Check, GraduationCap, Pencil, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useId, useState } from "react";
 import { convertMsToHM } from "utils/converter";
@@ -39,7 +40,11 @@ export const SessionCard = ({
   const detailsId = useId();
 
   const config = SESSION_TYPE_CONFIG[session.type];
-  const TypeIcon = config.icon;
+  // A course session's lessons are kept apart from the report, under its id.
+  // Only the full card lists them; the compact one has nowhere to.
+  const { data: courseSessions } = useCourseSessions(!compact);
+  const course = courseSessions?.[session.id];
+  const TypeIcon = course ? GraduationCap : config.icon;
   const { isManual } = session;
   const isBackdated =
     !!session.isDateBackReport && session.isDateBackReport !== "0";
@@ -60,7 +65,8 @@ export const SessionCard = ({
       !!session.replayHref ||
       !!session.description ||
       parts.length > 1 ||
-      songs.length > 0);
+      songs.length > 0 ||
+      (course?.lessons.length ?? 0) > 0);
 
   const row = (
     <>
@@ -94,7 +100,7 @@ export const SessionCard = ({
               ? "truncate text-[13px] font-medium"
               : "line-clamp-2 text-[15px] font-semibold sm:line-clamp-1",
           )}>
-          {session.title}
+          {course?.title ?? session.title}
         </span>
         <span
           className={cn(
@@ -218,6 +224,28 @@ export const SessionCard = ({
                   <span className='shrink-0 font-semibold tabular-nums text-zinc-100'>
                     {formatPracticed(song.practiceMs)}
                   </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {course && course.lessons.length > 0 && (
+            <ul className='flex flex-col gap-1.5' translate='no'>
+              {course.lessons.map((lesson) => (
+                <li
+                  key={lesson.number}
+                  className='flex items-baseline gap-3 text-[13px]'>
+                  <span className='w-6 shrink-0 text-right tabular-nums text-zinc-500'>
+                    {lesson.number}
+                  </span>
+                  <span className='min-w-0 flex-1 truncate text-zinc-300'>
+                    {lesson.title}
+                  </span>
+                  {lesson.done && (
+                    <Check
+                      className='h-3.5 w-3.5 shrink-0 self-center text-emerald-400'
+                      aria-label={t("card.lesson_done")}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

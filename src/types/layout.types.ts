@@ -21,6 +21,7 @@ export type NavPagesTypes =
   | "summary"
   | "my-plans"
   | "gp-tabs"
+  | "shelf"
   | "arsenal"
   | "journey"
   | "scale-tree"

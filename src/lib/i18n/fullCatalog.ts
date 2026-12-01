@@ -18,6 +18,7 @@ import calibration from "../../../public/locales/en/calibration.json";
 import challenges from "../../../public/locales/en/challenges.json";
 import chat from "../../../public/locales/en/chat.json";
 import community from "../../../public/locales/en/community.json";
+import courses from "../../../public/locales/en/courses.json";
 import dashboard from "../../../public/locales/en/dashboard.json";
 import duels from "../../../public/locales/en/duels.json";
 import exercises from "../../../public/locales/en/exercises.json";
@@ -69,6 +70,7 @@ export const EN_APP_CATALOG: LocaleCatalog = {
   challenges,
   chat,
   community,
+  courses,
   dashboard,
   duels,
   exercises,

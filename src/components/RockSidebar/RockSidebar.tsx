@@ -395,6 +395,7 @@ const RockSidebar = ({ pageId }: RockSidebarProps) => {
     if (pathname.startsWith("/timer")) return "practice";
     if (pathname === "/report") return "practice";
     if (pathname.startsWith("/gp-tabs")) return "practice";
+    if (pathname.startsWith("/shelf")) return "practice";
     if (pathname.startsWith("/profile/skills")) return "practice";
     if (pathname === "/ai-coach") return "practice";
     if (pathname.startsWith("/scale-tree")) return "practice";

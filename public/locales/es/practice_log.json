@@ -67,7 +67,8 @@
     "points": "Puntos",
     "edit": "Editar registro",
     "delete": "Eliminar registro",
-    "play_again": "Practicar otra vez"
+    "play_again": "Practicar otra vez",
+    "lesson_done": "Terminada"
   },
   "edit_modal": {
     "title": "Editar registro",

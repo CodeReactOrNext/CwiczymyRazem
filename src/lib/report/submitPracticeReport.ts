@@ -5,6 +5,7 @@ import {
   buildRigTraitContext,
   getRigTraitPayout,
 } from "feature/arsenal/data/traitEval";
+import { sanitizeCourseSession } from "feature/courses/utils/courseSession";
 import { getCurrentSeason } from "feature/leadboard/services/getCurrentSeason";
 import { firebaseAddLogReport } from "feature/logs/services/addLogReport.service";
 import { invalidateActivityLogsCache } from "feature/logs/services/getUserRaprotsLogs.service";
@@ -30,6 +31,7 @@ import {
   countsAsPlayer,
 } from "lib/achievements/achievementStats";
 import { buildAchievementStatsUpdate } from "lib/achievements/achievementStatsUpdate";
+import { saveCourseSession } from "lib/courses/courseSessions";
 import { readRewardLedger } from "lib/rewards/rewardLedger";
 import type { StatisticsDataInterface } from "types/api.types";
 import { firestore } from "utils/firebase/api/firebase.config";
@@ -361,6 +363,23 @@ export async function submitPracticeReport(
           // A missed stamp only makes an item look older than it is.
           console.error("rotation lastPracticed write failed:", error);
         }),
+    );
+  }
+
+  // The course and lessons a course session covered. Kept out of the report
+  // and the feed entry on purpose: other players read both, and a course's
+  // name is the owner's to show (see lib/courses/courseSessions).
+  const courseSession = sanitizeCourseSession(inputData.course);
+  if (courseSession) {
+    writePromises.push(
+      saveCourseSession(
+        uid,
+        report.raitingData.reportDate.toISOString(),
+        courseSession,
+      ).catch((error: unknown) => {
+        // Without it the practice log just shows the session as "Course".
+        console.error("course session write failed:", error);
+      }),
     );
   }
 

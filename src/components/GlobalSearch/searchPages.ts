@@ -41,7 +41,7 @@ const SHORTCUT_KEYWORDS: Partial<Record<ShortcutId, string>> = {
   "practice-auto": "generate generator",
   "practice-free-timer": "stopwatch",
   "practice-report": "log add time",
-  "practice-gp-tabs": "gp tabs tablature",
+  "practice-gp-tabs": "shelf gp tabs tablature courses lessons video",
   "practice-exercises": "exercise catalog library browse",
   "practice-roadmaps": "ai coach",
   "practice-journey": "lessons modules fundamentals",

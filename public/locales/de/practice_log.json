@@ -67,7 +67,8 @@
     "points": "Punkte",
     "edit": "Eintrag bearbeiten",
     "delete": "Eintrag löschen",
-    "play_again": "Noch einmal üben"
+    "play_again": "Noch einmal üben",
+    "lesson_done": "Abgeschlossen"
   },
   "edit_modal": {
     "title": "Eintrag bearbeiten",

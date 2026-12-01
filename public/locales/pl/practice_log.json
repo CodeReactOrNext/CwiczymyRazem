@@ -69,7 +69,8 @@
     "points": "Punkty",
     "edit": "Edytuj raport",
     "delete": "Usuń raport",
-    "play_again": "Zagraj ponownie"
+    "play_again": "Zagraj ponownie",
+    "lesson_done": "Ukończona"
   },
   "edit_modal": {
     "title": "Edytuj raport",

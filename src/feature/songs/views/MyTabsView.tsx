@@ -17,11 +17,9 @@ import {
 import { Input } from "assets/components/ui/input";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
-import { Breadcrumbs } from "components/Breadcrumbs/Breadcrumbs";
 import { EmptyState } from "components/EmptyState/EmptyState";
 import { PAGE_CONTENT, PageShell } from "components/PageShell/PageShell";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
-import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
 import { getBackingTrackApi, isDesktopBackingAvailable } from "feature/backingTrack/services/backingTrackBridge";
 import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
 import type {
@@ -74,7 +72,6 @@ import { readTabRecordingStatus } from "feature/tabSync/services/tabSyncStore";
 import { selectUserAuth, selectUserInfo } from "feature/user/store/userSlice";
 import { doc, getDoc } from "firebase/firestore";
 import { useTranslation } from "hooks/useTranslation";
-import AppLayout from "layouts/AppLayout";
 import { useIntlLocale } from "lib/i18n/dateLocale";
 import type { Translate } from "lib/i18n/translate";
 import { translateOr } from "lib/i18n/translate";
@@ -102,11 +99,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
-import type { NextPageWithLayout } from "types/page.d";
 import { readDroppedFiles } from "utils/droppedFiles";
 import { db } from "utils/firebase/client/firebase.utils";
 
@@ -213,7 +209,18 @@ function flattenFoldersForMove(folders: GpFolder[]): { folder: GpFolder; depth: 
   return result;
 }
 
-const GpTabsPage: NextPageWithLayout = () => {
+interface MyTabsViewProps {
+  /**
+   * The page's header, drawn by whoever hosts this view (the shelf: hero +
+   * the Tabs / Courses switch). It gets the upload action for its button. The
+   * view keeps the header itself because it can take over the whole page: an
+   * open practice session replaces everything, header included.
+   */
+  renderHeader: (openUpload: () => void) => ReactNode;
+}
+
+/** The player's tab files: upload, folders, a recording per tab, and practice. */
+export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
   const userId = useAppSelector(selectUserAuth);
   const { t } = useTranslation("library");
   const intlLocale = useIntlLocale();
@@ -692,6 +699,9 @@ const GpTabsPage: NextPageWithLayout = () => {
   // ── Show premium preview for non-premium users ──────────────────────────────
   if (!isPremium) {
     return (
+      <PageShell>
+      {/* The header stays: it holds the way over to Courses. */}
+      {renderHeader(openFilePicker)}
       <PremiumFeaturePreview
         eyebrow="Practice Files"
         title="GP Tabs"
@@ -720,26 +730,13 @@ const GpTabsPage: NextPageWithLayout = () => {
         ]}
         availableIn="both"
       />
+      </PageShell>
     );
   }
 
   return (
     <PageShell>
-      <HeroBanner
-        title={t("gp.title")}
-        subtitle={t("gp.subtitle")}
-        eyebrowContent={
-          <Breadcrumbs
-            items={[
-              { label: t("gp.practice"), href: "/timer" },
-              { label: t("gp.title") },
-            ]}
-          />
-        }
-        backgroundContent={<HeroPattern variant="tabs" />}
-        buttonText={t("gp.upload")}
-        onClick={openFilePicker}
-      />
+      {renderHeader(openFilePicker)}
 
       <input
         ref={fileInputRef}
@@ -1293,13 +1290,3 @@ const GpTabsPage: NextPageWithLayout = () => {
     </PageShell>
   );
 };
-
-GpTabsPage.getLayout = function getLayout(page: ReactElement) {
-  return (
-    <AppLayout pageId="gp-tabs" variant="secondary">
-      {page}
-    </AppLayout>
-  );
-};
-
-export default GpTabsPage;

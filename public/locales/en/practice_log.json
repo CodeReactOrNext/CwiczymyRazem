@@ -67,7 +67,8 @@
     "points": "Points",
     "edit": "Edit report",
     "delete": "Delete report",
-    "play_again": "Practice again"
+    "play_again": "Practice again",
+    "lesson_done": "Finished"
   },
   "edit_modal": {
     "title": "Edit report",

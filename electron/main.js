@@ -16,6 +16,7 @@ const {
   dialog,
   Notification,
   net,
+  protocol,
 } = require("electron");
 const path = require("path");
 const audioBridge = require("./audioBridge");
@@ -29,9 +30,15 @@ const toneStore = require("./toneStore");
 const vstScanner = require("./vst/vstScanner");
 const backingTrackStore = require("./backingTrackStore");
 const gpFileStore = require("./gpFileStore");
+const courseStore = require("./courseStore");
+const courseProtocol = require("./courseProtocol");
 const { createTakeRecorder } = require("./takeRecorder");
 const { requireMicrophoneAccess } = require("./macPermissions");
 const desktopAuth = require("./desktopAuth");
+
+// Course videos are streamed to the window over rq-media:// (courseProtocol.js).
+// A scheme gets its privileges once, before the app is ready.
+courseProtocol.registerScheme(protocol);
 
 const isDev = !app.isPackaged;
 const isMac = process.platform === "darwin";
@@ -188,6 +195,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false, // preload needs Node `require` for the bridge
+      // Chromium's PDF viewer: a course lesson's sheet opens beside the video.
+      plugins: true,
     },
   });
 
@@ -743,6 +752,44 @@ ipcMain.handle("gp:read-file", (_e, id) => gpFileStore.readFile(id));
 ipcMain.handle("gp:move-file", (_e, id, folderId) => gpFileStore.moveFile(id, folderId));
 ipcMain.handle("gp:delete-file", (_e, id) => gpFileStore.deleteFile(id));
 
+// ── Courses (folders of lessons on this computer — see courseStore.js) ───────
+// Nothing here copies or uploads a file: a course is its folder plus an index.
+ipcMain.handle("courses:pick-folder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Select a course folder",
+    properties: ["openDirectory"],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return courseStore.scanFolder(result.filePaths[0]);
+});
+ipcMain.handle("courses:scan-path", (_e, folderPath) => courseStore.scanFolder(folderPath));
+ipcMain.handle("courses:add-scanned", (_e, scanId, choices) => courseStore.addScanned(scanId, choices));
+ipcMain.handle("courses:list", () => courseStore.listCourses());
+ipcMain.handle("courses:get", (_e, id) => courseStore.getCourse(id));
+ipcMain.handle("courses:rescan", (_e, id) => courseStore.rescanCourse(id));
+ipcMain.handle("courses:save-progress", (_e, id, lessonId, patch) =>
+  courseStore.saveProgress(id, lessonId, patch),
+);
+ipcMain.handle("courses:set-duration", (_e, id, lessonId, seconds) =>
+  courseStore.setDuration(id, lessonId, seconds),
+);
+ipcMain.handle("courses:update", (_e, id, patch) => courseStore.updateCourse(id, patch));
+ipcMain.handle("courses:remove", (_e, id) => courseStore.removeCourse(id));
+ipcMain.handle("courses:read-file", (_e, id, fileId) => courseStore.readFile(id, fileId));
+ipcMain.handle("courses:show-folder", async (_e, id) => {
+  const rootPath = courseStore.rootPathOf(id);
+  if (!rootPath) return false;
+  await shell.openPath(rootPath);
+  return true;
+});
+// A lesson Chromium can't decode (.avi, .wmv) plays in the system's own player.
+ipcMain.handle("courses:open-file", async (_e, id, fileId) => {
+  const filePath = courseStore.resolveFile(id, fileId);
+  if (!filePath) return false;
+  await shell.openPath(filePath);
+  return true;
+});
+
 // ── Tray / dock integration ──────────────────────────────────────────────────
 function createTray() {
   const faviconDir = path.join(__dirname, "..", "public", "favicon");
@@ -846,6 +893,7 @@ if (!isPrimaryInstance) {
   });
 
   app.whenReady().then(() => {
+    protocol.handle(courseProtocol.SCHEME, courseProtocol.createHandler(courseStore.resolveFile));
     // Windows: ties notifications/taskbar grouping to the installed shortcut.
     if (process.platform === "win32") app.setAppUserModelId("quest.riff.desktop");
     // Auto-grant mic permission so the web fallback path also works if ever used.

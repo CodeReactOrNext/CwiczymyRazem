@@ -67,7 +67,8 @@
     "points": "ポイント",
     "edit": "記録を編集",
     "delete": "記録を削除",
-    "play_again": "もう一度練習"
+    "play_again": "もう一度練習",
+    "lesson_done": "完了"
   },
   "edit_modal": {
     "title": "記録を編集",

@@ -1,3 +1,4 @@
+import type { CourseSessionPayload } from "feature/courses/utils/courseSession";
 import type { SongArrangement } from "feature/songs/types/songs.type";
 
 export type HabbitsType =
@@ -63,6 +64,8 @@ export interface ReportFormikInterface {
   earTrainingPerformance?: { score: number; rank?: number };
   /** A boss fight's session: the furthest phase it cleared (see sanitizeBossRun). */
   bossRun?: { bossId: string; phase: number };
+  /** A course session: the course and the lessons it covered (see sanitizeCourseSession). */
+  course?: CourseSessionPayload;
   clientTodayISO?: string;
   clientNowISO?: string;
   clientDisplayStreak?: number;

@@ -33,7 +33,7 @@ const signupThen = (path: string) => `/signup?next=${encodeURIComponent(path)}`;
 /** The editor itself needs no account; saving an exercise does. */
 export const OWN_MATERIAL_ROUTES = {
   editor: "/tab-editor",
-  gpTabs: signupThen("/gp-tabs"),
+  gpTabs: signupThen("/shelf"),
   myExercises: signupThen("/my-exercises"),
 } as const;
 

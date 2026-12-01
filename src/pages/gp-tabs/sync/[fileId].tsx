@@ -189,7 +189,7 @@ export default function TabSyncPage() {
   const leave = (to: string) => {
     void Promise.resolve(flush()).finally(() => router.push(to));
   };
-  const back = () => leave("/gp-tabs");
+  const back = () => leave("/shelf?tab=tabs");
 
   const pick = async (track: BackingTrackMeta) => {
     if (!data) return;
@@ -336,7 +336,7 @@ export default function TabSyncPage() {
         good={done?.good ?? 0}
         total={done?.total ?? 0}
         onPractice={() =>
-          leave(`/gp-tabs?practice=${encodeURIComponent(data.file.id)}`)
+          leave(`/shelf?tab=tabs&practice=${encodeURIComponent(data.file.id)}`)
         }
         onPin={() => {
           setPinTrack(done?.trackIndex ?? 0);

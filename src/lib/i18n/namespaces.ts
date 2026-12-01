@@ -25,6 +25,7 @@ export const TRANSLATION_NAMESPACES = [
   "chat",
   "common",
   "community",
+  "courses",
   "dashboard",
   "desktop",
   "duels",
