@@ -3,7 +3,7 @@
     "title": "Notificaciones",
     "aria": "Notificaciones",
     "aria_unread": "Notificaciones, {{count}} sin leer",
-    "mark_all_read": "Marcar todo como leído",
+    "mark_all_read": "Marcar leídas",
     "empty_title": "Aún no hay notificaciones",
     "empty_body": "La actividad de tus amigos aparecerá aquí",
     "just_now": "justo ahora",

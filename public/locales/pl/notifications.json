@@ -3,7 +3,7 @@
     "title": "Powiadomienia",
     "aria": "Powiadomienia",
     "aria_unread": "Powiadomienia, nieprzeczytane: {{count}}",
-    "mark_all_read": "Oznacz wszystkie jako przeczytane",
+    "mark_all_read": "Wszystkie przeczytane",
     "empty_title": "Brak powiadomień",
     "empty_body": "Tu pojawi się aktywność znajomych",
     "just_now": "przed chwilą",
