@@ -250,6 +250,29 @@ export const thankExercise = async (
 };
 
 /**
+ * A community exercise as a step of a public roadmap points at it — readable
+ * even when it is private to its author, since the server checks the step
+ * (see /api/community-exercises/roadmap-step). Null when it may not be opened.
+ */
+export const getRoadmapStepExercise = async (
+  roadmapId: string,
+  exerciseId: string
+): Promise<CommunityExercise | null> => {
+  try {
+    if (!auth.currentUser) return null;
+    const idToken = await getIdToken();
+    const { data } = await axios.post<{ exercise: CommunityExercise }>(
+      "/api/community-exercises/roadmap-step",
+      { idToken, roadmapId, exerciseId }
+    );
+    return data.exercise ?? null;
+  } catch (error) {
+    logger.error(error, { context: "getRoadmapStepExercise" });
+    return null;
+  }
+};
+
+/**
  * Records that the current user completed a community exercise, awarding
  * the author a small fame reward the first time (deduplicated server-side).
  * Fire-and-forget from the caller's perspective — failures are logged, not

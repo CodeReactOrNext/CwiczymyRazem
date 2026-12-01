@@ -85,16 +85,9 @@
   "page": "Strona {{page}}",
   "rating_cooldown": "Odczekaj {{seconds}} s, zanim ponownie ocenisz ten utwór.",
   "add_modal": {
-    "added": "Utwór dodany do biblioteki",
-    "title_info": "Dodaj nowy utwór",
+    "title_info": "Dodaj utwory",
     "title_status": "Ustaw status",
-    "artist_placeholder": "np. Led Zeppelin",
-    "title_placeholder": "np. Stairway to Heaven",
-    "results": "Wyniki wyszukiwania",
-    "type_to_search": "Wpisz wykonawcę i tytuł, aby wyszukać",
-    "in_library": "W Twojej bibliotece",
     "add_as_typed": "{{artist}} · dodaj tak, jak wpisano, bez okładki",
-    "status_hint": "Wybierz, na jakim etapie jesteś z tym utworem — od tego zależy, na którą listę trafi. Możesz to zmienić w każdej chwili.",
     "status": {
       "learning": {
         "label": "W trakcie nauki",
@@ -109,8 +102,25 @@
         "hint": "Opanowany i w repertuarze"
       }
     },
-    "skip": "Na razie pomiń",
-    "skip_hint": "Status zmienisz później na listach"
+    "search_placeholder": "Szukaj utworu lub wykonawcy",
+    "clear": "Wyczyść wyszukiwanie",
+    "add_aria": "Dodaj {{title}} do tablicy",
+    "remove_aria": "Usuń {{title}} z tablicy",
+    "added_to": "Dodano do: {{list}}",
+    "moved_to": "Przeniesiono do: {{list}}",
+    "already_on_board": "Już jest na tablicy: {{list}}",
+    "section_just_added": "Dodane przed chwilą",
+    "section_popular": "Popularne w riff.quest",
+    "section_on_board": "Na twojej tablicy",
+    "section_library": "W riff.quest",
+    "section_new": "Jeszcze nie ma w riff.quest — doda się też tam",
+    "cant_find": "Nie możesz znaleźć? Wpisz „Wykonawca - Tytuł”, aby dodać tak, jak wpisano.",
+    "nothing_found": "Nic nie znaleziono dla „{{query}}”.",
+    "added_none": "Nic jeszcze nie dodano",
+    "added_one": "1 utwór dodany do tablicy",
+    "added_many": "Utwory dodane do tablicy: {{count}}",
+    "done": "Gotowe",
+    "not_here": "Nie ma? Szukaj poza riff.quest"
   },
   "arrangements": {
     "whole_song": "Cały utwór",
@@ -248,7 +258,9 @@
     "add_section": "Dodaj nową sekcję",
     "practice_notes": "Notatki z ćwiczeń",
     "characters": "{{count}} / 500 ZNAKÓW",
-    "notes_placeholder": "Dodaj tu notatki z ćwiczeń... (np. ustawienia gitary, wskazówki do trudnych fragmentów, użyty sprzęt)"
+    "notes_placeholder": "Dodaj tu notatki z ćwiczeń... (np. ustawienia gitary, wskazówki do trudnych fragmentów, użyty sprzęt)",
+    "add_to_board": "Dodaj do tablicy",
+    "start_practice": "Zacznij ćwiczyć"
   },
   "learning_section": {
     "browse_library": "Przeglądaj bibliotekę",
@@ -295,7 +307,8 @@
     "actions": "Akcje utworu",
     "open_in_board": "Otwórz na tablicy",
     "move_to": "Przenieś do: {{status}}",
-    "remove_from_collection": "Usuń z kolekcji"
+    "remove_from_collection": "Usuń z kolekcji",
+    "add_to": "Dodaj do: {{status}}"
   },
   "status_labels": {
     "wantToLearn": "Chcę się nauczyć",
@@ -357,8 +370,6 @@
     "back_to_board": "Wróć do tablicy",
     "back_to_explore": "Wróć do Odkrywaj",
     "search_yours": "Szukaj w swoich utworach...",
-    "total_one": "1 utwór łącznie",
-    "total": "Utwory łącznie: {{count}}",
     "sections": {
       "learning": "W trakcie nauki",
       "wantToLearn": "Chcę się nauczyć",
@@ -378,7 +389,12 @@
     "board_empty": "Na Twojej tablicy nie ma jeszcze utworów",
     "board_empty_hint": "Dodaj utwory z biblioteki, aby je ćwiczyć i śledzić tu swoje postępy.",
     "explore_library": "Przeglądaj bibliotekę",
-    "filter_by_tier": "Filtruj po poziomie"
+    "filter_by_tier": "Filtruj po poziomie",
+    "search_library": "Szukaj utworu lub wykonawcy"
   },
-  "points_delta": "({{points}} pkt)"
+  "points_delta": "({{points}} pkt)",
+  "pagination": {
+    "previous": "Poprzednia",
+    "next": "Następna"
+  }
 }

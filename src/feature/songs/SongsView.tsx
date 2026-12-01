@@ -30,7 +30,6 @@ import { SkillPowerHero } from "feature/songs/components/SongBoard/SkillPowerHer
 import { SongBoardRow } from "feature/songs/components/SongBoard/SongBoardRow";
 import { SongDetailView } from "feature/songs/components/SongBoard/SongDetailView";
 import { SongPracticePickerModal } from "feature/songs/components/SongPracticePickerModal/SongPracticePickerModal";
-import { SongSearchAutocomplete } from "feature/songs/components/SongSearch/SongSearchAutocomplete";
 import { SongsGrid } from "feature/songs/components/SongsGrid/SongsGrid";
 import { useSongBackingTabs } from "feature/songs/hooks/useSongBackingTabs";
 import { useSongs } from "feature/songs/hooks/useSongs";
@@ -40,13 +39,12 @@ import { getGlobalGenres } from "feature/songs/services/getGlobalMetadata";
 import { updateUserSongOrder } from "feature/songs/services/updateUserSongOrder";
 import type { Song } from "feature/songs/types/songs.type";
 import type { SongStatus } from "feature/songs/types/songs.type";
-import { getGatedSkillPower, getSongsUntilNextTier } from "feature/songs/utils/difficulty.utils";
+import { getGatedSkillPower } from "feature/songs/utils/difficulty.utils";
 import { getAllTiers,getSongTier } from "feature/songs/utils/getSongTier";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import {
   LayoutGrid,
-  Library as LibraryIcon,
   ListMusic,
   Music,
   Play,
@@ -82,7 +80,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
 
   const [practiceTarget, setPracticeTarget] = useState<Song | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<Song | null>(null);
-  const [addSongInitialQuery, setAddSongInitialQuery] = useState({ title: "", artist: "" });
+  const [addSongQuery, setAddSongQuery] = useState("");
 
   const { progressMap, attachGpFile, detachGpFile, setSongParts } = useUserSongProgress(
     userAuth ?? null
@@ -93,10 +91,8 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
     isLoading,
     userSongs,
     hasFilters,
-    titleQuery,
-    setTitleQuery,
-    artistQuery,
-    setArtistQuery,
+    searchQuery,
+    setSearchQuery,
     isModalOpen,
     filteredSongs,
     setIsModalOpen,
@@ -105,7 +101,6 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
     tierFilters,
     setTierFilters,
     hasMore,
-    handleStatusUpdate,
     refreshSongs,
     sortBy,
     sortDirection,
@@ -127,7 +122,6 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
 
   const skillPower = userSongs?.learned ? getGatedSkillPower(userSongs.learned) : 0;
   const playerTier = getSongTier(skillPower > 0 ? skillPower : '?');
-  const nextTierProgress = userSongs?.learned ? getSongsUntilNextTier(userSongs.learned) : null;
 
   const totalSongsCount = (userSongs?.wantToLearn?.length || 0) + (userSongs?.learning?.length || 0) + (userSongs?.learned?.length || 0);
   const learnedCount = userSongs?.learned?.length || 0;
@@ -201,6 +195,12 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
       delete query.songId;
       router.replace({ query }, undefined, { shallow: true });
     }
+  };
+
+  // Every "Add songs" key opens the same window, carrying over any search.
+  const openAddSongs = (query = "") => {
+    setAddSongQuery(query);
+    setIsModalOpen(true);
   };
 
   const disableDnd = isMobile;
@@ -472,7 +472,6 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                   learnedCount={learnedCount}
                   totalCount={totalSongsCount}
                   totalPracticeMs={totalPracticeMs}
-                  nextTierProgress={nextTierProgress}
                 />
 
                 {totalSongsCount > 0 && (
@@ -496,17 +495,11 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                     <Button
                       variant="subtle"
                       size="icon"
-                      onClick={() => handleSwitchView("explore")}
+                      onClick={() => openAddSongs()}
                       aria-label={t("view.add_songs")}
                       className="shrink-0 text-zinc-200 sm:hidden">
                       <Plus />
                     </Button>
-                    <div className="hidden shrink-0 items-center gap-2 rounded-lg bg-zinc-900/40 px-4 py-2 text-xs font-bold text-zinc-400 sm:flex">
-                      <LibraryIcon size={14} />
-                      {totalSongsCount === 1
-  ? t("view.total_one")
-  : t("view.total", { count: totalSongsCount })}
-                    </div>
                   </div>
                 )}
 
@@ -570,7 +563,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                           <Button
                             variant="subtle"
                             size="lg"
-                            onClick={() => handleSwitchView("explore")}
+                            onClick={() => openAddSongs()}
                             className="ml-auto hidden text-zinc-200 sm:inline-flex">
                             <Plus />
                             {t("view.add_songs")}
@@ -622,8 +615,9 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                       title={t("view.board_empty")}
                       description={t("view.board_empty_hint")}
                       action={
-                        <Button onClick={() => handleSwitchView("explore")}>
-                          {t("view.explore_library")}
+                        <Button onClick={() => openAddSongs()}>
+                          <Plus />
+                          {t("view.add_songs")}
                         </Button>
                       }
                     />
@@ -665,22 +659,15 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                 {/* Search & Filter Bar */}
                 <div className="relative z-30 py-4">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center">
-                    <SongSearchAutocomplete
-                      field="artist"
-                      icon={Music}
-                      placeholder={t("artist", "Artist...") as string}
-                      value={artistQuery}
-                      onChange={setArtistQuery}
-                      className="md:w-64"
-                    />
-
-                    <SongSearchAutocomplete
-                      field="title"
-                      icon={Search}
-                      placeholder={t("title", "Title...") as string}
-                      value={titleQuery}
-                      onChange={setTitleQuery}
-                      className="md:w-72"
+                    <SearchInput
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onClear={() => setSearchQuery("")}
+                      clearLabel={t("add_modal.clear")}
+                      placeholder={t("view.search_library")}
+                      aria-label={t("view.search_library")}
+                      autoComplete="off"
+                      containerClassName="md:w-96"
                     />
 
                     <div className="flex items-center gap-2">
@@ -723,10 +710,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                   currentPage={page}
                   hasMore={hasMore}
                   onPageChange={handlePageChange}
-                  onAddSong={() => {
-                    setAddSongInitialQuery({ title: titleQuery, artist: artistQuery });
-                    setIsModalOpen(true);
-                  }}
+                  onAddSong={() => openAddSongs(searchQuery.trim())}
                   hasFilters={tierFilters.length > 0 || genreFilters.length > 0}
                   onStatusChange={refreshSongs}
                   onPractice={(song) => setPracticeTarget(song)}
@@ -773,9 +757,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
       <AddSongModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSuccess={handleStatusUpdate}
-        initialTitle={addSongInitialQuery.title}
-        initialArtist={addSongInitialQuery.artist}
+        initialQuery={addSongQuery}
       />
 
       {practiceTarget && userAuth && (

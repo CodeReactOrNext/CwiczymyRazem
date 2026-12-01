@@ -134,6 +134,7 @@
     "cant_find": "¿No la encuentras? Escríbela como «Artista - Título» para añadirla tal cual.",
     "from_collection": "De tu colección",
     "min_chars_create": "Escribe al menos dos caracteres para buscar una canción.",
-    "min_chars_library": "Escribe al menos dos caracteres para buscar en la biblioteca de canciones."
+    "min_chars_library": "Escribe al menos dos caracteres para buscar en la biblioteca de canciones.",
+    "searching": "Buscando…"
   }
 }

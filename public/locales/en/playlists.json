@@ -134,6 +134,7 @@
     "cant_find": "Can’t find it? Type it as “Artist - Title” to add it as typed.",
     "from_collection": "From your collection",
     "min_chars_create": "Type at least two characters to search for a song.",
-    "min_chars_library": "Type at least two characters to search the song library."
+    "min_chars_library": "Type at least two characters to search the song library.",
+    "searching": "Searching…"
   }
 }

@@ -125,7 +125,10 @@ export const SongCardMenu = ({
               <span className="flex-1">
                 {isActive
                   ? t(`status_labels.${status}`, meta.label)
-                  : t("card.move_to", { status: t(`status_labels.${status}`, meta.label) })}
+                  : // Not on the board yet: it is added, not moved.
+                    t(userStatus ? "card.move_to" : "card.add_to", {
+                      status: t(`status_labels.${status}`, meta.label),
+                    })}
               </span>
               {isActive && <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />}
             </DropdownMenuItem>

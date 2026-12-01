@@ -86,16 +86,9 @@
   "page": "Page {{page}}",
   "rating_cooldown": "Wait {{seconds}}s before rating this song again.",
   "add_modal": {
-    "added": "Song added to library",
-    "title_info": "Add new song",
+    "title_info": "Add songs",
     "title_status": "Set status",
-    "artist_placeholder": "e.g. Led Zeppelin",
-    "title_placeholder": "e.g. Stairway to Heaven",
-    "results": "Search results",
-    "type_to_search": "Type an artist and a title to search",
-    "in_library": "In your library",
     "add_as_typed": "{{artist}} · add as typed, no cover art",
-    "status_hint": "Pick how far along you are with this song — it decides which of your lists it lands on. You can change it anytime.",
     "status": {
       "learning": {
         "label": "Learning",
@@ -110,8 +103,25 @@
         "hint": "Mastered and in repertoire"
       }
     },
-    "skip": "Skip for now",
-    "skip_hint": "Adjust status later from the lists"
+    "search_placeholder": "Search for a song or artist",
+    "clear": "Clear search",
+    "add_aria": "Add {{title}} to your board",
+    "remove_aria": "Remove {{title}} from your board",
+    "added_to": "Added to {{list}}",
+    "moved_to": "Moved to {{list}}",
+    "already_on_board": "Already on your board: {{list}}",
+    "section_just_added": "Added just now",
+    "section_popular": "Popular on riff.quest",
+    "section_on_board": "On your board",
+    "section_library": "On riff.quest",
+    "section_new": "Not on riff.quest yet — adds it there too",
+    "cant_find": "Can’t find it? Type it as “Artist - Title” to add it as typed.",
+    "nothing_found": "Nothing found for “{{query}}”.",
+    "added_none": "Nothing added yet",
+    "added_one": "1 song added to your board",
+    "added_many": "{{count}} songs added to your board",
+    "done": "Done",
+    "not_here": "Not here? Search outside riff.quest"
   },
   "arrangements": {
     "whole_song": "Whole song",
@@ -249,7 +259,9 @@
     "add_section": "Add new section",
     "practice_notes": "Practice notes",
     "characters": "{{count}} / 500 CHARACTERS",
-    "notes_placeholder": "Add your practice notes here... (e.g. guitar settings, tips for difficult parts, gear used)"
+    "notes_placeholder": "Add your practice notes here... (e.g. guitar settings, tips for difficult parts, gear used)",
+    "add_to_board": "Add to board",
+    "start_practice": "Start practice"
   },
   "learning_section": {
     "browse_library": "Browse Library",
@@ -296,7 +308,8 @@
     "actions": "Song actions",
     "open_in_board": "Open in board",
     "move_to": "Move to {{status}}",
-    "remove_from_collection": "Remove from collection"
+    "remove_from_collection": "Remove from collection",
+    "add_to": "Add to {{status}}"
   },
   "status_labels": {
     "wantToLearn": "Want to Learn",
@@ -358,8 +371,6 @@
     "back_to_board": "Back to Board",
     "back_to_explore": "Back to Explore",
     "search_yours": "Search your songs...",
-    "total_one": "1 song total",
-    "total": "{{count}} songs total",
     "sections": {
       "learning": "Currently learning",
       "wantToLearn": "Want to learn",
@@ -379,7 +390,12 @@
     "board_empty": "No songs in your board yet",
     "board_empty_hint": "Add songs from the library to practice them and track your progress here.",
     "explore_library": "Explore library",
-    "filter_by_tier": "Filter by Tier"
+    "filter_by_tier": "Filter by Tier",
+    "search_library": "Search by song or artist"
   },
-  "points_delta": "({{points}} pts)"
+  "points_delta": "({{points}} pts)",
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next"
+  }
 }

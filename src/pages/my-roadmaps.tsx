@@ -1,28 +1,21 @@
+import { PageShell } from "components/PageShell/PageShell";
+import AiCoachView from "feature/aiCoach/view/AiCoachView";
 import AppLayout from "layouts/AppLayout";
-import { useRouter } from "next/router";
 import type { ReactElement } from "react";
-import { useEffect } from "react";
 import type { NextPageWithLayout } from "types/page";
 import { withAuthInitialProps } from "utils/auth/authInitialProps";
 
 /**
- * Player Roadmaps used to be a page of its own under My Stuff; they are a tab
- * of the Roadmaps page now. Old links — a "roadmap ready" notification, a
- * bookmark — land here and are sent on with whatever they pointed at.
+ * My Roadmaps, a tab of My Stuff: every roadmap the player has started —
+ * curated, built for them, or another player's — and, for supporters, the key
+ * that builds a new one. Old links (a "roadmap ready" notification with
+ * `?roadmap=`, a bookmark) open the roadmap they name here, too.
  */
-const MyRoadmapsPage: NextPageWithLayout = () => {
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!router.isReady) return;
-    void router.replace({
-      pathname: "/ai-coach",
-      query: { tab: "players", ...router.query },
-    });
-  }, [router]);
-
-  return null;
-};
+const MyRoadmapsPage: NextPageWithLayout = () => (
+  <PageShell>
+    <AiCoachView variant='library' />
+  </PageShell>
+);
 
 MyRoadmapsPage.getLayout = function getLayout(page: ReactElement) {
   return (

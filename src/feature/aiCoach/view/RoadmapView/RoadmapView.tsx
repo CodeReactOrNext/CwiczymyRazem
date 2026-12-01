@@ -3,6 +3,7 @@ import { Chip } from "assets/components/ui/chip";
 import { cn } from "assets/lib/utils";
 import { updateQuestProgress } from "feature/user/store/userSlice.questActions";
 import { useTranslation } from "hooks/useTranslation";
+import { useIntlLocale } from "lib/i18n/dateLocale";
 import { Interpolate } from "lib/i18n/Interpolate";
 import {
   CheckCircle2,
@@ -44,6 +45,7 @@ import {
   getNextCheckpoint,
   withCheckAttempt,
 } from "../../utils/phaseCheck";
+import type { CoverStepState } from "../../utils/roadmapCover";
 import { estimateRoadmapWeeks } from "../../utils/roadmapEstimate";
 import type { RoadmapStepRef } from "../../utils/roadmapSteps";
 import {
@@ -57,6 +59,7 @@ import {
   sessionsForStatus,
   withResourceStatus,
 } from "../../utils/stepStatus";
+import { RoadmapCover } from "../RoadmapCard/RoadmapCover";
 import LessonPracticeModal from "./components/LessonPracticeModal";
 import { PhaseCheckDrawer } from "./components/PhaseCheckDrawer";
 import {
@@ -228,6 +231,11 @@ interface RoadmapViewProps {
    * `onPersist`; the two live in different documents.
    */
   onContentChange?: (phases: RoadmapPhase[]) => Promise<void>;
+  /**
+   * When the roadmap was generated, shown in the header. Only for generated
+   * roadmaps: a curated one's `createdAt` is when the player started it.
+   */
+  createdAt?: string;
 }
 
 /**
@@ -249,8 +257,21 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
   readOnly = false,
   refine,
   onContentChange,
+  createdAt,
 }) => {
   const { t } = useTranslation("ai_coach");
+  const intlLocale = useIntlLocale() ?? "en";
+  const createdDate = createdAt ? new Date(createdAt) : null;
+  const createdLabel =
+    createdDate && !Number.isNaN(createdDate.getTime())
+      ? t("created_on", {
+          date: createdDate.toLocaleDateString(intlLocale, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+        })
+      : null;
   const router = useRouter();
   const dispatch = useAppDispatch();
 
@@ -336,7 +357,6 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
   );
   const [batch, setBatch] = useState<BatchState | null>(null);
 
-
   // ─── Derived ───────────────────────────────────────────────────────────────
 
   const steps = useMemo(() => flattenRoadmapSteps(phases), [phases]);
@@ -361,6 +381,21 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
   const inProgressCount = useMemo(
     () => steps.filter((r) => getStepStatus(r.step) === "in-progress").length,
     [steps],
+  );
+  // The road the banner's cover is drawn from — the same one as on its card.
+  const coverRoad = useMemo(
+    () =>
+      phases.map((phase) =>
+        phase.steps.map(
+          (step): CoverStepState =>
+            getStepStatus(step) === "done"
+              ? "done"
+              : step.id === upNext?.step.id
+                ? "current"
+                : "todo",
+        ),
+      ),
+    [phases, upNext],
   );
   // Progress is session-based so partially-practiced steps still move the bar.
   const progress = useMemo(() => {
@@ -718,8 +753,13 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   const handleOpenExercise = (exerciseId: string) => {
     const returnTo = stepReturnPath();
+    // An exercise written for this roadmap may be private to its author; the
+    // roadmap's id lets the server open it for whoever is on the roadmap.
+    const fromRoadmap = exerciseId.startsWith("community-")
+      ? `&roadmapId=${encodeURIComponent(roadmap.id)}`
+      : "";
     void router.push(
-      `/profile/skills?exerciseId=${exerciseId}&returnTo=${encodeURIComponent(returnTo)}`,
+      `/profile/skills?exerciseId=${exerciseId}${fromRoadmap}&returnTo=${encodeURIComponent(returnTo)}`,
     );
   };
 
@@ -1376,13 +1416,14 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
     <>
       <div className='overflow-hidden rounded-lg bg-zinc-950'>
         {/* ─── Hero header ─── */}
+        {/* A curated roadmap (the ones with a picture) opens on a banner; the
+            cover is drawn from its road, as on its card, not the photo. */}
         {roadmap.image ? (
           <div className='relative h-48 w-full overflow-hidden md:h-56'>
-            <img
-              src={roadmap.image}
-              alt={roadmap.title}
-              className='absolute inset-0 h-full w-full object-cover'
-              style={{ filter: "grayscale(50%) saturate(0.7)" }}
+            <RoadmapCover
+              seed={roadmap.id}
+              road={coverRoad}
+              level={roadmap.level}
             />
             <div className='absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/70 to-zinc-950/30' />
             <div className='absolute inset-0 bg-gradient-to-r from-zinc-950/60 to-transparent' />
@@ -1402,6 +1443,12 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
                   <>
                     <span className='text-zinc-600'>·</span>
                     <span>{t("about_weeks", { count: estimatedWeeks })}</span>
+                  </>
+                )}
+                {createdLabel && (
+                  <>
+                    <span className='text-zinc-600'>·</span>
+                    <span>{createdLabel}</span>
                   </>
                 )}
               </div>
@@ -1463,6 +1510,12 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
                   <>
                     <span className='text-zinc-700'>·</span>
                     <span>{t("about_weeks", { count: estimatedWeeks })}</span>
+                  </>
+                )}
+                {createdLabel && (
+                  <>
+                    <span className='text-zinc-700'>·</span>
+                    <span>{createdLabel}</span>
                   </>
                 )}
               </div>
@@ -1620,7 +1673,7 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
               )}
 
               {refine && (
-              <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg bg-zinc-900/40 px-4 py-3 text-xs text-zinc-400 md:shrink-0'>
+                <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg bg-zinc-900/40 px-4 py-3 text-xs text-zinc-400 md:shrink-0'>
                   <span className='flex items-center gap-1.5 text-zinc-300'>
                     <Coins className='h-3.5 w-3.5 text-amber-300' />
                     {refine.tokensLeft === null ? (
@@ -1638,7 +1691,7 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
                       />
                     )}
                   </span>
-              </div>
+                </div>
               )}
             </div>
 
@@ -1677,30 +1730,30 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
               )}
               footer={
                 <>
-                {/* Finish node — the reward card on the authored roadmaps, whose
+                  {/* Finish node — the reward card on the authored roadmaps, whose
                     steps ship in the repo and can therefore be paid for; the plain
                     plate on a roadmap the player generated for themselves. */}
-                {phases.length > 0 &&
-                  (isRewardableRoadmap(roadmap.id) ? (
-                    <RoadmapFinishCard
-                      roadmapId={roadmap.id}
-                      done={doneCount}
-                      total={totalSteps}
-                      checkpointsLeft={phases.length - passedCheckpoints}
-                    />
-                  ) : (
-                    <div
-                      className={cn(
-                        "rounded-lg px-8 py-4 text-center text-sm font-semibold transition-all duration-slow",
-                        isFinished
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-zinc-900/30 text-zinc-500 opacity-40",
-                      )}>
-                      {isFinished
-                        ? `🏆 ${t("goal_achieved")}`
-                        : `🏆 ${t("finish")}`}
-                    </div>
-                  ))}
+                  {phases.length > 0 &&
+                    (isRewardableRoadmap(roadmap.id) ? (
+                      <RoadmapFinishCard
+                        roadmapId={roadmap.id}
+                        done={doneCount}
+                        total={totalSteps}
+                        checkpointsLeft={phases.length - passedCheckpoints}
+                      />
+                    ) : (
+                      <div
+                        className={cn(
+                          "rounded-lg px-8 py-4 text-center text-sm font-semibold transition-all duration-slow",
+                          isFinished
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : "bg-zinc-900/30 text-zinc-500 opacity-40",
+                        )}>
+                        {isFinished
+                          ? `🏆 ${t("goal_achieved")}`
+                          : `🏆 ${t("finish")}`}
+                      </div>
+                    ))}
                 </>
               }
             />

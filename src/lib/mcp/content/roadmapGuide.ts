@@ -110,8 +110,8 @@ about 205 words to a step, a last phase that is a performance.
 6. **Show the plan to the player** as a plain list of phases and steps, and
    change what they ask for.
 7. **Save it** with \`riffquest_create_roadmap\`, with the syllabus, the
-   review and the player's choice of public or private. It answers with an id
-   for every step.
+   review and the player's choice of public or private — asked, with public
+   suggested (see "Public or private"). It answers with an id for every step.
 8. **Write the steps**, a phase at a time, with
    \`riffquest_write_roadmap_steps\` (up to ${ROADMAP_STEPS_PER_WRITE} steps a call), each with its lessons —
    see "Lessons". The answer lists the steps still without text.
@@ -124,7 +124,12 @@ school is 12–15.
 ## Public or private
 
 The player decides, and can change their mind at any time. Ask before saving
-— it is \`visibility\` on \`riffquest_create_roadmap\`:
+— it is \`visibility\` on \`riffquest_create_roadmap\` — and suggest public:
+a school on the board is one other players can learn from too, its exercises
+go into the community library with it, and it costs the player nothing. Put
+it as one short question with public as the offered answer ("I'd make it
+public so other players can use it too — OK, or keep it private?"), and take
+whatever they say; never save it public without asking.
 
 - **public** — the school goes on the Players board, where every supporter
   can open it and start it. It appears there once every step has its text, not

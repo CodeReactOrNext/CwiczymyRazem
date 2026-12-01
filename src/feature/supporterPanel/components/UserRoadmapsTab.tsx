@@ -8,6 +8,7 @@ import { SearchInput } from "components/SearchInput/SearchInput";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
 import { firebaseUpdateRoadmap } from "feature/aiCoach/services/roadmap.service";
+import { setRoadmapVisibility } from "feature/aiCoach/services/roadmapVisibility.service";
 import {
   firebaseStartRoadmap,
   type UserRoadmapStepResourceProgress,
@@ -20,6 +21,7 @@ import type {
 } from "feature/aiCoach/types/roadmap.types";
 import { withPhaseChecks } from "feature/aiCoach/utils/phaseCheck";
 import { stripProgress } from "feature/aiCoach/utils/stripProgress";
+import { RemoveRoadmapButton } from "feature/aiCoach/view/RemoveRoadmapButton";
 import {
   roadFromCounts,
   RoadmapSummaryCard,
@@ -44,6 +46,7 @@ import {
   arrangeRoadmaps,
   isViewersRoadmap,
   type LevelFilter,
+  roadmapPlayers,
   viewerRun,
 } from "feature/supporterPanel/utils/roadmapBoard";
 import {
@@ -54,7 +57,7 @@ import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import { ROADMAP_LEVELS } from "lib/roadmaps/generation/levels";
 import { IN_APP_ROADMAP_GENERATION } from "lib/roadmaps/generationSwitch";
-import { Lock, Map as MapIcon, Play, Sparkles, User } from "lucide-react";
+import { Lock, Map as MapIcon, Play, Sparkles } from "lucide-react";
 import { useRouter } from "next/router";
 import posthog from "posthog-js";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -137,6 +140,7 @@ const RefinableRoadmapView = ({
       onPersist={onPersist}
       refine={refine}
       onContentChange={saveContent}
+      createdAt={roadmap.createdAt}
     />
   );
 };
@@ -198,7 +202,8 @@ const RoadmapDetail = ({
 
   // Public or private is the owner's to change at any time — the same choice
   // their assistant makes when it saves the roadmap. Shown as picked straight
-  // away, and put back if the write does not go through.
+  // away, and put back if the write does not go through. Going public takes
+  // the owner's exercises on it public too (on the server, as MCP does).
   const [visibility, setVisibility] = useState<RoadmapVisibility>(
     summary.visibility,
   );
@@ -209,8 +214,19 @@ const RoadmapDetail = ({
     setVisibility(next);
     setSavingVisibility(true);
     try {
-      await firebaseUpdateRoadmap(summary.id, { visibility: next });
-      posthog.capture("roadmap_visibility_changed", { to: next });
+      const { published, notReady } = await setRoadmapVisibility(
+        summary.id,
+        next,
+      );
+      posthog.capture("roadmap_visibility_changed", { to: next, published });
+      if (published > 0) {
+        toast.success(t("ai_coach:visibility.published", { count: published }));
+      }
+      if (notReady.length > 0) {
+        toast(
+          t("ai_coach:visibility.not_ready", { titles: notReady.join(", ") }),
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: USER_ROADMAPS_KEY });
     } catch {
       setVisibility(previous);
@@ -254,6 +270,26 @@ const RoadmapDetail = ({
   const backButton = (
     <BackLink label={t("panel.brief.back")} onClick={onBack} />
   );
+
+  // Their own roadmap can be deleted; one they started can be put down again,
+  // which resets their progress on it.
+  const afterRemove = async () => {
+    await queryClient.invalidateQueries({ queryKey: USER_ROADMAPS_KEY });
+    onBack();
+  };
+  const removeButton = isOwn ? (
+    <RemoveRoadmapButton
+      roadmapId={summary.id}
+      action='delete'
+      onRemoved={afterRemove}
+    />
+  ) : isFollowing ? (
+    <RemoveRoadmapButton
+      roadmapId={summary.id}
+      action='leave'
+      onRemoved={afterRemove}
+    />
+  ) : null;
 
   const startButton =
     !isOwn && !isFollowing && viewerUid && roadmap ? (
@@ -329,6 +365,7 @@ const RoadmapDetail = ({
                 isLoading={savingVisibility}
               />
             )}
+            {removeButton}
             {backButton}
           </div>
         }
@@ -382,6 +419,7 @@ const RoadmapDetail = ({
                 initialStepId={initialStepId}
                 onPersist={canWrite ? ownPersist : doNotPersist}
                 readOnly={!canWrite}
+                createdAt={roadmap.createdAt}
               />
             )}
           </>
@@ -447,7 +485,7 @@ const PlayerRoadmapCard = ({
     : sequentialDone(sizes, done);
   const name = summary.displayName ?? t("panel.players.unknown");
   // Everybody on it: the players who started it, and its owner once they have.
-  const players = summary.followerCount + (summary.lastPractisedAt ? 1 : 0);
+  const players = roadmapPlayers(summary);
 
   return (
     <RoadmapSummaryCard
@@ -468,24 +506,7 @@ const PlayerRoadmapCard = ({
           name
         )
       }
-      leading={
-        isOwn ? (
-          <span className='flex h-full w-full items-center justify-center bg-amber-500/10 text-amber-400'>
-            <Sparkles className='h-10 w-10' strokeWidth={1.5} aria-hidden />
-          </span>
-        ) : summary.avatar ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={summary.avatar}
-            alt=''
-            className='absolute inset-0 h-full w-full object-cover'
-          />
-        ) : (
-          <span className='flex h-full w-full items-center justify-center text-zinc-500'>
-            <User className='h-10 w-10' strokeWidth={1.5} aria-hidden />
-          </span>
-        )
-      }
+      coverSeed={summary.id}
       title={displayTitle(summary)}
       level={summary.level || undefined}
       levelLabel={
@@ -541,7 +562,20 @@ export type UserRoadmapsTabVariant = "panel" | "page";
  * (generated or started), the rest of the board, or neither — the tab stays
  * mounted then, so an open roadmap and a running generation survive.
  */
-export type UserRoadmapsSection = "own" | "board" | "none";
+export type UserRoadmapsSection = "own" | "board" | "all" | "none";
+
+/**
+ * A curated roadmap in the "all" list: sorted in with the players' roadmaps
+ * by how many are on it, and filtered by the same level and search.
+ */
+export interface CatalogRoadmapEntry {
+  key: string;
+  level: string;
+  players: number;
+  /** What the search box matches: its title and goal. */
+  searchText: string;
+  render: () => ReactNode;
+}
 
 /**
  * Something that belongs among the viewer's own roadmaps but is not a
@@ -573,6 +607,8 @@ export const UserRoadmapsTab = ({
   extraOwn,
   extraOwnLoading = false,
   ownEmpty,
+  catalog,
+  catalogLoading = false,
   builderOpen = false,
   onBuilderOpenChange,
   onDetailChange,
@@ -588,6 +624,9 @@ export const UserRoadmapsTab = ({
   extraOwnLoading?: boolean;
   /** What "own" shows when there is nothing in it. */
   ownEmpty?: ReactNode;
+  /** The curated roadmaps, listed in "all" with the players' ones. */
+  catalog?: CatalogRoadmapEntry[];
+  catalogLoading?: boolean;
   builderOpen?: boolean;
   onBuilderOpenChange?: (open: boolean) => void;
   /** Told when a roadmap opens or closes, so the page can hide its own chrome. */
@@ -716,6 +755,42 @@ export const UserRoadmapsTab = ({
     );
   }, [board, term, level]);
 
+  // Every roadmap the viewer can open — curated and the players' — most
+  // played first; on a tie the curated one, then the more recently active.
+  const everything = useMemo(() => {
+    const needle = term.trim().toLowerCase();
+    const rows = [
+      ...roadmaps.map((summary) => ({
+        key: summary.rowId,
+        level: summary.level,
+        players: roadmapPlayers(summary),
+        searchText: [summary.goal, summary.title, summary.displayName]
+          .filter(Boolean)
+          .join(" "),
+        updatedAt: summary.updatedAt,
+        summary: summary as UserRoadmapSummary | undefined,
+        render: undefined as (() => ReactNode) | undefined,
+      })),
+      ...(catalog ?? []).map((entry) => ({
+        ...entry,
+        updatedAt: "",
+        summary: undefined,
+      })),
+    ];
+    return rows
+      .filter(
+        (row) =>
+          (level === "all" || row.level === level) &&
+          (!needle || row.searchText.toLowerCase().includes(needle)),
+      )
+      .sort(
+        (a, b) =>
+          b.players - a.players ||
+          Number(!a.summary) - Number(!b.summary) ||
+          (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0),
+      );
+  }, [roadmaps, catalog, term, level]);
+
   const pendingRow =
     !openRow && pendingId
       ? (roadmaps.find((summary) => summary.id === pendingId) ?? null)
@@ -763,6 +838,38 @@ export const UserRoadmapsTab = ({
   };
   const featured = own[0]?.underWay ? own[0] : null;
   const ownRest = featured ? own.slice(1) : own;
+
+  const filters = (
+    <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
+      <SegmentedControl
+        label={t("panel.generate.level")}
+        options={["all", ...ROADMAP_LEVELS].map((candidate) => ({
+          value: candidate,
+          label:
+            candidate === "all"
+              ? t("panel.players.all_levels")
+              : t(`ai_coach:levels.${candidate}`, candidate),
+        }))}
+        selected={[level]}
+        onSelect={setLevel}
+      />
+
+      <SearchInput
+        containerClassName='md:max-w-xs'
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+        placeholder={t("panel.players.filter")}
+        aria-label={t("panel.players.filter")}
+      />
+    </div>
+  );
+  const noMatch = (
+    <EmptyState
+      mood='lookAround'
+      size='compact'
+      title={t("panel.players.no_match")}
+    />
+  );
 
   return (
     <div className='space-y-6'>
@@ -813,28 +920,7 @@ export const UserRoadmapsTab = ({
           />
         ) : (
           <div className='space-y-6'>
-            <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
-              <SegmentedControl
-                label={t("panel.generate.level")}
-                options={["all", ...ROADMAP_LEVELS].map((candidate) => ({
-                  value: candidate,
-                  label:
-                    candidate === "all"
-                      ? t("panel.players.all_levels")
-                      : t(`ai_coach:levels.${candidate}`, candidate),
-                }))}
-                selected={[level]}
-                onSelect={setLevel}
-              />
-
-              <SearchInput
-                containerClassName='md:max-w-xs'
-                value={term}
-                onChange={(event) => setTerm(event.target.value)}
-                placeholder={t("panel.players.filter")}
-                aria-label={t("panel.players.filter")}
-              />
-            </div>
+            {filters}
 
             {others.length > 0 ? (
               <div className={CARD_LIST}>
@@ -848,11 +934,36 @@ export const UserRoadmapsTab = ({
                 ))}
               </div>
             ) : (
-              <EmptyState
-                mood='lookAround'
-                size='compact'
-                title={t("panel.players.no_match")}
-              />
+              noMatch
+            )}
+          </div>
+        ))}
+
+      {section === "all" &&
+        (isLoading || catalogLoading ? (
+          <CardSkeletons count={6} />
+        ) : (
+          <div className='space-y-6'>
+            {filters}
+
+            {everything.length > 0 ? (
+              <div className={CARD_LIST}>
+                {everything.map((row) => (
+                  <div key={row.key} className='min-w-0'>
+                    {row.summary ? (
+                      <PlayerRoadmapCard
+                        summary={row.summary}
+                        viewerUid={viewerUid}
+                        onOpen={() => row.summary && openFromList(row.summary)}
+                      />
+                    ) : (
+                      row.render?.()
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              noMatch
             )}
           </div>
         ))}

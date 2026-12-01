@@ -134,6 +134,7 @@
     "cant_find": "Nicht gefunden? Gib „Interpret - Titel“ ein, um ihn wie eingegeben hinzuzufügen.",
     "from_collection": "Aus deiner Sammlung",
     "min_chars_create": "Gib mindestens zwei Zeichen ein, um nach einem Song zu suchen.",
-    "min_chars_library": "Gib mindestens zwei Zeichen ein, um die Song-Bibliothek zu durchsuchen."
+    "min_chars_library": "Gib mindestens zwei Zeichen ein, um die Song-Bibliothek zu durchsuchen.",
+    "searching": "Suche…"
   }
 }

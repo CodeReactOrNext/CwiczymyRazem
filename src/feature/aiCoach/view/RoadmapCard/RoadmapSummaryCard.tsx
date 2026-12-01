@@ -1,9 +1,11 @@
 import { PRESSABLE_IN_GROUP } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { levelTextTone } from "feature/supporterPanel/utils/roadmapGoal";
-import { Check, Play, Users } from "lucide-react";
+import { Check, Lock, Play, Users } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
+
+import { RoadmapCover } from "./RoadmapCover";
 
 export type RoadStepState = "done" | "current" | "todo";
 
@@ -79,7 +81,7 @@ const PhaseLane = ({ road }: { road: RoadStepState[][] }) => {
   const travelledTo = current < 0 ? stops.length - 1 : current;
 
   return (
-    <span aria-hidden className='relative block h-24 w-full min-w-0'>
+    <span aria-hidden className='relative block h-24 w-full min-w-0 xl:h-20'>
       <svg
         viewBox='0 0 100 100'
         preserveAspectRatio='none'
@@ -133,8 +135,13 @@ interface RoadmapSummaryCardProps {
   levelLabel?: string;
   /** A cover; curated roadmaps have one. */
   image?: string;
-  /** What fills the cover's place on a roadmap without one: an avatar, an icon tile. */
+  /** What fills the cover's place on a roadmap without one, over the drawn cover. */
   leading?: ReactNode;
+  /**
+   * The roadmap's id. A roadmap with neither `image` nor `leading` gets a
+   * cover drawn from its road, seeded by it.
+   */
+  coverSeed?: string;
   road: RoadStepState[][];
   done: number;
   total: number;
@@ -147,6 +154,8 @@ interface RoadmapSummaryCardProps {
   action: string;
   /** The white key — for the roadmaps the player is already on. */
   primary?: boolean;
+  /** Behind the supporter badge: the key wears a lock. */
+  locked?: boolean;
   /** Taller, at the head of "Yours": the roadmap under way. */
   featured?: boolean;
   onOpen: () => void;
@@ -166,6 +175,7 @@ export const RoadmapSummaryCard = ({
   levelLabel,
   image,
   leading,
+  coverSeed,
   road,
   done,
   total,
@@ -174,6 +184,7 @@ export const RoadmapSummaryCard = ({
   countLabel,
   action,
   primary = false,
+  locked = false,
   featured = false,
   onOpen,
 }: RoadmapSummaryCardProps) => (
@@ -203,12 +214,15 @@ export const RoadmapSummaryCard = ({
           className='object-cover object-[center_30%]'
         />
       ) : (
-        leading
+        (leading ??
+        (coverSeed && (
+          <RoadmapCover seed={coverSeed} road={road} level={level} />
+        )))
       )}
     </span>
 
     <span className='flex min-w-0 flex-1 flex-col gap-4 p-5 xl:flex-row xl:items-center xl:gap-6 xl:py-4 xl:pl-6 xl:pr-6'>
-      <span className='flex min-w-0 flex-col gap-1 xl:w-60 xl:shrink-0'>
+      <span className='flex min-w-0 flex-col gap-1 xl:flex-1'>
         {eyebrow && (
           <span className='flex items-center gap-2 text-sm text-zinc-400'>
             {eyebrow}
@@ -216,7 +230,7 @@ export const RoadmapSummaryCard = ({
         )}
         <span
           className={cn(
-            "line-clamp-2 break-words font-bold leading-tight tracking-tight text-zinc-100",
+            "break-words font-bold leading-tight tracking-tight text-zinc-100",
             featured ? "text-2xl" : "text-xl",
           )}>
           {title}
@@ -249,7 +263,7 @@ export const RoadmapSummaryCard = ({
         )}
       </span>
 
-      <span className='block min-w-0 xl:flex-1'>
+      <span className='block min-w-0 xl:w-64 xl:shrink-0 2xl:w-80'>
         <PhaseLane road={road} />
       </span>
 
@@ -274,11 +288,12 @@ export const RoadmapSummaryCard = ({
           aria-hidden
           className={cn(
             PRESSABLE_IN_GROUP,
-            "inline-flex h-10 min-w-[140px] items-center justify-center rounded-lg px-5 text-sm transition-colors",
+            "inline-flex h-10 min-w-[140px] items-center justify-center gap-2 rounded-lg px-5 text-sm transition-colors",
             primary
               ? "border-b-black/25 bg-primary text-primary-foreground group-hover:bg-primary/90"
               : "border-b-black/25 bg-zinc-800/60 text-zinc-200 group-hover:bg-zinc-800 group-hover:text-white",
           )}>
+          {locked && <Lock className='h-3.5 w-3.5 text-amber-400' />}
           {action}
         </span>
       </span>

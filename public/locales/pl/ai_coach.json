@@ -21,38 +21,27 @@
   "phases_steps": "Fazy: {{phases}} · kroki: {{steps}}",
   "following": "Obserwujący: {{count}}",
   "locked": {
-    "board_title": "Teraz na tablicy",
-    "board_body": "Ścieżki: {{total}}, gracze: {{players}}. Jako wspierający możesz otworzyć każdą z nich i zacząć za darmo.",
-    "board_body_one": "Ścieżki: {{total}}, gracze: {{players}}. Jako wspierający możesz otworzyć każdą z nich i zacząć za darmo.",
-    "title": "Zbuduj ścieżkę wokół własnego celu",
-    "lead": "Opisz, co chcesz grać — twój asystent AI zamieni to w fazy i kroki, a riff.quest je sprawdzi i zapisze.",
-    "steps_title": "Do każdego kroku dostajesz",
-    "step": {
-      "exercise": {
-        "title": "Ćwiczenie",
-        "body": "Gotowe do zagrania w aplikacji"
-      },
-      "description": {
-        "title": "Opis",
-        "body": "Co ćwiczyć i kiedy jest zrobione"
-      },
-      "video": {
-        "title": "Lekcję wideo",
-        "body": "Dobraną do tego konkretnego kroku"
-      }
-    },
-    "why_title": "Dlaczego to jest zablokowane?",
-    "why": {
-      "ai": "Każdą ścieżkę pisze model AI",
-      "cost": "Każda kosztuje prawdziwe pieniądze",
-      "donations": "riff.quest utrzymuje się z darowizn",
-      "unlock": "Dowolna darowizna odblokowuje na zawsze",
-      "unlock_note": "Bez subskrypcji."
-    },
+    "eyebrow": "Dla wspierających",
+    "title": "Ścieżki graczy i twoja własna",
+    "reason": "riff.quest jest darmowy dzięki wspierającym. Tak im dziękujemy.",
     "support": "Wesprzyj projekt",
+    "once": "Dowolna kwota. Raz, na zawsze.",
+    "players_title": "{{count}} ścieżek innych graczy",
+    "players_title_one": "1 ścieżka innego gracza",
+    "players_title_few": "{{count}} ścieżki innych graczy",
+    "players_title_many": "{{count}} ścieżek innych graczy",
+    "steps": "Kroki: {{count}}",
+    "more": "i {{count}} więcej",
+    "own_title": "Własna ścieżka z twoim AI",
+    "ask": "„Chcę zagrać solo z Comfortably Numb”",
+    "exercises": "Ćwiczenia",
+    "exercises_sub": "z tabem, w aplikacji",
+    "videos": "Lekcje wideo z YouTube",
+    "videos_sub": "do każdego kroku",
+    "quizzes": "Quizy",
+    "quizzes_sub": "po każdej fazie",
     "email": "Zapłać z adresu e-mail przypisanego do tego konta, żeby darowizna trafiła na właściwe konto.",
-    "email_known": "Zapłać z adresu e-mail przypisanego do tego konta — {{email}} — żeby darowizna trafiła na właściwe konto.",
-    "short": "Budujesz ją ze swoim asystentem AI podłączonym do riff.quest — to dodatek dla wspierających. riff.quest działa dzięki darowiznom — każda odblokowuje to na zawsze. Bez subskrypcji."
+    "email_known": "Zapłać z adresu e-mail przypisanego do tego konta — {{email}} — żeby darowizna trafiła na właściwe konto."
   },
   "card": {
     "review": "Przejrzyj ścieżkę",
@@ -70,7 +59,9 @@
     "players": "{{count}} graczy",
     "players_one": "1 gracz",
     "players_few": "{{count}} graczy",
-    "players_many": "{{count}} graczy"
+    "players_many": "{{count}} graczy",
+    "supporters": "Dla wspierających",
+    "free": "Darmowa na próbę"
   },
   "status": {
     "not_started": "Do zrobienia",
@@ -108,6 +99,7 @@
   "n_phases_many": "{{count}} faz",
   "about_weeks": "ok. {{count}} tygodni",
   "about_weeks_one": "ok. 1 tydzień",
+  "created_on": "utworzona {{date}}",
   "about_weeks_few": "ok. {{count}} tygodnie",
   "about_weeks_many": "ok. {{count}} tygodni",
   "in_progress_count": "W trakcie: {{count}}",
@@ -287,5 +279,36 @@
     "built_for_you": "Zbudowana dla ciebie",
     "yours_empty_title": "Nic jeszcze nie zaczęte",
     "yours_empty_body": "Zacznij ścieżkę, a pojawi się tutaj."
+  },
+  "library": {
+    "title": "Moje ścieżki",
+    "eyebrow": "Twoje ścieżki",
+    "subtitle": "Rozpoczęte ścieżki: gotowe, własne i innych graczy.",
+    "browse": "Przeglądaj ścieżki"
+  },
+  "remove": {
+    "delete": {
+      "key": "Usuń",
+      "title": "Usunąć tę ścieżkę?",
+      "body": "Zniknie dla ciebie i dla każdego gracza, który ją zaczął, razem z postępem wszystkich. Tego nie da się cofnąć.",
+      "confirm": "Usuń ścieżkę",
+      "done": "Ścieżka usunięta"
+    },
+    "leave": {
+      "key": "Usuń z Moich ścieżek",
+      "title": "Usunąć ją z Moich ścieżek?",
+      "body": "Twój postęp na niej się wyzeruje. Ścieżka zostaje i możesz ją zacząć od nowa w każdej chwili.",
+      "confirm": "Usuń",
+      "done": "Usunięto z Moich ścieżek"
+    },
+    "cancel": "Anuluj",
+    "failed": "Nie udało się. Spróbuj jeszcze raz."
+  },
+  "visibility": {
+    "published_one": "Razem z nią opublikowano 1 ćwiczenie",
+    "published_few": "Razem z nią opublikowano {{count}} ćwiczenia",
+    "published_many": "Razem z nią opublikowano {{count}} ćwiczeń",
+    "published": "Razem z nią opublikowano {{count}} ćwiczeń",
+    "not_ready": "Zostają prywatne, dopóki nie mają opisu i instrukcji: {{titles}}"
   }
 }

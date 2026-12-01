@@ -85,16 +85,9 @@
   "page": "Página {{page}}",
   "rating_cooldown": "Espera {{seconds}} s antes de volver a valorar esta canción.",
   "add_modal": {
-    "added": "Canción añadida a la biblioteca",
-    "title_info": "Añadir nueva canción",
+    "title_info": "Añadir canciones",
     "title_status": "Elegir estado",
-    "artist_placeholder": "p. ej. Led Zeppelin",
-    "title_placeholder": "p. ej. Stairway to Heaven",
-    "results": "Resultados de búsqueda",
-    "type_to_search": "Escribe un artista y un título para buscar",
-    "in_library": "En tu biblioteca",
     "add_as_typed": "{{artist}} · añadir tal cual, sin portada",
-    "status_hint": "Elige en qué punto estás con esta canción: eso decide en qué lista aparece. Puedes cambiarlo cuando quieras.",
     "status": {
       "learning": {
         "label": "Aprendiendo",
@@ -109,8 +102,25 @@
         "hint": "Dominada y en tu repertorio"
       }
     },
-    "skip": "Saltar por ahora",
-    "skip_hint": "Cambia el estado más tarde desde las listas"
+    "search_placeholder": "Busca una canción o un artista",
+    "clear": "Borrar búsqueda",
+    "add_aria": "Añadir {{title}} a tu tablero",
+    "remove_aria": "Quitar {{title}} de tu tablero",
+    "added_to": "Añadida a: {{list}}",
+    "moved_to": "Movida a: {{list}}",
+    "already_on_board": "Ya está en tu tablero: {{list}}",
+    "section_just_added": "Añadidas ahora mismo",
+    "section_popular": "Populares en riff.quest",
+    "section_on_board": "En tu tablero",
+    "section_library": "En riff.quest",
+    "section_new": "Aún no está en riff.quest — también se añade allí",
+    "cant_find": "¿No la encuentras? Escríbela como «Artista - Título» para añadirla tal cual.",
+    "nothing_found": "No hay resultados para «{{query}}».",
+    "added_none": "Aún no has añadido nada",
+    "added_one": "1 canción añadida a tu tablero",
+    "added_many": "{{count}} canciones añadidas a tu tablero",
+    "done": "Listo",
+    "not_here": "¿No está? Buscar fuera de riff.quest"
   },
   "arrangements": {
     "whole_song": "Canción completa",
@@ -248,7 +258,9 @@
     "add_section": "Añadir nueva sección",
     "practice_notes": "Notas de práctica",
     "characters": "{{count}} / 500 CARACTERES",
-    "notes_placeholder": "Añade aquí tus notas de práctica... (p. ej. ajustes de la guitarra, consejos para partes difíciles, equipo usado)"
+    "notes_placeholder": "Añade aquí tus notas de práctica... (p. ej. ajustes de la guitarra, consejos para partes difíciles, equipo usado)",
+    "add_to_board": "Añadir al tablero",
+    "start_practice": "Empezar a practicar"
   },
   "learning_section": {
     "browse_library": "Explorar biblioteca",
@@ -295,7 +307,8 @@
     "actions": "Acciones de la canción",
     "open_in_board": "Abrir en el tablero",
     "move_to": "Mover a: {{status}}",
-    "remove_from_collection": "Quitar de la colección"
+    "remove_from_collection": "Quitar de la colección",
+    "add_to": "Añadir a: {{status}}"
   },
   "status_labels": {
     "wantToLearn": "Quiero aprender",
@@ -344,8 +357,6 @@
     "back_to_board": "Volver al tablero",
     "back_to_explore": "Volver a Explorar",
     "search_yours": "Busca en tus canciones...",
-    "total_one": "1 canción en total",
-    "total": "{{count}} canciones en total",
     "sections": {
       "learning": "Aprendiendo ahora",
       "wantToLearn": "Quiero aprender",
@@ -365,7 +376,12 @@
     "board_empty": "Aún no hay canciones en tu tablero",
     "board_empty_hint": "Añade canciones de la biblioteca para practicarlas y seguir aquí tu progreso.",
     "explore_library": "Explorar la biblioteca",
-    "filter_by_tier": "Filtrar por nivel"
+    "filter_by_tier": "Filtrar por nivel",
+    "search_library": "Busca por canción o artista"
   },
-  "points_delta": "({{points}} pts)"
+  "points_delta": "({{points}} pts)",
+  "pagination": {
+    "previous": "Anterior",
+    "next": "Siguiente"
+  }
 }

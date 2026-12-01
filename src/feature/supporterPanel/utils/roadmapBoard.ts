@@ -29,6 +29,10 @@ const COMPARE: Record<
     b.followerCount - a.followerCount || byDateDesc("updatedAt")(a, b),
 };
 
+/** Everybody on a player's roadmap: those who started it, and its owner once they have. */
+export const roadmapPlayers = (summary: UserRoadmapSummary): number =>
+  summary.followerCount + (summary.lastPractisedAt ? 1 : 0);
+
 /** The board narrowed to one level and put in the chosen order. */
 export const arrangeRoadmaps = (
   summaries: UserRoadmapSummary[],

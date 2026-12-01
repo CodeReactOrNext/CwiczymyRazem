@@ -86,16 +86,9 @@
   "page": "{{page}}ページ",
   "rating_cooldown": "この曲をもう一度評価するには{{seconds}}秒待ってください。",
   "add_modal": {
-    "added": "曲をライブラリに追加しました",
-    "title_info": "新しい曲を追加",
+    "title_info": "曲を追加",
     "title_status": "ステータスを設定",
-    "artist_placeholder": "例：Led Zeppelin",
-    "title_placeholder": "例：Stairway to Heaven",
-    "results": "検索結果",
-    "type_to_search": "アーティストとタイトルを入力して検索",
-    "in_library": "ライブラリにあります",
     "add_as_typed": "{{artist}} · 入力どおりに追加、ジャケット画像なし",
-    "status_hint": "この曲がどこまで進んでいるかを選んでください — どのリストに入るかが決まります。いつでも変えられます。",
     "status": {
       "learning": {
         "label": "練習中",
@@ -110,8 +103,25 @@
         "hint": "マスターしてレパートリーに"
       }
     },
-    "skip": "今はスキップ",
-    "skip_hint": "ステータスはあとでリストから変えられます"
+    "search_placeholder": "曲名やアーティストで検索",
+    "clear": "検索をクリア",
+    "add_aria": "{{title}}をボードに追加",
+    "remove_aria": "{{title}}をボードから外す",
+    "added_to": "{{list}}に追加しました",
+    "moved_to": "{{list}}に移動しました",
+    "already_on_board": "すでにボードにあります：{{list}}",
+    "section_just_added": "いま追加した曲",
+    "section_popular": "riff.questで人気",
+    "section_on_board": "あなたのボード",
+    "section_library": "riff.questにある曲",
+    "section_new": "riff.questにまだない曲 — そちらにも追加されます",
+    "cant_find": "見つからない？　「アーティスト - タイトル」の形で入力すれば、そのまま追加できます。",
+    "nothing_found": "「{{query}}」に一致する曲はありません。",
+    "added_none": "まだ何も追加していません",
+    "added_one": "1曲をボードに追加しました",
+    "added_many": "{{count}}曲をボードに追加しました",
+    "done": "完了",
+    "not_here": "見つからない？　riff.quest の外を探す"
   },
   "arrangements": {
     "whole_song": "曲全体",
@@ -249,7 +259,9 @@
     "add_section": "新しいセクションを追加",
     "practice_notes": "練習メモ",
     "characters": "{{count}} / 500文字",
-    "notes_placeholder": "練習メモをここに追加...（例：ギターの設定、難しい部分のコツ、使った機材）"
+    "notes_placeholder": "練習メモをここに追加...（例：ギターの設定、難しい部分のコツ、使った機材）",
+    "add_to_board": "ボードに追加",
+    "start_practice": "練習を始める"
   },
   "learning_section": {
     "browse_library": "ライブラリを見る",
@@ -296,7 +308,8 @@
     "actions": "曲の操作",
     "open_in_board": "ボードで開く",
     "move_to": "{{status}}に移動",
-    "remove_from_collection": "コレクションから削除"
+    "remove_from_collection": "コレクションから削除",
+    "add_to": "{{status}}に追加"
   },
   "status_labels": {
     "wantToLearn": "学びたい",
@@ -345,8 +358,6 @@
     "back_to_board": "ボードに戻る",
     "back_to_explore": "探すに戻る",
     "search_yours": "自分の曲を検索...",
-    "total_one": "合計1曲",
-    "total": "合計{{count}}曲",
     "sections": {
       "learning": "練習中",
       "wantToLearn": "学びたい",
@@ -366,7 +377,12 @@
     "board_empty": "ボードにはまだ曲がありません",
     "board_empty_hint": "ライブラリから曲を追加すると、ここで練習して進捗を記録できます。",
     "explore_library": "ライブラリを探す",
-    "filter_by_tier": "ランクで絞り込み"
+    "filter_by_tier": "ランクで絞り込み",
+    "search_library": "曲名やアーティストで検索"
   },
-  "points_delta": "（{{points}}ポイント）"
+  "points_delta": "（{{points}}ポイント）",
+  "pagination": {
+    "previous": "前へ",
+    "next": "次へ"
+  }
 }

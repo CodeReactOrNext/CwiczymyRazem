@@ -16,6 +16,10 @@ interface RoadmapCardProps {
   featured?: boolean;
   /** How many players are on this roadmap, once the count is in. */
   players?: number;
+  /** Behind the supporter badge for this player. */
+  locked?: boolean;
+  /** The one roadmap open to a player without the badge. */
+  freeToTry?: boolean;
 }
 
 /** A curated roadmap with the player's progress on it, as a card. */
@@ -24,6 +28,8 @@ const RoadmapCard = ({
   onOpen,
   featured,
   players,
+  locked = false,
+  freeToTry = false,
 }: RoadmapCardProps) => {
   const { t } = useTranslation("ai_coach");
   const steps = flattenRoadmapSteps(roadmap.phases);
@@ -47,23 +53,34 @@ const RoadmapCard = ({
 
   return (
     <RoadmapSummaryCard
-      eyebrow={artistRoadmap ? t("card.in_style_of") : t("mastery_roadmap")}
+      eyebrow={
+        freeToTry ? (
+          <span className='font-medium text-emerald-400'>{t("card.free")}</span>
+        ) : artistRoadmap ? (
+          t("card.in_style_of")
+        ) : (
+          t("mastery_roadmap")
+        )
+      }
       title={shortTitle}
       level={roadmap.level}
       levelLabel={t(`levels.${roadmap.level}`, roadmap.level)}
-      image={roadmap.image}
+      coverSeed={roadmap.id}
       road={road}
       done={done}
       total={total}
       players={players}
       playersLabel={players ? t("card.players", { count: players }) : undefined}
       countLabel={t("card.steps_done", { done, total })}
+      locked={locked}
       action={
-        complete
-          ? t("card.review")
-          : started
-            ? t("card.continue")
-            : t("card.start")
+        locked
+          ? t("card.supporters")
+          : complete
+            ? t("card.review")
+            : started
+              ? t("card.continue")
+              : t("card.start")
       }
       primary={started && !complete}
       featured={featured}

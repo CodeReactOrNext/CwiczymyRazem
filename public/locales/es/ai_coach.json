@@ -21,38 +21,25 @@
   "phases_steps": "{{phases}} fases · {{steps}} pasos",
   "following": "{{count}} siguiéndola",
   "locked": {
-    "board_title": "En el tablero ahora mismo",
-    "board_body": "{{total}} rutas de {{players}} jugadores. Como supporter puedes abrir cualquiera y empezarla gratis.",
-    "board_body_one": "{{total}} rutas de {{players}} jugador. Como supporter puedes abrir cualquiera y empezarla gratis.",
-    "title": "Crea una ruta en torno a tu propio objetivo",
-    "lead": "Describe lo que quieres tocar — tu propio asistente de IA lo convierte en fases y pasos, y riff.quest los revisa y los guarda.",
-    "steps_title": "Cada paso incluye",
-    "step": {
-      "exercise": {
-        "title": "Un ejercicio",
-        "body": "Listo para tocar en la app"
-      },
-      "description": {
-        "title": "Una descripción",
-        "body": "Qué practicar y cuándo está hecho"
-      },
-      "video": {
-        "title": "Una lección en vídeo",
-        "body": "Elegida para ese paso concreto"
-      }
-    },
-    "why_title": "¿Por qué está bloqueado?",
-    "why": {
-      "ai": "Un modelo de IA escribe cada ruta",
-      "cost": "Cada una cuesta dinero real",
-      "donations": "riff.quest vive de donaciones",
-      "unlock": "Cualquier donación lo desbloquea para siempre",
-      "unlock_note": "Sin suscripción."
-    },
-    "support": "Apoya el proyecto",
+    "eyebrow": "Para quienes apoyan",
+    "title": "Rutas de jugadores y la tuya propia",
+    "reason": "riff.quest es gratis gracias a quienes lo apoyan. Así les damos las gracias.",
+    "support": "Apoyar el proyecto",
+    "once": "Cualquier cantidad. Una vez, para siempre.",
+    "players_title": "{{count}} rutas de otros jugadores",
+    "players_title_one": "1 ruta de otro jugador",
+    "steps": "{{count}} pasos",
+    "more": "y {{count}} más",
+    "own_title": "Tu propia ruta con tu IA",
+    "ask": "«Quiero tocar el solo de Comfortably Numb»",
+    "exercises": "Ejercicios",
+    "exercises_sub": "con tablatura, en la app",
+    "videos": "Lecciones en vídeo de YouTube",
+    "videos_sub": "para cada paso",
+    "quizzes": "Cuestionarios",
+    "quizzes_sub": "después de cada fase",
     "email": "Paga con el correo de esta cuenta, para que la donación llegue a la cuenta correcta.",
-    "email_known": "Paga con el correo de esta cuenta — {{email}} — para que la donación llegue a la cuenta correcta.",
-    "short": "La construyes con tu propio asistente de IA conectado a riff.quest — una ventaja para quienes apoyan. riff.quest vive de donaciones — cualquier donación lo desbloquea para siempre. Sin suscripción."
+    "email_known": "Paga con el correo de esta cuenta — {{email}} — para que la donación llegue a la cuenta correcta."
   },
   "card": {
     "review": "Repasar la ruta",
@@ -68,7 +55,9 @@
     "revisit": "Vuelve a una lección favorita o sigue practicando.",
     "explore": "Explora la ruta.",
     "players": "{{count}} jugadores",
-    "players_one": "1 jugador"
+    "players_one": "1 jugador",
+    "supporters": "Para quienes apoyan",
+    "free": "Gratis para probar"
   },
   "status": {
     "not_started": "Pendiente",
@@ -102,6 +91,7 @@
   "n_phases_one": "1 fase",
   "about_weeks": "unas {{count}} semanas",
   "about_weeks_one": "1 semana aprox.",
+  "created_on": "creada el {{date}}",
   "in_progress_count": "{{count}} en curso",
   "steps_of": "{{done}}/{{total}} pasos",
   "start_here": "Empieza aquí",
@@ -277,5 +267,34 @@
     "built_for_you": "Creada para ti",
     "yours_empty_title": "Aún no has empezado nada",
     "yours_empty_body": "Empieza una ruta y aparecerá aquí."
+  },
+  "library": {
+    "title": "Mis rutas",
+    "eyebrow": "Tus rutas",
+    "subtitle": "Las rutas que has empezado: las preparadas, las tuyas y las de otros jugadores.",
+    "browse": "Ver rutas"
+  },
+  "remove": {
+    "delete": {
+      "key": "Eliminar",
+      "title": "¿Eliminar esta ruta?",
+      "body": "Desaparecerá para ti y para cada jugador que la empezó, junto con el progreso de todos. No se puede deshacer.",
+      "confirm": "Eliminar ruta",
+      "done": "Ruta eliminada"
+    },
+    "leave": {
+      "key": "Quitar de Mis rutas",
+      "title": "¿Quitarla de Mis rutas?",
+      "body": "Tu progreso en ella se reinicia. La ruta sigue ahí y puedes empezarla de nuevo cuando quieras.",
+      "confirm": "Quitar",
+      "done": "Quitada de Mis rutas"
+    },
+    "cancel": "Cancelar",
+    "failed": "No se pudo. Inténtalo de nuevo."
+  },
+  "visibility": {
+    "published_one": "1 ejercicio se publicó con ella",
+    "published": "{{count}} ejercicios se publicaron con ella",
+    "not_ready": "Siguen privados hasta que tengan descripción e instrucciones: {{titles}}"
   }
 }

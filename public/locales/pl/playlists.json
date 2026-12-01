@@ -134,6 +134,7 @@
     "cant_find": "Nie możesz znaleźć? Wpisz „Wykonawca - Tytuł”, aby dodać tak, jak wpisano.",
     "from_collection": "Z Twojej kolekcji",
     "min_chars_create": "Wpisz co najmniej dwa znaki, aby wyszukać utwór.",
-    "min_chars_library": "Wpisz co najmniej dwa znaki, aby przeszukać bibliotekę utworów."
+    "min_chars_library": "Wpisz co najmniej dwa znaki, aby przeszukać bibliotekę utworów.",
+    "searching": "Szukam…"
   }
 }

@@ -5,10 +5,10 @@ import { cn } from "assets/lib/utils";
 import { BackLink } from "components/BackLink/BackLink";
 import { Breadcrumbs } from "components/Breadcrumbs/Breadcrumbs";
 import { EmptyState } from "components/EmptyState/EmptyState";
-import { FeedbackModal } from "components/FeedbackBubble/FeedbackBubble";
 import { PAGE_CONTENT, PAGE_GUTTER } from "components/PageShell/PageShell";
-import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
+import { PageTabs } from "components/PageTabs/PageTabs";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
+import { LIBRARY_HERO_CLASS, LIBRARY_TABS } from "constants/navTabs";
 import roadmaps from "data/roadmaps";
 import { useRoadmapPopularity } from "feature/aiCoach/hooks/useRoadmapPopularity";
 import {
@@ -21,6 +21,10 @@ import {
   newlyCompletedSteps,
 } from "feature/aiCoach/utils/completedSteps";
 import { withPhaseChecks } from "feature/aiCoach/utils/phaseCheck";
+import {
+  canOpenCuratedRoadmap,
+  FREE_ROADMAP_ID,
+} from "feature/aiCoach/utils/roadmapAccess";
 import { extractStepProgress } from "feature/aiCoach/utils/roadmapProgress";
 import { flattenRoadmapSteps } from "feature/aiCoach/utils/roadmapSteps";
 import { getStepStatus } from "feature/aiCoach/utils/stepStatus";
@@ -28,18 +32,18 @@ import { PlayerRoadmapsLocked } from "feature/aiCoach/view/PlayerRoadmapsLocked"
 import { firebaseAddRoadmapStepLog } from "feature/logs/services/addRoadmapStepLog.service";
 import { TokenWalletBar } from "feature/supporterPanel/components/TokenWalletBar";
 import {
+  type CatalogRoadmapEntry,
   type OwnRoadmapEntry,
   UserRoadmapsTab,
 } from "feature/supporterPanel/components/UserRoadmapsTab";
 import { useSupporterRoadmap } from "feature/supporterPanel/hooks/useSupporterRoadmap";
-import { useUserRoadmaps } from "feature/supporterPanel/hooks/useUserRoadmaps";
-import { isViewersRoadmap } from "feature/supporterPanel/utils/roadmapBoard";
 import { useSupportTeam } from "feature/supportTeam/hooks/useSupportTeam";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { updateQuestProgress } from "feature/user/store/userSlice.questActions";
 import { useTranslation } from "hooks/useTranslation";
-import { Lightbulb, Lock, Map as MapIcon } from "lucide-react";
+import { Lock, Map as MapIcon } from "lucide-react";
 import { useRouter } from "next/router";
+import posthog from "posthog-js";
 import React, { useMemo, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "store/hooks";
 
@@ -48,6 +52,7 @@ import type {
   RoadmapPhase,
   StaticRoadmap,
 } from "../types/roadmap.types";
+import { RemoveRoadmapButton } from "./RemoveRoadmapButton";
 import RoadmapCard from "./RoadmapCard/RoadmapCard";
 import RoadmapView from "./RoadmapView/RoadmapView";
 
@@ -57,15 +62,6 @@ const LEVEL_ORDER: Record<string, number> = {
   Intermediate: 2,
   Advanced: 3,
 };
-
-/** The three lists the page switches between. */
-const TABS = ["yours", "mastery", "players"] as const;
-type RoadmapsTab = (typeof TABS)[number];
-
-const isTab = (value: unknown): value is RoadmapsTab =>
-  TABS.includes(value as RoadmapsTab);
-
-const CARD_LIST = "flex flex-col gap-4";
 
 const progressQueryKey = (userId: string | null) =>
   ["userRoadmapProgress", userId] as const;
@@ -110,16 +106,25 @@ function mergeWithProgress(
  * Every roadmap in one place: the curated ones, the ones the coach built for
  * the player, and the ones other players are working through.
  *
- * "Yours" is what the player is on, whatever kind it is; "Mastery" is the
- * curated shelf; "Players" is the board (behind the supporter badge). An open
- * roadmap takes the whole page, banner edge to edge, so the page's own banner
- * and tabs step aside while one is open.
+ * One list, most played first: the curated roadmaps and, for supporters, the
+ * players' ones (without the badge, a pitch for them sits under the list).
+ * An open roadmap takes the whole page, banner edge to edge, so the page's own
+ * banner steps aside while one is open.
  *
  * `?roadmapId=` is a curated roadmap when it names one, and a player's
  * roadmap otherwise — the open step's URL and the way back from an exercise
  * or a song. `?roadmap=` is the link in a "roadmap ready" notification.
+ *
+ * As `variant="library"` it is the My Roadmaps tab of My Stuff: only what the
+ * player is on, under the My Stuff tabs, with the builder behind the
+ * supporter badge (without it, the key says why instead of opening).
  */
-const AiCoachView = () => {
+interface AiCoachViewProps {
+  variant?: "hub" | "library";
+}
+
+const AiCoachView = ({ variant = "hub" }: AiCoachViewProps) => {
+  const library = variant === "library";
   const { t } = useTranslation(["ai_coach", "supporter"]);
   const dispatch = useAppDispatch();
   const userAuth = useAppSelector(selectUserAuth);
@@ -132,11 +137,10 @@ const AiCoachView = () => {
   // Only for the wallet in the banner and the prices in the builder — the
   // route 403s without the badge.
   const { data: board } = useSupporterRoadmap(isSupporter);
-  // The same list the tab below reads, for knowing whether "Yours" has
-  // anything in it before deciding which tab to open on.
-  const playerRoadmapsQuery = useUserRoadmaps(isSupporter);
-  // How many players are on each curated roadmap, for the number on its card.
-  const { data: popularity } = useRoadmapPopularity(userId !== null);
+  // How many players are on each curated roadmap: the number on its card and
+  // the order of the list.
+  const { data: popularity, isLoading: popularityLoading } =
+    useRoadmapPopularity(userId !== null);
 
   // The deep link is the entry point; from then on the view owns it.
   const [selectedId, setSelectedId] = useState<string | null>(() => {
@@ -156,11 +160,11 @@ const AiCoachView = () => {
   const [playerDetailOpen, setPlayerDetailOpen] = useState(
     () => linkedPlayerRoadmapId !== null,
   );
-  const [pickedTab, setPickedTab] = useState<RoadmapsTab | null>(() =>
-    isTab(router.query.tab) ? router.query.tab : null,
-  );
   const [builderOpen, setBuilderOpen] = useState(false);
-  const [suggestOpen, setSuggestOpen] = useState(false);
+  // My Roadmaps: the supporter pitch, shown when the locked key is pressed.
+  const [lockedOpen, setLockedOpen] = useState(false);
+  // The panel for players without the badge; a locked card scrolls to it.
+  const lockedRef = useRef<HTMLDivElement>(null);
 
   // Steps already put in the activity log during this visit.
   const loggedStepsRef = useRef(new Set<string>());
@@ -186,6 +190,24 @@ const AiCoachView = () => {
       ),
     [progressMap, userId],
   );
+
+  // Without the badge only the free roadmap opens, plus whatever the player
+  // was already on. Until the roster is in, nothing is called locked.
+  const gated = !isSupporter && !isRosterLoading;
+  const isLocked = (roadmapId: string) =>
+    gated &&
+    !canOpenCuratedRoadmap(roadmapId, {
+      isSupporter,
+      started: !!progressMap[roadmapId],
+    });
+  const openCurated = (roadmapId: string) => {
+    if (!isLocked(roadmapId)) {
+      setSelectedId(roadmapId);
+      return;
+    }
+    posthog.capture("roadmap_locked_card_click", { roadmapId });
+    lockedRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   // The curated roadmaps the player has sessions on: they belong in "Yours",
   // next to the ones the coach built for them.
@@ -216,9 +238,44 @@ const AiCoachView = () => {
     [curated, progressMap, popularity],
   );
 
+  // Every curated roadmap, for the list where it is sorted in with the
+  // players' ones by how many are on it.
+  const catalog = useMemo<CatalogRoadmapEntry[]>(
+    () =>
+      curated.map((rm) => ({
+        key: `curated:${rm.id}`,
+        level: rm.level,
+        players: popularity?.[rm.id] ?? 0,
+        searchText: `${rm.title} ${rm.goal}`,
+        render: () => (
+          <RoadmapCard
+            roadmap={rm}
+            players={popularity?.[rm.id]}
+            locked={isLocked(rm.id)}
+            freeToTry={gated && rm.id === FREE_ROADMAP_ID}
+            onOpen={() => openCurated(rm.id)}
+          />
+        ),
+      })),
+    // isLocked and openCurated are rebuilt each render from the three below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [curated, popularity, gated, progressMap],
+  );
+
+  // A link to a locked roadmap lands on the list, where the panel says why.
   const selectedStaticRoadmap = useMemo(
-    () => roadmaps.find((r) => r.id === selectedId) ?? null,
-    [selectedId],
+    () =>
+      roadmaps.find(
+        (r) =>
+          r.id === selectedId &&
+          (loadingProgress ||
+            !gated ||
+            canOpenCuratedRoadmap(r.id, {
+              isSupporter,
+              started: !!progressMap[r.id],
+            })),
+      ) ?? null,
+    [selectedId, loadingProgress, gated, isSupporter, progressMap],
   );
 
   const mergedRoadmap = useMemo(() => {
@@ -314,7 +371,7 @@ const AiCoachView = () => {
   };
 
   // ─── A curated roadmap, open ───
-  if (selectedStaticRoadmap && loadingProgress) {
+  if (selectedStaticRoadmap && (loadingProgress || isRosterLoading)) {
     // Wait for saved progress to load before mounting RoadmapView — it only
     // reads its initial progress once, so mounting it with progressMap still
     // empty would make already-completed steps look forgotten.
@@ -340,6 +397,15 @@ const AiCoachView = () => {
   }
 
   if (mergedRoadmap && selectedStaticRoadmap) {
+    // Taking it off My Roadmaps drops the saved progress; the roadmap stays.
+    const leftCurated = () => {
+      queryClient.setQueryData<UserRoadmapProgress[]>(
+        progressQueryKey(userId),
+        (prev = []) =>
+          prev.filter((p) => p.roadmapId !== selectedStaticRoadmap.id),
+      );
+      handleBack();
+    };
     return (
       <div className='flex w-full flex-col'>
         <HeroBanner
@@ -347,7 +413,18 @@ const AiCoachView = () => {
           subtitle={t("goal", { goal: mergedRoadmap.goal })}
           eyebrow={t("mastery_roadmap")}
           backgroundContent={<HeroPattern variant='ai' />}
-          rightContent={<BackLink label={t("back")} onClick={handleBack} />}
+          rightContent={
+            <div className='flex flex-wrap items-center gap-2'>
+              {progressMap[selectedStaticRoadmap.id] && (
+                <RemoveRoadmapButton
+                  roadmapId={selectedStaticRoadmap.id}
+                  action='leave'
+                  onRemoved={leftCurated}
+                />
+              )}
+              <BackLink label={t("back")} onClick={handleBack} />
+            </div>
+          }
         />
         <div
           className={cn("flex w-full flex-col gap-6 md:gap-8", PAGE_CONTENT)}>
@@ -367,71 +444,68 @@ const AiCoachView = () => {
   }
 
   // ─── The lists ───
-  // Until the player picks a tab the page opens on what they are on, and on
-  // the curated shelf when they are on nothing yet. That takes the lists, so
-  // no tab is picked for them while those are still coming.
-  const listsLoading =
-    loadingProgress ||
-    isRosterLoading ||
-    (isSupporter && playerRoadmapsQuery.isLoading);
-  const hasOwn =
-    startedCurated.length > 0 ||
-    (playerRoadmapsQuery.data ?? []).some((summary) =>
-      isViewersRoadmap(summary, userId),
-    );
-  const tab: RoadmapsTab | null =
-    pickedTab ?? (listsLoading ? null : hasOwn ? "yours" : "mastery");
-
   const openBuilder = () => {
-    // Without the badge there is nothing to open: the Players tab says why.
+    // Without the badge there is nothing to open: the pitch says why — above
+    // the list in My Stuff, under it here.
     if (!isSupporter) {
-      setPickedTab("players");
+      setLockedOpen(true);
       return;
     }
     setBuilderOpen(true);
   };
 
+  // On Roadmaps the panel under the banner already makes the ask, so the
+  // banner carries no key a player without the badge could not use.
+  const createKey =
+    !library && !isSupporter ? undefined : (
+      <div className='flex flex-wrap items-center gap-3'>
+        {library && isSupporter && board && (
+          <TokenWalletBar wallet={board.wallet} />
+        )}
+        <Button type='button' size='lg' onClick={openBuilder}>
+          {!isSupporter && !isRosterLoading && <Lock />}
+          {t("supporter:panel.generate.create")}
+        </Button>
+      </div>
+    );
+
   return (
     <div className='flex w-full flex-col'>
-      {!playerDetailOpen && (
+      {!playerDetailOpen && library && (
         <>
           <HeroBanner
-            title={t("hub.title")}
-            subtitle={t("hub.intro")}
-            eyebrowContent={
-              <Breadcrumbs
-                items={[
-                  { label: t("practice"), href: "/timer" },
-                  { label: t("hub.title") },
-                ]}
-              />
-            }
-            backgroundContent={<HeroPattern variant='ai' />}
-            rightContent={
-              <div className='flex flex-wrap items-center gap-3'>
-                {isSupporter && board && (
-                  <TokenWalletBar wallet={board.wallet} />
-                )}
-                <Button type='button' size='lg' onClick={openBuilder}>
-                  {!isSupporter && !isRosterLoading && <Lock />}
-                  {t("supporter:panel.generate.create")}
-                </Button>
-              </div>
-            }
+            title={t("library.title")}
+            subtitle={t("library.subtitle")}
+            eyebrow={t("library.eyebrow")}
+            className={LIBRARY_HERO_CLASS}
+            backgroundContent={<HeroPattern />}
+            rightContent={createKey}
           />
-
           <div className={cn(PAGE_GUTTER, "pt-6")}>
-            <SegmentedControl
-              label={t("hub.title")}
-              options={TABS.map((value) => ({
-                value,
-                label: t(`hub.tabs.${value}`),
-              }))}
-              selected={tab ? [tab] : []}
-              onSelect={setPickedTab}
+            <PageTabs
+              tabs={LIBRARY_TABS}
+              activeHref='/my-roadmaps'
+              ariaLabel='My stuff sections'
             />
           </div>
         </>
+      )}
+
+      {!playerDetailOpen && !library && (
+        <HeroBanner
+          title={t("hub.title")}
+          subtitle={t("hub.intro")}
+          eyebrowContent={
+            <Breadcrumbs
+              items={[
+                { label: t("practice"), href: "/timer" },
+                { label: t("hub.title") },
+              ]}
+            />
+          }
+          backgroundContent={<HeroPattern variant='ai' />}
+          rightContent={createKey}
+        />
       )}
 
       <div
@@ -439,79 +513,24 @@ const AiCoachView = () => {
           "flex w-full flex-col gap-6",
           !playerDetailOpen && PAGE_CONTENT,
         )}>
-        {!playerDetailOpen && tab === null && (
-          <div className={CARD_LIST} aria-busy='true'>
-            {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} variant='block' className='h-36' />
-            ))}
-          </div>
-        )}
-
-        {!playerDetailOpen && tab === "mastery" && (
-          <>
-            {loadingProgress ? (
-              <div className={CARD_LIST} aria-busy='true'>
-                {Array.from({ length: 4 }, (_, i) => (
-                  <Skeleton key={i} variant='block' className='h-36' />
-                ))}
-              </div>
-            ) : curated.length === 0 ? (
-              <EmptyState icon={<MapIcon />} title={t("empty")} />
-            ) : (
-              <div className={CARD_LIST}>
-                {curated.map((rm) => (
-                  <RoadmapCard
-                    key={rm.id}
-                    roadmap={rm}
-                    players={popularity?.[rm.id]}
-                    onOpen={() => setSelectedId(rm.id)}
-                  />
-                ))}
-              </div>
-            )}
-
-            <button
-              type='button'
-              onClick={() => setSuggestOpen(true)}
-              className='flex w-full items-center gap-4 rounded-lg bg-zinc-900 px-5 py-4 text-left transition-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:bg-zinc-800/80'>
-              <span className='flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-800'>
-                <Lightbulb className='h-4 w-4 text-zinc-400' />
-              </span>
-              <span>
-                <span className='block text-sm font-semibold text-zinc-300'>
-                  {t("suggest.title")}
-                </span>
-                <span className='block text-xs text-zinc-500'>
-                  {t("suggest.body")}
-                </span>
-              </span>
-            </button>
-          </>
-        )}
-
+        {/* Without the badge: whose the rest is and why, before the list on
+            Roadmaps, and behind the locked key on My Roadmaps. */}
         {!playerDetailOpen &&
-          tab === "players" &&
           !isSupporter &&
-          (isRosterLoading ? (
-            // The roster answers "not a supporter" until it lands.
-            <Skeleton variant='block' className='h-72' />
-          ) : (
-            <PlayerRoadmapsLocked />
-          ))}
+          !isRosterLoading &&
+          (!library || lockedOpen) && (
+            <div ref={lockedRef} className='scroll-mt-24'>
+              <PlayerRoadmapsLocked />
+            </div>
+          )}
 
-        {/* Mounted on every tab: an open player's roadmap and a generation
-            under way live in it. */}
+        {/* Always mounted: an open player's roadmap and a generation under
+            way live in it. */}
         <UserRoadmapsTab
           enabled={isSupporter}
           wallet={board?.wallet}
           variant='page'
-          section={
-            tab === "yours"
-              ? "own"
-              : tab === "players" && isSupporter
-                ? "board"
-                : "none"
-          }
+          section={library ? "own" : "all"}
           extraOwn={startedCurated}
           extraOwnLoading={loadingProgress}
           ownEmpty={
@@ -524,23 +543,20 @@ const AiCoachView = () => {
                   type='button'
                   variant='ghost'
                   size='lg'
-                  onClick={() => setPickedTab("mastery")}>
-                  {t("hub.tabs.mastery")}
+                  onClick={() => void router.push("/ai-coach")}>
+                  {t("library.browse")}
                 </Button>
               }
             />
           }
+          catalog={catalog}
+          catalogLoading={loadingProgress || popularityLoading}
           builderOpen={builderOpen}
           onBuilderOpenChange={setBuilderOpen}
           onDetailChange={handlePlayerDetail}
           initialRoadmapId={linkedPlayerRoadmapId}
         />
       </div>
-
-      <FeedbackModal
-        isOpen={suggestOpen}
-        onClose={() => setSuggestOpen(false)}
-      />
     </div>
   );
 };

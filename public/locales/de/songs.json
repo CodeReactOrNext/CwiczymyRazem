@@ -85,16 +85,9 @@
   "page": "Seite {{page}}",
   "rating_cooldown": "Warte {{seconds}} s, bevor du diesen Song erneut bewertest.",
   "add_modal": {
-    "added": "Song zur Bibliothek hinzugefügt",
-    "title_info": "Neuen Song hinzufügen",
+    "title_info": "Songs hinzufügen",
     "title_status": "Status festlegen",
-    "artist_placeholder": "z. B. Led Zeppelin",
-    "title_placeholder": "z. B. Stairway to Heaven",
-    "results": "Suchergebnisse",
-    "type_to_search": "Gib Interpret und Titel ein, um zu suchen",
-    "in_library": "In deiner Bibliothek",
     "add_as_typed": "{{artist}} · wie eingegeben hinzufügen, ohne Cover",
-    "status_hint": "Wähle, wie weit du mit diesem Song bist – davon hängt ab, auf welcher Liste er landet. Du kannst das jederzeit ändern.",
     "status": {
       "learning": {
         "label": "Am Lernen",
@@ -109,8 +102,25 @@
         "hint": "Gemeistert und im Repertoire"
       }
     },
-    "skip": "Vorerst überspringen",
-    "skip_hint": "Status später in den Listen anpassen"
+    "search_placeholder": "Nach Song oder Interpret suchen",
+    "clear": "Suche leeren",
+    "add_aria": "{{title}} zu deinem Board hinzufügen",
+    "remove_aria": "{{title}} von deinem Board entfernen",
+    "added_to": "Hinzugefügt zu: {{list}}",
+    "moved_to": "Verschoben nach: {{list}}",
+    "already_on_board": "Schon auf deinem Board: {{list}}",
+    "section_just_added": "Gerade hinzugefügt",
+    "section_popular": "Beliebt auf riff.quest",
+    "section_on_board": "Auf deinem Board",
+    "section_library": "Auf riff.quest",
+    "section_new": "Noch nicht auf riff.quest — wird dort auch hinzugefügt",
+    "cant_find": "Nicht gefunden? Gib „Interpret - Titel“ ein, um ihn wie eingegeben hinzuzufügen.",
+    "nothing_found": "Nichts gefunden für „{{query}}“.",
+    "added_none": "Noch nichts hinzugefügt",
+    "added_one": "1 Song zu deinem Board hinzugefügt",
+    "added_many": "{{count}} Songs zu deinem Board hinzugefügt",
+    "done": "Fertig",
+    "not_here": "Nicht dabei? Außerhalb von riff.quest suchen"
   },
   "arrangements": {
     "whole_song": "Ganzer Song",
@@ -248,7 +258,9 @@
     "add_section": "Neuen Abschnitt hinzufügen",
     "practice_notes": "Übungsnotizen",
     "characters": "{{count}} / 500 ZEICHEN",
-    "notes_placeholder": "Füge hier deine Übungsnotizen hinzu... (z. B. Gitarreneinstellungen, Tipps für schwierige Stellen, verwendetes Equipment)"
+    "notes_placeholder": "Füge hier deine Übungsnotizen hinzu... (z. B. Gitarreneinstellungen, Tipps für schwierige Stellen, verwendetes Equipment)",
+    "add_to_board": "Zum Board hinzufügen",
+    "start_practice": "Üben starten"
   },
   "learning_section": {
     "browse_library": "Bibliothek durchsuchen",
@@ -295,7 +307,8 @@
     "actions": "Song-Aktionen",
     "open_in_board": "Im Board öffnen",
     "move_to": "Verschieben nach: {{status}}",
-    "remove_from_collection": "Aus der Sammlung entfernen"
+    "remove_from_collection": "Aus der Sammlung entfernen",
+    "add_to": "Hinzufügen zu: {{status}}"
   },
   "status_labels": {
     "wantToLearn": "Will ich lernen",
@@ -344,8 +357,6 @@
     "back_to_board": "Zurück zum Board",
     "back_to_explore": "Zurück zu Entdecken",
     "search_yours": "Deine Songs durchsuchen...",
-    "total_one": "1 Song insgesamt",
-    "total": "{{count}} Songs insgesamt",
     "sections": {
       "learning": "Gerade am Lernen",
       "wantToLearn": "Will ich lernen",
@@ -365,7 +376,12 @@
     "board_empty": "Noch keine Songs auf deinem Board",
     "board_empty_hint": "Füge Songs aus der Bibliothek hinzu, um sie zu üben und hier deinen Fortschritt zu verfolgen.",
     "explore_library": "Bibliothek entdecken",
-    "filter_by_tier": "Nach Stufe filtern"
+    "filter_by_tier": "Nach Stufe filtern",
+    "search_library": "Nach Song oder Interpret suchen"
   },
-  "points_delta": "({{points}} Pkt.)"
+  "points_delta": "({{points}} Pkt.)",
+  "pagination": {
+    "previous": "Zurück",
+    "next": "Weiter"
+  }
 }

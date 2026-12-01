@@ -21,38 +21,25 @@
   "phases_steps": "{{phases}} phases · {{steps}} steps",
   "following": "{{count}} following",
   "locked": {
-    "board_title": "On the board right now",
-    "board_body": "{{total}} roadmaps from {{players}} players. As a supporter you can open any of them and start it for free.",
-    "board_body_one": "{{total}} roadmaps from {{players}} player. As a supporter you can open any of them and start it for free.",
-    "title": "Build a roadmap around your own goal",
-    "lead": "Describe what you want to play — your own AI assistant turns it into phases and steps, and riff.quest checks and saves them.",
-    "steps_title": "Every step comes with",
-    "step": {
-      "exercise": {
-        "title": "An exercise",
-        "body": "Ready to play in the app"
-      },
-      "description": {
-        "title": "A description",
-        "body": "What to practise and when it's done"
-      },
-      "video": {
-        "title": "A video lesson",
-        "body": "Picked for that exact step"
-      }
-    },
-    "why_title": "Why is it locked?",
-    "why": {
-      "ai": "An AI model writes every roadmap",
-      "cost": "Each one costs real money",
-      "donations": "riff.quest runs on donations",
-      "unlock": "Any donation unlocks it for life",
-      "unlock_note": "No subscription."
-    },
+    "eyebrow": "For supporters",
+    "title": "Player roadmaps and your own",
+    "reason": "riff.quest is free thanks to supporters. This is how we thank them.",
     "support": "Support the project",
+    "once": "Any amount. Once, for life.",
+    "players_title": "{{count}} roadmaps from other players",
+    "players_title_one": "1 roadmap from another player",
+    "steps": "{{count}} steps",
+    "more": "and {{count}} more",
+    "own_title": "Your own roadmap, built with your AI",
+    "ask": "“I want to play the Comfortably Numb solo”",
+    "exercises": "Exercises",
+    "exercises_sub": "with tab, in the app",
+    "videos": "YouTube video lessons",
+    "videos_sub": "for every step",
+    "quizzes": "Quizzes",
+    "quizzes_sub": "after every phase",
     "email": "Pay with the email this account is on, so the donation lands on the right account.",
-    "email_known": "Pay with the email this account is on — {{email}}, so the donation lands on the right account.",
-    "short": "You build it with your own AI assistant, connected to riff.quest — a supporter perk. riff.quest runs on donations — any donation unlocks it for life. No subscription."
+    "email_known": "Pay with the email this account is on — {{email}}, so the donation lands on the right account."
   },
   "card": {
     "review": "Review roadmap",
@@ -68,7 +55,9 @@
     "revisit": "Revisit a favourite lesson or keep practising.",
     "explore": "Explore the roadmap.",
     "players": "{{count}} players",
-    "players_one": "1 player"
+    "players_one": "1 player",
+    "supporters": "For supporters",
+    "free": "Free to try"
   },
   "status": {
     "not_started": "To do",
@@ -102,6 +91,7 @@
   "n_phases_one": "1 phase",
   "about_weeks": "about {{count}} weeks",
   "about_weeks_one": "about 1 week",
+  "created_on": "created {{date}}",
   "in_progress_count": "{{count}} in progress",
   "steps_of": "{{done}}/{{total}} steps",
   "start_here": "Start here",
@@ -277,5 +267,34 @@
     "built_for_you": "Built for you",
     "yours_empty_title": "Nothing started yet",
     "yours_empty_body": "Start a roadmap and it shows up here."
+  },
+  "library": {
+    "title": "My Roadmaps",
+    "eyebrow": "Your roadmaps",
+    "subtitle": "The roadmaps you have started: curated ones, your own and other players’.",
+    "browse": "Browse roadmaps"
+  },
+  "remove": {
+    "delete": {
+      "key": "Delete",
+      "title": "Delete this roadmap?",
+      "body": "It disappears for you and for every player who started it, along with everyone's progress on it. This can't be undone.",
+      "confirm": "Delete roadmap",
+      "done": "Roadmap deleted"
+    },
+    "leave": {
+      "key": "Remove from My Roadmaps",
+      "title": "Remove it from My Roadmaps?",
+      "body": "Your progress on it is reset. The roadmap stays, and you can start it again any time.",
+      "confirm": "Remove",
+      "done": "Removed from My Roadmaps"
+    },
+    "cancel": "Cancel",
+    "failed": "That didn't go through. Try again."
+  },
+  "visibility": {
+    "published_one": "1 exercise went public with it",
+    "published": "{{count}} exercises went public with it",
+    "not_ready": "Still private until they have a description and an instruction: {{titles}}"
   }
 }

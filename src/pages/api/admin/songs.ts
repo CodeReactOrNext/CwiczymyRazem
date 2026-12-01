@@ -1,3 +1,4 @@
+import { songSearchFields } from "feature/songs/utils/songSearchFields";
 import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { db } from "utils/firebase/client/firebase.utils";
@@ -199,6 +200,7 @@ export default async function handler(
             artist: s.artist || "Unknown Artist",
             title_lowercase: (s.title || "Unknown Title").toLowerCase(),
             artist_lowercase: (s.artist || "Unknown Artist").toLowerCase(),
+            ...songSearchFields(s.title || "Unknown Title", s.artist || "Unknown Artist"),
             createdAt: serverTimestamp(),
             createdBy: "admin",
             isVerified: true,
@@ -239,6 +241,15 @@ export default async function handler(
       const updates: any = { ...data };
       if (data.title) updates.title_lowercase = data.title.toLowerCase();
       if (data.artist) updates.artist_lowercase = data.artist.toLowerCase();
+      // search_words and match_key need both names, so read whichever one
+      // this update leaves as it was.
+      if (data.title || data.artist) {
+        const current = (await getDoc(songRef)).data() ?? {};
+        Object.assign(
+          updates,
+          songSearchFields(data.title ?? current.title ?? "", data.artist ?? current.artist ?? "")
+        );
+      }
 
       // If updating rating, also add to difficulties array as 'admin'
       if (typeof data.avgDifficulty === 'number') {

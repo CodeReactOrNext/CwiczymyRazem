@@ -1,4 +1,5 @@
 import type { Song } from "feature/songs/types/songs.type";
+import { matchesQueryWords, nameWords, pickLookupWord } from "feature/songs/utils/songSearchFields";
 import {
   collection,
   getCountFromServer,
@@ -183,8 +184,35 @@ export const getSongs = async (
   }
 };
 
-const invalidateSongsCache = () => {
-  memoryCache.clear('songs');
+const SEARCH_WORD_CACHE_PREFIX = "songs-by-search-word:";
+
+/**
+ * Drops every cached getSongs page, so a song just added to the library shows
+ * up on the next search instead of after the 5-minute TTL. Every getSongs key
+ * is a JSON object carrying "artistQuery"; nothing else in memoryCache does.
+ */
+export const invalidateSongsCache = () => {
+  memoryCache.clear('"artistQuery"');
+  memoryCache.clear(SEARCH_WORD_CACHE_PREFIX);
+};
+
+/**
+ * Library songs whose title or artist has a word starting with `word`
+ * (see utils/songSearchFields). Unordered — Firestore would need a composite
+ * index to sort array-contains by popularity — so callers rank the results.
+ * Songs added before search_words existed are missing until the backfill.
+ */
+export const searchSongsByWord = async (word: string, max: number): Promise<Song[]> => {
+  const cacheKey = `${SEARCH_WORD_CACHE_PREFIX}${word}|${max}`;
+  const cached = memoryCache.get(cacheKey);
+  if (cached) return cached;
+
+  const snapshot = await trackedGetDocs(
+    query(collection(db, "songs"), where("search_words", "array-contains", word), limit(max))
+  );
+  const songs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Song);
+  memoryCache.set(cacheKey, songs, 5 * 60 * 1000);
+  return songs;
 };
 
 export const getSongById = async (songId: string): Promise<Song | null> => {
@@ -206,4 +234,61 @@ export const getSongById = async (songId: string): Promise<Song | null> => {
     console.error("Error getting song by ID:", error);
     return null;
   }
+};
+
+/** How many songs one Explore search looks through; pages are cut from these. */
+const EXPLORE_SEARCH_POOL = 150;
+
+const sortValue = (song: Song, sortBy: string): string | number => {
+  if (sortBy === "title") return (song.title_lowercase ?? song.title ?? "").toString();
+  if (sortBy === "createdAt") return song.createdAt?.toMillis?.() ?? 0;
+  return song.popularity ?? 0;
+};
+
+/**
+ * Explore's one search field: songs matching every word of `searchQuery`
+ * (title or artist, any order, see utils/songSearchFields), narrowed by the
+ * tier and genre filters and sorted, one page at a time. Filtering and paging
+ * happen on the client over one word lookup, so the result has no cursor.
+ */
+export const searchSongsPage = async (
+  searchQuery: string,
+  page: number,
+  itemsPerPage: number,
+  {
+    sortBy = "popularity",
+    sortDirection = "desc",
+    tierFilters = [],
+    genreFilters = [],
+  }: {
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
+    tierFilters?: string[];
+    genreFilters?: string[];
+  } = {}
+) => {
+  const queryWords = nameWords(searchQuery);
+  const lookupWord = pickLookupWord(queryWords);
+  if (!lookupWord) return { songs: [] as Song[], hasMore: false, lastDoc: null };
+
+  const direction = sortDirection === "asc" ? 1 : -1;
+  const matching = (await searchSongsByWord(lookupWord, EXPLORE_SEARCH_POOL))
+    .filter((song) => matchesQueryWords(song.title, song.artist, queryWords))
+    .filter((song) => tierFilters.length === 0 || tierFilters.includes(song.tier ?? ""))
+    .filter(
+      (song) =>
+        genreFilters.length === 0 || genreFilters.some((genre) => song.genres?.includes(genre))
+    )
+    .sort((a, b) => {
+      const av = sortValue(a, sortBy);
+      const bv = sortValue(b, sortBy);
+      return (typeof av === "string" ? av.localeCompare(String(bv)) : av - Number(bv)) * direction;
+    });
+
+  const start = (page - 1) * itemsPerPage;
+  return {
+    songs: matching.slice(start, start + itemsPerPage),
+    hasMore: matching.length > start + itemsPerPage,
+    lastDoc: null,
+  };
 };

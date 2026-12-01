@@ -418,7 +418,9 @@ export function registerRoadmapTools(server: McpServer, context: McpContext) {
         goal: z.string().min(5).max(500),
         level: levelInput,
         phases: phasesInput,
-        visibility: visibilityInput.describe("The player's choice"),
+        visibility: visibilityInput.describe(
+          "The player's choice — ask them, suggesting public",
+        ),
         scope: z
           .array(z.string().min(3).max(200))
           .max(ROADMAP_MAX_SCOPE_NOTES)

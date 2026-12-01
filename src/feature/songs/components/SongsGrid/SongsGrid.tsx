@@ -184,7 +184,7 @@ export const SongsGrid = ({
                 disabled={currentPage <= 1}
                 className="bg-zinc-800/50 hover:bg-zinc-700/50 disabled:opacity-30"
               >
-                Previous
+                {t("pagination.previous")}
               </Button>
               
               <div className="text-xs font-bold text-zinc-500 px-2">
@@ -201,7 +201,7 @@ export const SongsGrid = ({
                 disabled={!hasMore}
                 className="bg-zinc-800/50 hover:bg-zinc-700/50 disabled:opacity-30"
               >
-                Next
+                {t("pagination.next")}
               </Button>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getSongs } from "feature/songs/services/getSongs";
+import { getSongs, searchSongsPage } from "feature/songs/services/getSongs";
 import { getUserSongs } from "feature/songs/services/getUserSongs";
 import type { Song } from "feature/songs/types/songs.type";
 import { selectUserAuth } from "feature/user/store/userSlice";
@@ -9,10 +9,9 @@ import { useAppSelector } from "store/hooks";
 export const ITEMS_PER_PAGE = 25;
 
 export const useSongs = () => {
-  const [titleQuery, setTitleQuery] = useState("");
-  const [artistQuery, setArtistQuery] = useState("");
-  const [debouncedTitle, setDebouncedTitle] = useState("");
-  const [debouncedArtist, setDebouncedArtist] = useState("");
+  // Explore's one search field: song or artist, any words in any order.
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const debounceTimeout = useRef<NodeJS.Timeout>(null);
 
   const [page, setPage] = useState(1);
@@ -30,29 +29,38 @@ export const useSongs = () => {
   useEffect(() => {
     if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
     debounceTimeout.current = setTimeout(() => {
-      setDebouncedTitle(titleQuery.trim());
-      setDebouncedArtist(artistQuery.trim());
-    }, 800);
+      setDebouncedSearch(searchQuery.trim());
+    }, 400);
     return () => {
       if (debounceTimeout.current) clearTimeout(debounceTimeout.current);
     };
-  }, [titleQuery, artistQuery]);
+  }, [searchQuery]);
+
+  const isSearch = debouncedSearch.length >= 2;
 
   // 1. Fetch Songs
   const { data: songsData, isLoading: isSongsLoading } = useQuery({
-    queryKey: ["songs", sortBy, sortDirection, debouncedTitle, debouncedArtist, page, tierFilters, difficultyFilter, genreFilters],
-    queryFn: () => getSongs(
-      sortBy,
-      sortDirection,
-      debouncedTitle,
-      debouncedArtist,
-      page,
-      ITEMS_PER_PAGE,
-      tierFilters,
-      difficultyFilter,
-      genreFilters,
-      pageCursors[page - 1] // Pass cursor of PREVIOUS page
-    ),
+    queryKey: ["songs", sortBy, sortDirection, isSearch ? debouncedSearch : "", page, tierFilters, difficultyFilter, genreFilters],
+    queryFn: () =>
+      isSearch
+        ? searchSongsPage(debouncedSearch, page, ITEMS_PER_PAGE, {
+            sortBy,
+            sortDirection,
+            tierFilters,
+            genreFilters,
+          })
+        : getSongs(
+            sortBy,
+            sortDirection,
+            "",
+            "",
+            page,
+            ITEMS_PER_PAGE,
+            tierFilters,
+            difficultyFilter,
+            genreFilters,
+            pageCursors[page - 1] // Pass cursor of PREVIOUS page
+          ),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -70,7 +78,7 @@ export const useSongs = () => {
   useEffect(() => {
     setPage(1);
     setPageCursors({});
-  }, [sortBy, sortDirection, debouncedTitle, debouncedArtist, tierFilters, difficultyFilter, genreFilters]);
+  }, [sortBy, sortDirection, debouncedSearch, tierFilters, difficultyFilter, genreFilters]);
 
   // 2. Fetch User Songs
   const { data: userSongsData, refetch: refetchUserSongs } = useQuery({
@@ -94,16 +102,14 @@ export const useSongs = () => {
     setGenreFilters([]);
     setSortBy("popularity");
     setSortDirection("desc");
-    setTitleQuery("");
-    setArtistQuery("");
+    setSearchQuery("");
   };
 
   const hasFilters =
     difficultyFilter !== "all" ||
     tierFilters.length > 0 ||
     genreFilters.length > 0 ||
-    titleQuery.trim() !== "" ||
-    artistQuery.trim() !== "";
+    searchQuery.trim() !== "";
 
   const getSongStatus = (songId: string) => {
     if (userSongs.wantToLearn.some((song) => song.id === songId)) return "wantToLearn";
@@ -125,10 +131,8 @@ export const useSongs = () => {
     isLoading: isSongsLoading,
     hasMore: !!songsData?.hasMore,
     hasFilters,
-    titleQuery,
-    setTitleQuery,
-    artistQuery,
-    setArtistQuery,
+    searchQuery,
+    setSearchQuery,
     isModalOpen,
     filteredSongs: songs,
     setIsModalOpen,

@@ -67,7 +67,7 @@ export const SupporterPanelView = () => {
   // tab that used to hold them here lands there instead of on the roadmap tab.
   const movedToRoadmaps = router.query.tab === "players";
   useEffect(() => {
-    if (movedToRoadmaps) void router.replace("/ai-coach?tab=players");
+    if (movedToRoadmaps) void router.replace("/ai-coach");
   }, [movedToRoadmaps, router]);
 
   // A visitor sees two tabs; a link to the shop lands on the window, anything else on the ask.

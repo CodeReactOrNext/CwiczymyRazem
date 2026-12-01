@@ -385,7 +385,7 @@ export const SongDetailView = ({ song, progress, status, onPractice, onRemove, o
                  {status
                    ? <Play className="fill-current" />
                    : <Music />}
-                 <span>{status ? "Start practice" : "Add to library"}</span>
+                 <span>{status ? t("detail.start_practice") : t("detail.add_to_board")}</span>
                </Button>
 
                {/* Steam-style Info Boxes */}

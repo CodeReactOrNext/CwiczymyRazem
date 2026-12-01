@@ -7,7 +7,7 @@ import { tabNavListClass, tabNavTriggerClass } from "components/PageTabs/tabNav"
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { markStepPracticed } from "feature/aiCoach/utils/roadmapEstimate";
 import { CommunityExercisesTab } from "feature/communityExercises/components/CommunityExercisesTab";
-import { getCommunityExerciseById, recordExerciseCompletion } from "feature/communityExercises/services/communityExerciseService";
+import { getCommunityExerciseById, getRoadmapStepExercise, recordExerciseCompletion } from "feature/communityExercises/services/communityExerciseService";
 import { communityDocId, communityToExercise } from "feature/communityExercises/utils/communityToExercise";
 import { TablaturePreview } from "feature/exercisePlan/components/CreatePlanDialog/steps/SelectExercisesStep/components/TablaturePreview";
 import { EarTrainingLeaderboardDialog } from "feature/exercisePlan/components/EarTrainingLeaderboardDialog";
@@ -118,7 +118,12 @@ export const SkillDashboard = ({
     const communityId = communityDocId(exerciseId);
     if (communityId) {
       let cancelled = false;
-      getCommunityExerciseById(communityId).then((found) => {
+      // Somebody else's roadmap can point at an exercise private to its
+      // author; the step it came from vouches for it on the server.
+      const { roadmapId } = router.query;
+      getCommunityExerciseById(communityId).then((found) =>
+        found ?? (typeof roadmapId === "string" ? getRoadmapStepExercise(roadmapId, communityId) : null)
+      ).then((found) => {
         if (cancelled || !found) return;
         const own = communityToExercise(found);
         setSelectedChallenge({

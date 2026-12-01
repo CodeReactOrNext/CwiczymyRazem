@@ -38,11 +38,16 @@ export const useSongsStatusChange = ({
     newStatus: SongStatus,
     title: string,
     artist: string,
-    options?: { skipOptimisticUpdate?: boolean; skipRefetch?: boolean }
-  ) => {
+    options?: {
+      skipOptimisticUpdate?: boolean;
+      skipRefetch?: boolean;
+      /** Replaces the generic "Status updated" toast (points are still appended). */
+      successMessage?: string;
+    }
+  ): Promise<boolean> => {
     if (!userId) {
       toast.error(t("must_be_logged_in"));
-      return;
+      return false;
     }
 
     // Snapshot the current lists so we can roll back if the network call fails.
@@ -97,22 +102,25 @@ export const useSongsStatusChange = ({
         await onTableStatusChange();
       }
 
+      const successMessage = options?.successMessage ?? t("status_updated");
       if (result.insufficientPracticeTime) {
-        toast.success(t("status_updated"));
+        toast.success(successMessage);
         toast.info(t("learned_needs_practice_time"));
       } else {
         const pointsMsg = result.pointsAdded !== 0
           ? ` ${t("points_delta", { points: `${result.pointsAdded > 0 ? "+" : ""}${result.pointsAdded}` })}`
           : "";
 
-        toast.success(`${t("status_updated")}${pointsMsg}`);
+        toast.success(`${successMessage}${pointsMsg}`);
       }
+      return true;
     } catch {
       // Roll back the optimistic move so the UI matches the server again.
       if (!options?.skipOptimisticUpdate) {
         onChange(previousUserSongs);
       }
       toast.error(t("error_updating_status"));
+      return false;
     }
   };
 

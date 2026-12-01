@@ -1,19 +1,17 @@
 import { cn } from "assets/lib/utils";
 import { SearchInput } from "components/SearchInput/SearchInput";
 import { TierPick } from "feature/songs/components/SongsGrid/TierBadge";
-import { addSong } from "feature/songs/services/addSong";
-import { enrichSong } from "feature/songs/services/enrichment.service";
-import { getSongs } from "feature/songs/services/getSongs";
+import { useInvalidateSongCatalog } from "feature/songs/hooks/useInvalidateSongCatalog";
+import { useSongSearch } from "feature/songs/hooks/useSongSearch";
+import { createOrGetSong } from "feature/songs/services/addSong";
 import type { SpotifySongSuggestion } from "feature/songs/services/searchSpotifySongs";
-import { searchSpotifySongs } from "feature/songs/services/searchSpotifySongs";
 import type { Song } from "feature/songs/types/songs.type";
 import { getSongTier } from "feature/songs/utils/getSongTier";
 import { selectUserAuth, selectUserAvatar } from "feature/user/store/userSlice";
-import { Timestamp } from "firebase/firestore";
 import { useTranslation } from "hooks/useTranslation";
 import { Check, Loader2, Music, Plus } from "lucide-react";
 import posthog from "posthog-js";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
 
@@ -34,18 +32,6 @@ interface SongPickerPanelProps {
 }
 
 const MANUAL_ROW_ID = "__manual__";
-
-const songSignature = (title: string, artist: string) =>
-  `${title.trim().toLowerCase()}|${artist.trim().toLowerCase()}`;
-
-/** "Artist - Title" typed into the single search box → both parts, else null. */
-const parseTypedSong = (query: string) => {
-  const match = query.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  if (!match) return null;
-  const artist = match[1].trim();
-  const title = match[2].trim();
-  return artist && title ? { artist, title } : null;
-};
 
 const RowCover = ({ coverUrl }: { coverUrl?: string | null }) => (
   <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[4px] bg-zinc-800">
@@ -166,81 +152,26 @@ export const SongPickerPanel = ({
   const avatar = useAppSelector(selectUserAvatar);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [results, setResults] = useState<Song[]>([]);
-  const [spotifyResults, setSpotifyResults] = useState<SpotifySongSuggestion[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
   // Row being created in the library right now (spotifyId or MANUAL_ROW_ID).
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const invalidateCatalog = useInvalidateSongCatalog();
 
-  // Loading state flips in the change handler (not the effect) so the effect
-  // only schedules work; results from a superseded fetch are dropped.
-  const handleQueryChange = (value: string) => {
-    setSearchQuery(value);
-    if (value.trim().length < 2) {
-      setResults([]);
-      setSpotifyResults([]);
-      setIsSearching(false);
-    } else {
-      setIsSearching(true);
-    }
-  };
+  const {
+    hasQuery,
+    isSearching,
+    librarySongs: results,
+    newSongs: searchedNewSongs,
+    typedSong: searchedTypedSong,
+    showTypedRow: searchedShowTypedRow,
+  } = useSongSearch(searchQuery, { includeSpotify: allowCreate });
+  const newSongs = allowCreate ? searchedNewSongs : [];
+  const typedSong = allowCreate ? searchedTypedSong : null;
+  const showTypedRow = allowCreate && searchedShowTypedRow;
 
-  useEffect(() => {
-    const q = searchQuery.trim();
-    if (q.length < 2) return;
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        // The library indexes title and artist separately — query both and merge.
-        const [byTitle, byArtist, spotify] = await Promise.all([
-          getSongs("popularity", "desc", q, "", 1, 8),
-          getSongs("popularity", "desc", "", q, 1, 8),
-          allowCreate ? searchSpotifySongs(q) : Promise.resolve([]),
-        ]);
-        if (cancelled) return;
-        const merged = new Map<string, Song>();
-        [...byTitle.songs, ...byArtist.songs].forEach((s: Song) => merged.set(s.id, s));
-        setResults(Array.from(merged.values()).slice(0, 10));
-        setSpotifyResults(spotify);
-      } catch (error) {
-        console.error("Playlist song search failed:", error);
-      } finally {
-        if (!cancelled) setIsSearching(false);
-      }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [searchQuery, allowCreate]);
-
-  const hasQuery = searchQuery.trim().length >= 2;
   const suggestions = useMemo(
     () => collectionSongs.filter((s) => !existingIds.has(s.id)).slice(0, 12),
     [collectionSongs, existingIds]
   );
-
-  // Spotify tracks already in the library show up as library rows — skip them here.
-  const librarySignatures = useMemo(
-    () => new Set(results.map((s) => songSignature(s.title, s.artist))),
-    [results]
-  );
-  const newSongs = useMemo(
-    () =>
-      spotifyResults
-        .filter((s) => !librarySignatures.has(songSignature(s.title, s.artist)))
-        .slice(0, 6),
-    [spotifyResults, librarySignatures]
-  );
-  const typedSong = allowCreate ? parseTypedSong(searchQuery) : null;
-  const showTypedRow =
-    !!typedSong &&
-    !librarySignatures.has(songSignature(typedSong.title, typedSong.artist)) &&
-    !newSongs.some(
-      (s) => songSignature(s.title, s.artist) === songSignature(typedSong.title, typedSong.artist)
-    );
 
   const createAndAdd = async (
     rowId: string,
@@ -251,43 +182,14 @@ export const SongPickerPanel = ({
     if (!userId || pendingId) return;
     setPendingId(rowId);
     try {
-      let song: Song;
-      try {
-        const songId = await addSong(
-          title,
-          artist,
-          userId,
-          avatar,
-          undefined,
-          undefined,
-          spotify ? { coverUrl: spotify.coverUrl, spotifyId: spotify.spotifyId } : undefined
-        );
-        // Background enrichment fills in genres/cover for songs added as typed.
-        enrichSong(songId, artist, title).catch((err) => {
-          console.error("Background enrichment failed:", err);
-        });
-        song = {
-          id: songId,
-          title,
-          artist,
-          difficulties: [],
-          createdAt: Timestamp.now(),
-          createdBy: userId,
-          avgDifficulty: 0,
-          tier: "?",
-          ...(spotify?.coverUrl ? { coverUrl: spotify.coverUrl } : {}),
-          ...(spotify?.spotifyId ? { spotifyId: spotify.spotifyId } : {}),
-        };
-      } catch (error) {
-        // Someone added the exact same song meanwhile — use the library copy.
-        if (!(error instanceof Error && error.message === "song_already_exists")) throw error;
-        const { songs } = await getSongs("popularity", "desc", title, artist, 1, 5);
-        const existing = songs.find(
-          (s: Song) => songSignature(s.title, s.artist) === songSignature(title, artist)
-        );
-        if (!existing) throw error;
-        song = existing;
-      }
+      const { song, created } = await createOrGetSong(
+        title,
+        artist,
+        userId,
+        avatar,
+        spotify ? { coverUrl: spotify.coverUrl, spotifyId: spotify.spotifyId } : undefined
+      );
+      if (created) invalidateCatalog();
       posthog.capture("song_addition_flow", {
         action: "add_from_playlist_picker",
         title,
@@ -312,7 +214,7 @@ export const SongPickerPanel = ({
         placeholder={allowCreate ? t("picker.search_create") : t("picker.search_library")}
         aria-label={allowCreate ? t("picker.search_create") : t("picker.search_library")}
         value={searchQuery}
-        onChange={(e) => handleQueryChange(e.target.value)}
+        onChange={(e) => setSearchQuery(e.target.value)}
       />
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
@@ -320,7 +222,7 @@ export const SongPickerPanel = ({
           <>
             {isSearching && !hasAnyResult && (
               <p className="px-2 py-6 text-center text-xs font-medium text-zinc-500">
-                Searching...
+                {t("picker.searching")}
               </p>
             )}
             {!isSearching && !hasAnyResult && (

@@ -1,11 +1,9 @@
 import { cn } from "assets/lib/utils";
 import { TierScale } from "feature/songs/components/SongLearningStats/TierScale";
 import { TierPick } from "feature/songs/components/SongsGrid/TierBadge";
-import type { NextTierProgress } from "feature/songs/utils/difficulty.utils";
 import { MIN_LEARNED_SONGS_FOR_TIER } from "feature/songs/utils/difficulty.utils";
 import { getSongTier } from "feature/songs/utils/getSongTier";
 import { useTranslation } from "hooks/useTranslation";
-import { Interpolate } from "lib/i18n/Interpolate";
 import { ChevronDown, Clock, Star, TrendingUp } from "lucide-react";
 import { useState } from "react";
 
@@ -15,7 +13,6 @@ interface SkillPowerHeroProps {
   learnedCount: number;
   totalCount: number;
   totalPracticeMs?: number;
-  nextTierProgress?: NextTierProgress | null;
   className?: string;
 }
 
@@ -64,38 +61,6 @@ const TierUnlockTrack = ({
   );
 };
 
-const NextTierHint = ({
-  nextTierProgress,
-  className,
-}: {
-  nextTierProgress: NextTierProgress;
-  className?: string;
-}) => {
-  const { t } = useTranslation("songs");
-  const nextTier = getSongTier(nextTierProgress.nextTier);
-  return (
-    <div className={cn("flex flex-col gap-1", className)}>
-      <span className='text-sm font-semibold text-zinc-200'>
-        {nextTierProgress.songsNeeded > 1
-          ? t("power.more_songs", { count: nextTierProgress.songsNeeded })
-          : t("power.more_song_one")}
-      </span>
-      <span className='text-xs text-zinc-500'>
-        <Interpolate
-          text={t("power.as_hard_as")}
-          values={{
-            tier: (
-              <span className='font-black' style={{ color: nextTier.color }}>
-                {nextTier.label}
-              </span>
-            ),
-          }}
-        />
-      </span>
-    </div>
-  );
-};
-
 const TierBadge = ({
   playerTier,
   className,
@@ -110,13 +75,12 @@ export const SkillPowerHero = ({
   learnedCount,
   totalCount,
   totalPracticeMs = 0,
-  nextTierProgress,
   className,
 }: SkillPowerHeroProps) => {
   const { t } = useTranslation("songs");
   const isTierLocked = learnedCount < MIN_LEARNED_SONGS_FOR_TIER;
   // Phones: the hero folds to one row (pick + score) so the song list starts
-  // above the fold; the stats and the next-tier hint open on a tap.
+  // above the fold; the stats open on a tap.
   const [isOpen, setIsOpen] = useState(false);
 
   // Nothing mastered yet: a 0.0 score would read as a rating, and the big card
@@ -165,9 +129,8 @@ export const SkillPowerHero = ({
     { label: t("power.time_spent"), value: formatPracticeTime(totalPracticeMs) },
   ];
 
-  // One row on desktop: the pick sits next to the score it belongs to, the
-  // stats and the next-tier hint follow it, instead of three islands spread
-  // across the full width.
+  // One row on desktop: the pick sits next to the score it belongs to and the
+  // stats follow it, instead of islands spread across the full width.
   return (
     <div
       className={cn(
@@ -223,18 +186,11 @@ export const SkillPowerHero = ({
         ))}
       </dl>
 
-      {isTierLocked ? (
+      {isTierLocked && (
         <TierUnlockTrack
           learnedCount={learnedCount}
           className={cn("lg:w-40", !isOpen && "hidden sm:flex")}
         />
-      ) : (
-        nextTierProgress && (
-          <NextTierHint
-            nextTierProgress={nextTierProgress}
-            className={cn("lg:w-52", !isOpen && "hidden sm:flex")}
-          />
-        )
       )}
     </div>
   );

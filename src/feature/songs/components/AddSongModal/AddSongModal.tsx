@@ -1,533 +1,470 @@
-import { Chip } from "assets/components/ui/chip";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "assets/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "assets/components/ui/dialog";
-import { Label } from "assets/components/ui/label";
-import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
 import { SearchInput } from "components/SearchInput/SearchInput";
-import type { TablatureMeasure } from "feature/exercisePlan/types/exercise.types";
+import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { STATUS_CONFIG } from "feature/songs/constants/statusConfig";
-import { addSong } from "feature/songs/services/addSong";
-import { enrichSong } from "feature/songs/services/enrichment.service";
+import { useInvalidateSongCatalog } from "feature/songs/hooks/useInvalidateSongCatalog";
+import { useSongSearch } from "feature/songs/hooks/useSongSearch";
+import { useSongsStatusChange } from "feature/songs/hooks/useSongsStatusChange";
+import type { UserSongLists } from "feature/songs/hooks/useUserSongs";
+import { useUserSongs } from "feature/songs/hooks/useUserSongs";
+import { createOrGetSong } from "feature/songs/services/addSong";
 import { getSongs } from "feature/songs/services/getSongs";
 import type { SpotifySongSuggestion } from "feature/songs/services/searchSpotifySongs";
-import { searchSpotifySongs } from "feature/songs/services/searchSpotifySongs";
-import { updateSongStatus } from "feature/songs/services/udateSongStatus";
 import type { Song, SongStatus } from "feature/songs/types/songs.type";
 import { selectUserAuth, selectUserAvatar } from "feature/user/store/userSlice";
-import { updateQuestProgress } from "feature/user/store/userSlice.questActions";
 import { useTranslation } from "hooks/useTranslation";
-import debounce from "lodash/debounce";
-import { ArrowRight, Loader2, Music, Plus, Search, SkipForward } from "lucide-react";
+import { ChevronDown, Loader2, Music, Plus, Trash2 } from "lucide-react";
 import posthog from "posthog-js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import { useAppDispatch, useAppSelector } from "store/hooks";
-
-import { SpotifyPlayer } from "../SpotifyPlayer";
+import { useAppSelector } from "store/hooks";
 
 interface AddSongModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
-  /** Pre-fills the form with whatever the user already searched for before opening the modal. */
-  initialTitle?: string;
-  initialArtist?: string;
+  /** Starts the search with whatever the player already typed elsewhere. */
+  initialQuery?: string;
 }
 
-type ModalStep = "info" | "category";
+const STATUSES: SongStatus[] = ["wantToLearn", "learning", "learned"];
+const EMPTY_LISTS: UserSongLists = { wantToLearn: [], learning: [], learned: [] };
+const MANUAL_ROW_ID = "__manual__";
 
+type AddSource = "library" | "spotify" | "typed";
 
-interface SongResultRowProps {
+interface SongRowProps {
   title: string;
   subtitle: string;
-  action: React.ReactNode;
-  onClick: () => void;
-  coverUrl?: string;
-  badge?: string;
-  isActive?: boolean;
+  coverUrl?: string | null;
+  status?: SongStatus;
+  isPending?: boolean;
   disabled?: boolean;
+  justAdded?: boolean;
+  isPickerOpen?: boolean;
+  onAdd: () => void;
+  onTogglePicker?: () => void;
+  onSetStatus?: (status: SongStatus) => void;
+  /** Only for songs added in this window — a quick way back from a misclick. */
+  onRemove?: () => void;
 }
 
-/** Every row in the results box is a one-click add — same shape for library, search and manual. */
-const SongResultRow = ({
+/**
+ * One result. Not on the board yet: a "+" key that adds it to Want to Learn.
+ * On the board: its list as a key, which opens the three lists to pick from.
+ */
+const SongRow = ({
   title,
   subtitle,
-  action,
-  onClick,
   coverUrl,
-  badge,
-  isActive,
+  status,
+  isPending,
   disabled,
-}: SongResultRowProps) => (
-  <button
-    type='button'
-    disabled={disabled}
-    onClick={onClick}
-    className={cn(
-      "transition-background group flex w-full items-center gap-3 rounded-lg bg-zinc-800/40 p-2.5",
-      isActive ? "bg-cyan-500/10" : "hover:bg-cyan-500/10",
-      disabled && !isActive && "opacity-50"
-    )}>
-    {coverUrl ? (
-      <img src={coverUrl} alt='' className='h-11 w-11 shrink-0 rounded-lg object-cover' />
-    ) : (
-      <div className='flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500'>
-        <Music className='h-4 w-4' />
-      </div>
-    )}
-    <div className='min-w-0 flex-1 text-left'>
-      <div className='flex items-center gap-2'>
-        <span
-          className={cn(
-            "truncate font-bold transition-colors",
-            isActive ? "text-cyan-400" : "text-white group-hover:text-cyan-400"
-          )}>
-          {title}
-        </span>
-        {badge && (
-          <Chip color='gray' size='sm' className='shrink-0'>
-            {badge}
-          </Chip>
+  justAdded,
+  isPickerOpen,
+  onAdd,
+  onTogglePicker,
+  onSetStatus,
+  onRemove,
+}: SongRowProps) => {
+  const { t } = useTranslation("songs");
+  const config = status ? STATUS_CONFIG[status] : null;
+  const StatusIcon = config?.icon;
+
+  return (
+    <div
+      className={cn(
+        "rounded-lg transition-colors duration-base",
+        justAdded ? "bg-emerald-500/10" : "hover:bg-zinc-800/40"
+      )}>
+      <div className='flex items-center gap-3 p-2'>
+        <div className='h-11 w-11 shrink-0 overflow-hidden rounded bg-zinc-800'>
+          {coverUrl ? (
+            <img src={coverUrl} alt='' className='h-full w-full object-cover' />
+          ) : (
+            <div className='flex h-full w-full items-center justify-center text-zinc-600'>
+              <Music className='h-4 w-4' />
+            </div>
+          )}
+        </div>
+        <div className='min-w-0 flex-1'>
+          <p translate='no' className='truncate text-sm font-semibold text-white'>
+            {title}
+          </p>
+          <p translate='no' className='truncate text-xs text-zinc-500'>
+            {subtitle}
+          </p>
+        </div>
+        {status && StatusIcon ? (
+          <Button
+            variant='ghost'
+            size='sm'
+            onClick={onTogglePicker}
+            aria-expanded={isPickerOpen}
+            className='shrink-0'>
+            <StatusIcon className={config.color} />
+            <span className='hidden sm:inline'>{t(`add_modal.status.${status}.label`)}</span>
+            <ChevronDown className={cn("transition-transform", isPickerOpen && "rotate-180")} />
+          </Button>
+        ) : (
+          <Button
+            variant='subtle'
+            size='icon'
+            onClick={onAdd}
+            disabled={disabled}
+            aria-label={t("add_modal.add_aria", { title })}
+            className='shrink-0'>
+            {isPending ? <Loader2 className='animate-spin' /> : <Plus />}
+          </Button>
         )}
       </div>
-      <div className='truncate text-xs text-zinc-500'>{subtitle}</div>
+
+      {status && isPickerOpen && onSetStatus && (
+        <div className='flex flex-wrap items-center gap-2 px-2 pb-3 sm:pl-[64px]'>
+          <SegmentedControl
+            label={t("add_modal.title_status")}
+            selected={[status]}
+            onSelect={onSetStatus}
+            options={STATUSES.map((s) => {
+              const Icon = STATUS_CONFIG[s].icon;
+              return {
+                value: s,
+                label: t(`add_modal.status.${s}.label`),
+                icon: <Icon size={15} className={STATUS_CONFIG[s].color} />,
+              };
+            })}
+          />
+          {onRemove && (
+            <Button
+              variant='ghost'
+              size='icon'
+              onClick={onRemove}
+              aria-label={t("add_modal.remove_aria", { title })}>
+              <Trash2 />
+            </Button>
+          )}
+        </div>
+      )}
     </div>
-    {action}
-  </button>
+  );
+};
+
+const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+  <p className='px-2 pb-1 pt-5 text-xs font-bold text-zinc-500 first:pt-0'>{children}</p>
 );
 
-const AddSongModal = ({
-  isOpen,
-  onClose,
-  onSuccess,
-  initialTitle = "",
-  initialArtist = "",
-}: AddSongModalProps) => {
-  const [step, setStep] = useState<ModalStep>("info");
-  const [title, setTitle] = useState("");
-  const [artist, setArtist] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [matches, setMatches] = useState<Song[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [addedSongId, setAddedSongId] = useState<string | null>(null);
-  const [addedSongSpotifyId, setAddedSongSpotifyId] = useState<string | null>(null);
-  const [importedTab, setImportedTab] = useState<TablatureMeasure[] | null>(null);
-  const [wasOpen, setWasOpen] = useState(isOpen);
-  const [spotifySuggestions, setSpotifySuggestions] = useState<SpotifySongSuggestion[]>([]);
-  const [isSpotifySearching, setIsSpotifySearching] = useState(false);
-  // The result row the user just clicked — drives the spinner on that row while it's added.
-  const [pendingSuggestionId, setPendingSuggestionId] = useState<string | null>(null);
-
+/**
+ * The one place a song gets onto the board: a single search over the library
+ * and Spotify, and a "+" on every result. Picking a song never asks anything —
+ * it lands in Want to Learn, and the list can be changed on the same row. The
+ * window stays open, so several songs go in one after another.
+ */
+const AddSongModal = ({ isOpen, onClose, initialQuery = "" }: AddSongModalProps) => {
   const { t } = useTranslation("songs");
   const userId = useAppSelector(selectUserAuth);
   const avatar = useAppSelector(selectUserAvatar);
-  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
+  const invalidateCatalog = useInvalidateSongCatalog();
 
-  const searchSongs = useCallback(
-    debounce(async (t: string, a: string) => {
-      if (t.length < 2 && a.length < 2) {
-        setMatches([]);
-        setSpotifySuggestions([]);
-        return;
-      }
-      setIsSearching(true);
-      setIsSpotifySearching(true);
+  const [query, setQuery] = useState("");
+  const [wasOpen, setWasOpen] = useState(false);
+  // Songs put on the board in this window, newest first.
+  const [justAdded, setJustAdded] = useState<Song[]>([]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [openPickerId, setOpenPickerId] = useState<string | null>(null);
+  // Spotify results stay hidden while the library has matches (they were
+  // mostly other versions of the same song); this opens them on request.
+  const [showOutside, setShowOutside] = useState(false);
 
-      const [libraryResult, spotifyResult] = await Promise.allSettled([
-        getSongs("popularity", "desc", t, a, 1, 5),
-        searchSpotifySongs([a, t].filter(Boolean).join(" ")),
-      ]);
-
-      if (libraryResult.status === "fulfilled") {
-        setMatches(libraryResult.value.songs);
-      } else {
-        console.error("Error searching for matches:", libraryResult.reason);
-      }
-
-      if (spotifyResult.status === "fulfilled") {
-        setSpotifySuggestions(spotifyResult.value);
-      }
-
-      setIsSearching(false);
-      setIsSpotifySearching(false);
-    }, 300),
-    []
-  );
-
-  useEffect(() => {
-    if (artist.trim() || title.trim()) {
-      searchSongs(title.trim(), artist.trim());
-    } else {
-      setMatches([]);
-      setSpotifySuggestions([]);
-    }
-  }, [title, artist, searchSongs]);
-
-  // Suggestions that are already in the library are listed (and actionable) as library
-  // rows at the top of the box, so drop them here to avoid duplicate/confusing entries.
-  const librarySignatures = useMemo(
-    () => new Set(matches.map((m) => `${m.title.toLowerCase()}|${m.artist.toLowerCase()}`)),
-    [matches]
-  );
-  const newSpotifySuggestions = useMemo(
-    () =>
-      spotifySuggestions.filter(
-        (s) => !librarySignatures.has(`${s.title.toLowerCase()}|${s.artist.toLowerCase()}`)
-      ),
-    [spotifySuggestions, librarySignatures]
-  );
-
-  const hasQuery = artist.trim().length >= 2 || title.trim().length >= 2;
-  const isBusySearching = hasQuery && (isSearching || isSpotifySearching);
-  const canAddManually =
-    hasQuery && !isBusySearching && !!artist.trim() && !!title.trim();
-
-  // Carries over whatever the user already searched for on the songs page,
-  // so they don't have to retype it inside the modal. Adjusted during render
-  // (React's recommended pattern) rather than in an effect, since it reacts
-  // to the isOpen prop flipping rather than syncing an external system.
+  // Opening carries over what the player already searched for. Adjusted during
+  // render (React's pattern for reacting to a prop flip), not in an effect.
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
     if (isOpen) {
-      setTitle(initialTitle);
-      setArtist(initialArtist);
+      setQuery(initialQuery);
+      setJustAdded([]);
+      setOpenPickerId(null);
+      posthog.capture("song_addition_flow", { action: "open", has_query: !!initialQuery });
     }
   }
 
-  const handleReset = () => {
-    setStep("info");
-    setTitle("");
-    setArtist("");
-    setMatches([]);
-    setSpotifySuggestions([]);
-    setPendingSuggestionId(null);
-    setAddedSongId(null);
-    setAddedSongSpotifyId(null);
+  const userSongsKey = ["user-songs", userId];
+  const { songs: userSongs = EMPTY_LISTS } = useUserSongs(userId);
+  const setLists = (lists: UserSongLists) => queryClient.setQueryData(userSongsKey, lists);
+
+  const { handleStatusChange, handleSongRemoval } = useSongsStatusChange({
+    userSongs,
+    onChange: setLists,
+    onTableStatusChange: () => queryClient.invalidateQueries({ queryKey: userSongsKey }),
+  });
+
+  const { hasQuery, isSearching, librarySongs, newSongs, typedSong, showTypedRow, hasAnyResult } =
+    useSongSearch(query, { includeSpotify: true });
+
+  // Before anything is typed: the library's most played songs, so the window
+  // never opens on an empty box.
+  const { data: popular } = useQuery({
+    queryKey: ["songs", "add-modal-popular"],
+    queryFn: () => getSongs("popularity", "desc", "", "", 1, 8),
+    enabled: isOpen,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const statusOf = (songId: string): SongStatus | undefined =>
+    STATUSES.find((s) => userSongs[s].some((song) => song.id === songId));
+
+  const statusLabel = (status: SongStatus) => t(`add_modal.status.${status}.label`);
+
+  const addToBoard = async (song: Song, source: AddSource) => {
+    const current = statusOf(song.id);
+    if (current) {
+      toast(t("add_modal.already_on_board", { list: statusLabel(current) }));
+      setOpenPickerId(song.id);
+      return;
+    }
+
+    // Shown right away; the network write follows.
+    const lists = queryClient.getQueryData<UserSongLists>(userSongsKey) ?? EMPTY_LISTS;
+    setLists({ ...lists, wantToLearn: [...lists.wantToLearn, song] });
+    setJustAdded((prev) => [song, ...prev.filter((s) => s.id !== song.id)]);
+    posthog.capture("song_addition_flow", { action: "add", source, song_id: song.id });
+
+    const ok = await handleStatusChange(song.id, "wantToLearn", song.title, song.artist, {
+      skipOptimisticUpdate: true,
+      successMessage: t("add_modal.added_to", { list: statusLabel("wantToLearn") }),
+    });
+    if (!ok) {
+      const latest = queryClient.getQueryData<UserSongLists>(userSongsKey) ?? EMPTY_LISTS;
+      setLists({ ...latest, wantToLearn: latest.wantToLearn.filter((s) => s.id !== song.id) });
+      setJustAdded((prev) => prev.filter((s) => s.id !== song.id));
+    }
   };
 
-  const handleClose = () => {
-    handleReset();
-    onClose();
-  };
-
-  const submitSong = async (
-    songTitle: string,
-    songArtist: string,
-    suggestion: SpotifySongSuggestion | null
+  /** A Spotify result or "as typed": into the library first (or its existing copy), then onto the board. */
+  const addNewSong = async (
+    rowId: string,
+    title: string,
+    artist: string,
+    spotify: SpotifySongSuggestion | null
   ) => {
     if (!userId) {
       toast.error(t("must_be_logged_in"));
       return;
     }
-
-    if (!songTitle || !songArtist) {
-      toast.error(t("all_fields_required"));
-      return;
-    }
-
+    if (pendingId) return;
+    setPendingId(rowId);
     try {
-      setIsLoading(true);
-      setPendingSuggestionId(suggestion?.spotifyId ?? null);
-      posthog.capture("song_addition_flow", {
-        action: suggestion ? "select_search_result" : "submit_info",
-        title: songTitle,
-        artist: songArtist,
-        has_tab: !!importedTab,
-        from_spotify_suggestion: !!suggestion,
-      });
-      const songId = await addSong(
-        songTitle,
-        songArtist,
+      const { song, created } = await createOrGetSong(
+        title,
+        artist,
         userId,
         avatar,
-        undefined,
-        importedTab || undefined,
-        suggestion
-          ? { coverUrl: suggestion.coverUrl, spotifyId: suggestion.spotifyId }
-          : undefined
+        spotify ? { coverUrl: spotify.coverUrl, spotifyId: spotify.spotifyId } : undefined
       );
-
-      // Trigger enrichment in the background (no await) — fills in genres, and
-      // covers the case where the song wasn't picked from a search result.
-      enrichSong(songId, songArtist, songTitle).catch((err) => {
-        console.error("Background enrichment failed:", err);
-      });
-
-      setTitle(songTitle);
-      setArtist(songArtist);
-      setAddedSongId(songId);
-      setAddedSongSpotifyId(suggestion?.spotifyId || null);
-      setStep("category");
+      if (created) invalidateCatalog();
+      await addToBoard(song, spotify ? "spotify" : "typed");
     } catch (error) {
-      if (error instanceof Error && error.message === "song_already_exists") {
-        toast.error(t("song_already_exists"));
-      } else {
-        toast.error(t("error_adding_song"));
-      }
+      console.error("Adding a song failed:", error);
+      toast.error(t("error_adding_song"));
     } finally {
-      setIsLoading(false);
-      setPendingSuggestionId(null);
+      setPendingId(null);
     }
   };
 
-  const handleSubmitInfo = (e: React.FormEvent) => {
-    e.preventDefault();
-    submitSong(title.trim(), artist.trim(), null);
+  const setStatus = (song: Song, status: SongStatus) => {
+    setOpenPickerId(null);
+    if (statusOf(song.id) === status) return;
+    posthog.capture("song_addition_flow", { action: "set_status", status, song_id: song.id });
+    handleStatusChange(song.id, status, song.title, song.artist, {
+      successMessage: t("add_modal.moved_to", { list: statusLabel(status) }),
+    });
   };
 
-  const handleSelectMatch = (song: Song) => {
-    posthog.capture("song_addition_flow", { action: "select_match", song_id: song.id });
-    setAddedSongId(song.id);
-    setAddedSongSpotifyId(song.spotifyId || null);
-    setTitle(song.title);
-    setArtist(song.artist);
-    setStep("category");
+  const removeJustAdded = async (song: Song) => {
+    setOpenPickerId(null);
+    setJustAdded((prev) => prev.filter((s) => s.id !== song.id));
+    posthog.capture("song_addition_flow", { action: "remove", song_id: song.id });
+    await handleSongRemoval(song.id);
   };
 
-  const handleSelectCategory = async (status: SongStatus | "skip") => {
-    if (status === "skip") {
-      posthog.capture("song_addition_flow", { action: "skip_status", song_id: addedSongId });
-      toast.success(t("add_modal.added"));
-      onSuccess();
-      handleClose();
-      return;
-    }
-
-    if (!userId || !addedSongId) return;
-
-    try {
-      setIsLoading(true);
-      posthog.capture("song_addition_flow", { action: "set_status", status, song_id: addedSongId });
-      await updateSongStatus(userId, addedSongId, title, artist, status, avatar);
-
-      if (status === "wantToLearn") {
-        dispatch(updateQuestProgress({ type: "add_want_to_learn" }));
-      }
-
-      toast.success(t("status_updated"));
-      onSuccess();
-      handleClose();
-    } catch (_error) {
-      toast.error(t("error_updating_status"));
-    } finally {
-      setIsLoading(false);
-    }
+  const handleClose = () => {
+    posthog.capture("song_addition_flow", { action: "done", added_count: justAdded.length });
+    onClose();
   };
+
+  const justAddedIds = new Set(justAdded.map((s) => s.id));
+
+  const renderSong = (song: Song) => (
+    <SongRow
+      key={song.id}
+      title={song.title}
+      subtitle={song.artist}
+      coverUrl={song.coverUrl}
+      status={statusOf(song.id)}
+      justAdded={justAddedIds.has(song.id)}
+      isPickerOpen={openPickerId === song.id}
+      disabled={!userId}
+      onAdd={() => addToBoard(song, "library")}
+      onTogglePicker={() => setOpenPickerId((id) => (id === song.id ? null : song.id))}
+      onSetStatus={(status) => setStatus(song, status)}
+      onRemove={justAddedIds.has(song.id) ? () => removeJustAdded(song) : undefined}
+    />
+  );
+
+  // New songs (Spotify, "as typed") only when the library has nothing for the
+  // query — otherwise a hurried "+" on "Come As You Are - Live" made a second
+  // copy of a song that was right above it.
+  const canOfferNew = !isSearching && (librarySongs.length === 0 || showOutside);
+  const hasNewSongs = newSongs.length > 0 || showTypedRow;
+
+  const onBoard = librarySongs.filter((s) => statusOf(s.id));
+  const inLibrary = librarySongs.filter((s) => !statusOf(s.id));
+  const popularToShow = ((popular?.songs ?? []) as Song[])
+    .filter((s) => !statusOf(s.id))
+    .slice(0, 6);
+
+  const addedLabel =
+    justAdded.length === 0
+      ? t("add_modal.added_none")
+      : justAdded.length === 1
+        ? t("add_modal.added_one")
+        : t("add_modal.added_many", { count: justAdded.length });
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="bg-zinc-950 p-0 overflow-hidden h-full sm:h-auto">
-        <div className="p-6 pb-24 sm:pb-6 overflow-y-auto h-full sm:max-h-[85vh]">
-          <DialogHeader className="mb-6">
-            <DialogTitle className='font-sans text-2xl font-bold text-white flex items-center gap-3'>
-              <div className="p-2 rounded-lg bg-cyan-500/10">
-                <Music className="h-6 w-6 text-cyan-400" />
-              </div>
-              {step === "info" ? t("add_modal.title_info") : t("add_modal.title_status")}
-            </DialogTitle>
-          </DialogHeader>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <DialogContent className='flex h-[92dvh] flex-col gap-0 sm:h-[min(680px,calc(100dvh-4rem))] sm:max-w-xl sm:overflow-hidden'>
+        <DialogHeader className='pr-12 text-left'>
+          <DialogTitle className='font-sans text-2xl font-bold text-white'>
+            {t("add_modal.title_info")}
+          </DialogTitle>
+          <DialogDescription className='sr-only'>{t("add_modal.search_placeholder")}</DialogDescription>
+        </DialogHeader>
 
-          {step === "info" ? (
-            <form onSubmit={handleSubmitInfo} className='space-y-6'>
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                <div className='space-y-2'>
-                  <Label htmlFor='artist' className="text-zinc-400 font-bold ml-1">{t("artist")}</Label>
-                  <SearchInput
-                    id='artist'
-                    value={artist}
-                    onChange={(e) => setArtist(e.target.value)}
-                    required
-                    placeholder={t("add_modal.artist_placeholder")}
-                  />
-                </div>
-                <div className='space-y-2'>
-                  <Label htmlFor='title' className="text-zinc-400 font-bold ml-1">{t("song_title")}</Label>
-                  <SearchInput
-                    id='title'
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                    placeholder={t("add_modal.title_placeholder")}
-                  />
-                </div>
-              </div>
+        <SearchInput
+          autoFocus
+          containerClassName='mt-5'
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpenPickerId(null);
+            setShowOutside(false);
+          }}
+          onClear={() => {
+            setQuery("");
+            setShowOutside(false);
+          }}
+          clearLabel={t("add_modal.clear")}
+          placeholder={t("add_modal.search_placeholder")}
+          aria-label={t("add_modal.search_placeholder")}
+          icon={isSearching ? Loader2 : undefined}
+          iconClassName={isSearching ? "animate-spin" : undefined}
+        />
 
-              {/* One results box of a fixed height, always rendered: library matches,
-                  then search results, then the "add as typed" row. Its contents swap
-                  in place so the modal never grows or shrinks while typing. */}
-              <div className="space-y-3">
-                <span className="ml-1 flex h-4 items-center gap-2 text-xs font-medium text-zinc-400">
-                  {isBusySearching ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Search className="h-3 w-3" />
-                  )}
-                  {isBusySearching ? t("searching") : t("add_modal.results")}
-                </span>
-
-                <div className="custom-scrollbar h-64 space-y-1 overflow-y-auto pr-2">
-                  {!hasQuery ? (
-                    <div className="flex h-full items-center justify-center px-6 text-center text-sm font-medium text-zinc-500">
-                      {t("add_modal.type_to_search")}
-                    </div>
-                  ) : isBusySearching ? (
-                    Array.from({ length: 4 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center gap-3 rounded-lg bg-zinc-800/40 p-2.5"
-                      >
-                        <Skeleton className="h-11 w-11 shrink-0 rounded-lg" />
-                        <div className="flex-1 space-y-2">
-                          <Skeleton className="h-3.5 w-2/5" />
-                          <Skeleton className="h-2.5 w-1/4" />
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <>
-                      {matches.map((song) => (
-                        <SongResultRow
-                          key={song.id}
-                          coverUrl={song.coverUrl}
-                          title={song.title}
-                          subtitle={song.artist}
-                          badge={t("add_modal.in_library")}
-                          disabled={isLoading}
-                          onClick={() => handleSelectMatch(song)}
-                          action={
-                            <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-cyan-400" />
-                          }
-                        />
-                      ))}
-
-                      {newSpotifySuggestions.map((song) => {
-                        const isPending = pendingSuggestionId === song.spotifyId;
-                        return (
-                          <SongResultRow
-                            key={song.spotifyId}
-                            coverUrl={song.coverUrl}
-                            title={song.title}
-                            subtitle={`${song.artist}${song.year ? ` · ${song.year}` : ""}`}
-                            isActive={isPending}
-                            disabled={isLoading}
-                            onClick={() => submitSong(song.title, song.artist, song)}
-                            action={
-                              isPending ? (
-                                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
-                              ) : (
-                                <Plus className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-cyan-400" />
-                              )
-                            }
-                          />
-                        );
-                      })}
-
-                      {/* The track isn't always out there (or the search misses it) —
-                          this row adds exactly what was typed, just without cover art. */}
-                      {canAddManually && (
-                        <SongResultRow
-                          title={title.trim()}
-                          subtitle={t("add_modal.add_as_typed", { artist: artist.trim() })}
-                          isActive={isLoading && !pendingSuggestionId}
-                          disabled={isLoading}
-                          onClick={() => submitSong(title.trim(), artist.trim(), null)}
-                          action={
-                            isLoading && !pendingSuggestionId ? (
-                              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
-                            ) : (
-                              <Plus className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-cyan-400" />
-                            )
-                          }
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-            </form>
+        <div
+          className='custom-scrollbar -mx-2 mt-4 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2'
+          aria-live='polite'>
+          {!hasQuery ? (
+            <>
+              {justAdded.length > 0 && (
+                <>
+                  <SectionLabel>{t("add_modal.section_just_added")}</SectionLabel>
+                  {justAdded.map(renderSong)}
+                </>
+              )}
+              {popularToShow.length > 0 && (
+                <>
+                  <SectionLabel>{t("add_modal.section_popular")}</SectionLabel>
+                  {popularToShow.map(renderSong)}
+                </>
+              )}
+              <p className='px-2 pb-2 pt-5 text-xs text-zinc-500'>{t("add_modal.cant_find")}</p>
+            </>
           ) : (
-            <div className="space-y-6">
-              <div className="text-center space-y-2 mb-8">
-                <div className="text-2xl font-bold text-white">{title}</div>
-                <div className="text-zinc-400 font-bold">{artist}</div>
-                <div className="pt-2">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold">
-                    {t("add_modal.added")}
-                  </span>
-                </div>
-              </div>
+            <>
+              {isSearching && !hasAnyResult && (
+                <p className='px-2 py-8 text-center text-sm text-zinc-500'>{t("searching")}</p>
+              )}
 
-              {/* Show player in status step if we have a spotifyId */}
-              {addedSongSpotifyId && (
-                <div className="mb-6">
-                  <SpotifyPlayer
-                    trackId={addedSongSpotifyId}
-                    height={152}
-                  />
+              {onBoard.length > 0 && (
+                <>
+                  <SectionLabel>{t("add_modal.section_on_board")}</SectionLabel>
+                  {onBoard.map(renderSong)}
+                </>
+              )}
+
+              {inLibrary.length > 0 && (
+                <>
+                  <SectionLabel>{t("add_modal.section_library")}</SectionLabel>
+                  {inLibrary.map(renderSong)}
+                </>
+              )}
+
+              {canOfferNew && hasNewSongs && (
+                <>
+                  <SectionLabel>{t("add_modal.section_new")}</SectionLabel>
+                  {newSongs.map((s) => (
+                    <SongRow
+                      key={s.spotifyId}
+                      title={s.title}
+                      subtitle={`${s.artist}${s.year ? ` · ${s.year}` : ""}`}
+                      coverUrl={s.coverUrl}
+                      isPending={pendingId === s.spotifyId}
+                      disabled={!!pendingId || !userId}
+                      onAdd={() => addNewSong(s.spotifyId, s.title, s.artist, s)}
+                    />
+                  ))}
+                  {showTypedRow && typedSong && (
+                    <SongRow
+                      title={typedSong.title}
+                      subtitle={t("add_modal.add_as_typed", { artist: typedSong.artist })}
+                      isPending={pendingId === MANUAL_ROW_ID}
+                      disabled={!!pendingId || !userId}
+                      onAdd={() =>
+                        addNewSong(MANUAL_ROW_ID, typedSong.title, typedSong.artist, null)
+                      }
+                    />
+                  )}
+                </>
+              )}
+
+              {!isSearching && !hasAnyResult && (
+                <p className='px-2 pt-8 text-center text-sm text-zinc-500'>
+                  {t("add_modal.nothing_found", { query: query.trim() })}
+                </p>
+              )}
+
+              {!isSearching && librarySongs.length > 0 && !showOutside && hasNewSongs && (
+                <div className='px-2 pt-5'>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    onClick={() => {
+                      setShowOutside(true);
+                      posthog.capture("song_addition_flow", { action: "show_outside" });
+                    }}>
+                    {t("add_modal.not_here")}
+                  </Button>
                 </div>
               )}
 
-              <p className="mx-auto max-w-sm text-center text-sm leading-relaxed text-zinc-400">
-                {t("add_modal.status_hint")}
-              </p>
-
-              <div className="grid grid-cols-1 gap-3">
-                {(Object.entries(STATUS_CONFIG) as [SongStatus, typeof STATUS_CONFIG.learning][]).map(([status, config]) => (
-                  <button
-                    key={status}
-                    disabled={isLoading}
-                    onClick={() => handleSelectCategory(status)}
-                    className={cn(
-                      "flex items-center gap-4 p-4 rounded-lg bg-zinc-800/40 transition-background active:scale-[0.98] text-left group",
-                      config.bgHover,
-                      isLoading && "opacity-50 cursor-not-allowed"
-                    )}
-                  >
-                    <div className={cn("p-3 rounded-lg", config.bgColor, config.color)}>
-                      {isLoading ? (
-                        <div className="h-6 w-6 flex items-center justify-center">
-                          <span className="loading loading-spinner loading-xs" />
-                        </div>
-                      ) : (
-                        <config.icon className="h-6 w-6" />
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <div className={cn("font-bold tracking-tight", config.color)}>
-                        {t(`add_modal.status.${status}.label`, status)}
-                      </div>
-                      <div className="text-xs text-zinc-500 font-medium leading-tight mt-0.5">
-                        {t(`add_modal.status.${status}.hint`, "")}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-
-                <button
-                  onClick={() => handleSelectCategory("skip")}
-                  disabled={isLoading}
-                  className="flex items-center gap-4 p-4 rounded-lg bg-zinc-800/40 hover:bg-zinc-800/60 transition-background active:scale-[0.98] group disabled:opacity-50"
-                >
-                  <div className="p-3 rounded-lg bg-zinc-800 text-zinc-400">
-                    <SkipForward className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <div className="font-bold tracking-tight text-white group-hover:text-cyan-400 transition-colors">
-                      {t("add_modal.skip")}
-                    </div>
-                    <div className="text-xs text-zinc-500 font-medium mt-0.5">
-                      {t("add_modal.skip_hint")}
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
+              {!isSearching && !typedSong && (librarySongs.length === 0 || showOutside) && (
+                <p className='px-2 pb-2 pt-5 text-xs text-zinc-500'>{t("add_modal.cant_find")}</p>
+              )}
+            </>
           )}
+        </div>
+
+        <div className='mt-4 flex items-center justify-between gap-3'>
+          <span className='min-w-0 truncate text-sm text-zinc-400'>{addedLabel}</span>
+          <Button onClick={handleClose}>{t("add_modal.done")}</Button>
         </div>
       </DialogContent>
     </Dialog>

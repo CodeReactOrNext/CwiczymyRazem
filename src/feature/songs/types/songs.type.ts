@@ -42,6 +42,10 @@ export interface Song {
   avgDifficulty?: number;
   title_lowercase?: string;
   artist_lowercase?: string;
+  /** Words of title and artist with their beginnings, for array-contains search (utils/songSearchFields). */
+  search_words?: string[];
+  /** One spelling for every version of the track, for duplicate checks (utils/songSearchFields). */
+  match_key?: string;
   tier?: string;
   spotifyId?: string;
   /** Recording length from Spotify, written by the backend (`/api/songs/durations`). */
