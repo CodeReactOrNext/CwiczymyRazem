@@ -5,12 +5,21 @@ import { ALL_ROOTS, createIntervalClickExercise } from "./createIntervalClickExe
 // One drill per interval, plus the two "secrets of the neck" drills — the click
 // half of the Interval Mastery learning path (feature/journey/data/intervalsJourney).
 // Each one is the shared interval-click game narrowed to a single interval, so a
-// lesson can teach one shape and then examine exactly that shape.
+// lesson can teach one shape and then examine exactly that shape. In those the
+// game places the root, and the player only clicks the interval: finding a note on
+// the neck is the Fretboard Mastery path's job, and the click that picked a root
+// was the part of the exam the lesson never taught.
 
 const ADDED_AT = "2026-11-19";
 const WHOLE_NECK = { startFret: 0, endFret: 12 };
-/** Every round is played inside a fresh four-fret window, somewhere new on the neck. */
+/** The secrets drills play every round inside a fresh four-fret window, somewhere new on the neck. */
 const WINDOW_FRETS = 4;
+/** The single-interval drills show six frets: the two shapes of an interval always
+ *  lie six frets apart, so this is the narrowest window that holds both, the same
+ *  span the lesson's own diagram draws. */
+const LESSON_WINDOW_FRETS = 6;
+/** Every click exam on the path but the final whole-neck one runs a single minute. */
+const EXAM_MINUTES = 1;
 
 interface SingleIntervalLesson {
   id: string;
@@ -32,18 +41,18 @@ function singleIntervalDrill(lesson: SingleIntervalLesson): Exercise {
     id: lesson.id,
     addedAt: ADDED_AT,
     title: `Interval Clicks — ${lesson.name}`,
-    description: `One interval, a new four-fret window every round: place a root inside it, then click the ${lesson.name.toLowerCase()} above it.`,
+    description: `One interval, a root already on the neck every round: click the ${lesson.name.toLowerCase()} above it, with any shape from the lesson.`,
     difficulty: lesson.difficulty,
     timeInMinutes: 2,
+    examTimeInMinutes: EXAM_MINUTES,
     region: WHOLE_NECK,
-    windowFrets: WINDOW_FRETS,
+    windowFrets: LESSON_WINDOW_FRETS,
+    rootGiven: true,
     intervalIds: [lesson.intervalId],
     rotateSeconds: 45,
     instructions: [
-      `A root note appears. Every round asks for the same interval: a ${lesson.name.toLowerCase()} above it.`,
-      "Every round lights up a different four-fret window. Only the cells inside it count.",
-      "Step 1: click ONE spot where the root lives inside that window.",
-      `Step 2: click the ${lesson.name.toLowerCase()} measured from that exact spot, still inside the window.`,
+      `Every round puts a root on the neck for you. Click the ${lesson.name.toLowerCase()} above it.`,
+      "The lit frets hold every shape from the lesson, and any of them counts.",
       "The answer's name stays hidden until you find it. You're learning a shape, not a list of note names.",
     ],
     tips: [
@@ -194,6 +203,7 @@ export const intervalClickInversionPairsExercise = createIntervalClickExercise({
   description: "Thirds and sixths, fourths and fifths: the pairs that turn into each other when you flip them.",
   difficulty: "medium",
   timeInMinutes: 3,
+  examTimeInMinutes: EXAM_MINUTES,
   region: WHOLE_NECK,
   windowFrets: WINDOW_FRETS,
   intervalIds: ["m3", "M6", "M3", "m6", "P4", "P5"],
@@ -203,6 +213,7 @@ export const intervalClickInversionPairsExercise = createIntervalClickExercise({
     "A root and an interval appear. Only six intervals are in play, and they come in three pairs: minor 3rd and major 6th, major 3rd and minor 6th, 4th and 5th.",
     "Each round is confined to a different four-fret window. Step 1: click one spot of the root inside it. Step 2: click the interval measured from it.",
     "After each round, look at the two notes and name the pair's other half: the same two notes read from the top down.",
+    "If the spot you pick leaves no room for the interval above it, the game asks for another one. That click costs nothing.",
   ],
   tips: [
     "The two halves of a pair always add up to nine: 3rd and 6th, 4th and 5th.",
@@ -220,6 +231,7 @@ export const intervalClickGBCrossingExercise = createIntervalClickExercise({
   description: "Only the G and B strings are in play: the one pair where every shape sits a fret higher than you expect.",
   difficulty: "medium",
   timeInMinutes: 3,
+  examTimeInMinutes: EXAM_MINUTES,
   region: WHOLE_NECK,
   windowFrets: WINDOW_FRETS,
   strings: [3, 2],
@@ -229,6 +241,7 @@ export const intervalClickGBCrossingExercise = createIntervalClickExercise({
     "Only the G and B strings are live. A root and an interval appear.",
     "Each round lights up a different four-fret window on those two strings. Step 1: place the root inside it, on the G string when you can, so the answer has to cross to the B string.",
     "Step 2: click the interval. Every shape you know from the other strings lands one fret higher here.",
+    "If the spot you pick leaves no room for the interval above it, the game asks for another one. That click costs nothing.",
   ],
   tips: [
     "Across this pair the 4th is one fret up instead of the same fret.",

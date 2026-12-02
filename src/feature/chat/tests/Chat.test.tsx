@@ -16,7 +16,7 @@ const renderChat = (chatPath?: string) =>
       <TooltipProvider>
         <Chat chatPath={chatPath} />
       </TooltipProvider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
 
 vi.mock("feature/chat/hooks/useChat");
@@ -140,7 +140,7 @@ describe("Chat Component", () => {
 
   it("should display error when present", () => {
     (useChat as any).mockReturnValue(
-      chatState({ messages: [], newMessage: "", error: "Error message" })
+      chatState({ messages: [], newMessage: "", error: "Error message" }),
     );
 
     renderChat();
@@ -150,7 +150,9 @@ describe("Chat Component", () => {
   it("reacts with the emoji that was clicked", () => {
     renderChat();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "React with 🔥" })[0]);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "React with 🔥" })[0],
+    );
 
     expect(mockToggleReaction).toHaveBeenCalledWith("1", "🔥");
   });
@@ -172,7 +174,7 @@ describe("Chat Component", () => {
             ],
           },
         ],
-      })
+      }),
     );
 
     renderChat();
@@ -186,7 +188,9 @@ describe("Chat Component", () => {
     renderChat("guilds/g1/chat");
     fireEvent.click(screen.getByRole("button", { name: /Say hi/ }));
 
-    expect(screen.getByText("Be the first — say hi to your guild.")).toBeDefined();
+    expect(
+      screen.getByText("Be the first — say hi to your guild."),
+    ).toBeDefined();
     expect(mockSetNewMessage).toHaveBeenCalledWith("Hi guild! 👋 ");
   });
 
@@ -200,10 +204,15 @@ describe("Chat Component", () => {
             username: "Other",
             message: "Me too",
             timestamp: new Date(),
-            replyTo: { id: "1", userId: "user1", username: "Ann", message: "Anyone jamming?" },
+            replyTo: {
+              id: "1",
+              userId: "user1",
+              username: "Ann",
+              message: "Anyone jamming?",
+            },
           },
         ],
-      })
+      }),
     );
 
     renderChat();
@@ -226,7 +235,7 @@ describe("Chat Component", () => {
             system: { kind: "member_joined" },
           },
         ],
-      })
+      }),
     );
 
     renderChat("guilds/g1/chat");
@@ -255,10 +264,15 @@ describe("Chat Component", () => {
             username: "Test User",
             message: "@Ann Welcome! 👋",
             timestamp: new Date(),
-            replyTo: { id: "w1", userId: "ann", username: "Ann", message: "Ann joined the guild" },
+            replyTo: {
+              id: "w1",
+              userId: "ann",
+              username: "Ann",
+              message: "Ann joined the guild",
+            },
           },
         ],
-      })
+      }),
     );
 
     renderChat("guilds/g1/chat");
@@ -267,5 +281,58 @@ describe("Chat Component", () => {
     expect(screen.getByText(/said hi/)).toBeDefined();
     expect(screen.queryByText("@Ann")).toBeNull();
     expect(screen.queryByRole("button", { name: /Say hi/ })).toBeNull();
+  });
+
+  it("draws the New line where the player left off and marks the room read", () => {
+    const now = Date.now();
+    localStorage.setItem("chats_lastRead_user1", String(now - 60_000));
+    (useChat as any).mockReturnValue(
+      chatState({
+        messages: [
+          {
+            id: "old",
+            userId: "ann",
+            username: "Ann",
+            message: "Read already",
+            timestamp: new Date(now - 120_000),
+            likes: [],
+          },
+          {
+            id: "new",
+            userId: "bob",
+            username: "Bob",
+            message: "Missed this",
+            timestamp: new Date(now - 30_000),
+            likes: [],
+          },
+        ],
+      }),
+    );
+
+    renderChat();
+
+    expect(screen.getByText("New")).toBeDefined();
+    expect(
+      Number(localStorage.getItem("chats_lastRead_user1")),
+    ).toBeGreaterThanOrEqual(now);
+    localStorage.clear();
+  });
+
+  it("has no New line on a first visit, and loads older messages on request", () => {
+    // The previous test's room marks itself read as it unmounts — this one has never been read.
+    localStorage.clear();
+    const loadOlder = vi.fn();
+    (useChat as any).mockReturnValue(
+      chatState({ hasOlder: true, loadOlder }),
+    );
+
+    renderChat();
+
+    expect(screen.queryByText("New")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show older messages" }),
+    );
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    localStorage.clear();
   });
 });

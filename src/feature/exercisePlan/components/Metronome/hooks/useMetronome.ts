@@ -363,18 +363,28 @@ export const useMetronome = ({
         // notation is shown): AlphaTab itself hasn't started playing yet at this point
         // (see PracticeSession's isAudioPlaying gate), so nothing else would click here.
         // Always a plain 4/4 bar of quarter notes, whatever grid the exercise plays in
-        // — see COUNT_IN_BEATS. Subdivision only kicks in once real playback starts.
-        const countInBeatIndex = countInStartRef.current - countInTargetRef.current;
-        const countInLevel     = getAccentLevel(DEFAULT_ACCENT_PATTERN, countInBeatIndex);
-        playSound(nextNoteTimeRef.current, countInLevel === 2 ? 'accent' : 'beat', isMutedRef.current);
+        // — see COUNT_IN_BEATS — but subdivided the way playback will be, so eighths
+        // or triplets are already in the ear before bar 1 lands.
+        const subIndex = subdivisionIndexRef.current;
+        if (subIndex === 0) {
+          const countInBeatIndex = countInStartRef.current - countInTargetRef.current;
+          const countInLevel     = getAccentLevel(DEFAULT_ACCENT_PATTERN, countInBeatIndex);
+          playSound(nextNoteTimeRef.current, countInLevel === 2 ? 'accent' : 'beat', isMutedRef.current);
 
-        const currentCount = countInTargetRef.current;
-        setTimeout(() => setCountInRemaining(currentCount), 0);
+          const currentCount = countInTargetRef.current;
+          setTimeout(() => setCountInRemaining(currentCount), 0);
+        } else {
+          playSound(nextNoteTimeRef.current, 'sub', isMutedRef.current);
+        }
 
-        countInTargetRef.current -= 1;
+        const nextSubIndex = (subIndex + 1) % subdivisionCount;
+        subdivisionIndexRef.current = nextSubIndex;
+        // A count-in beat is done once its last subdivision has been queued, which
+        // also leaves the subdivision index at 0 for playback's first beat.
+        if (nextSubIndex === 0) countInTargetRef.current -= 1;
         // The count-in leads into bar 1, so it ticks at bar 1's tempo — one whole
-        // quarter note at a time, independent of what a grid entry is worth.
-        nextNoteTimeRef.current  += stepSeconds(0, 1);
+        // quarter note per count, split evenly, independent of what a grid entry is worth.
+        nextNoteTimeRef.current  += stepSeconds(0, 1) / subdivisionCount;
       } else {
         // Only a true beat (subdivision index 0) drives the playback anchor and the
         // 4-beat accent grid — subdivision ticks in between are just extra clicks.

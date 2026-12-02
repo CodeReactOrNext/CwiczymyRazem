@@ -367,6 +367,7 @@ export const ExerciseSuccessView = ({
                             text={t('session:success.missed_by')}
                             values={{
                               points: <span className="text-zinc-200 font-semibold">{accuracyToPass}%</span>,
+                              mark: `${EXAM_STAR_ACCURACY[0]}`,
                             }}
                           />
                         )

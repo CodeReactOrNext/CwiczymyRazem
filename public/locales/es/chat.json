@@ -4,6 +4,9 @@
   "like": "Me gusta",
   "validation_too_long": "El mensaje no puede superar los 2000 caracteres.",
   "error": "No se pudo enviar el mensaje",
+  "unread_marker": "Nuevo",
+  "load_older": "Ver mensajes anteriores",
+  "new_below": "Nuevos: {{count}}",
   "empty_room": {
     "title": "Nadie ha dicho nada todavía",
     "guild": "Sé el primero — saluda a tu gremio.",

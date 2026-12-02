@@ -1,5 +1,6 @@
 import { GuitarPatternBackground } from "components/GuitarPatternBackground/GuitarPatternBackground";
 import { MarketingNav } from "components/MarketingNav/MarketingNav";
+import { EXAM_STAR_ACCURACY } from "feature/journey/utils/examStars";
 import { FaqSection } from "feature/landing/components/FaqSection";
 import { Reveal } from "feature/landing/components/Reveal";
 import {
@@ -52,9 +53,9 @@ const IMAGES = "/images/learning-path";
 
 /** Pass mark and star thresholds, as `accuracyToStars` grades an exam. */
 export const LEARNING_PATH_STAR_LADDER = [
-  { accuracy: 93, label: "Pass, one star" },
-  { accuracy: 97, label: "Two stars" },
-  { accuracy: 99, label: "Three stars" },
+  { accuracy: EXAM_STAR_ACCURACY[0], label: "Pass, one star" },
+  { accuracy: EXAM_STAR_ACCURACY[1], label: "Two stars" },
+  { accuracy: EXAM_STAR_ACCURACY[2], label: "Three stars" },
 ] as const;
 
 const primaryButton =

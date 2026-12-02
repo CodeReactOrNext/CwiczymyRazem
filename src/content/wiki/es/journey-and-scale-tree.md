@@ -20,7 +20,7 @@ Hoy hay tres módulos activos, **Fundamentals**, **Fretboard Mastery** e **Inter
 
 **Interval Mastery** enseña cada intervalo de tres maneras: haces clic en su forma sobre el mástil, lo reconoces de oído y lo tocas en tu guitarra. Solo esos pasos Play escuchan. Los exámenes se puntúan por precisión:
 
-<ProgressLadder items="Por debajo del 93 %::Sin estrellas, merece otro intento|93 %::Una estrella|97 %::Dos estrellas|99 % o más::Tres estrellas" highlight="99 % o más" />
+<ProgressLadder items="Por debajo del 85 %::Sin estrellas, merece otro intento|85 %::Una estrella|93 %::Dos estrellas|98 % o más::Tres estrellas" highlight="98 % o más" />
 
 En los exámenes que escuchan tu guitarra, la segunda y la tercera estrella también miran tu timing: para dos estrellas, el 90 % de tus notas tiene que caer a tiempo; para tres, el 95 %. Aprobar nunca depende del timing.
 

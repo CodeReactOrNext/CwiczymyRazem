@@ -14,6 +14,7 @@ import { SKILL_CATEGORY_ICONS } from "components/Icon/skillCategoryIcons";
 import { pageTitleClass } from "components/PageTitle/PageTitle";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { MAX_DAYS_BACK } from "constants/gameSettings";
+import { playedChallengeSong } from "feature/challenges/services/currentChallengeQuery";
 import { isAutoPlanId, isRecognizedPracticePlanId } from "feature/exercisePlan/utils/isRecognizedPracticePlan";
 import { guitarSkills } from "feature/skills/data/guitarSkills";
 import { ArrangementPicker } from "feature/songs/components/Arrangements/ArrangementPicker";
@@ -526,6 +527,12 @@ const ReportView = () => {
       dispatch(
         updateQuestProgress({ type: 'practice_any_song', amount: loggedSongs.length })
       );
+      void playedChallengeSong(
+        queryClient,
+        loggedSongs.map((song) => song.songId)
+      ).then((played) => {
+        if (played) dispatch(updateQuestProgress({ type: "challenge_play" }));
+      });
       try {
         await Promise.all(
           loggedSongs.map(async (song) => {

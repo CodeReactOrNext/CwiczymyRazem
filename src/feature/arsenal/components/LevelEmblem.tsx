@@ -1,6 +1,8 @@
 import { cn } from "assets/lib/utils";
 
 import type { GuitarRarity } from "../types/arsenal.types";
+import { useCardReveal } from "./CardReveal";
+import { CountUp } from "./CaseOpeningModal/CountUp";
 import { RARITY_STYLES } from "./RarityBadge";
 
 interface LevelEmblemProps {
@@ -29,6 +31,7 @@ export const LevelEmblem = ({
   className,
 }: LevelEmblemProps) => {
   const rs = RARITY_STYLES[rarity];
+  const reveal = useCardReveal();
 
   return (
     <div
@@ -56,7 +59,20 @@ export const LevelEmblem = ({
           dimmed ? "text-zinc-400" : "text-white",
         )}
         style={{ fontSize: Math.round(size * 0.39) }}>
-        {level}
+        {/* On the case reveal the level counts up to itself. */}
+        {reveal ? (
+          <>
+            <CountUp
+              to={level}
+              delay={reveal.levelAt}
+              duration={reveal.countDuration}
+              className='tabular-nums'
+            />
+            <span className='sr-only'>{level}</span>
+          </>
+        ) : (
+          level
+        )}
       </span>
     </div>
   );

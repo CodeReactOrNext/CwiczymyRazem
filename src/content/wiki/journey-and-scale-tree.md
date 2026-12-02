@@ -20,7 +20,7 @@ Three modules are live today, **Fundamentals**, **Fretboard Mastery** and **Inte
 
 **Interval Mastery** teaches each interval three ways: you click its shape on the fretboard, you name it by ear, and you play it on your guitar. Only those Play steps listen. Exams are graded on accuracy:
 
-<ProgressLadder items="Below 93%::No stars, worth another go|93%::One star|97%::Two stars|99% and up::Three stars" highlight="99% and up" />
+<ProgressLadder items="Below 85%::No stars, worth another go|85%::One star|93%::Two stars|98% and up::Three stars" highlight="98% and up" />
 
 On exams that listen to your guitar, the second and third star also look at your timing: 90% of your notes have to land on the beat for two stars, 95% for three. Passing never depends on timing.
 

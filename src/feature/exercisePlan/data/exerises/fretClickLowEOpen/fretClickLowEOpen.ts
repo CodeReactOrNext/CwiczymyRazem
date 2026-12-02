@@ -32,6 +32,7 @@ export const fretClickLowEOpenExercise: Exercise = {
   difficulty: "beginner",
   category: "theory",
   timeInMinutes: 1.3,
+  examTimeInMinutes: 1,
   instructions: [
     "A target note appears above the fretboard diagram.",
     "Click the cell on the low E (6th) string, between frets 0 and 6, where that note lives.",

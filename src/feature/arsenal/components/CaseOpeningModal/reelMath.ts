@@ -37,10 +37,38 @@ export const BRAKE_MS = 900;
 export const SETTLE_MS = 380;
 /** How far past, in tile widths. */
 export const OVERSHOOT = 0.22;
-/** The case rattles at least this long, even when the art is already cached. */
-export const INTRO_MIN_MS = 500;
-/** And never longer than this waiting for art: a slow image just pops in late. */
+/** The case is knocked this many times, each harder than the last, before it bursts. */
+export const KNOCK_COUNT = 3;
+export const KNOCK_GAP_MS = 330;
+/** The burst, once the last knock has rung out. */
+export const BURST_AT_MS = 960;
+/** From the burst to the drum unrolling out of it. */
+export const UNROLL_DELAY_MS = 140;
+/**
+ * The wait for the reel's art never runs past this: a slow image just pops in
+ * late. Shorter than BURST_AT_MS, so the knocks never stall on a download.
+ */
 export const PRELOAD_CAP_MS = 900;
+/** A pull with a card holds only this long: the show carries on on the card. */
+export const FLY_HOLD_MS = 650;
+/** The rest of the drum clearing away before the winning tile hands over to its card. */
+export const FLY_OUT_MS = 200;
+
+/**
+ * Below this speed (0–1) the stage light takes the colour of the tile under
+ * the pointer; above it the drum is a blur and the light stays white.
+ */
+export const COLOUR_SPEED = 0.3;
+
+/**
+ * How fast the drum is turning, 0 (still) to 1 (full spin), from how far it
+ * moved in the last frame. Per 60 Hz frame, so a 120 Hz screen reads the same.
+ */
+export const reelSpeed = (dx: number, dtMs: number): number =>
+  Math.min(1, ((Math.abs(dx) / Math.max(1, dtMs)) * (1000 / 60)) / 40);
+
+/** How far the flapper is bent back by a tile passing at `speed` (0–1), in degrees. */
+export const flapAngle = (speed: number): number => -(10 + speed * 28);
 
 /** Tile width: narrower on a phone, so the drum still shows five items. */
 export const reelTileWidth = (viewportWidth: number): number =>

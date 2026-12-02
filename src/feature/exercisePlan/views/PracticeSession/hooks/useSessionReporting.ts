@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useActivityLog } from 'components/ActivityLog/hooks/useActivityLog';
-import type { Challenge } from 'feature/challenges/types/challenge.types';
-import { currentChallengeId } from 'feature/challenges/utils/challengeMonth';
+import { playedChallengeSong } from 'feature/challenges/services/currentChallengeQuery';
 import { findDailyDayKeyFor } from 'feature/dailyExercise/utils/dailyExercise';
 import { isAutoPlanId, isRecognizedPracticePlan } from 'feature/exercisePlan/utils/isRecognizedPracticePlan';
 import { collectPlanSongPractice, pickPrimaryPlanSong } from 'feature/exercisePlan/utils/planSongPractice';
@@ -213,30 +212,33 @@ export const useSessionReporting = ({ plan, avatar, completedExercises }: UseSes
           dispatch(updateQuestProgress({ type: 'improve_skill' }));
         }
 
-        // Tool quests (rotation, calendar, daily exercise, duels…). Rotation and
-        // the challenge board are only read from the query cache — a player who
-        // has not opened them this visit is not worth a read for a quest.
+        // Tool quests (rotation, calendar, daily exercise, duels…). Rotation is
+        // only read from the query cache — a player who has not opened it this
+        // visit is not worth a read for a quest. The Challenge song is: its
+        // quest names a song, so a player who practiced it must get it.
         const playedExercises = completedExercises
           .map((index) => plan.exercises[index])
           .filter((exercise): exercise is NonNullable<typeof exercise> => !!exercise);
+        const sessionSongIds = [
+          ...(plan.song ? [plan.song.id] : []),
+          ...planSongs.map((song) => song.songId),
+        ];
         const toolQuests = sessionToolQuests({
           planId: plan.id,
           played: playedExercises,
           practiced: reportData.practiced,
-          songIds: [
-            ...(plan.song ? [plan.song.id] : []),
-            ...planSongs.map((song) => song.songId),
-          ],
+          songIds: sessionSongIds,
           isDuel: !!plan.duel,
           isBoss: !!plan.boss,
           isGuildTake: !!plan.recording && !plan.recording.rehearsal,
           rotationItems: queryClient.getQueryData<RotationDoc>(rotationQueryKey(userAuth))?.items,
-          challengeSongIds: queryClient
-            .getQueryData<Challenge | null>(['challenge', currentChallengeId()])
-            ?.songs?.map((song) => song.songId),
           isDailyExercise: (exerciseId) => !!findDailyDayKeyFor(exerciseId),
         });
         toolQuests.forEach((event) => dispatch(updateQuestProgress(event)));
+        // Not awaited: the board may need a read, and nothing below waits on a quest.
+        void playedChallengeSong(queryClient, sessionSongIds).then((played) => {
+          if (played) dispatch(updateQuestProgress({ type: 'challenge_play' }));
+        });
 
         // "Practice any Song" is completed via the song timer (/timer/song) and via
         // GP-file/tab song practice (this plan carries `song` metadata in that case).

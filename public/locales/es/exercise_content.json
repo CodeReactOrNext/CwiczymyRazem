@@ -972,11 +972,12 @@
         "0": "Aparecen una fundamental y un intervalo, p. ej. «La · Quinta justa ↑».",
         "1": "Paso 1: haz clic en UN sitio de los trastes 0–4 donde esté la fundamental: cualquiera, tú eliges.",
         "2": "Paso 2: haz clic en el intervalo medido desde ese punto exacto (una quinta por encima de La es Mi), al alcance de la fundamental que colocaste: la zona sombreada muestra hasta dónde llega.",
-        "3": "La respuesta nunca está escrita: el objetivo es resolverla en el mástil."
+        "3": "La respuesta nunca está escrita: el objetivo es resolverla en el mástil.",
+        "4": "Si el punto que eliges no deja sitio para el intervalo por encima, el juego te pide otro. Ese clic no cuesta nada."
       },
       "tips": {
-        "0": "Cuenta trastes hacia arriba por la cuerda en la que ya estás: una tercera menor son 3 trastes, una mayor 4, una cuarta 5, una quinta 7.",
-        "1": "O usa formas: la quinta está dos cuerdas más arriba en el mismo traste (un traste más alto al cruzar el par Sol–Si).",
+        "0": "Cuenta trastes hacia arriba por la cuerda en la que ya estás: una tercera menor son 3 trastes, una mayor 4. Lo que sea más amplio queda demasiado lejos, así que pasa a la cuerda siguiente.",
+        "1": "O usa formas: la cuarta está una cuerda más arriba en el mismo traste, la quinta una cuerda más arriba y dos trastes más allá (un traste más al cruzar el par G–B).",
         "2": "Elige la fundamental que haga la forma más fácil: colocarla en una cuerda grave deja espacio para alcanzar el intervalo hacia arriba."
       },
       "customGoal": "D#",
@@ -989,10 +990,11 @@
       "instructions": {
         "0": "Los mismos dos pasos que en la caja abierta: haz clic en una fundamental en los trastes 5–9 y luego en el intervalo medido desde ese punto.",
         "1": "Aquí arriba no hay cuerdas al aire en las que apoyarse: los puntos de referencia de los trastes 5 y 7 son tu entrada.",
-        "2": "Las séptimas y sextas se unen al conjunto, así que la respuesta queda más lejos de la fundamental que antes."
+        "2": "Las séptimas y sextas se unen al conjunto, así que la respuesta queda más lejos de la fundamental que antes.",
+        "3": "Si el punto que eliges no deja sitio para el intervalo por encima, el juego te pide otro. Ese clic no cuesta nada."
       },
       "tips": {
-        "0": "Una séptima menor es la misma forma que una quinta más 3 trastes, o dos cuerdas más arriba y dos trastes atrás.",
+        "0": "Una séptima menor está dos cuerdas más arriba en el mismo traste (un traste más arriba al cruzar el par G–B).",
         "1": "Una sexta mayor está un traste por debajo de la séptima menor; si encuentras una, la otra está ahí mismo.",
         "2": "El traste 5 de la Mi grave es La, el 7 es Si: ánclate en ellos en lugar de contar desde la cejuela."
       },
@@ -1006,10 +1008,11 @@
       "instructions": {
         "0": "Las fundamentales ahora pueden llevar sostenido (Do#, Fa#, La#…) y todos los intervalos están en juego, incluidos el tritono y la séptima mayor.",
         "1": "Haz clic primero en una fundamental en los trastes 8–12 y luego en el intervalo medido desde ese punto: debe estar al alcance de la fundamental que colocaste.",
-        "2": "En el traste 12 cada cuerda repite su propia nota al aire una octava más arriba: úsalo para comprobarte."
+        "2": "En el traste 12 cada cuerda repite su propia nota al aire una octava más arriba: úsalo para comprobarte.",
+        "3": "Si el punto que eliges no deja sitio para el intervalo por encima, el juego te pide otro. Ese clic no cuesta nada."
       },
       "tips": {
-        "0": "El tritono es exactamente media octava: 6 trastes arriba, y es su propia inversión: 6 trastes abajo cae en el mismo nombre de nota.",
+        "0": "El tritono es exactamente media octava: una cuerda más arriba y un traste más allá, y es su propia inversión: inviértelo y caes en el mismo nombre de nota.",
         "1": "Una séptima mayor está un traste por debajo de la octava; una segunda menor un traste por encima de la fundamental. El mismo par de notas, en sentido opuesto.",
         "2": "Las fundamentales con sostenido son simplemente la fundamental natural movida un traste: encuentra Do y sube uno para Do#."
       },
@@ -1023,7 +1026,8 @@
       "instructions": {
         "0": "Esta vez no hay ventana de trastes: la fundamental puede estar en cualquier parte del mástil, trastes 0 a 12.",
         "1": "Haz clic en un sitio de la fundamental, donde quieras, y luego en el intervalo medido desde ese punto: a su alcance, no en otro lugar del mástil.",
-        "2": "Son las cajas que ya entrenaste, combinadas: apóyate en los puntos de referencia (cuerdas al aire, traste 5, traste 7, traste 12) en lugar de escanear traste a traste."
+        "2": "Son las cajas que ya entrenaste, combinadas: apóyate en los puntos de referencia (cuerdas al aire, traste 5, traste 7, traste 12) en lugar de escanear traste a traste.",
+        "3": "Si el punto que eliges no deja sitio para el intervalo por encima, el juego te pide otro. Ese clic no cuesta nada."
       },
       "tips": {
         "0": "Coloca la fundamental donde de verdad la tocarías y lee el intervalo de la forma: esa es la habilidad que premia este ejercicio.",

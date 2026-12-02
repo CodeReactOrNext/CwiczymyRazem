@@ -33,6 +33,9 @@ export interface HuntPrompt {
    *  card, so the player can see the change that's coming and prepare for it —
    *  which is most of the skill in playing over chord changes. */
   steps?: { labels: string[]; activeIndex: number };
+  /** Interval drills that place the root for the player: the cell it sits on
+   *  (string 1 = high e). The player then only clicks the interval above it. */
+  anchor?: { string: number; fret: number };
 }
 
 export interface BendPoint {
@@ -210,6 +213,9 @@ export interface Exercise {
   difficulty: DifficultyLevel;
   category: ExerciseCategory;
   timeInMinutes: number;
+  /** How long the exercise runs as a learning-path exam, when that differs from
+   *  practice. Practice and the leaderboard keep `timeInMinutes`. */
+  examTimeInMinutes?: number;
   instructions: LocalizedContent[];
   tips: LocalizedContent[];
   whyItMatters?: string;
@@ -256,8 +262,9 @@ export interface Exercise {
    *     valid cells). See useClickHunt / ClickHuntPanel.
    *   - "intervalClick": the click drill in two steps — customGoalPrompt holds the
    *     root + interval, customGoal the (hidden) note the interval lands on. The
-   *     player clicks every root position first, then every target position. See
-   *     useIntervalClickHunt / IntervalClickPanel.
+   *     player places one root (or the game does, `rootGiven`), then clicks the
+   *     note exactly that interval above it. See useIntervalClickHunt /
+   *     IntervalClickPanel.
    *   - "accumulate": like "octaves", but progress accumulates ACROSS rotations
    *     instead of resetting per-target — the exam accuracy is (distinct notes
    *     completed so far) / 12, for "hit every chromatic note before the clock
@@ -289,6 +296,10 @@ export interface Exercise {
     /** The player picks the string(s) and the note pool inside the session
      *  (NoteLearnerPicker); the exercise rolls its targets from that choice. */
     pickTargets?: boolean;
+    /** "intervalClick" only: the game places the root itself (prompt.anchor),
+     *  so a round is one click, the interval. Without it the player picks the
+     *  root first. */
+    rootGiven?: boolean;
   };
   /** Restricts which strings (1-6, 1 = high e) are in play. Omitted = all 6.
    *  Combined with customGoalRegion's fret window to compute the exact set of

@@ -25,6 +25,7 @@ export const fretClickBFullExercise: Exercise = {
   difficulty: "easy",
   category: "theory",
   timeInMinutes: 1.3,
+  examTimeInMinutes: 1,
   instructions: [
     "A target note appears above the fretboard diagram.",
     "Click every cell on the B (2nd) string, between frets 0 and 12, where that note lives.",

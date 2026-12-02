@@ -108,7 +108,7 @@ const TUNES: Record<string, IntervalTune> = {
     genre: "Metal",
     description: "A palm-muted metal riff in E phrygian built on half-step accents.",
     bpm: 100,
-    examBpm: 90,
+    examBpm: 75,
     mood: "a palm-muted metal riff",
     about:
       "The open low string chugs underneath, palm-muted. Every note that jumps out of the chug is one fret above it: F against E, then C against B and A♯ against A. The last bar walks down fret by fret.",
@@ -137,7 +137,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["Am7", "D", "Am7", "D", "Am7", "D", "Am7", "Am7"],
     bandStyle: "strut",
     bpm: 90,
-    examBpm: 80,
+    examBpm: 70,
     mood: "a legato lick over a funk vamp",
     about:
       "Frets 5 and 7 on four strings in a row, and every pair is a whole step. Pick the first note on each string and hammer on to the second; coming back down, pull off. The hook climbs and lands on a long note, and each time the answer goes somewhere new. Listen for the slide in bar 5: the same whole step, without lifting the finger.",
@@ -162,7 +162,7 @@ const TUNES: Record<string, IntervalTune> = {
     description: "A run across the whole neck where every move is a minor 3rd.",
     chord: "Edim7",
     bpm: 85,
-    examBpm: 75,
+    examBpm: 65,
     mood: "a run across the whole neck",
     about:
       "Every move in this run is a minor 3rd, with no other interval anywhere. Two notes on a string, three frets apart, then the next string carries on a minor 3rd higher. Four minor 3rds add up to an octave, so the same four notes keep coming back all the way to the twelfth fret.",
@@ -188,7 +188,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["A", "A", "D", "A", "E", "D", "A", "A"],
     bandStyle: "porch",
     bpm: 120,
-    examBpm: 105,
+    examBpm: 90,
     mood: "a country riff",
     about:
       "The root, then its major 3rd: one string up, one fret back. The riff bounces between the two and follows the chords from A to D to E. In the answering bars you land on the minor 3rd first and hammer it up one fret into the major, which is the oldest trick in country and blues guitar.",
@@ -217,7 +217,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["D", "G", "A", "A", "D", "G", "A", "D"],
     bandStyle: "synthwave",
     bpm: 104,
-    examBpm: 92,
+    examBpm: 80,
     mood: "an arena anthem",
     about:
       "A 4th is the leap a melody starts with: a short note, then up five frets onto the beat, landing somewhere that feels like home. The hook is A up to D, next string up at the same fret, and it comes back every few bars, until the last bar plays it an octave higher. In bar 6 two 4ths climb in a row, and the second crosses from the G string to the B string, where it sits one fret higher.",
@@ -246,7 +246,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["E5", "E5", "E5", "E5", "A7", "B7", "E5", "E5"],
     bandStyle: "garage",
     bpm: 105,
-    examBpm: 95,
+    examBpm: 80,
     mood: "a rock riff",
     about:
       "One shape, two jobs. Fret a low string and the next string up one fret higher: that's a tritone. Over the chugging E it is the root and the flat 5, the most unsettling power chord there is. Over A7 and B7 the same shape gives the chord's 3rd and flat 7, the two notes that make a seventh chord sound like one; slide into it from a fret below. At the very end the flat 5 moves up one fret to a plain power chord and everything relaxes.",
@@ -272,7 +272,7 @@ const TUNES: Record<string, IntervalTune> = {
     difficulty: "hard",
     description: "Cascades of stacked 5ths in G major across all six strings.",
     bpm: 80,
-    examBpm: 70,
+    examBpm: 60,
     mood: "cascades of stacked 5ths",
     about:
       "Each note is a 5th above the one before it: next string up, two frets higher. Six of them in a row carry you from the low G at the third fret to an F♯ at the fourteenth, and every one of them belongs to G major. The cascade falls back the same way, then climbs again in three-string steps.",
@@ -298,7 +298,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["Am", "Am", "E", "Am", "Am", "Dm", "E", "Am"],
     bandStyle: "tide",
     bpm: 110,
-    examBpm: 100,
+    examBpm: 85,
     mood: "a spaghetti-western theme",
     about:
       "Two quick notes like hoofbeats, a leap up a minor 6th, then the top note sinks one fret. A to F to E, E to C to B: that leap and fall is the whole melancholy of a minor key in three notes. Over the E chord the leap is G♯ up to E.",
@@ -323,7 +323,7 @@ const TUNES: Record<string, IntervalTune> = {
     description: "A soul guitar part in A major in broken, sliding 6ths.",
     chords: ["A", "A", "D", "A", "A", "D", "E", "A"],
     bpm: 85,
-    examBpm: 75,
+    examBpm: 65,
     mood: "a soul guitar part in broken 6ths",
     about:
       "On the G string and the high E string, the same fret on both is a major 6th. Play the low note, then the high one, and slide the whole shape two frets up into the chord: fret 7 to fret 9 for A, fret 2 to fret 4 for E. It is the fill behind a thousand soul and country records.",
@@ -350,7 +350,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["E7", "E7", "A7", "E7", "E7", "A7", "B7", "E7"],
     bandStyle: "garage",
     bpm: 120,
-    examBpm: 105,
+    examBpm: 90,
     mood: "a blues-rock riff",
     about:
       "The root, then the note a minor 7th above it: two strings higher, same fret. That top note is the flat 7, the one that turns a plain chord into a blues chord. It tumbles down two notes and the riff starts over. The shape moves to the fifth fret for A7 and the seventh for B7, and every other bar it answers an octave higher.",
@@ -377,7 +377,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["Cmaj7", "Fmaj7", "Cmaj7", "Fmaj7", "Ebmaj7", "Abmaj7", "Dbmaj7", "Cmaj7"],
     bandStyle: "loft",
     bpm: 90,
-    examBpm: 80,
+    examBpm: 70,
     mood: "a jazz line",
     about:
       "The root of the chord, then the note a major 7th above it: two strings up, one fret higher. It sits a single fret below the octave, so the line nudges it up and lets it fall back, then climbs the whole chord, root, 3rd, 5th, 7th, to reach it again. The same shape follows five chords around the neck, and only the very last bar lets it rest on the octave.",
@@ -403,7 +403,7 @@ const TUNES: Record<string, IntervalTune> = {
     chords: ["Am", "F", "C", "G", "Am", "F", "C", "G"],
     bandStyle: "neon",
     bpm: 115,
-    examBpm: 100,
+    examBpm: 85,
     mood: "a disco octave line",
     about:
       "A low note and the same note an octave higher, bounced in a three-three-two rhythm. For the first four bars the octave is two strings up and two frets over. Then the line moves to the higher strings, where the octave has to cross from G to B, and the same shape is suddenly three frets wide.",

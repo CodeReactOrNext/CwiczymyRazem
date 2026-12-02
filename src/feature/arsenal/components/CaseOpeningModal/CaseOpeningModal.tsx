@@ -1,36 +1,69 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { FreeCaseIcon } from "components/Rewards/FreeCaseIcon";
+import { CardRevealProvider } from "feature/arsenal/components/CardReveal";
 import { ExtractorArt } from "feature/arsenal/components/Traits/TraitItemArt";
 import { EFFECTS_BY_ID } from "feature/arsenal/data/effectDefinitions";
-import { getEffectValue } from "feature/arsenal/data/effectStats";
+import { getEffectFeatures, getEffectValue } from "feature/arsenal/data/effectStats";
 import { GUITARS_BY_ID } from "feature/arsenal/data/guitarDefinitions";
-import { getConditionGrade, getItemCondition, getItemValue } from "feature/arsenal/data/itemStats";
+import {
+  getConditionTier,
+  getItemCondition,
+  getItemFeatures,
+  getItemValue,
+} from "feature/arsenal/data/itemStats";
 import { getItemTraits } from "feature/arsenal/data/traits";
+import { ARSENAL_QUERY_KEY } from "feature/arsenal/hooks/useArsenalData";
 import { useArsenalLabels } from "feature/arsenal/hooks/useArsenalLabels";
 import { useEquipGuitar } from "feature/arsenal/hooks/useEquipGuitar";
 import { useMergeScene } from "feature/arsenal/hooks/useMergeScene";
 import { useSellEffect } from "feature/arsenal/hooks/useSellEffect";
 import { useSellGuitar } from "feature/arsenal/hooks/useSellGuitar";
+import { fetchInventory } from "feature/arsenal/services/arsenal.service";
+import {
+  buildCardRevealTimeline,
+  type CardRevealCounts,
+  cardRevealCues,
+  delayCardRevealTimeline,
+} from "feature/arsenal/utils/cardRevealTimeline";
+import { caseSounds } from "feature/arsenal/utils/caseSounds";
 import { getEffectImageSrc } from "feature/arsenal/utils/effectImage";
 import { getRankBadgeSrc } from "feature/arsenal/utils/guitarImage";
 import { isAtLeast } from "feature/arsenal/utils/pity";
 import { ComponentThumb } from "feature/guitarBuilder/components/ComponentThumb";
 import { SLOT_LABELS } from "feature/guitarBuilder/data/components";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, type Transition, useReducedMotion } from "framer-motion";
 import { readableText } from "lib/colorTheme/colorTheme";
 import { EASE } from "lib/motion/motion";
 import { useRouter } from "next/router";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import type { MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 
-import type { CaseDefinition, OpenCaseResult } from "../../types/arsenal.types";
+import type {
+  CaseDefinition,
+  EffectInventoryItem,
+  InventoryItem,
+  OpenCaseResult,
+} from "../../types/arsenal.types";
 import { getCaseArt } from "../CaseShop/CaseCard";
+import { EffectCard } from "../GuitarInventory/EffectCard";
+import { GuitarCard } from "../GuitarInventory/GuitarCard";
 import { RARITY_STYLES } from "../RarityBadge";
 import { CaseReel } from "./CaseReel";
 import { buildRouletteStrip, REEL_WIN_INDEX, type StripItem } from "./reelMath";
+import { RevealTilt } from "./RevealTilt";
+import { REEL_RAYS_SCALE, RewardRays, RewardSparkles } from "./RewardRays";
 
 /** What the pull is, as a reel item. */
 const winItemOf = (result: OpenCaseResult | null): StripItem | null => {
@@ -66,6 +99,55 @@ const enter = (delay: number) => ({
   transition: { delay, duration: 0.38, ease: EASE.out },
 });
 
+/**
+ * A line of the screen arriving at `delay` — or right away once the player has
+ * tapped through the card's reveal. Variants rather than a plain transition:
+ * a new transition alone would not cut short a delay already running.
+ */
+const arrive = (delay: number, now: boolean) => ({
+  initial: "hidden",
+  animate: now ? "now" : "later",
+  variants: {
+    hidden: { opacity: 0, y: 10 },
+    later: { opacity: 1, y: 0, transition: { delay, duration: 0.38, ease: EASE.out } },
+    now: { opacity: 1, y: 0, transition: { duration: 0.2, ease: EASE.out } },
+  },
+});
+
+/**
+ * The card dropping onto the stage and settling with a little give. Constants,
+ * so a re-render never hands framer new keyframes to restart.
+ */
+const LAND_FROM = { opacity: 0, y: -34, scale: 1.07 };
+const LAND_TO = { opacity: [0, 1, 1], y: [-34, 5, 0], scale: [1.07, 0.985, 1] };
+const LAND_TRANSITION: Transition = {
+  duration: 0.62,
+  ease: [0.2, 0.9, 0.25, 1],
+  times: [0, 0.55, 1],
+};
+/** The card's flight out of the drum. */
+const FLIGHT_MS = 560;
+/** How far into the flight the card is close enough to full size for its parts to start. */
+const FLIGHT_LEAD_S = 0.15;
+/** Things around the card (the copy behind, the sheen) wait for it to arrive. */
+const AFTER_FLIGHT_S = FLIGHT_MS / 1000;
+
+/**
+ * Where the rays are centred on the card: high on it, so the burst opens above
+ * and around the card while its core stays behind it — the line above the
+ * card stays readable on a dimmer part of the light.
+ */
+const RAYS_AT = 0.24;
+
+const countsOf = (
+  item: InventoryItem | EffectInventoryItem,
+  affixCount: number,
+): CardRevealCounts => ({
+  conditionTier: getConditionTier(getItemCondition(item)),
+  affixCount,
+  traitCount: getItemTraits(item).length,
+});
+
 /** How the same case can be opened once more, if at all. */
 export type OpenAgainPayment =
   | { kind: "fame"; cost: number }
@@ -85,12 +167,23 @@ interface CaseOpeningModalProps {
 /**
  * A single case opening, in two screens.
  *
- * First the reel (`CaseReel`): the case rattles, bursts, and a drum of items
- * spins onto the pull. Then the reward, on a screen of its own: the pull large
- * in the middle, the one thing to do with it as the big key pinned at the
+ * First the reel (`CaseReel`): the case is knocked, bursts, and a drum of item
+ * cards unrolls out of it and spins onto the pull on black. When it lands,
+ * rays in the pull's colour burst behind its tile (`RewardRays`), and the tile
+ * grows into its card, carrying the rays with it onto the reward screen. Then the reward, on a screen of its own: the pull's own
+ * card from the Collection in the middle (level, condition, mods, traits — read
+ * only), the one thing to do with it as the big key pinned at the
  * bottom (keep it, or merge it into the copy already owned), opening another
  * under that, and the item's own smaller actions (equip, sell) right under the
  * item. A player who asked for less motion goes straight to the reward.
+ *
+ * The card is staged rather than just shown, and every effect says something
+ * about the pull: a beam in its rarity colour lights it from above (brighter
+ * the rarer), the card drops into the pool of that light, then its condition,
+ * level, mods and traits come in one after another with a tick each
+ * (`CardReveal`). An Epic or better gets one pass of sheen, a duplicate has the
+ * copy Merge would go into fanned out behind it, and the card leans after the
+ * pointer. A tap anywhere but a key skips to the end.
  */
 export const CaseOpeningModal = ({
   result,
@@ -103,6 +196,12 @@ export const CaseOpeningModal = ({
   // Which pull has finished its reel. Keyed by the result itself, so "Open
   // another" starts on the reel again without an effect resetting anything.
   const [revealedFor, setRevealedFor] = useState<OpenCaseResult | null>(null);
+  // Where the winning tile was on the drum when it left for its card, for the
+  // pull it belongs to.
+  const [flight, setFlight] = useState<{ result: OpenCaseResult; from: DOMRect } | null>(null);
+  const flyFrom = flight && flight.result === result ? flight.from : null;
+  // The opening's root carries the stage light (see `stageLight`).
+  const stageRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
   const labels = useArsenalLabels();
   const { t } = labels;
@@ -189,31 +288,165 @@ export const CaseOpeningModal = ({
   const keepLabel =
     winItem?.kind === "guitar" ? t("opening.keep_in_arsenal") : t("opening.add_to_collection");
 
-  // One line under the name: what the thing is, and the roll that sets it apart.
-  const meta = (() => {
-    if (!winItem) return "";
-    if (winItem.kind === "component") {
-      return [
-        t(`builder.slots.${winItem.def.slot}`, SLOT_LABELS[winItem.def.slot]),
-        result?.componentItem ? t("common.lvl", { level: result.componentItem.level }) : null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-    }
-    if (winItem.kind === "effect") return labels.effectType(winItem.def.type);
-    const item = result?.newItem;
-    return [
-      winItem.def.brand,
-      item?.year,
-      item ? labels.condition(getConditionGrade(getItemCondition(item))) : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  })();
+  // A builder part has no card: one line under its name says which slot it
+  // fits and its level.
+  const componentMeta =
+    winItem?.kind === "component"
+      ? [
+          t(`builder.slots.${winItem.def.slot}`, SLOT_LABELS[winItem.def.slot]),
+          result?.componentItem ? t("common.lvl", { level: result.componentItem.level }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
 
-  const traits = getItemTraits(result?.newItem ?? result?.effectItem)
-    .map((trait) => labels.traitLabel(trait))
-    .join(" · ");
+  // Guitars and pedals show the card the Collection shows. The bare picture
+  // stays only as a fallback for a pull that came back without its item.
+  const pulledCard =
+    winItem?.kind === "guitar" && result?.newItem ? (
+      <GuitarCard item={result.newItem} readOnly dark />
+    ) : winItem?.kind === "effect" && result?.effectItem ? (
+      <EffectCard item={result.effectItem} readOnly dark />
+    ) : null;
+
+  // A duplicate's best copy — the one Merge would fold it into — peeks out from
+  // behind the pull. Read from the cached arsenal, never fetched: without a
+  // cache the pull simply stands alone.
+  const { data: arsenal } = useQuery({
+    queryKey: ARSENAL_QUERY_KEY,
+    queryFn: fetchInventory,
+    enabled: false,
+  });
+  const targetId = mergeOffer?.targetId;
+  const bestCopy =
+    !targetId || !arsenal
+      ? null
+      : winItem?.kind === "guitar"
+        ? arsenal.inventory?.find((item) => item.id === targetId) ?? null
+        : winItem?.kind === "effect"
+          ? arsenal.effectInventory?.find((item) => item.id === targetId) ?? null
+          : null;
+  const bestCopyCard =
+    bestCopy && winItem?.kind === "guitar" && "guitarId" in bestCopy ? (
+      <GuitarCard item={bestCopy} readOnly dark />
+    ) : bestCopy && winItem?.kind === "effect" && "effectId" in bestCopy ? (
+      <EffectCard item={bestCopy} readOnly dark />
+    ) : null;
+
+  // What the card has to show, for its step-by-step reveal.
+  const revealCounts = useMemo<CardRevealCounts | null>(() => {
+    if (winItem?.kind === "guitar" && result?.newItem) {
+      return countsOf(result.newItem, getItemFeatures(result.newItem).length);
+    }
+    if (winItem?.kind === "effect" && result?.effectItem) {
+      return countsOf(result.effectItem, getEffectFeatures(result.effectItem).length);
+    }
+    return null;
+  }, [winItem, result]);
+  const revealTimeline = useMemo(() => {
+    if (!revealCounts) return null;
+    const timeline = buildCardRevealTimeline(revealCounts);
+    // A card flying in from the drum is still on its way for the first part:
+    // its parts start once it has (nearly) arrived.
+    return flyFrom ? delayCardRevealTimeline(timeline, FLIGHT_LEAD_S) : timeline;
+  }, [revealCounts, flyFrom]);
+  // Which pull had its reveal cut short by a tap. Keyed by the result, like
+  // `revealedFor`, so the next pull reveals in full again.
+  const [skippedFor, setSkippedFor] = useState<OpenCaseResult | null>(null);
+  const skipped = skippedFor === result;
+  const revealing = !reduceMotion && !skipped && revealTimeline !== null;
+  // Where the screen's own lines come in: after the card has said its piece.
+  const linesAt = revealTimeline && !reduceMotion ? revealTimeline.keysAt : 0.42;
+
+  // The reveal's ticks run on timers from the moment the card starts to land.
+  const cueTimers = useRef<number[]>([]);
+  const clearCues = () => {
+    cueTimers.current.forEach((id) => window.clearTimeout(id));
+    cueTimers.current = [];
+  };
+  const startCues = () => {
+    clearCues();
+    if (!revealing || !revealTimeline || !revealCounts) return;
+    cueTimers.current = cardRevealCues(revealTimeline, revealCounts).map((cue) =>
+      window.setTimeout(
+        () => (cue.kind === "segment" ? caseSounds.tick() : caseSounds.line(cue.n)),
+        cue.at * 1000,
+      ),
+    );
+  };
+  useEffect(
+    () => () => {
+      cueTimers.current.forEach((id) => window.clearTimeout(id));
+      cueTimers.current = [];
+    },
+    [result],
+  );
+  const skipReveal = (event: MouseEvent<HTMLDivElement>) => {
+    if (!revealing || (event.target as HTMLElement).closest("button")) return;
+    clearCues();
+    setSkippedFor(result);
+  };
+
+  const showSheen = !reduceMotion && isAtLeast(rarity, "Epic");
+
+  // When the rays come in: once the card has arrived.
+  const raysAt = reduceMotion ? 0 : flyFrom ? AFTER_FLIGHT_S - 0.2 : 0.25;
+
+  // The card grows out of where the winning tile was on the drum, instead of
+  // dropping in a second time. A callback ref, because the card mounts only
+  // once the reel has gone — after `showReward` has already turned true.
+  const startCuesRef = useRef(startCues);
+  useEffect(() => {
+    startCuesRef.current = startCues;
+  });
+  const flyIn = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el) return;
+      const box = el.getBoundingClientRect();
+      // Centre the rays on the card's picture. Measured before any motion:
+      // only the drop-in has already moved it up by its first frame.
+      const screen = el.closest<HTMLElement>("[data-reward-screen]");
+      if (screen) {
+        const dropped = !flyFrom && !reduceMotion ? -LAND_FROM.y : 0;
+        const y = box.top - screen.getBoundingClientRect().top + box.height * RAYS_AT + dropped;
+        screen.style.setProperty("--rays-y", `${Math.round(y)}px`);
+      }
+      if (!flyFrom || reduceMotion) return;
+      // The rays that burst behind the tile travel with the card, from the
+      // reel's size and place to their own.
+      const carrier = screen?.querySelector<HTMLElement>("[data-rays-carrier]");
+      if (screen && carrier) {
+        const screenBox = screen.getBoundingClientRect();
+        const raysY = box.top - screenBox.top + box.height * RAYS_AT;
+        const tx = flyFrom.left + flyFrom.width / 2 - (screenBox.left + screenBox.width / 2);
+        const ty = flyFrom.top + flyFrom.height / 2 - screenBox.top - raysY;
+        carrier.animate?.(
+          [
+            { transform: `translate(${tx}px, ${ty}px) scale(${REEL_RAYS_SCALE})` },
+            { transform: "none" },
+          ],
+          { duration: FLIGHT_MS, easing: "cubic-bezier(.2,.9,.25,1)" },
+        );
+      }
+      const dx = flyFrom.left + flyFrom.width / 2 - (box.left + box.width / 2);
+      const dy = flyFrom.top + flyFrom.height / 2 - (box.top + box.height / 2);
+      // Width and height apart: the drum's card is stubbier than the reward's,
+      // and starting in its exact shape makes the hand-over seamless — the card
+      // then straightens out into its own proportions as it grows.
+      const fromX = Math.min(0.7, flyFrom.width / Math.max(1, box.width));
+      const fromY = Math.min(0.7, flyFrom.height / Math.max(1, box.height));
+      el.animate?.(
+        [
+          { transform: `translate(${dx}px, ${dy}px) scale(${fromX}, ${fromY})` },
+          { transform: "translate(0, 0) scale(1.03)", offset: 0.75 },
+          { transform: "none" },
+        ],
+        { duration: FLIGHT_MS, easing: "cubic-bezier(.2,.9,.25,1)" },
+      );
+      startCuesRef.current();
+    },
+    [flyFrom, reduceMotion],
+  );
 
   if (!mounted) return null;
 
@@ -224,6 +457,7 @@ export const CaseOpeningModal = ({
           {result && winItem && strip.length > 0 && (
             <motion.div
               // force-dark: the opening is a show on a black stage, in either theme.
+              ref={stageRef}
               className='force-dark fixed inset-0 z-[1000] bg-black'
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -233,203 +467,252 @@ export const CaseOpeningModal = ({
                   <motion.div
                     key={`reel-${result.newItem?.id ?? result.effectItem?.id ?? result.componentItem?.uid ?? "pull"}`}
                     className='absolute inset-0'
-                    exit={{ opacity: 0, transition: { duration: 0.22 } }}>
+                    // A tile that flew out is already gone: no fade to wait on.
+                    exit={{ opacity: 0, transition: { duration: flyFrom ? 0 : 0.22 } }}>
                     <CaseReel
                       strip={strip}
                       winIndex={REEL_WIN_INDEX}
                       caseImage={caseDef ? getCaseArt(caseDef).image : undefined}
                       rewardImage={rewardImage}
-                      onFinished={() => setRevealedFor(result)}
+                      stageRef={stageRef}
+                      flyOut={pulledCard !== null}
+                      onFinished={(from) => {
+                        if (from) setFlight({ result, from });
+                        setRevealedFor(result);
+                      }}
                     />
                   </motion.div>
                 ) : (
                   <motion.div
                     key='reward'
-                    className='absolute inset-0 flex flex-col'
-                    initial={{ opacity: 0 }}
+                    // select-none: a tap skips the reveal, and taps on text
+                    // would otherwise leave it highlighted.
+                    data-reward-screen
+                    className='absolute inset-0 flex select-none flex-col overflow-hidden'
+                    // Flown in from the drum, the card brings its own fade:
+                    // a second one over the whole screen would dim its flight.
+                    initial={flyFrom ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0, transition: { duration: 0.15 } }}>
-                    <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-5 pb-4 pt-10 text-center'>
-                      <motion.span
-                        {...enter(0.14)}
-                        className='flex items-center gap-2 text-sm font-bold'
-                        style={{ color: readableText(color) }}>
-                        <span className='h-2 w-2 rounded-full' style={{ background: color }} />
-                        {labels.rarity(rarity)}
-                      </motion.span>
-
-                      <div className='relative my-1 flex h-44 w-full max-w-sm items-center justify-center sm:h-56'>
-                        <div
-                          className='absolute h-48 w-48 rounded-full sm:h-60 sm:w-60'
-                          style={{
-                            background: `radial-gradient(closest-side, ${color}38, ${color}10 70%, transparent)`,
-                          }}
-                        />
-                        {isAtLeast(rarity, "Epic") && (
-                          <motion.span
-                            aria-hidden
-                            className='absolute h-48 w-48 rounded-full border-2 sm:h-60 sm:w-60'
-                            style={{ borderColor: color }}
-                            initial={{ opacity: 0.9, scale: 0.8 }}
-                            animate={{ opacity: 0, scale: 1.35 }}
-                            transition={{ delay: 0.26, duration: 0.7, ease: "easeOut" }}
-                          />
-                        )}
+                    {/* The rays behind the pull, in its colour, as strong as it is rare. */}
+                    <RewardRays
+                      color={color}
+                      rarity={rarity}
+                      delay={raysAt}
+                      still={!!reduceMotion}
+                      // Already shining behind the tile the card flew out of.
+                      carried={!!flyFrom && !reduceMotion}
+                    />
+                    {/* Centred by the inner column's min-h-full, not by
+                        justify-center on the scroller: a card taller than a
+                        short phone would have its top cut off out of reach.
+                        overflow-x-hidden: the copy behind a duplicate
+                        reaches past a phone's edge. */}
+                    <div
+                      className='relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-4 pt-8 sm:pt-10'
+                      onClick={skipReveal}>
+                      <div className='mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-4 text-center'>
                         <motion.div
-                          className='relative z-10 flex h-full w-full items-center justify-center'
-                          initial={{ opacity: 0, scale: 0.6 }}
-                          animate={{ opacity: 1, scale: [0.6, 1.05, 1] }}
-                          transition={{ duration: 0.56, ease: EASE.out }}>
-                          {component ? (
-                            <ComponentThumb def={component} className='h-32 w-56' />
-                          ) : (
-                            <img
-                              src={rewardImage ?? ""}
-                              alt={winItem.def.name}
-                              draggable={false}
-                              className={cn(
-                                "object-contain",
-                                guitar ? "max-h-full max-w-full" : "max-h-[75%] max-w-[60%]",
-                              )}
-                            />
-                          )}
-                        </motion.div>
-                      </div>
-
-                      <motion.h2
-                        {...enter(0.22)}
-                        className='text-balance font-display text-2xl font-extrabold leading-tight text-zinc-50 sm:text-3xl'>
-                        {winItem.def.name}
-                      </motion.h2>
-                      {meta && (
-                        <motion.p {...enter(0.28)} className='text-sm text-zinc-400'>
-                          {meta}
-                        </motion.p>
-                      )}
-                      {traits && (
-                        <motion.p {...enter(0.3)} className='max-w-sm text-xs font-medium text-zinc-300'>
-                          {traits}
-                        </motion.p>
-                      )}
-
-                      <motion.span
-                        {...enter(0.34)}
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-bold",
-                          result.isNewToDex || component
-                            ? "bg-amber-500/10 text-amber-300"
-                            : "bg-zinc-800/60 text-zinc-300",
-                        )}>
-                        {component
-                          ? t("opening.builder_part")
-                          : result.isNewToDex
-                            ? t("opening.first_pull")
-                            : t("opening.duplicate")}
-                      </motion.span>
-
-                      {result.pityHit && (
-                        <motion.p {...enter(0.38)} className='text-xs font-medium text-amber-400'>
-                          {result.pityHit === "top" && caseDef?.pity?.top
-                            ? t("opening.pity_top", { rarity: labels.rarity(caseDef.pity.top.rarity) })
-                            : t("opening.pity_new")}
-                        </motion.p>
-                      )}
-
-                      {/* The bonus a Parts Crate sometimes carries: it lands a beat
-                          after the part, so it reads as a second drop. */}
-                      {result.extractor && (
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.6, y: 12 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          transition={{ delay: 0.9, type: "spring", stiffness: 420, damping: 16 }}
-                          className='flex items-center gap-3 rounded-lg bg-amber-500/15 px-4 py-2'>
-                          <div className='h-9 w-9 shrink-0'>
-                            <ExtractorArt />
-                          </div>
-                          <span className='text-sm font-bold text-amber-200'>
-                            {t("trait_craft.bonus_extractor")}
+                          {...enter(0.06)}
+                          className='flex flex-wrap items-center justify-center gap-x-3 gap-y-2'>
+                          <span
+                            className='flex items-center gap-2 text-sm font-bold'
+                            style={{ color: readableText(color) }}>
+                            <span className='h-2 w-2 rounded-full' style={{ background: color }} />
+                            {labels.rarity(rarity)}
+                          </span>
+                          <span
+                            className={cn(
+                              "rounded-full px-2.5 py-1 text-xs font-bold",
+                              result.isNewToDex || component
+                                ? "bg-amber-500/10 text-amber-300"
+                                : "bg-zinc-800/60 text-zinc-300",
+                            )}>
+                            {component
+                              ? t("opening.builder_part")
+                              : result.isNewToDex
+                                ? t("opening.first_pull")
+                                : t("opening.duplicate")}
                           </span>
                         </motion.div>
-                      )}
 
-                      {/* A duplicate: the copy it would go into, and how far it would take it. */}
-                      {mergeOffer && (
-                        <motion.div
-                          {...enter(0.42)}
-                          className='mt-1 flex w-full max-w-xs flex-col gap-2 rounded-xl bg-zinc-800/40 px-4 py-3 text-left'>
-                          <div className='flex items-baseline justify-between gap-3 text-sm'>
-                            <span className='font-semibold text-zinc-200'>{t("opening.best_copy")}</span>
-                            <span className='tabular-nums text-zinc-400'>
-                              <span className='font-bold text-zinc-50'>
-                                {t("common.lvl", { level: mergeOffer.levelBefore })}
-                              </span>{" "}
-                              → {mergeOffer.levelAfter}
-                            </span>
-                          </div>
-                          <div className='relative h-4 overflow-hidden rounded-full bg-zinc-800'>
-                            <div
-                              className='absolute inset-y-0 left-0 w-full rounded-full opacity-35'
-                              style={{ background: color }}
-                            />
+                        {pulledCard ? (
+                          // The pull as the Collection shows it — level, condition,
+                          // year, mods, traits — so nobody has to go and find it
+                          // there to learn what they got. Read-only: the screen's
+                          // own keys below are the actions.
+                          <div className='flex w-full justify-center'>
                             <motion.div
-                              className='absolute inset-y-0 left-0 rounded-full'
-                              style={{ background: color }}
-                              initial={{ width: 0 }}
-                              animate={{
-                                width: `${(mergeOffer.levelBefore / Math.max(1, mergeOffer.levelAfter)) * 100}%`,
-                              }}
-                              transition={{ delay: 0.5, duration: 0.6, ease: EASE.out }}>
-                              <span className='absolute inset-x-2 top-[3px] h-1 rounded-full bg-white/35' />
+                              // isolate: the copy behind sits under the card
+                              // without slipping under the rays.
+                              className='relative isolate w-full max-w-[300px] sm:max-w-[320px]'
+                              ref={flyIn}
+                              // Reduced motion: a plain fade. Flown in from the
+                              // drum: `flyIn` moves it. Otherwise it drops in.
+                              {...(reduceMotion
+                                ? { initial: { opacity: 0 }, animate: { opacity: 1 } }
+                                : flyFrom
+                                  ? {}
+                                  : {
+                                      initial: LAND_FROM,
+                                      animate: LAND_TO,
+                                      transition: LAND_TRANSITION,
+                                      onAnimationStart: startCues,
+                                    })}>
+                              <RewardSparkles rarity={rarity} delay={raysAt + 0.3} still={!!reduceMotion} />
+                              {/* A duplicate: the copy Merge would fold it into,
+                                  fanned out behind the pull. */}
+                              {bestCopyCard && (
+                                <motion.div
+                                  aria-hidden
+                                  className='pointer-events-none absolute inset-0 -z-10 brightness-[.45] saturate-[.75]'
+                                  initial={reduceMotion ? false : { opacity: 0, x: 0, y: 0, rotate: 0 }}
+                                  animate={{ opacity: 1, x: 20, y: 8, rotate: 4 }}
+                                  transition={{
+                                    delay: flyFrom ? AFTER_FLIGHT_S : 0.42,
+                                    duration: 0.5,
+                                    ease: EASE.out,
+                                  }}>
+                                  {bestCopyCard}
+                                </motion.div>
+                              )}
+                              <RevealTilt disabled={!!reduceMotion}>
+                                <CardRevealProvider value={revealing ? revealTimeline : null}>
+                                  {pulledCard}
+                                </CardRevealProvider>
+                                {/* One pass of light over an Epic or better as it lands. */}
+                                {showSheen && (
+                                  <div
+                                    aria-hidden
+                                    className='pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-[10px]'>
+                                    <motion.span
+                                      className='absolute -bottom-[20%] -top-[20%] w-[45%] -skew-x-[18deg] bg-gradient-to-r from-transparent via-white/20 to-transparent'
+                                      initial={{ left: "-60%" }}
+                                      animate={{ left: "120%" }}
+                                      transition={{
+                                        delay: flyFrom ? AFTER_FLIGHT_S : 0.5,
+                                        duration: 0.95,
+                                        ease: [0.4, 0, 0.2, 1],
+                                      }}
+                                    />
+                                  </div>
+                                )}
+                              </RevealTilt>
                             </motion.div>
                           </div>
-                        </motion.div>
-                      )}
+                        ) : (
+                          <>
+                            <div className='relative my-1 flex h-44 w-full max-w-sm items-center justify-center sm:h-56'>
+                              <motion.div
+                                className='relative z-10 flex h-full w-full items-center justify-center'
+                                initial={{ opacity: 0, scale: 0.6 }}
+                                animate={{ opacity: 1, scale: [0.6, 1.05, 1] }}
+                                transition={{ duration: 0.56, ease: EASE.out }}>
+                                {component ? (
+                                  <ComponentThumb def={component} className='h-32 w-56' />
+                                ) : (
+                                  <img
+                                    src={rewardImage ?? ""}
+                                    alt={winItem.def.name}
+                                    draggable={false}
+                                    className={cn(
+                                      "object-contain",
+                                      guitar ? "max-h-full max-w-full" : "max-h-[75%] max-w-[60%]",
+                                    )}
+                                  />
+                                )}
+                              </motion.div>
+                            </div>
 
-                      {!component && (
-                        <motion.div {...enter(0.48)} className='mt-1 flex flex-wrap justify-center gap-2'>
-                          {mergeOffer ? (
-                            <Button variant='ghost' size='sm' onClick={onClose} disabled={isBusy}>
-                              {keepLabel}
-                            </Button>
-                          ) : guitar ? (
-                            <Button
-                              variant='ghost'
-                              size='sm'
-                              onClick={() =>
-                                equip(
-                                  {
-                                    guitarId: guitar.id,
-                                    year: result.newItem?.year,
-                                    country: result.newItem?.country,
-                                  },
-                                  { onSuccess: onClose },
-                                )
-                              }
-                              disabled={isBusy}>
-                              {t("opening.equip_now")}
-                            </Button>
-                          ) : null}
-                          <Button variant='ghost' size='sm' onClick={handleSell} disabled={isBusy}>
-                            {isSelling ? (
-                              t("common.selling")
-                            ) : (
-                              <>
-                                <span>{t("common.sell")}</span>
-                                <span className='flex items-center gap-1 text-amber-400'>
-                                  <img src='/images/tokens/coin.png' alt='' className='h-4 w-4 object-contain' />
-                                  {sellValue}
-                                </span>
-                              </>
+                            <motion.h2
+                              {...enter(0.22)}
+                              className='text-balance font-display text-2xl font-extrabold leading-tight text-zinc-50 sm:text-3xl'>
+                              {winItem.def.name}
+                            </motion.h2>
+                            {componentMeta && (
+                              <motion.p {...enter(0.28)} className='text-sm text-zinc-400'>
+                                {componentMeta}
+                              </motion.p>
                             )}
-                          </Button>
-                        </motion.div>
-                      )}
+                          </>
+                        )}
+
+                        {result.pityHit && (
+                          <motion.p
+                            {...arrive(linesAt - 0.04, skipped)}
+                            className='text-xs font-medium text-amber-400'>
+                            {result.pityHit === "top" && caseDef?.pity?.top
+                              ? t("opening.pity_top", { rarity: labels.rarity(caseDef.pity.top.rarity) })
+                              : t("opening.pity_new")}
+                          </motion.p>
+                        )}
+
+                        {/* The bonus a Parts Crate sometimes carries: it lands a beat
+                            after the part, so it reads as a second drop. */}
+                        {result.extractor && (
+                          <motion.div
+                            initial={{ opacity: 0, scale: 0.6, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            transition={{ delay: 0.9, type: "spring", stiffness: 420, damping: 16 }}
+                            className='flex items-center gap-3 rounded-lg bg-amber-500/15 px-4 py-2'>
+                            <div className='h-9 w-9 shrink-0'>
+                              <ExtractorArt />
+                            </div>
+                            <span className='text-sm font-bold text-amber-200'>
+                              {t("trait_craft.bonus_extractor")}
+                            </span>
+                          </motion.div>
+                        )}
+
+                        {!component && (
+                          // relative z-10: above the pool of light under the card.
+                          <motion.div
+                            {...arrive(linesAt, skipped)}
+                            className='relative z-10 mt-2 flex flex-wrap justify-center gap-2'>
+                            {mergeOffer ? (
+                              <Button variant='ghost' size='sm' onClick={onClose} disabled={isBusy}>
+                                {keepLabel}
+                              </Button>
+                            ) : guitar ? (
+                              <Button
+                                variant='ghost'
+                                size='sm'
+                                onClick={() =>
+                                  equip(
+                                    {
+                                      guitarId: guitar.id,
+                                      year: result.newItem?.year,
+                                      country: result.newItem?.country,
+                                    },
+                                    { onSuccess: onClose },
+                                  )
+                                }
+                                disabled={isBusy}>
+                                {t("opening.equip_now")}
+                              </Button>
+                            ) : null}
+                            <Button variant='ghost' size='sm' onClick={handleSell} disabled={isBusy}>
+                              {isSelling ? (
+                                t("common.selling")
+                              ) : (
+                                <>
+                                  <span>{t("common.sell")}</span>
+                                  <span className='flex items-center gap-1 text-amber-400'>
+                                    <img src='/images/tokens/coin.png' alt='' className='h-4 w-4 object-contain' />
+                                    {sellValue}
+                                  </span>
+                                </>
+                              )}
+                            </Button>
+                          </motion.div>
+                        )}
+                      </div>
                     </div>
 
                     {/* The one thing to do, pinned where the thumb is. */}
                     <motion.div
-                      {...enter(0.56)}
-                      className='mx-auto flex w-full max-w-md shrink-0 flex-col gap-2.5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-3'>
+                      {...arrive(linesAt + 0.08, skipped)}
+                      className='relative z-10 mx-auto flex w-full max-w-md shrink-0 flex-col gap-2.5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-3'>
                       {component ? (
                         <>
                           <Button size='xl' className='w-full' onClick={openBuilder} disabled={isBusy}>

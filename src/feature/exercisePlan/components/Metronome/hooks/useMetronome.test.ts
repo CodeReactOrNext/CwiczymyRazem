@@ -4,7 +4,13 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { onOutputStalled, useNativeOutputDevice } from "hooks/useNativeOutputDevice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { scheduleClick } from "../utils/clickTones";
 import { useMetronome } from "./useMetronome";
+
+vi.mock("../utils/clickTones", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../utils/clickTones")>();
+  return { ...actual, scheduleClick: vi.fn(actual.scheduleClick) };
+});
 
 /**
  * These cover one failure mode with several ways in: the metronome starts, the
@@ -98,6 +104,28 @@ describe("useMetronome count-in", () => {
 
     // …and the count-in still ends in playback rather than sitting there.
     act(() => { vi.advanceTimersByTime(2000); });
+    expect(result.current.countInRemaining).toBe(0);
+    expect(result.current.startTime).not.toBeNull();
+  });
+
+  it("counts in with the exercise's subdivision, keeping the bar's length", () => {
+    const { result } = renderHook(() => useMetronome({ initialBpm: 60 }));
+    act(() => { result.current.setSubdivision(2); });
+    vi.mocked(scheduleClick).mockClear();
+
+    act(() => { result.current.startMetronome(); });
+    // Just short of bar 1 — every count-in click is queued, nothing of playback yet.
+    act(() => { vi.advanceTimersByTime(3850); });
+
+    const calls = vi.mocked(scheduleClick).mock.calls;
+    const kinds = calls.map((call) => call[3]);
+    expect(kinds).toEqual(["accent", "sub", "beat", "sub", "beat", "sub", "beat", "sub"]);
+    // Eighths at 60 bpm: half a second apart, still four seconds for the whole bar.
+    const times = calls.map((call) => call[2] - calls[0][2]);
+    expect(times).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t) => expect.closeTo(t, 5)));
+    expect(result.current.countInRemaining).toBe(1);
+
+    act(() => { vi.advanceTimersByTime(300); });
     expect(result.current.countInRemaining).toBe(0);
     expect(result.current.startTime).not.toBeNull();
   });

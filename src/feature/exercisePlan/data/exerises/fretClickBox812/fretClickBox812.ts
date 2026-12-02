@@ -17,6 +17,7 @@ export const fretClickBox812Exercise: Exercise = {
   difficulty: "hard",
   category: "theory",
   timeInMinutes: 1.3,
+  examTimeInMinutes: 1,
   instructions: [
     "A target note appears above the fretboard diagram.",
     "Click every cell across all 6 strings, between frets 8 and 12, where that note lives.",

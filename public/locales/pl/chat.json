@@ -4,6 +4,9 @@
   "like": "Lubię to",
   "validation_too_long": "Wiadomość nie może przekraczać 2000 znaków.",
   "error": "Nie udało się wysłać wiadomości",
+  "unread_marker": "Nowe",
+  "load_older": "Pokaż starsze wiadomości",
+  "new_below": "Nowe: {{count}}",
   "empty_room": {
     "title": "Nikt jeszcze nic nie napisał",
     "guild": "Bądź pierwszy — przywitaj się z gildią.",

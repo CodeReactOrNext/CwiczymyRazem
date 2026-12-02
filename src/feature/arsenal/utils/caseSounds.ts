@@ -35,11 +35,33 @@ export const revealNotes = (rarity: GuitarRarity): ChimeNote[] => {
 };
 
 export const caseSounds = {
-  /** An item passing the pointer: a short, high click. */
-  tick: () => playChime([{ freq: 1760, at: 0, length: 0.035 }], 0.025),
-  /** The case being shaken; `n` raises it a little each time. */
-  knock: (n = 0) => playChime([{ freq: 130 + n * 30, at: 0, length: 0.16 }], 0.18),
+  /**
+   * An item passing the pointer. `speed` (0–1) is how fast the drum turns: at
+   * full spin a short, high click, and lower, longer and a little louder as it
+   * slows, like a ratchet taking the weight.
+   */
+  tick: (speed = 1) =>
+    playChime(
+      [{ freq: 900 + speed * 860, at: 0, length: 0.03 + (1 - speed) * 0.05 }],
+      0.022 + (1 - speed) * 0.03,
+    ),
+  /** The case being knocked; each knock `n` is higher and harder than the last. */
+  knock: (n = 0) =>
+    playChime([{ freq: 130 + n * 30, at: 0, length: 0.16 }], 0.18 + n * 0.04),
+  /** The case bursting open: a short open chord. */
+  burst: () =>
+    playChime(
+      [
+        { freq: 392, at: 0, length: 0.28 },
+        { freq: 587.33, at: 0.03, length: 0.34 },
+        { freq: 783.99, at: 0.06, length: 0.4 },
+      ],
+      0.045,
+    ),
   /** The drum running into its stop. */
   land: () => playChime([{ freq: 180, at: 0, length: 0.2 }], 0.16),
   reveal: (rarity: GuitarRarity) => playChime(revealNotes(rarity), 0.07),
+  /** A line of the card (a mod, a trait) arriving; climbs a whole tone per line. */
+  line: (n = 0) =>
+    playChime([{ freq: 880 * 2 ** (Math.min(n, 8) / 6), at: 0, length: 0.07 }], 0.03),
 };

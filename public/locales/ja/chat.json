@@ -4,6 +4,9 @@
   "like": "いいね",
   "validation_too_long": "メッセージは2000文字以内にしてください。",
   "error": "メッセージを送信できませんでした",
+  "unread_marker": "新着",
+  "load_older": "以前のメッセージを表示",
+  "new_below": "新着 {{count}}件",
   "empty_room": {
     "title": "まだ誰も話していません",
     "guild": "最初の1人になろう — ギルドにあいさつしてみて。",

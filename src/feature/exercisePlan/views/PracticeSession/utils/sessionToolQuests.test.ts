@@ -70,13 +70,4 @@ describe("sessionToolQuests", () => {
       "guild_contribution",
     ]);
   });
-
-  it("counts a challenge song only when it is on this month's board", () => {
-    expect(types({ songIds: ["s1"], challengeSongIds: ["s1", "s2"] })).toEqual([
-      "challenge_play",
-    ]);
-    expect(types({ songIds: ["s3"], challengeSongIds: ["s1", "s2"] })).toEqual(
-      [],
-    );
-  });
 });

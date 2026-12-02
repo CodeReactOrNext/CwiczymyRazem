@@ -79,17 +79,13 @@ const LogsBoxLayout = ({
     markAsRead: markLogsAsRead,
   } = useUnreadMessages();
 
-  const {
-    unreadCount: unreadChats,
-    hasNewMessages: hasNewChats,
-    markAsRead: markChatsAsRead,
-  } = useUnreadChatMessages("chats");
+  // A chat room marks itself read while it is open (see Chat), so on the way in it still knows
+  // where the player left off and can draw its "New" line there.
+  const { unreadCount: unreadChats, hasNewMessages: hasNewChats } =
+    useUnreadChatMessages("chats");
 
-  const {
-    unreadCount: unreadGuild,
-    hasNewMessages: hasNewGuild,
-    markAsRead: markGuildAsRead,
-  } = useUnreadChatMessages(guildPath);
+  const { unreadCount: unreadGuild, hasNewMessages: hasNewGuild } =
+    useUnreadChatMessages(guildPath);
 
   const { changelog } = useChangelogData("2026-05");
 
@@ -105,14 +101,7 @@ const LogsBoxLayout = ({
   const showsChangelog = !contained && !className.includes("border-none");
 
   const handleCategoryChange = (category: Category) => {
-    // A chat room counts as read both on the way in and on the way out, so
-    // what arrived while it was open doesn't come back as unread.
-    if (category === "guild" || activeCategory === "guild") {
-      markGuildAsRead();
-    }
-    if (category === "chat" || activeCategory === "chat") {
-      markChatsAsRead();
-    } else if (category === "logs") {
+    if (category === "logs") {
       markLogsAsRead();
     } else if (category === "changelog") {
       // Zapis "przeczytane" robi sam <Changelog/> po zamontowaniu — dzięki temu

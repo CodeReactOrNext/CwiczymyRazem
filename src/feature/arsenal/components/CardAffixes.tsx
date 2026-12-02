@@ -1,6 +1,8 @@
 import { useArsenalLabels } from "feature/arsenal/hooks/useArsenalLabels";
 import { readableText } from "lib/colorTheme/colorTheme";
 
+import { RevealRow, useCardReveal } from "./CardReveal";
+
 interface Affix {
   id: string;
   label: string;
@@ -25,6 +27,7 @@ const SIGNATURE_POINTS = 3;
  */
 export const CardAffixes = ({ features }: CardAffixesProps) => {
   const labels = useArsenalLabels();
+  const reveal = useCardReveal();
   if (features.length === 0) return null;
   const sorted = [...features].sort((a, b) => b.points - a.points);
   const signature =
@@ -36,10 +39,13 @@ export const CardAffixes = ({ features }: CardAffixesProps) => {
     <div
       className='relative z-10 flex flex-shrink-0 flex-col gap-1 px-3 py-3'
       style={{ background: "var(--affix-panel, rgba(0,0,0,0.28))" }}>
-      {sorted.map((f) => {
+      {sorted.map((f, i) => {
         const isSignature = f.id === signature?.id;
         return (
-          <div key={f.id} className='flex items-baseline gap-2 leading-snug'>
+          <RevealRow
+            key={f.id}
+            at={reveal ? reveal.affixAt + i * reveal.affixStep : null}
+            className='flex items-baseline gap-2 leading-snug'>
             <span
               className='flex-shrink-0 text-[11px]'
               style={{ color: readableText(isSignature ? "#f59e0b" : "#52525b") }}>
@@ -55,7 +61,7 @@ export const CardAffixes = ({ features }: CardAffixesProps) => {
               </span>{" "}
               {labels.mod(f.id, f.label)}
             </span>
-          </div>
+          </RevealRow>
         );
       })}
     </div>

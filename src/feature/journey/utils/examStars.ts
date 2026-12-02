@@ -1,5 +1,5 @@
 /** Accuracy (0–100) needed for each exam star; the first one is the pass mark. */
-export const EXAM_STAR_ACCURACY = [93, 97, 99] as const;
+export const EXAM_STAR_ACCURACY = [85, 93, 98] as const;
 
 /**
  * Share of the run's timed notes (0–100) that has to land on time for each
@@ -12,8 +12,8 @@ export const EXAM_STAR_ON_TIME = [null, 90, 95] as const;
 export type ExamStars = 1 | 2 | 3;
 
 /**
- * Stars an exam run earns, or null for a fail. Accuracy sets them (≥93% = 1,
- * ≥97% = 2, ≥99% = 3); the second and third also need the timing above.
+ * Stars an exam run earns, or null for a fail. Accuracy sets them (≥85% = 1,
+ * ≥93% = 2, ≥98% = 3); the second and third also need the timing above.
  * `onTimePct` is null where timing isn't judged — a clicked exam, an exercise
  * scored on pitch, a run with too few timed notes — and then accuracy decides alone.
  */

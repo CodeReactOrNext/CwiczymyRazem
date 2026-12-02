@@ -1,3 +1,8 @@
+import {
+  CHAT_MARK_READ_EVENT,
+  markChatRead,
+  readChatLastRead,
+} from "feature/chat/utils/chatReadMark";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import {
   collection,
@@ -37,9 +42,8 @@ export const useUnreadMessages = (collectionName: UnreadSource | null) => {
   useEffect(() => {
     if (!currentUserId || !collectionName) return;
 
-    const lastReadKey = `${collectionName}_lastRead_${currentUserId}`;
-    const lastRead = localStorage.getItem(lastReadKey);
-    const initialTime = lastRead ? new Date(parseInt(lastRead)) : new Date(Date.now() - 3600000);
+    const lastRead = readChatLastRead(collectionName, currentUserId);
+    const initialTime = new Date(lastRead ?? Date.now() - 3600000);
 
     lastReadTimeRef.current = initialTime;
     setState(prev => ({ ...prev, lastReadTime: initialTime }));
@@ -51,7 +55,7 @@ export const useUnreadMessages = (collectionName: UnreadSource | null) => {
         setState({ unreadCount: 0, hasNewMessages: false, lastReadTime: new Date(detail.time) });
       }
     };
-    window.addEventListener("unreadMessagesMarkAsRead", handleExternalMarkAsRead);
+    window.addEventListener(CHAT_MARK_READ_EVENT, handleExternalMarkAsRead);
 
     const messagesRef = collection(db, collectionName);
     const limitedQuery = query(
@@ -109,24 +113,20 @@ export const useUnreadMessages = (collectionName: UnreadSource | null) => {
 
     return () => {
       unsubscribe();
-      window.removeEventListener("unreadMessagesMarkAsRead", handleExternalMarkAsRead);
+      window.removeEventListener(CHAT_MARK_READ_EVENT, handleExternalMarkAsRead);
     };
   }, [collectionName, currentUserId]);
 
   const markAsRead = () => {
     if (!currentUserId || !collectionName) return;
-    const lastReadKey = `${collectionName}_lastRead_${currentUserId}`;
     const now = Date.now();
-    localStorage.setItem(lastReadKey, now.toString());
     lastReadTimeRef.current = new Date(now);
     setState({
       unreadCount: 0,
       hasNewMessages: false,
       lastReadTime: new Date(now)
     });
-    window.dispatchEvent(new CustomEvent("unreadMessagesMarkAsRead", {
-      detail: { collectionName, userId: currentUserId, time: now }
-    }));
+    markChatRead(collectionName, currentUserId, now);
   };
 
   const isNewMessage = (messageDate: string | Date) => {

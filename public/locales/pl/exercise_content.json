@@ -972,11 +972,12 @@
         "0": "Pojawia się prym i interwał, np. „A · Kwinta czysta ↑”.",
         "1": "Krok 1: kliknij JEDNO miejsce w progach 0–4, gdzie jest prym — dowolne, twój wybór.",
         "2": "Krok 2: kliknij interwał mierzony od dokładnie tego miejsca (kwinta nad A to E), w zasięgu postawionego prymu — zacieniony obszar pokazuje, jak daleko sięga.",
-        "3": "Odpowiedź nigdy nie jest zapisana — cały sens polega na wyliczeniu jej na gryfie."
+        "3": "Odpowiedź nigdy nie jest zapisana — cały sens polega na wyliczeniu jej na gryfie.",
+        "4": "Jeśli od wybranego miejsca interwał w górę się nie mieści, gra poprosi o inne. To kliknięcie nic nie kosztuje."
       },
       "tips": {
-        "0": "Odliczaj progi w górę po strunie, na której już jesteś: tercja mała to 3 progi, wielka 4, kwarta 5, kwinta 7.",
-        "1": "Albo użyj kształtów: kwinta leży dwie struny wyżej na tym samym progu (próg wyżej, gdy przekraczasz parę G–B).",
+        "0": "Odliczaj progi w górę po strunie, na której już jesteś: tercja mała to 3 progi, wielka 4. Szersze interwały to już za daleki zasięg, więc przejdź na następną strunę.",
+        "1": "Albo użyj kształtów: kwarta leży strunę wyżej na tym samym progu, kwinta strunę wyżej i dwa progi dalej (o próg więcej, gdy przekraczasz parę G–B).",
         "2": "Wybierz prym, który najbardziej ułatwia kształt — postawienie go na niskiej strunie zostawia miejsce na sięgnięcie w górę po interwał."
       },
       "customGoal": "D#",
@@ -989,10 +990,11 @@
       "instructions": {
         "0": "Te same dwa kroki co w boksie otwartym: kliknij jeden prym w progach 5–9, a potem interwał mierzony od tego miejsca.",
         "1": "Nie ma tu pustych strun, na których można się oprzeć — twoim wejściem są punkty orientacyjne na progach 5 i 7.",
-        "2": "Do puli dołączają septymy i seksty, więc odpowiedź leży dalej od prymu niż wcześniej."
+        "2": "Do puli dołączają septymy i seksty, więc odpowiedź leży dalej od prymu niż wcześniej.",
+        "3": "Jeśli od wybranego miejsca interwał w górę się nie mieści, gra poprosi o inne. To kliknięcie nic nie kosztuje."
       },
       "tips": {
-        "0": "Septyma mała to ten sam kształt co kwinta plus 3 progi — albo dwie struny wyżej, dwa progi wstecz.",
+        "0": "Septyma mała leży dwie struny wyżej na tym samym progu (próg wyżej, gdy przekraczasz parę G–B).",
         "1": "Seksta wielka leży próg poniżej septymy małej; jeśli znajdziesz jedną, druga jest tuż obok.",
         "2": "Próg 5 na niskim E to A, próg 7 to B — kotwicz się przy nich zamiast liczyć od siodełka."
       },
@@ -1006,10 +1008,11 @@
       "instructions": {
         "0": "Prymy mogą teraz być z krzyżykami (C#, F#, A#…) i w grze jest każdy interwał, w tym tryton i septyma wielka.",
         "1": "Najpierw kliknij jeden prym w progach 8–12, potem interwał mierzony od tego miejsca — musi leżeć w zasięgu postawionego prymu.",
-        "2": "Na progu 12 każda struna powtarza swoją pustą nutę oktawę wyżej — użyj tego do sprawdzenia siebie."
+        "2": "Na progu 12 każda struna powtarza swoją pustą nutę oktawę wyżej — użyj tego do sprawdzenia siebie.",
+        "3": "Jeśli od wybranego miejsca interwał w górę się nie mieści, gra poprosi o inne. To kliknięcie nic nie kosztuje."
       },
       "tips": {
-        "0": "Tryton to dokładnie pół oktawy: 6 progów w górę, i jest własnym odwróceniem — 6 progów w dół ląduje na nucie o tej samej nazwie.",
+        "0": "Tryton to dokładnie pół oktawy: struna wyżej i próg dalej, i jest własnym odwróceniem — odwróć go, a wylądujesz na tej samej nazwie dźwięku.",
         "1": "Septyma wielka leży próg poniżej oktawy; sekunda mała próg powyżej prymu. Ta sama para nut, przeciwny kierunek.",
         "2": "Prymy z krzyżykiem to po prostu naturalny prym przesunięty o próg — znajdź C, potem krok w górę dla C#."
       },
@@ -1023,7 +1026,8 @@
       "instructions": {
         "0": "Tym razem bez okna progów — prym może być gdziekolwiek na całym gryfie, w progach od 0 do 12.",
         "1": "Kliknij jedno miejsce prymu, gdziekolwiek chcesz, potem interwał mierzony od tego miejsca — w jego zasięgu, a nie gdzieś indziej na gryfie.",
-        "2": "To połączone boksy, które już trenowałeś — opieraj się na punktach orientacyjnych (puste struny, próg 5, próg 7, próg 12) zamiast skanować próg po progu."
+        "2": "To połączone boksy, które już trenowałeś — opieraj się na punktach orientacyjnych (puste struny, próg 5, próg 7, próg 12) zamiast skanować próg po progu.",
+        "3": "Jeśli od wybranego miejsca interwał w górę się nie mieści, gra poprosi o inne. To kliknięcie nic nie kosztuje."
       },
       "tips": {
         "0": "Postaw prym tam, gdzie faktycznie byś go zagrał, a potem odczytaj interwał z kształtu — tę umiejętność to ćwiczenie nagradza.",

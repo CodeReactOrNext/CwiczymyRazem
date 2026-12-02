@@ -972,11 +972,12 @@
         "0": "Ein Grundton und ein Intervall erscheinen, z. B. „A · Reine Quinte ↑“.",
         "1": "Schritt 1: Klicke EINE Stelle in den Bünden 0–4, an der der Grundton liegt — irgendeine, deine Wahl.",
         "2": "Schritt 2: Klicke das von genau dieser Stelle aus gemessene Intervall (eine Quinte über A ist E), in Reichweite des gesetzten Grundtons — der schattierte Bereich zeigt, wie weit das reicht.",
-        "3": "Die Antwort steht nie da — der ganze Sinn ist, sie auf dem Hals zu erarbeiten."
+        "3": "Die Antwort steht nie da — der ganze Sinn ist, sie auf dem Hals zu erarbeiten.",
+        "4": "Wenn an der gewählten Stelle kein Platz für das Intervall darüber ist, fragt das Spiel nach einer anderen. Dieser Klick kostet nichts."
       },
       "tips": {
-        "0": "Zähle Bünde die Saite hinauf, auf der du schon bist: eine kleine Terz sind 3 Bünde, eine große 4, eine Quarte 5, eine Quinte 7.",
-        "1": "Oder nutze Formen: Die Quinte liegt zwei Saiten höher auf demselben Bund (einen Bund höher, wenn du das G–B-Paar überquerst).",
+        "0": "Zähle Bünde die Saite hinauf, auf der du schon bist: eine kleine Terz sind 3 Bünde, eine große 4. Alles Weitere ist zu weit gegriffen, also wechsle auf die nächste Saite.",
+        "1": "Oder nutze Formen: Die Quarte liegt eine Saite höher auf demselben Bund, die Quinte eine Saite höher und zwei Bünde weiter (einen Bund mehr, wenn du das G–B-Paar überquerst).",
         "2": "Wähle den Grundton, der die Form am leichtesten macht — auf einer tiefen Saite bleibt Platz, nach oben zum Intervall zu greifen."
       },
       "customGoal": "D#",
@@ -989,10 +990,11 @@
       "instructions": {
         "0": "Dieselben zwei Schritte wie in der offenen Box: Klicke einen Grundton in den Bünden 5–9, dann das von dieser Stelle aus gemessene Intervall.",
         "1": "Hier oben gibt es keine Leersaiten zum Anlehnen — die Orientierungspunkte Bund 5 und Bund 7 sind dein Einstieg.",
-        "2": "Septimen und Sexten kommen in den Pool, die Antwort liegt also weiter vom Grundton entfernt als zuvor."
+        "2": "Septimen und Sexten kommen in den Pool, die Antwort liegt also weiter vom Grundton entfernt als zuvor.",
+        "3": "Wenn an der gewählten Stelle kein Platz für das Intervall darüber ist, fragt das Spiel nach einer anderen. Dieser Klick kostet nichts."
       },
       "tips": {
-        "0": "Eine kleine Septime ist dieselbe Form wie eine Quinte plus 3 Bünde — oder zwei Saiten höher, zwei Bünde zurück.",
+        "0": "Eine kleine Septime liegt zwei Saiten höher auf demselben Bund (einen Bund höher, wenn du das G–B-Paar überquerst).",
         "1": "Eine große Sexte liegt einen Bund unter der kleinen Septime; findest du eine, ist die andere gleich da.",
         "2": "Bund 5 auf dem tiefen E ist A, Bund 7 ist B — verankere dich daran statt vom Sattel zu zählen."
       },
@@ -1006,10 +1008,11 @@
       "instructions": {
         "0": "Grundtöne können jetzt Kreuze sein (C#, F#, A#…) und jedes Intervall ist im Spiel, Tritonus und große Septime eingeschlossen.",
         "1": "Klicke zuerst einen Grundton in den Bünden 8–12, dann das von dieser Stelle aus gemessene Intervall — es muss in Reichweite des gesetzten Grundtons liegen.",
-        "2": "Am 12. Bund wiederholt jede Saite ihre eigene Leersaite eine Oktave höher — nutze das zur Selbstkontrolle."
+        "2": "Am 12. Bund wiederholt jede Saite ihre eigene Leersaite eine Oktave höher — nutze das zur Selbstkontrolle.",
+        "3": "Wenn an der gewählten Stelle kein Platz für das Intervall darüber ist, fragt das Spiel nach einer anderen. Dieser Klick kostet nichts."
       },
       "tips": {
-        "0": "Der Tritonus ist genau eine halbe Oktave: 6 Bünde hoch, und er ist seine eigene Umkehrung — 6 Bünde runter landet auf demselben Notennamen.",
+        "0": "Der Tritonus ist genau eine halbe Oktave: eine Saite höher und einen Bund weiter, und er ist seine eigene Umkehrung — dreh ihn um, und du landest auf demselben Tonnamen.",
         "1": "Eine große Septime liegt einen Bund unter der Oktave; eine kleine Sekunde einen Bund über dem Grundton. Dasselbe Notenpaar, umgekehrte Richtung.",
         "2": "Grundtöne mit Kreuz sind einfach der natürliche Grundton um einen Bund verschoben — finde C, dann einen Schritt hoch für C#."
       },
@@ -1023,7 +1026,8 @@
       "instructions": {
         "0": "Diesmal kein Bundfenster — der Grundton kann irgendwo auf dem ganzen Hals liegen, Bünde 0 bis 12.",
         "1": "Klicke eine Stelle des Grundtons, wo du willst, dann das von dieser Stelle aus gemessene Intervall — in ihrer Reichweite, nicht irgendwo anders auf dem Hals.",
-        "2": "Das sind die Boxen, die du schon trainiert hast, kombiniert — stütze dich auf die Orientierungspunkte (Leersaiten, Bund 5, Bund 7, Bund 12), statt Bund für Bund zu scannen."
+        "2": "Das sind die Boxen, die du schon trainiert hast, kombiniert — stütze dich auf die Orientierungspunkte (Leersaiten, Bund 5, Bund 7, Bund 12), statt Bund für Bund zu scannen.",
+        "3": "Wenn an der gewählten Stelle kein Platz für das Intervall darüber ist, fragt das Spiel nach einer anderen. Dieser Klick kostet nichts."
       },
       "tips": {
         "0": "Setze den Grundton dorthin, wo du ihn tatsächlich spielen würdest, und lies das Intervall aus der Form ab — diese Fähigkeit wird hier belohnt.",

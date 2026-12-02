@@ -7,6 +7,7 @@ import {
   TUNE_OPEN_MIDI,
 } from "feature/exercisePlan/data/exerises/intervalTunes/intervalTunes";
 import { INTERVALS } from "feature/exercisePlan/intervals/intervalDefinitions";
+import { EXAM_STAR_ACCURACY } from "feature/journey/utils/examStars";
 
 import type { FretDiagramData, FretDiagramString, JourneyModule, JourneyStep } from "../types/journey.types";
 
@@ -71,6 +72,9 @@ function rulerDiagram(stringNum: number): FretDiagramData {
   ]);
 }
 
+/** The pass mark every exam description quotes (accuracyToStars' first star). */
+const PASS_MARK = EXAM_STAR_ACCURACY[0];
+
 // ─── Step builders ────────────────────────────────────────────────────────────
 // The three kinds of exam the path alternates between. Each one states its pass
 // mark the same way every time, so only the lesson itself is written per step.
@@ -95,13 +99,19 @@ const baseStep = (content: StepContent, examGoal: string, defaultIcon: string) =
 
 const CLICK_EXERCISES = [...intervalClickLessonExercises, intervalClickWholeFretboardExercise];
 
-/** Answered on the fretboard diagram: place a root, click the interval. Passed
- *  on hearts, see intervalClickExamAccuracy. */
+/** Answered on the fretboard diagram: click the interval above a root, which the
+ *  single-interval drills place themselves. Passed on hearts, see
+ *  intervalClickExamAccuracy. */
 const clickStep = (content: StepContent) => {
-  const minutes = CLICK_EXERCISES.find((exercise) => exercise.id === content.exerciseId)?.timeInMinutes ?? 2;
+  const exercise = CLICK_EXERCISES.find((entry) => entry.id === content.exerciseId);
+  const minutes = exercise?.examTimeInMinutes ?? exercise?.timeInMinutes ?? 2;
+  const length = minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  const rounds = exercise?.noteHuntConfig?.rootGiven
+    ? `Each round puts a root on the neck. Click the interval above it with any shape from the lesson, round after round, for ${length}.`
+    : `Place each root and click the interval above it, round after round, for ${length}. A root with no room for the interval inside the lit frets costs nothing: just pick another one.`;
   return baseStep(
     content,
-    `Place each root and click the interval above it, round after round, for ${minutes} minutes. Every round has to be answered within 15 seconds: a round that runs out ends the exam, and so do three wrong clicks. A cleaner run earns more stars.`,
+    `${rounds} Every round has to be answered within 15 seconds: a round that runs out ends the exam, and so do three wrong clicks. A cleaner run earns more stars.`,
     "Target",
   );
 };
@@ -110,7 +120,7 @@ const clickStep = (content: StepContent) => {
 const earStep = (content: StepContent) =>
   baseStep(
     content,
-    "Name at least 93% of the intervals you hear. The exam needs 10 answers or more before the clock runs out; fewer than that count as misses.",
+    `Name at least ${PASS_MARK}% of the intervals you hear. The exam needs 10 answers or more before the clock runs out; fewer than that count as misses.`,
     "Ear",
   );
 
@@ -118,7 +128,7 @@ const earStep = (content: StepContent) =>
 const playStep = (content: StepContent) =>
   baseStep(
     content,
-    "Play the note each interval lands on, inside the frets the round highlights, for at least 93% of the rounds. Every round stays up for 12 seconds, and a round you don't answer counts as a miss.",
+    `Play the note each interval lands on, inside the frets the round highlights, for at least ${PASS_MARK}% of the rounds. Every round stays up for 12 seconds, and a round you don't answer counts as a miss.`,
     "Trophy",
   );
 
@@ -169,7 +179,7 @@ const tuneStep = (intervalId: string, lesson: string) => {
           },
         ],
       },
-      `At a locked ${examBpm} BPM, play it with the click and hit at least 93% of its notes. The second and third star also look at your timing.`,
+      `At a locked ${examBpm} BPM, play it with the click and hit at least ${PASS_MARK}% of its notes. The second and third star also look at your timing.`,
       "Guitar",
     ),
     examBpm,

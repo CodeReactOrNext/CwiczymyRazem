@@ -108,4 +108,39 @@ describe("buildChatTimeline", () => {
       "group",
     ]);
   });
+
+  it("draws the New line above the first unread message and breaks its run there", () => {
+    const timeline = buildChatTimeline(
+      [
+        msg("a", "ann", at(14, 0)),
+        msg("b", "ann", at(14, 1)),
+        msg("c", "ann", at(14, 2)),
+      ],
+      NOW,
+      "b",
+    );
+
+    expect(timeline.map((entry) => entry.kind)).toEqual([
+      "day",
+      "group",
+      "unread",
+      "group",
+    ]);
+  });
+
+  it("puts the New line after the day divider when the unread message opens a day", () => {
+    const timeline = buildChatTimeline(
+      [msg("a", "ann", at(22, 0, -1)), msg("b", "bob", at(9, 0))],
+      NOW,
+      "b",
+    );
+
+    expect(timeline.map((entry) => entry.kind)).toEqual([
+      "day",
+      "group",
+      "day",
+      "unread",
+      "group",
+    ]);
+  });
 });

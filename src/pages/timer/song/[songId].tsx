@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { useActivityLog } from "components/ActivityLog/hooks/useActivityLog";
+import { playedChallengeSong } from "feature/challenges/services/currentChallengeQuery";
 import { LiveMotivationToasts } from "feature/liveMotivate/components/LiveMotivationToasts";
 import { TimeSplitterModal } from "feature/practice/components/TimeSplitterModal";
 import { ensureSongIsLearning,updateSongStatus } from "feature/songs/services/udateSongStatus";
@@ -143,7 +144,10 @@ const SongPracticeTimer: NextPageWithLayout = () => {
 
         try {
             dispatch(updateQuestProgress({ type: 'practice_any_song' }));
-            
+            void playedChallengeSong(queryClient, [song.id]).then((played) => {
+                if (played) dispatch(updateQuestProgress({ type: 'challenge_play' }));
+            });
+
             const totalMins = Math.floor(tMins + hMins);
             if (totalMins > 0) {
                dispatch(updateQuestProgress({ type: 'practice_total_time', amount: totalMins }));

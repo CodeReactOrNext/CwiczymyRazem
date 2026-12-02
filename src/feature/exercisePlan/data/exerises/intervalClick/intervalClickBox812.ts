@@ -15,9 +15,10 @@ export const intervalClickBox812Exercise = createIntervalClickExercise({
     "Roots can now be sharps (C#, F#, A#…) and every interval is in play, tritone and major 7th included.",
     "Click one root in frets 8–12 first, then the interval measured from that spot — it has to sit within reach of the root you placed.",
     "At fret 12 each string repeats its own open note an octave up — use that to check yourself.",
+    "If the spot you pick leaves no room for the interval above it, the game asks for another one. That click costs nothing.",
   ],
   tips: [
-    "The tritone is exactly half an octave: 6 frets up, and it's its own inversion — 6 frets down lands on the same note name.",
+    "The tritone is exactly half an octave: one string up and one fret higher, and it's its own inversion — flip it and you land on the same note name.",
     "A major 7th is one fret below the octave; a minor 2nd is one fret above the root. Same pair of notes, opposite direction.",
     "Sharp roots are just the natural root moved a fret — find C, then step up one for C#.",
   ],

@@ -14,9 +14,10 @@ export const intervalClickBox59Exercise = createIntervalClickExercise({
     "Same two steps as the open box: click one root in frets 5–9, then the interval measured from that spot.",
     "No open strings to lean on up here — the fret-5 and fret-7 landmarks are your way in.",
     "Sevenths and 6ths join the pool, so the answer is further from the root than before.",
+    "If the spot you pick leaves no room for the interval above it, the game asks for another one. That click costs nothing.",
   ],
   tips: [
-    "A minor 7th is the same shape as a 5th plus 3 frets — or two strings up, two frets back.",
+    "A minor 7th sits two strings up at the same fret (one fret higher when you cross the G–B pair).",
     "A major 6th is one fret below the minor 7th; if you find one, the other is right there.",
     "Fret 5 on the low E is A, fret 7 is B — anchor off those instead of counting from the nut.",
   ],

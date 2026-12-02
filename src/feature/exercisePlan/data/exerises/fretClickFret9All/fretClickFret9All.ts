@@ -28,6 +28,7 @@ export const fretClickFret9AllExercise: Exercise = {
   difficulty: "easy",
   category: "theory",
   timeInMinutes: 1.3,
+  examTimeInMinutes: 1,
   instructions: [
     "A target note appears above the fretboard diagram.",
     "Click every string (out of all 6) where that note falls on fret 9.",

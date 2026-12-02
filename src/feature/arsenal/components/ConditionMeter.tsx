@@ -6,7 +6,10 @@ import {
   getConditionTier,
 } from "feature/arsenal/data/itemStats";
 import { useArsenalLabels } from "feature/arsenal/hooks/useArsenalLabels";
+import { motion } from "framer-motion";
 import { readableText } from "lib/colorTheme/colorTheme";
+
+import { useCardReveal } from "./CardReveal";
 
 interface ConditionMeterProps {
   condition: number;
@@ -39,6 +42,7 @@ export const ConditionMeter = ({
   className,
 }: ConditionMeterProps) => {
   const grade = getConditionGrade(condition);
+  const reveal = useCardReveal();
   const labels = useArsenalLabels();
   const { t } = labels;
   const gradeLabel = labels.condition(grade);
@@ -76,18 +80,40 @@ export const ConditionMeter = ({
       )}
 
       <div className='flex items-center gap-1'>
-        {Array.from({ length: CONDITION_TIERS }).map((_, i) => (
-          <span
-            key={i}
-            className='h-1.5 flex-1 rounded-full transition-colors'
-            style={{
-              background: i < tier ? grade.color : "#27272a",
-              opacity: dimmed && i < tier ? 0.5 : 1,
-              boxShadow:
-                !dimmed && i < tier ? `0 0 6px ${grade.color}70` : undefined,
-            }}
-          />
-        ))}
+        {Array.from({ length: CONDITION_TIERS }).map((_, i) =>
+          reveal && i < tier ? (
+            // The case reveal: the segment lights up from the left, one after
+            // another, at the moment the timeline gives it.
+            <span key={i} className='relative h-1.5 flex-1 rounded-full bg-[#27272a]'>
+              <motion.span
+                className='absolute inset-0 origin-left rounded-full'
+                style={{
+                  background: grade.color,
+                  opacity: dimmed ? 0.5 : 1,
+                  boxShadow: dimmed ? undefined : `0 0 6px ${grade.color}70`,
+                }}
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{
+                  delay: reveal.conditionAt + i * reveal.segmentStep,
+                  duration: 0.18,
+                  ease: "easeOut",
+                }}
+              />
+            </span>
+          ) : (
+            <span
+              key={i}
+              className='h-1.5 flex-1 rounded-full transition-colors'
+              style={{
+                background: i < tier ? grade.color : "#27272a",
+                opacity: dimmed && i < tier ? 0.5 : 1,
+                boxShadow:
+                  !dimmed && i < tier ? `0 0 6px ${grade.color}70` : undefined,
+              }}
+            />
+          ),
+        )}
       </div>
     </div>
   );

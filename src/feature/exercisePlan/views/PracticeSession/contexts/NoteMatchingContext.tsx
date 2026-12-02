@@ -536,7 +536,7 @@ export function NoteMatchingProvider({
 
   // Interval-click mode: the prompt's root lives in customGoalPrompt.title and the
   // note the interval lands on is the hidden customGoal — step 1 and step 2 of the
-  // same round.
+  // same round. Drills that place the root themselves hand its cell over too.
   const { state: intervalClickHunt, registerClick: registerIntervalClick } = useIntervalClickHunt(
     customGoalPrompt?.title ?? "",
     customGoal ?? "",
@@ -545,6 +545,7 @@ export function NoteMatchingProvider({
     huntStrings,
     huntRunKey,
     isPlaying,
+    isIntervalClickHunt ? customGoalPrompt?.anchor ?? null : null,
   );
 
   // Exam mode, click-answered hunts only: too many wrong clicks fails the exam

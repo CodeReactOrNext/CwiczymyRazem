@@ -87,6 +87,9 @@ interface EffectCardProps {
   /** Caps the trait rows before collapsing the rest into "+N more" — see
       `CardTraits`. */
   maxVisibleTraits?: number;
+  /** The dark card in either theme — for a stage that stays dark in both (the
+      case opening). Pair it with a `force-dark` ancestor. */
+  dark?: boolean;
 }
 
 export const EffectCard = ({
@@ -109,6 +112,7 @@ export const EffectCard = ({
   footer,
   imageHeight,
   maxVisibleTraits,
+  dark = false,
 }: EffectCardProps) => {
   // Resolved before the guard below because the state hook must run on every
   // render — a pedal whose definition has been retired still has to obey the
@@ -119,7 +123,7 @@ export const EffectCard = ({
   const playerLvl = usePlayerLvl();
   const labels = useArsenalLabels();
   // Light theme: a white card with a flat rarity tint — no fade, glow or shadow.
-  const isLight = useColorTheme() === "light";
+  const isLight = useColorTheme() === "light" && !dark;
   const { t } = labels;
   // A pedal has no Equip, so the bench key is the row's main action — above
   // the keys that send the pedal away, the way Equip sits on a guitar card.

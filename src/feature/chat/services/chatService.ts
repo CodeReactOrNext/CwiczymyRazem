@@ -44,30 +44,46 @@ const isRetiredWelcome = (message: ChatMessageType) =>
   (Boolean(message.replyTo?.id?.startsWith("welcome-")) &&
     isStockGreeting(message));
 
+export interface ChatPageInfo {
+  /** The query came back full, so there may be more further up. */
+  hasOlder: boolean;
+  /** Served from the local cache — may be short of what the server holds. */
+  fromCache: boolean;
+}
+
 export const fetchChatMessages = (
-  callback: (messages: ChatMessageType[]) => void,
-  chatPath: string = GLOBAL_CHAT_PATH
+  callback: (messages: ChatMessageType[], page: ChatPageInfo) => void,
+  chatPath: string = GLOBAL_CHAT_PATH,
+  max: number = CHAT_LIMIT_MESSAGE,
 ) => {
   const chatQuery = query(
     collection(db, chatPath),
     orderBy("timestamp", "desc"),
-    limit(CHAT_LIMIT_MESSAGE)
+    limit(max),
   );
 
-  return onSnapshot(chatQuery, (snapshot) => {
-    const messages = snapshot.docs
-      // Guild rooms used to announce every finished session; those rows are still stored.
-      .filter((docSnapshot) => docSnapshot.data().system?.kind !== "session")
-      .map(
-        (docSnapshot) =>
-          ({ id: docSnapshot.id, ...docSnapshot.data() } as ChatMessageType)
-      )
-      .filter((message) => !isRetiredWelcome(message));
-    callback(messages.reverse());
-  }, (error) => {
-    console.error("Chat messages listener failed:", error);
-    callback([]);
-  });
+  return onSnapshot(
+    chatQuery,
+    (snapshot) => {
+      const messages = snapshot.docs
+        // Guild rooms used to announce every finished session; those rows are still stored.
+        .filter((docSnapshot) => docSnapshot.data().system?.kind !== "session")
+        .map(
+          (docSnapshot) =>
+            ({ id: docSnapshot.id, ...docSnapshot.data() }) as ChatMessageType,
+        )
+        .filter((message) => !isRetiredWelcome(message));
+      callback(messages.reverse(), {
+        // Counted before the filters above: a full page means the room goes further back.
+        hasOlder: snapshot.size >= max,
+        fromCache: snapshot.metadata.fromCache,
+      });
+    },
+    (error) => {
+      console.error("Chat messages listener failed:", error);
+      callback([], { hasOlder: false, fromCache: false });
+    },
+  );
 };
 
 export interface ChatMessageExtras {
@@ -84,9 +100,9 @@ export const sendChatMessage = async (
   lvl: number,
   guildBadge: GuildBadge | null | undefined,
   chatPath: string = GLOBAL_CHAT_PATH,
-  extras: ChatMessageExtras = {}
+  extras: ChatMessageExtras = {},
 ) => {
-  if (!message.trim() && !extras.attachment) return undefined
+  if (!message.trim() && !extras.attachment) return undefined;
 
   return addDoc(collection(db, chatPath), {
     userId,
@@ -112,7 +128,7 @@ export const toggleChatReaction = async (
   messageId: string,
   reaction: ChatReaction,
   remove: boolean,
-  chatPath: string = GLOBAL_CHAT_PATH
+  chatPath: string = GLOBAL_CHAT_PATH,
 ) => {
   const messageRef = doc(db, chatPath, messageId);
 
@@ -138,6 +154,6 @@ const postWithToken = async (url: string, body: object) => {
  * Fire-and-forget: the message is already posted either way.
  */
 export const notifyChatMentions = (chatPath: string, messageId: string) =>
-  postWithToken("/api/chat/mentions", { chatPath, messageId }).catch(
-    (error) => console.error("Chat mention notify failed:", error)
+  postWithToken("/api/chat/mentions", { chatPath, messageId }).catch((error) =>
+    console.error("Chat mention notify failed:", error),
   );

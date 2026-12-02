@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeClickTargets, isWithinReach, reachZoneKeys, targetsWithinReach } from "./clickTargets";
+import { isWithinReach, reachZoneKeys } from "./clickTargets";
 
 describe("interval reach", () => {
   it("keeps the answer inside a hand span of the root", () => {
@@ -9,19 +9,6 @@ describe("interval reach", () => {
     expect(isWithinReach({ string: 6, fret: 9 }, anchor)).toBe(true);
     expect(isWithinReach({ string: 6, fret: 10 }, anchor)).toBe(false); // five frets away
     expect(isWithinReach({ string: 3, fret: 5 }, anchor)).toBe(false); // three strings away
-  });
-
-  it("narrows the answer note to the positions reachable from the placed root", () => {
-    const anchor = { string: 6, fret: 5 };
-    const everyE = computeClickTargets("E", 0, 12, [5, 6]);
-    expect(targetsWithinReach(everyE, anchor)).toEqual([{ string: 5, fret: 7 }]);
-  });
-
-  it("falls back to every position rather than leaving a round unanswerable", () => {
-    // One string only: A at fret 5, E at 0 and 12 — nothing a hand can reach.
-    const anchor = { string: 6, fret: 5 };
-    const everyE = computeClickTargets("E", 0, 12, [6]);
-    expect(targetsWithinReach(everyE, anchor)).toEqual(everyE);
   });
 
   it("shades a whole area around the root, not just the answers", () => {

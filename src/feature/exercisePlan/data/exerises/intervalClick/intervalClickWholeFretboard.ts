@@ -17,6 +17,7 @@ export const intervalClickWholeFretboardExercise = createIntervalClickExercise({
     "No fret window this time — the root can be anywhere across the whole neck, frets 0 to 12.",
     "Click one spot of the root, anywhere you like, then the interval measured from that spot — within reach of it, not somewhere else on the neck.",
     "This is the boxes you already trained, combined — lean on the landmarks (open strings, fret 5, fret 7, fret 12) instead of scanning fret by fret.",
+    "If the spot you pick leaves no room for the interval above it, the game asks for another one. That click costs nothing.",
   ],
   tips: [
     "Place the root where you'd actually play it, then read the interval off the shape — that's the skill this rewards.",

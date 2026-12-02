@@ -21,6 +21,8 @@ import { useMemo } from "react";
 
 import { ARSENAL_QUERY_KEY } from "../hooks/useArsenalData";
 import { fetchInventory } from "../services/arsenal.service";
+import { RevealRow, useCardReveal } from "./CardReveal";
+import { CountUp } from "./CaseOpeningModal/CountUp";
 
 /**
  * Trait states for an item, but only when it is in the viewer's own rig.
@@ -112,6 +114,7 @@ interface CardTraitsProps {
  */
 export const CardTraits = ({ traits, states, maxVisible }: CardTraitsProps) => {
   const labels = useArsenalLabels();
+  const reveal = useCardReveal();
   if (traits.length === 0) return null;
 
   const indexed = traits.map((trait, i) => ({ trait, i }));
@@ -129,7 +132,7 @@ export const CardTraits = ({ traits, states, maxVisible }: CardTraitsProps) => {
     <div
       className='relative z-10 flex flex-shrink-0 flex-col gap-2.5 px-3 py-3'
       style={{ background: "rgba(16,185,129,0.07)" }}>
-      {visible.map(({ trait, i }) => {
+      {visible.map(({ trait, i }, row) => {
         const info = states?.[i] ?? null;
         const state = info?.state ?? null;
         const unmet = state === "unmet";
@@ -143,9 +146,11 @@ export const CardTraits = ({ traits, states, maxVisible }: CardTraitsProps) => {
         const reach = info?.reach ?? null;
         const shown =
           units != null && units > 0 ? trait.value * units : trait.value;
+        // On the case reveal the line slides in and its Fame/h counts up.
+        const at = reveal ? reveal.traitAt + row * reveal.traitStep : null;
 
         return (
-          <div key={`${trait.def.id}-${i}`} className='flex flex-col gap-0.5'>
+          <RevealRow key={`${trait.def.id}-${i}`} at={at} className='flex flex-col gap-0.5'>
             <div className='flex items-baseline gap-2 leading-snug'>
               <span
                 className='flex-shrink-0 text-[11px]'
@@ -166,7 +171,20 @@ export const CardTraits = ({ traits, states, maxVisible }: CardTraitsProps) => {
                   </span>
                 )}
                 <span style={{ color: readableText(unmet ? "#71717a" : "#6ee7b7") }}>
-                  {formatTraitValue(shown)} Fame/h
+                  {at != null && reveal ? (
+                    <>
+                      <CountUp
+                        to={shown}
+                        delay={at}
+                        duration={reveal.countDuration}
+                        format={(v) => formatTraitValue(Math.round(v * 10) / 10)}
+                      />
+                      <span className='sr-only'>{formatTraitValue(shown)}</span>
+                    </>
+                  ) : (
+                    formatTraitValue(shown)
+                  )}{" "}
+                  Fame/h
                 </span>
               </span>
             </div>
@@ -190,7 +208,7 @@ export const CardTraits = ({ traits, states, maxVisible }: CardTraitsProps) => {
                 })}
               </p>
             )}
-          </div>
+          </RevealRow>
         );
       })}
       {hidden.length > 0 && (

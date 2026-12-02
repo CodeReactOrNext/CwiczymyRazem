@@ -1,4 +1,8 @@
-import { CHAT_LIMIT_MESSAGE_LENGTH } from "feature/chat/chat.setting";
+import {
+  CHAT_LIMIT_MESSAGE,
+  CHAT_LIMIT_MESSAGE_LENGTH,
+  CHAT_MAX_MESSAGES,
+} from "feature/chat/chat.setting";
 import {
   fetchChatMessages,
   GLOBAL_CHAT_PATH,
@@ -51,6 +55,11 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
   // Everyone picked from the @ list while writing; the ones still in the text go out with it.
   const [pickedMentions, setPickedMentions] = useState<ChatMention[]>([]);
+  // How far back the room listens. "Show older" raises it by one page, once; the room keeps
+  // showing what it has until the bigger query answers from the server.
+  const [pageSize, setPageSize] = useState(CHAT_LIMIT_MESSAGE);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadedSize, setLoadedSize] = useState(CHAT_LIMIT_MESSAGE);
 
   const currentUserId = useAppSelector(selectUserAuth);
   const currentUserName = useAppSelector(selectUserName) || "Anonymous";
@@ -63,9 +72,37 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
   useEffect(() => {
     // The dev simulator hands the room in; nothing to subscribe to.
     if (devSim()?.chatMessages) return undefined;
-    const unsubscribe = fetchChatMessages(setMessages, chatPath);
+    const unsubscribe = fetchChatMessages(
+      (next, page) => {
+        setMessages(next);
+        // A cached answer to a bigger query can be short of what the server holds — only the
+        // server says whether there is more further up.
+        if (page?.fromCache) return;
+        setHasOlder(page?.hasOlder ?? false);
+        setLoadedSize(pageSize);
+      },
+      chatPath,
+      pageSize,
+    );
     return unsubscribe;
-  }, [chatPath]);
+  }, [chatPath, pageSize]);
+
+  // Another room starts from its newest page again.
+  const [pagedPath, setPagedPath] = useState(chatPath);
+  if (pagedPath !== chatPath) {
+    setPagedPath(chatPath);
+    setPageSize(CHAT_LIMIT_MESSAGE);
+    setLoadedSize(CHAT_LIMIT_MESSAGE);
+    setHasOlder(false);
+  }
+
+  const isLoadingOlder = pageSize > loadedSize;
+
+  const loadOlder = useCallback(() => {
+    setPageSize((size) =>
+      Math.min(size + CHAT_LIMIT_MESSAGE, CHAT_MAX_MESSAGES),
+    );
+  }, []);
 
   const startReply = useCallback((message: ChatMessageType) => {
     if (!message.id) return;
@@ -94,7 +131,11 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
         setError(null);
       }
 
-      const mentions = resolveMentions(newMessage, pickedMentions, currentUserId);
+      const mentions = resolveMentions(
+        newMessage,
+        pickedMentions,
+        currentUserId,
+      );
 
       try {
         const sent = await sendChatMessage(
@@ -105,7 +146,7 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
           userStats?.lvl || 0,
           guildBadge,
           chatPath,
-          { replyTo, mentions, attachment }
+          { replyTo, mentions, attachment },
         );
 
         setNewMessage("");
@@ -117,7 +158,7 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
         if (sent && (mentions.length > 0 || answersSomeoneElse)) {
           notifyChatMentions(chatPath, sent.id);
         }
-      } catch  {
+      } catch {
         toast.error(t("error"));
       }
     },
@@ -133,7 +174,7 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
       guildBadge,
       chatPath,
       t,
-    ]
+    ],
   );
 
   const toggleReaction = useCallback(
@@ -148,18 +189,21 @@ export const useChat = (chatPath: string = GLOBAL_CHAT_PATH) => {
           messageId,
           own ?? { id: currentUserId, username: currentUserName, emoji },
           Boolean(own),
-          chatPath
+          chatPath,
         );
       } catch {
         toast.error(t("error"));
       }
     },
-    [messages, currentUserId, currentUserName, t, chatPath]
+    [messages, currentUserId, currentUserName, t, chatPath],
   );
 
   return {
     messages: messages ?? [],
     isLoading: messages === null,
+    hasOlder: hasOlder && pageSize < CHAT_MAX_MESSAGES,
+    isLoadingOlder,
+    loadOlder,
     newMessage,
     setNewMessage,
     sendMessage,

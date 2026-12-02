@@ -14,6 +14,10 @@ export const DOUBLE_COUNT_IN_BPM = 120;
  * 12/8 and 4/4 counted itself in for twenty clicks, and any grid with rests in it
  * counted in with gaps. Four beats is what a player expects before a take, and it
  * says the one thing a count-in is for — where the tempo is.
+ *
+ * The clicks between those four beats do follow the exercise's subdivision (eighths,
+ * triplets, sixteenths), so the feel is set before bar 1. That fills the beats in,
+ * it doesn't add any, so the length below is unchanged.
  */
 export const COUNT_IN_BEATS = 4;
 

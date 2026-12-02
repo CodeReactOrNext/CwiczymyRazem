@@ -36,13 +36,15 @@ export default function PracticeExercisePage() {
     const exercise = exercisesAgregat.find(ex => ex.id === exerciseId);
 
     if (exercise) {
+      // An exam can run shorter than practice (the click drills: one minute).
+      const examMinutes = isExamMode ? exercise.examTimeInMinutes : undefined;
       const dummyPlan: ExercisePlan = {
         id: `exercise-${exercise.id}`,
         title: exercise.title,
         description: `Practice session for ${exercise.title}`,
         category: exercise.category,
         difficulty: exercise.difficulty,
-        exercises: [exercise],
+        exercises: [examMinutes ? { ...exercise, timeInMinutes: examMinutes } : exercise],
         createdAt: new Date(),
         updatedAt: new Date(),
         userId: userAuth,
@@ -52,7 +54,7 @@ export default function PracticeExercisePage() {
     } else {
       router.push("/timer/plans");
     }
-  }, [id, userAuth, router]);
+  }, [id, userAuth, router, isExamMode]);
 
   const handleExamComplete = async (accuracy: number, onTimePct: number | null = null) => {
     const stars = accuracyToStars(accuracy, onTimePct);

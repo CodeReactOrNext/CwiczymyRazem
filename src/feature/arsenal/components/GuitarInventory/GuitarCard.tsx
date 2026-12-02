@@ -91,6 +91,9 @@ interface GuitarCardProps {
   /** Caps the trait rows before collapsing the rest into "+N more" — see
       `CardTraits`. */
   maxVisibleTraits?: number;
+  /** The dark card in either theme — for a stage that stays dark in both (the
+      case opening). Pair it with a `force-dark` ancestor. */
+  dark?: boolean;
 }
 
 export const GuitarCard = ({
@@ -114,6 +117,7 @@ export const GuitarCard = ({
   footer,
   imageHeight,
   maxVisibleTraits,
+  dark = false,
 }: GuitarCardProps) => {
   // Resolved before the guard below because the state hook must run on every
   // render — a guitar whose definition has been retired still has to obey the
@@ -124,7 +128,7 @@ export const GuitarCard = ({
   const playerLvl = usePlayerLvl();
   const labels = useArsenalLabels();
   // Light theme: a white card with a flat rarity tint — no fade, glow or shadow.
-  const isLight = useColorTheme() === "light";
+  const isLight = useColorTheme() === "light" && !dark;
   const { t } = labels;
 
   const guitar = GUITARS_BY_ID.get(item.guitarId);

@@ -17,6 +17,7 @@ export const fretClickOctavesBeOpenExercise: Exercise = {
   difficulty: "medium",
   category: "theory",
   timeInMinutes: 1.3,
+  examTimeInMinutes: 1,
   instructions: [
     "A target note appears above the fretboard diagram.",
     "Click every cell on the B (2nd) and high e (1st) strings, between frets 0 and 6, where that note lives.",

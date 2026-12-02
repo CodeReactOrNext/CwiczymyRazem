@@ -46,6 +46,7 @@ const isPlain = (message: ChatMessageType) =>
 
 export type ChatTimelineEntry<M extends ChatMessageType = ChatMessageType> =
   | { kind: "day"; key: string; date: Date }
+  | { kind: "unread"; key: string }
   | { kind: "event"; key: string; message: M; sentAt: Date }
   | {
       kind: "group";
@@ -60,10 +61,15 @@ export type ChatTimelineEntry<M extends ChatMessageType = ChatMessageType> =
  * events on their own, and runs of one author's messages gathered into a group
  * that carries the name and the time once. A reply always opens a group of its
  * own (its quote is its header), and so does a long pause.
+ *
+ * `unreadFromId` draws the "New" line above that message — after the day's
+ * divider when it opens a day — and starts a fresh group there, so the first
+ * unread message carries a name and a time.
  */
 export const buildChatTimeline = <M extends ChatMessageType>(
   messages: M[],
   now: Date = new Date(),
+  unreadFromId: string | null = null,
 ): ChatTimelineEntry<M>[] => {
   const entries: ChatTimelineEntry<M>[] = [];
   let lastDay: number | null = null;
@@ -78,6 +84,11 @@ export const buildChatTimeline = <M extends ChatMessageType>(
     if (day !== lastDay) {
       entries.push({ kind: "day", key: `day-${day}`, date: sentAt });
       lastDay = day;
+      group = null;
+    }
+
+    if (unreadFromId !== null && message.id === unreadFromId) {
+      entries.push({ kind: "unread", key: "unread" });
       group = null;
     }
 

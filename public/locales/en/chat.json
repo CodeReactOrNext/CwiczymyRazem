@@ -4,6 +4,9 @@
   "like": "Like",
   "validation_too_long": "Message cannot exceed 2000 characters.",
   "error": "Error sending message",
+  "unread_marker": "New",
+  "load_older": "Show older messages",
+  "new_below": "{{count}} new",
   "empty_room": {
     "title": "Nobody has said anything yet",
     "guild": "Be the first — say hi to your guild.",

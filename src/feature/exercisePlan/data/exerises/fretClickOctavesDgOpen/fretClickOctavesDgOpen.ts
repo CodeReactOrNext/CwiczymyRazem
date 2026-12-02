@@ -17,6 +17,7 @@ export const fretClickOctavesDgOpenExercise: Exercise = {
   difficulty: "easy",
   category: "theory",
   timeInMinutes: 1.3,
+  examTimeInMinutes: 1,
   instructions: [
     "A target note appears above the fretboard diagram.",
     "Click every cell on the D (4th) and G (3rd) strings, between frets 0 and 6, where that note lives.",

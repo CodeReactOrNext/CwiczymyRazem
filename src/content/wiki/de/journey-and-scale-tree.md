@@ -20,7 +20,7 @@ Aktuell sind drei Module live, **Fundamentals**, **Fretboard Mastery** und **Int
 
 **Interval Mastery** bringt dir jedes Intervall auf drei Arten bei: Du klickst seine Form auf dem Griffbrett, du erkennst es nach Gehör, und du spielst es auf deiner Gitarre. Nur diese Play-Schritte hören zu. Prüfungen werden nach Genauigkeit bewertet:
 
-<ProgressLadder items="Unter 93 %::Keine Sterne, einen weiteren Versuch wert|93 %::Ein Stern|97 %::Zwei Sterne|99 % und mehr::Drei Sterne" highlight="99 % und mehr" />
+<ProgressLadder items="Unter 85 %::Keine Sterne, einen weiteren Versuch wert|85 %::Ein Stern|93 %::Zwei Sterne|98 % und mehr::Drei Sterne" highlight="98 % und mehr" />
 
 Bei Prüfungen, die deiner Gitarre zuhören, zählt für den zweiten und dritten Stern auch dein Timing: Für zwei Sterne müssen 90 % deiner Noten im Takt sitzen, für drei 95 %. Das Bestehen hängt nie vom Timing ab.
 

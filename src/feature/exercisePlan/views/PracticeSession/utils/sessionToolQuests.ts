@@ -18,8 +18,6 @@ export interface SessionToolQuestInput {
   isGuildTake: boolean;
   /** The player's rotation, when it is already in the query cache. */
   rotationItems?: RotationItem[];
-  /** Songs on this month's challenge board, when already in the query cache. */
-  challengeSongIds?: string[];
   isDailyExercise: (exerciseId: string) => boolean;
 }
 
@@ -35,7 +33,8 @@ const PLAY_BY_EAR_MODE = "sequenceRepeat";
  * from the plan, the report payload or data the client already has cached —
  * nothing here is worth a read of its own.
  *
- * Goal runs are counted per run on the goal page, not here.
+ * Goal runs are counted per run on the goal page, not here; the Challenge song
+ * by playedChallengeSong, which may need the board read.
  */
 export const sessionToolQuests = ({
   planId,
@@ -46,7 +45,6 @@ export const sessionToolQuests = ({
   isBoss,
   isGuildTake,
   rotationItems,
-  challengeSongIds,
   isDailyExercise,
 }: SessionToolQuestInput): ToolQuestEvent[] => {
   const events: ToolQuestEvent[] = [];
@@ -78,9 +76,6 @@ export const sessionToolQuests = ({
   if (isDuel) events.push({ type: "duel_run" });
   if (isBoss) events.push({ type: "boss_attempt" });
   if (isGuildTake) events.push({ type: "guild_contribution" });
-  if (challengeSongIds?.some((songId) => songIds.includes(songId))) {
-    events.push({ type: "challenge_play" });
-  }
 
   return events;
 };

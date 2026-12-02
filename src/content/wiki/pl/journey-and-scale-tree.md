@@ -20,7 +20,7 @@ Obecnie aktywne są trzy moduły, **Fundamentals**, **Fretboard Mastery** i **In
 
 **Interval Mastery** uczy każdego interwału na trzy sposoby: klikasz jego kształt na gryfie, rozpoznajesz go na słuch i grasz go na własnej gitarze. Nasłuchują tylko te kroki Play. Egzaminy są oceniane według celności:
 
-<ProgressLadder items="Poniżej 93%::Bez gwiazdek, warto spróbować jeszcze raz|93%::Jedna gwiazdka|97%::Dwie gwiazdki|99% i więcej::Trzy gwiazdki" highlight="99% i więcej" />
+<ProgressLadder items="Poniżej 85%::Bez gwiazdek, warto spróbować jeszcze raz|85%::Jedna gwiazdka|93%::Dwie gwiazdki|98% i więcej::Trzy gwiazdki" highlight="98% i więcej" />
 
 W egzaminach, które słuchają gitary, druga i trzecia gwiazdka patrzą też na timing: na dwie gwiazdki 90% nut musi trafić w rytm, na trzy 95%. Samo zaliczenie nigdy nie zależy od timingu.
 

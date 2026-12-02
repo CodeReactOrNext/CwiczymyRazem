@@ -240,8 +240,12 @@ export const GuildsView = () => {
         <TabsContent value='chat' className='mt-0'>
           {myGuild ? (
             // The room is the guild's own subcollection; membership is checked
-            // in the security rules against the caller's own guildId.
-            <Chat chatPath={guildChatPath(myGuild.id)} />
+            // in the security rules against the caller's own guildId. A box of
+            // its own height, so the room scrolls inside it and the composer
+            // stays on screen instead of the page growing with the talk.
+            <div className='h-[75dvh] max-h-[800px] min-h-[420px]'>
+              <Chat chatPath={guildChatPath(myGuild.id)} />
+            </div>
           ) : (
             <NeedsAGuild
               what={t("needs_guild.chat")}

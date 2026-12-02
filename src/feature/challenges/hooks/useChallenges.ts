@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { announceChallengeRun } from "feature/challenges/services/announceChallenge.service";
 import {
-  ensureCurrentChallenge,
-  getChallenge,
   getChallengeSubmissions,
   getMyChallengeSubmissions,
   getPastChallenges,
   invalidateChallengeCaches,
 } from "feature/challenges/services/challenges.service";
+import { currentChallengeQueryOptions } from "feature/challenges/services/currentChallengeQuery";
 import {
   getNominations,
   nominateSong,
@@ -20,10 +19,7 @@ import {
 } from "feature/challenges/services/submitChallenge.service";
 import type { ChallengeNomination } from "feature/challenges/types/challenge.types";
 import { CHALLENGE_SONG_COUNT } from "feature/challenges/types/challenge.types";
-import {
-  currentChallengeId,
-  votingChallengeId,
-} from "feature/challenges/utils/challengeMonth";
+import { votingChallengeId } from "feature/challenges/utils/challengeMonth";
 import type { Song } from "feature/songs/types/songs.type";
 import { addFame, updatePoints } from "feature/user/store/userSlice";
 import { updateQuestProgress } from "feature/user/store/userSlice.questActions";
@@ -33,25 +29,9 @@ import { useAppDispatch } from "store/hooks";
 
 const STALE_TIME = 60 * 1000;
 
-/**
- * The live board. Drawing it is the backend's job, so the first read of a new
- * month asks for the roll-over before fetching.
- */
-export const useCurrentChallenge = () => {
-  const challengeId = currentChallengeId();
-
-  return useQuery({
-    queryKey: ["challenge", challengeId],
-    queryFn: async () => {
-      const existing = await getChallenge(challengeId);
-      if (existing) return existing;
-      await ensureCurrentChallenge();
-      invalidateChallengeCaches();
-      return getChallenge(challengeId);
-    },
-    staleTime: STALE_TIME,
-  });
-};
+/** The live board — see currentChallengeQueryOptions. */
+export const useCurrentChallenge = () =>
+  useQuery(currentChallengeQueryOptions());
 
 export const useChallengeSubmissions = (challengeId: string | undefined) =>
   useQuery({

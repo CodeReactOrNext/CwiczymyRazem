@@ -4,6 +4,9 @@
   "like": "Gefällt mir",
   "validation_too_long": "Eine Nachricht darf höchstens 2000 Zeichen lang sein.",
   "error": "Nachricht konnte nicht gesendet werden",
+  "unread_marker": "Neu",
+  "load_older": "Ältere Nachrichten anzeigen",
+  "new_below": "{{count}} neu",
   "empty_room": {
     "title": "Noch hat niemand etwas gesagt",
     "guild": "Sei der Erste — sag deiner Gilde hallo.",

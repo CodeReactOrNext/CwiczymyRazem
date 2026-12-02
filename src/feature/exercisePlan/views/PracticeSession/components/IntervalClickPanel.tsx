@@ -2,6 +2,7 @@ import { Button, PRESSABLE } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { playGuitarNotePreview, preloadGuitarNotePreview } from "feature/exercisePlan/hooks/useTablatureAudio/notePreview";
 import { intervalBySemitones, semitonesBetween } from "feature/exercisePlan/intervals/intervalDefinitions";
+import { shapeTargets } from "feature/exercisePlan/intervals/intervalShapes";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
 import { Lightbulb, Volume2 } from "lucide-react";
@@ -16,7 +17,7 @@ import {
   pickReferenceMidi,
   saveClickHuntNoteSoundPreference,
 } from "../helpers/clickHuntNoteSound";
-import { clickTargetKey, computeClickTargets, isWithinReach, reachZoneKeys, revealInterval, targetsWithinReach } from "../helpers/clickTargets";
+import { clickTargetKey, isWithinReach, reachZoneKeys, revealInterval } from "../helpers/clickTargets";
 import { INTERVAL_PHRASE_HOLD_MS, playIntervalPhrase } from "../helpers/intervalPreview";
 import { ClickableFretboard, useShowFullNeck } from "./ClickableFretboard";
 import { HuntRoundBar } from "./HuntRoundBar";
@@ -123,12 +124,13 @@ function StepTile({ value, state, burst, onHear, hearLabel }: StepTileProps) {
 
 /**
  * The interval drill's screen: a root + an interval as the prompt, and the shared
- * neck diagram as the answer sheet. Step 1 maps every position of the root; step 2
- * opens by itself and asks for the note the interval lands on — whose name only
- * appears once it has been found, because working it out is the exercise.
+ * neck diagram as the answer sheet. Step 1 places one root (or the drill has
+ * placed it already); step 2 asks for the note exactly the interval above it —
+ * whose name only appears once it has been found, because working it out is the
+ * exercise.
  *
- * The located roots stay on the board in amber through step 2, so the answer is
- * read off real shapes rather than off a note-name label.
+ * The placed root stays on the board in amber through step 2, so the answer is
+ * read off a real shape rather than off a note-name label.
  */
 export function IntervalClickPanel({
   rootNote: rootNoteProp,
@@ -170,15 +172,17 @@ export function IntervalClickPanel({
   const mistakeCount = intervalClickHunt?.mistakeCount ?? 0;
   const phase = intervalClickHunt?.phase ?? "root";
   const complete = intervalClickHunt?.complete ?? false;
+  const rootGiven = intervalClickHunt?.rootGiven ?? false;
+  const deadEnd = intervalClickHunt?.deadEnd ?? null;
 
   const onInterval = phase === "interval";
   const isTimeUp = noteHuntRoundEnd?.kind === "timeUp";
   const isRotating = noteHuntSecondsLeft !== null;
 
-  // Step 2 only accepts the interval within a hand's reach of the root the player
-  // placed, so the board shades that span — the whole rectangle, answers and all,
-  // which shows where to look without pointing at the note. Skipped when the span
-  // was too tight to hold an answer and the hunt fell back to the whole window.
+  // Step 2 only accepts the interval within a hand's reach of the placed root, so
+  // the board shades that span — the whole rectangle, answers and all, which
+  // shows where to look without pointing at the note. Skipped on the rare round
+  // that had to accept the answer anywhere in the window.
   const zoneKeys = useMemo(() => {
     if (!anchor || !onInterval || complete || isRoundOver) return undefined;
     if (!intervalPositions.every((p) => isWithinReach(p, anchor))) return undefined;
@@ -191,9 +195,8 @@ export function IntervalClickPanel({
   const foundIntervalKey = intervalClickHunt?.foundIntervalKeys[0] ?? null;
   const reveal = useMemo(() => {
     if (!isTimeUp || isExamMode) return null;
-    const targets = computeClickTargets(targetNote, startFret, endFret, strings);
-    return revealInterval(anchor, rootPositions, anchor ? targetsWithinReach(targets, anchor) : targets);
-  }, [isTimeUp, isExamMode, targetNote, startFret, endFret, strings, anchor, rootPositions]);
+    return revealInterval(anchor, rootPositions, semitonesBetween(rootNote, targetNote), startFret, endFret, strings);
+  }, [isTimeUp, isExamMode, rootNote, targetNote, startFret, endFret, strings, anchor, rootPositions]);
   const board = useMemo(() => {
     const rootKey = foundRootKeys[0] ?? (reveal ? clickTargetKey(reveal.root) : undefined);
     const revealKey = reveal ? clickTargetKey(reveal.target) : undefined;
@@ -298,13 +301,14 @@ export function IntervalClickPanel({
   }, [complete, noteSound, anchorMidi, rootMidi, semitones]);
 
   // The reaction to a right click: a bell for the root, two for the solved round.
+  // A root the drill placed itself was never clicked, so it gets no bell.
   const chimedRef = useRef<string | null>(null);
   useEffect(() => {
-    const step = complete ? "solved" : foundRootsKey ? "root" : null;
+    const step = complete ? "solved" : foundRootsKey && !rootGiven ? "root" : null;
     const chimeKey = step && `${promptKey}:${step}`;
     if (chimeKey && chimeKey !== chimedRef.current) playAnswerChime(complete ? targetNote : rootNote, complete);
     chimedRef.current = chimeKey;
-  }, [complete, foundRootsKey, promptKey, rootNote, targetNote]);
+  }, [complete, foundRootsKey, promptKey, rootGiven, rootNote, targetNote]);
 
   // Hold the solved round open until that phrase has finished; muted, there is only
   // the reveal to read.
@@ -357,13 +361,31 @@ export function IntervalClickPanel({
       ? NOTES[midiForPosition(lastClick.string, lastClick.fret) % 12]
       : undefined;
   const wrongInterval = wrongNote && onInterval ? intervalBySemitones(semitonesBetween(rootNote, wrongNote)) : undefined;
+  // The answer's note name in the wrong place: below the root, or a jump too far
+  // from it to be the interval (the same name an octave up).
+  const wrongBelow =
+    !!lastClick && !!anchor && midiForPosition(lastClick.string, lastClick.fret) < midiForPosition(anchor.string, anchor.fret);
   const wrongWords = !wrongNote
     ? undefined
     : onInterval && wrongNote === targetNote
-      ? t("interval_click.too_far", { root: rootNote })
+      ? t(wrongBelow ? "interval_click.below" : "interval_click.too_far", { root: rootNote })
       : wrongInterval
         ? t("interval_click.wrong_interval", { note: wrongNote, interval: wrongInterval.name })
         : t("interval_click.wrong_note", { note: wrongNote });
+
+  // A root the interval can't be played from inside the window: named for a
+  // moment, without the red of a mistake, since it costs nothing.
+  const deadEndKey = deadEnd ? `${promptKey}:${deadEnd.id}` : null;
+  const [readDeadEndKey, setReadDeadEndKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!deadEndKey) return undefined;
+    const timer = setTimeout(() => setReadDeadEndKey(deadEndKey), WRONG_CLICK_MS);
+    return () => clearTimeout(timer);
+  }, [deadEndKey]);
+  const deadEndWords =
+    deadEndKey && deadEndKey !== readDeadEndKey && !isRoundOver
+      ? t("interval_click.dead_end", { root: rootNote, interval: intervalName })
+      : undefined;
 
   // The question stays up through its answer: the sum is the verdict's to say.
   const title =
@@ -373,7 +395,9 @@ export function IntervalClickPanel({
   const hint = complete || isRoundOver
     ? undefined
     : onInterval
-      ? t(zoneKeys ? "interval_click.near_zone" : "interval_click.near", { root: rootNote })
+      ? rootGiven
+        ? t("interval_click.given_near", { root: rootNote })
+        : t(zoneKeys ? "interval_click.near_zone" : "interval_click.near", { root: rootNote })
       : `${t("interval_click.anywhere", { from: startFret, to: endFret })}${scope}`;
 
   return (
@@ -421,7 +445,7 @@ export function IntervalClickPanel({
           <HuntAsk
             className="min-h-[4.5rem] justify-center sm:items-start sm:text-left sm:[&_p:first-child]:text-3xl shortwide:min-h-0 shortwide:max-w-none shortwide:[&_p:first-child]:text-lg"
             title={title}
-            hint={wrongWords ?? hint}
+            hint={wrongWords ?? deadEndWords ?? hint}
             isAlert={!!wrongWords}
           />
 
@@ -491,8 +515,12 @@ export function IntervalClickPanel({
               type="button"
               onClick={() => {
                 // One cell settles the step — clicking the rest would only rack up
-                // mistakes on cells the step no longer accepts.
-                const [first] = onInterval ? intervalPositions : rootPositions;
+                // mistakes on cells the step no longer accepts. A root has to be
+                // one the interval can be played from.
+                const span = { startFret, endFret };
+                const first = onInterval
+                  ? intervalPositions[0]
+                  : rootPositions.find((root) => shapeTargets(root, semitones, span, strings).length > 0);
                 if (first) registerIntervalClick(first.string, first.fret);
               }}
               className="inline-flex items-center gap-2 rounded-lg bg-amber-500/10 px-4 py-2 text-xs font-bold text-amber-400 transition-colors hover:bg-amber-500/20"
