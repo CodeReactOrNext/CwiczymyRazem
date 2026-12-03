@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import React from "react";
 
 import { CloseButton } from "./CloseButton";
+import { StepFooter } from "./StepFooter";
 
 export interface SetupSummary {
   /** Strings ticked off in the tuning step; null when it was skipped as already tuned. */
@@ -70,9 +71,12 @@ export const SummaryStep = React.memo(function SummaryStep({
         <p className="mt-3 text-xs leading-relaxed text-zinc-500">{t("summary.latency_later")}</p>
       )}
 
-      <Button onClick={onConfirm} size="lg" className="mt-8 w-full shortwide:mt-5">
-        {t("summary.start")}
-      </Button>
+      {/* Right under the rows, not at the bottom: it only pins when they overflow. */}
+      <StepFooter className="mt-5 shortwide:mt-3">
+        <Button onClick={onConfirm} size="lg" className="w-full">
+          {t("summary.start")}
+        </Button>
+      </StepFooter>
     </div>
   );
 });

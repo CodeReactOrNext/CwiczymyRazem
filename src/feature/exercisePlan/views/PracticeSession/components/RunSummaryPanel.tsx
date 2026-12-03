@@ -29,7 +29,7 @@ const RunNumber = ({ value, label, detail, className, size }: RunNumberProps) =>
     <span
       className={cn(
         "pt-[0.1em] font-teko font-semibold leading-[0.8] tabular-nums text-zinc-100",
-        size === "lg" ? "text-8xl shortwide:text-5xl" : "text-6xl shortwide:text-4xl",
+        size === "lg" ? "text-8xl [@media(min-height:601px)_and_(max-height:820px)]:text-7xl shortwide:text-5xl" : "text-6xl [@media(min-height:601px)_and_(max-height:820px)]:text-5xl shortwide:text-4xl",
         className,
       )}>
       <CountUp to={value} delay={0.15} duration={0.8} />%
@@ -85,15 +85,22 @@ const RunSummary = ({ run, layout }: RunSummaryProps) => {
         <NoteDeviationChart
           variant='timing'
           notes={run.notes}
-          chartClassName={layout === "side" ? "h-[180px]" : "h-[140px]"}
+          chartClassName={layout === "side" ? "h-[180px] [@media(min-height:601px)_and_(max-height:820px)]:h-[150px]" : "h-[140px] [@media(min-height:601px)_and_(max-height:820px)]:h-[110px]"}
         />
       </div>
     </div>
   );
 };
 
-/** Laid over the tab, the way the start gate is: the board stays mounted underneath. */
-const OVER_TAB = "absolute inset-0 z-20 flex flex-col justify-center overflow-y-auto p-6 sm:p-8 shortwide:p-3";
+/**
+ * Laid over the tab, the way the start gate is: the board stays mounted
+ * underneath. Above the tab's own z-20 controls (From the start, the view bar,
+ * the cursor), which used to paint through it. Centred only while it fits — a
+ * plain justify-center cut the top off on a short screen. On a laptop-height
+ * screen ([@media(min-height:601px)_and_(max-height:820px)]) everything steps down a size so it fits
+ * without scrolling.
+ */
+const OVER_TAB = "absolute inset-0 z-30 flex flex-col [justify-content:safe_center] overflow-y-auto p-6 sm:p-8 [@media(min-height:601px)_and_(max-height:820px)]:p-5 shortwide:p-3";
 
 interface RunSummaryPanelProps {
   run: PlanRun;
@@ -169,7 +176,7 @@ export const PlanHalfwayPanel = ({ titles, done, runs, className }: PlanHalfwayP
       <div className='mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] shortwide:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] shortwide:gap-2.5'>
         <div className='flex min-w-0 flex-col gap-3 duration-slow animate-in fade-in slide-in-from-bottom-3 shortwide:gap-1.5'>
           <div className='flex flex-wrap items-baseline justify-between gap-x-3'>
-            <h2 className='text-2xl font-extrabold tracking-tight text-zinc-100 shortwide:text-base'>
+            <h2 className='text-2xl font-extrabold tracking-tight text-zinc-100 [@media(min-height:601px)_and_(max-height:820px)]:text-xl shortwide:text-base'>
               {t("run_summary.halfway_title", { done, total: titles.length })}
             </h2>
             <span className='text-sm text-zinc-400 shortwide:text-[10px]'>{t("run_summary.halfway_detail", { count: left })}</span>
@@ -185,7 +192,7 @@ export const PlanHalfwayPanel = ({ titles, done, runs, className }: PlanHalfwayP
               const name = `${index + 1}. ${title}`;
               if (!run) {
                 return (
-                  <div key={index} className={cn(ROW_GRID, "h-14 rounded-lg bg-zinc-800/40 shortwide:h-8")}>
+                  <div key={index} className={cn(ROW_GRID, "h-14 rounded-lg bg-zinc-800/40 [@media(min-height:601px)_and_(max-height:820px)]:h-11 shortwide:h-8")}>
                     <span className='truncate text-sm font-bold text-zinc-300 shortwide:text-[11px]'>{name}</span>
                     <span className='col-span-3 text-right text-xs text-zinc-400 shortwide:text-[9px]'>{t("run_summary.not_scored")}</span>
                   </div>
@@ -200,17 +207,17 @@ export const PlanHalfwayPanel = ({ titles, done, runs, className }: PlanHalfwayP
                   onClick={() => setPicked(index)}
                   className={cn(
                     ROW_GRID,
-                    "h-14 w-full rounded-lg text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shortwide:h-8",
+                    "h-14 w-full rounded-lg [@media(min-height:601px)_and_(max-height:820px)]:h-11 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shortwide:h-8",
                     isSelected ? "bg-emerald-500/15" : "bg-zinc-800/40 hover:bg-zinc-700/50",
                   )}>
                   <span className={cn("flex min-w-0 items-center gap-2 text-sm font-bold shortwide:gap-1.5 shortwide:text-[11px]", isSelected ? "text-emerald-100" : "text-zinc-100")}>
                     {isSelected && <span aria-hidden className='h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400' />}
                     <span className='truncate'>{name}</span>
                   </span>
-                  <span className='pt-[0.12em] text-right font-teko text-3xl font-semibold leading-[0.9] tabular-nums text-zinc-100 shortwide:text-xl'>
+                  <span className='pt-[0.12em] text-right font-teko text-3xl [@media(min-height:601px)_and_(max-height:820px)]:text-2xl font-semibold leading-[0.9] tabular-nums text-zinc-100 shortwide:text-xl'>
                     {run.accuracy}%
                   </span>
-                  <span className={cn("pt-[0.12em] text-right font-teko text-3xl font-semibold leading-[0.9] tabular-nums shortwide:text-xl", ON_TIME_TEXT[onTimeTone(run.onTimePct)])}>
+                  <span className={cn("pt-[0.12em] text-right font-teko text-3xl [@media(min-height:601px)_and_(max-height:820px)]:text-2xl font-semibold leading-[0.9] tabular-nums shortwide:text-xl", ON_TIME_TEXT[onTimeTone(run.onTimePct)])}>
                     {run.onTimePct}%
                   </span>
                   <MiniTimingDots run={run} />
@@ -218,7 +225,7 @@ export const PlanHalfwayPanel = ({ titles, done, runs, className }: PlanHalfwayP
               );
             })}
             {titles.slice(done).map((title, i) => (
-              <div key={done + i} className={cn(ROW_GRID, "h-10 shortwide:h-6")}>
+              <div key={done + i} className={cn(ROW_GRID, "h-10 [@media(min-height:601px)_and_(max-height:820px)]:h-8 shortwide:h-6")}>
                 <span className='truncate text-sm font-semibold text-zinc-500 shortwide:text-[11px]'>{`${done + i + 1}. ${title}`}</span>
                 {i === 0 && <span className='col-span-3 text-right text-xs text-zinc-400 shortwide:text-[9px]'>{t("run_summary.next")}</span>}
               </div>

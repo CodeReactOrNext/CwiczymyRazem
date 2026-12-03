@@ -25,6 +25,12 @@ vi.mock("store/hooks", () => ({
   useAppSelector: (selector: (s: typeof state) => unknown) => selector(state),
 }));
 
+let tourActive = false;
+vi.mock("feature/onboarding/tour/tourStore", () => ({
+  useTourStore: (selector: (s: { active: boolean }) => unknown) =>
+    selector({ active: tourActive }),
+}));
+
 vi.mock("next/router", () => ({
   useRouter: () => ({ pathname }),
 }));
@@ -47,6 +53,7 @@ describe("useEmailConsentPrompt", () => {
     sessionStorage.clear();
     dispatch.mockClear();
     pathname = "/dashboard";
+    tourActive = false;
     state = {
       userAuth: "uid-1",
       userInfo: { emailConsent: null, createdAt: YEAR_AGO },
@@ -63,6 +70,22 @@ describe("useEmailConsentPrompt", () => {
 
     expect(result.current.show).toBe(true);
     expect(result.current.isNewAccount).toBe(false);
+  });
+
+  it("waits for Kostek's tour and asks once it is over", () => {
+    tourActive = true;
+    const { result, rerender } = renderPrompt();
+
+    expect(result.current.show).toBe(false);
+    expect(result.current.blocksOtherPrompts).toBe(true);
+
+    tourActive = false;
+    rerender();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    expect(result.current.show).toBe(true);
   });
 
   it("tells a sign-up from today it is a first question, not a late one", () => {

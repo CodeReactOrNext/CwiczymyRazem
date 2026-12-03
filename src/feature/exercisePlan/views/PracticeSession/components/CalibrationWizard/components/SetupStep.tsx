@@ -15,6 +15,7 @@ import { trackSetup } from "../setupAnalytics";
 import { CloseButton } from "./CloseButton";
 import { ReadyCheck } from "./ReadyCheck";
 import type { InputSource } from "./SourceStep";
+import { StepFooter } from "./StepFooter";
 
 
 /** This screen only asks "is the guitar coming in?" — how loud is the sustain step's job. */
@@ -358,7 +359,9 @@ export const SetupStep = React.memo(function SetupStep({
         <CloseButton onClick={onCancel} label={t("close")} />
       </div>
 
-      <div className="flex w-full flex-1 flex-col gap-6 overflow-y-auto">
+      {/* No scroller of its own: the dialog scrolls, and a box here with
+          overflow would hold Next's sticky footer inside itself. */}
+      <div className="flex w-full flex-1 flex-col gap-6">
         {/* Kostek tells the state of the input at a glance: puzzled before
             listening (or when nothing comes in for a while), ears up while
             listening, and a burst of rings once the guitar is heard. */}
@@ -395,7 +398,7 @@ export const SetupStep = React.memo(function SetupStep({
           <NoSignalHelp items={helpItems(isNative, inputSource, channelCount)} />
         )}
 
-        <div className="mt-auto flex justify-end pt-2">
+        <StepFooter>
           {isListening ? (
             // No further until the guitar has actually been heard: every
             // later step listens to it.
@@ -408,7 +411,7 @@ export const SetupStep = React.memo(function SetupStep({
               {isLoading ? t("setup.connecting") : isNative ? t("setup.start_listening") : t("setup.grant")}
             </Button>
           )}
-        </div>
+        </StepFooter>
       </div>
     </div>
   );

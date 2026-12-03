@@ -15,6 +15,7 @@ import { isWrongNote, SUSTAIN_PASS_SHARE, type SustainOutcome, sustainProgress, 
 import { CloseButton } from "./CloseButton";
 import { LevelWave } from "./LevelWave";
 import { IssueNote, ReadyCheck } from "./ReadyCheck";
+import { StepFooter } from "./StepFooter";
 import { SustainNeck } from "./SustainNeck";
 
 /** What each failed check is about: too loud, too quiet, or off the note. */
@@ -225,12 +226,12 @@ export const SustainStep = React.memo(function SustainStep({
         {/* No way past without the check: the note has to ring to the end.
             Pinned to the bottom of the screen: a warning or the auto-gain
             result grows the step, and Next must not drop below the fold. */}
-        <div className="sticky bottom-0 z-10 -mx-5 mt-auto flex justify-end bg-zinc-950 px-5 py-3 sm:-mx-12 sm:px-12 shortwide:mx-0 shortwide:self-end shortwide:px-0 shortwide:py-2 shortwide:[grid-area:next]">
+        <StepFooter className="shortwide:mx-0 shortwide:self-end shortwide:px-0 shortwide:[grid-area:next]">
           <Button onClick={onNext} disabled={!passedOnce} size="lg" className="w-full sm:w-auto">
             {t("sustain.next")}
             <ChevronRight />
           </Button>
-        </div>
+        </StepFooter>
       </div>
     </div>
   );

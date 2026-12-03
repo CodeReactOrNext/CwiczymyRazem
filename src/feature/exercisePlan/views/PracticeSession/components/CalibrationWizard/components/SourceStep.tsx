@@ -7,6 +7,7 @@ import { useResponsiveStore } from "store/useResponsiveStore";
 
 import type { InputSource } from "../inputSource";
 import { CloseButton } from "./CloseButton";
+import { StepFooter } from "./StepFooter";
 
 export type { InputSource } from "../inputSource";
 
@@ -69,14 +70,14 @@ const MobileMicSource = ({ onSelect, onCancel }: SourceStepProps) => {
         </div>
       </div>
 
-      <p className="mt-5 text-center text-sm text-zinc-400 shortwide:mt-3">{t("source.mobile_body")}</p>
+      <p className="mb-5 mt-5 text-center text-sm text-zinc-400 shortwide:mb-2 shortwide:mt-3">{t("source.mobile_body")}</p>
 
-      <div className="mt-auto flex justify-end pt-8 shortwide:pt-4">
+      <StepFooter>
         <Button onClick={() => onSelect("microphone")} size="lg" className="w-full sm:w-auto">
           {t("source.continue")}
           <ChevronRight />
         </Button>
-      </div>
+      </StepFooter>
     </div>
   );
 };

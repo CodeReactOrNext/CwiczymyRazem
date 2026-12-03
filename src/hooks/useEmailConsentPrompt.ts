@@ -1,3 +1,4 @@
+import { useTourStore } from "feature/onboarding/tour/tourStore";
 import {
   selectIsUserSnapshot,
   selectUserAuth,
@@ -54,6 +55,9 @@ export const useEmailConsentPrompt = () => {
   const [isNewAccount, setIsNewAccount] = useState(false);
   // Answered or closed in this visit — also keeps the other prompts away.
   const [isHandled, setIsHandled] = useState(false);
+  // Kostek's first-day tour comes first: both landed on the same screen at
+  // once. The question waits for the tour to end or be skipped.
+  const isTourActive = useTourStore((s) => s.active);
 
   const isUnanswered =
     !!userAuth && !!userInfo && !isUserSnapshot && !userInfo.emailConsent;
@@ -61,15 +65,21 @@ export const useEmailConsentPrompt = () => {
   const createdAtMs = toMs(userInfo?.createdAt);
 
   useEffect(() => {
-    if (!isUnanswered || isQuietRoute || isHandled || wasClosedThisSession()) {
-      return;
+    if (
+      !isUnanswered ||
+      isQuietRoute ||
+      isHandled ||
+      isTourActive ||
+      wasClosedThisSession()
+    ) {
+      return undefined;
     }
     const timer = setTimeout(() => {
       setIsNewAccount(Date.now() - createdAtMs < NEW_ACCOUNT_MS);
       setShow(true);
     }, SHOW_DELAY);
     return () => clearTimeout(timer);
-  }, [isUnanswered, isQuietRoute, isHandled, createdAtMs]);
+  }, [isUnanswered, isQuietRoute, isHandled, isTourActive, createdAtMs]);
 
   const answer = (granted: boolean) => {
     setShow(false);
@@ -83,12 +93,16 @@ export const useEmailConsentPrompt = () => {
     markClosedThisSession();
   };
 
+  // A replay started from the menu while the question is up hides it too.
+  const isShown = show && !isTourActive;
+
   return {
-    show,
+    show: isShown,
     isNewAccount,
     answer,
     close,
     /** One question per visit: the feedback and support asks wait for the next. */
-    blocksOtherPrompts: show || isHandled,
+    blocksOtherPrompts:
+      isShown || isHandled || (isTourActive && isUnanswered),
   };
 };
