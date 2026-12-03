@@ -36,8 +36,10 @@
   "points": "Points",
   "time": "Time",
   "skills": "Skills",
+  "adds_up": "How it adds up",
   "next_reward": "Next reward",
   "points_to_go": "{{count}} points to go",
+  "next_reward_at": "Next reward at level {{lvl}}",
   "paid_level": "Level {{lvl}} paid out",
   "paid_levels": "{{count}} levels paid out",
   "done": "Done",
@@ -94,5 +96,17 @@
     "more": "Show others",
     "error": "The pick didn't land. Try again.",
     "daily_limit": "No picks left today."
+  },
+  "played": {
+    "title": "How you played",
+    "scored": "{{count}} of {{total}} exercises scored",
+    "timer_only": "Timer only, no score",
+    "notes_hit": "notes hit",
+    "weak_bar": "Bar {{bar}} slipped: {{hit}} of {{total}} notes hit",
+    "bpm": "{{bpm}} BPM",
+    "on_time": "on time",
+    "streak_score_one": "{{count}} note in a row at best · score {{score}}",
+    "streak_score_other": "{{count}} notes in a row at best · score {{score}}",
+    "score_label": "Score"
   }
 }

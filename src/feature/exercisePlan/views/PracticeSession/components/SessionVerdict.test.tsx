@@ -3,15 +3,21 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { RunLean } from "../utils/runLean";
 import type { RunVerdict } from "../utils/runVerdict";
-import { PlanInterlude } from "./PlanInterlude";
 import { BarDrillStrip, RunVerdictStrip } from "./SessionVerdict";
 
 vi.mock("components/Mascot/Kostek", () => ({ Kostek: ({ mood }: { mood: string }) => <i data-testid='kostek'>{mood}</i> }));
 
 afterEach(cleanup);
 
-const renderStrip = (verdict: RunVerdict, onDrill?: (measure: number) => void) => {
+interface StripOptions {
+  lean?: RunLean;
+  streakOf?: "notes" | "answers";
+  isLast?: boolean;
+}
+
+const renderStrip = (verdict: RunVerdict, onDrill?: (measure: number) => void, options: StripOptions = {}) => {
   const onAgain = vi.fn();
   const onContinue = vi.fn();
   render(
@@ -22,6 +28,7 @@ const renderStrip = (verdict: RunVerdict, onDrill?: (measure: number) => void) =
       onAgain={onAgain}
       onDrill={onDrill}
       onContinue={onContinue}
+      {...options}
     />,
   );
   return { onAgain, onContinue };
@@ -37,7 +44,7 @@ describe("RunVerdictStrip", () => {
   it("answers a clean run with its numbers, focused on Continue", () => {
     const { onContinue } = renderStrip({ kind: "clean", accuracy: 98, streak: 45 });
     expect(screen.getByText("Clean run")).toBeDefined();
-    expect(screen.getByText("98% hit, 45 in a row")).toBeDefined();
+    expect(screen.getByText("98% hit · 45 notes in a row")).toBeDefined();
     const next = screen.getByRole("button", { name: "Continue" });
     expect(document.activeElement).toBe(next);
     fireEvent.click(next);
@@ -50,6 +57,42 @@ describe("RunVerdictStrip", () => {
     expect(screen.getByText("Bar 3 slipped")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Bar 3, slower" }));
     expect(onDrill).toHaveBeenCalledWith(2);
+  });
+
+  it("says where a timed run sat against the beat instead of its numbers", () => {
+    renderStrip(
+      { kind: "rough", accuracy: 84, streak: 30, weakMeasure: 4 },
+      undefined,
+      { lean: { kind: "lean", side: "late", ms: 49, bars: { from: 5, to: 7 } } },
+    );
+    expect(screen.getByText("Late in bars 5–7, about 49 ms behind the beat")).toBeDefined();
+    expect(screen.queryByText(/in a row/)).toBeNull();
+  });
+
+  it("names one bar, the whole run, or a run on the beat", () => {
+    const { unmount } = render(
+      <RunVerdictStrip
+        verdict={{ kind: "clean", accuracy: 95, streak: 40 }} minutes={2} nextTitle=''
+        lean={{ kind: "lean", side: "early", ms: 120, bars: { from: 3, to: 3 } }}
+        onAgain={() => {}} onContinue={() => {}}
+      />,
+    );
+    expect(screen.getByText("Early in bar 3, about 120 ms ahead of the beat")).toBeDefined();
+    unmount();
+    renderStrip({ kind: "clean", accuracy: 95, streak: 40 }, undefined, { lean: { kind: "on_beat" } });
+    expect(screen.getByText("Right on the beat")).toBeDefined();
+  });
+
+  it("counts a quiz's streak in answers", () => {
+    renderStrip({ kind: "rough", accuracy: 80, streak: 1, weakMeasure: null }, undefined, { streakOf: "answers" });
+    expect(screen.getByText("80% right · 1 answer in a row")).toBeDefined();
+  });
+
+  it("finishes the plan from its last exercise", () => {
+    const { onContinue } = renderStrip({ kind: "time" }, undefined, { isLast: true });
+    expect(screen.getByText("That was the last one")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(onContinue).toHaveBeenCalledOnce();
   });
 
   it("keeps the drill to itself where the session cannot run one", () => {
@@ -76,25 +119,5 @@ describe("BarDrillStrip", () => {
     expect(screen.getByText("Got it")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDefined();
-  });
-});
-
-describe("PlanInterlude", () => {
-  const interlude = (done: number, total: number, streak: number) => (
-    <PlanInterlude done={done} total={total} streak={streak} turned={false} onContinue={() => {}} />
-  );
-
-  it("says halfway only at an exact half", () => {
-    const { unmount } = render(interlude(2, 4, 0));
-    expect(screen.getByText("Halfway there.")).toBeDefined();
-    unmount();
-    render(interlude(3, 5, 0));
-    expect(screen.getByText("3 of 5 done.")).toBeDefined();
-  });
-
-  it("celebrates a streak to be proud of", () => {
-    render(interlude(2, 4, 45));
-    expect(screen.getByText("45 in a row.")).toBeDefined();
-    expect(screen.getByTestId("kostek").textContent).toBe("celebrate");
   });
 });

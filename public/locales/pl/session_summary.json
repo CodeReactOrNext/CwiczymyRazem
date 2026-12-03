@@ -36,8 +36,10 @@
   "points": "Punkty",
   "time": "Czas",
   "skills": "Umiejętności",
+  "adds_up": "Skąd te liczby",
   "next_reward": "Następna nagroda",
   "points_to_go": "Brakuje punktów: {{count}}",
+  "next_reward_at": "Następna nagroda na poziomie {{lvl}}",
   "paid_level": "Wypłata za poziom {{lvl}}",
   "paid_levels": "Wypłacone poziomy: {{count}}",
   "done": "Gotowe",
@@ -98,5 +100,19 @@
     "more": "Pokaż innych",
     "error": "Kostka nie doleciała. Spróbuj jeszcze raz.",
     "daily_limit": "Na dziś nie masz już kostek."
+  },
+  "played": {
+    "title": "Jak ci poszło",
+    "scored": "Z wynikiem: {{count}} z {{total}}",
+    "timer_only": "Tylko na czas, bez wyniku",
+    "notes_hit": "trafionych nut",
+    "weak_bar": "Takt {{bar}} się rozjechał: trafione {{hit}} z {{total}} nut",
+    "bpm": "{{bpm}} BPM",
+    "on_time": "na czas",
+    "streak_score_one": "{{count}} nuta z rzędu, najwięcej · wynik {{score}}",
+    "streak_score_few": "{{count}} nuty z rzędu, najwięcej · wynik {{score}}",
+    "streak_score_many": "{{count}} nut z rzędu, najwięcej · wynik {{score}}",
+    "streak_score_other": "{{count}} nuty z rzędu, najwięcej · wynik {{score}}",
+    "score_label": "Wynik"
   }
 }

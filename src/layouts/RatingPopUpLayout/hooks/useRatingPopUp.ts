@@ -14,6 +14,9 @@ interface UseRatingPopUpProps {
     hearingTime: number;
     creativityTime: number;
   }[];
+  /** False while something covers the summary (its celebration): the points
+   *  count up once they can be seen, not underneath it. */
+  countStarted?: boolean;
 }
 
 export const useRatingPopUp = ({
@@ -21,6 +24,7 @@ export const useRatingPopUp = ({
   currentUserStats,
   previousUserStats,
   activityData = [],
+  countStarted = true,
 }: UseRatingPopUpProps) => {
   const [currentLevel, setCurrentLevel] = useState(previousUserStats.lvl);
   const [displayedPoints, setDisplayedPoints] = useState(0);
@@ -40,6 +44,7 @@ export const useRatingPopUp = ({
   }, [currentUserStats.lvl]);
 
   useEffect(() => {
+    if (!countStarted) return undefined;
     setDisplayedPoints(0);
     const totalPoints = ratingData.totalPoints;
     if (totalPoints <= 0) return;
@@ -62,7 +67,7 @@ export const useRatingPopUp = ({
     }, 16);
 
     return () => clearInterval(interval);
-  }, [ratingData.totalPoints]);
+  }, [ratingData.totalPoints, countStarted]);
 
   const isGetNewLevel = currentUserStats.lvl > previousUserStats.lvl;
   const newAchievements = currentUserStats.achievements.filter(

@@ -115,6 +115,8 @@ interface ExerciseContentAreaProps {
   obscured?: boolean;
   /** Laid over the tab until the session's first start — see StartGate. */
   startGate?: React.ReactNode;
+  /** What the run just ended came to, laid over its tab — see RunSummaryPanel. */
+  runPanel?: React.ReactNode;
 }
 
 export const ExerciseContentArea = memo(function ExerciseContentArea({
@@ -171,6 +173,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   onEnterStage,
   obscured = false,
   startGate,
+  runPanel,
 }: ExerciseContentAreaProps) {
   const { backingVideoId, setBackingVideoId, onQuizContinue } = useSessionUI();
   const { gameMode } = useTabOverlay();
@@ -302,8 +305,10 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
         </div>
       ) : hasTablature ? (
         <>
-        <div className='relative'>
+        {/* Room for the run's figures and chart, however short the tab was set. */}
+        <div className={cn("relative", runPanel && "min-h-[22rem]")}>
         {startGate}
+        {runPanel}
         {!suppressTablature && <TablatureSection
           exerciseId={currentExercise.id}
           stage={stage}

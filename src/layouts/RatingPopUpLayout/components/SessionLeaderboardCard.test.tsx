@@ -109,6 +109,21 @@ describe("SessionLeaderboardCard", () => {
     expect(screen.getByText(`${num(-9375)} vs your best`)).toBeDefined();
   });
 
+  it("leaves the title to the pane beside it when untitled, the delta moving to its heading", async () => {
+    vi.mocked(getExerciseRankNeighbors).mockResolvedValue({
+      rank: 3, above: [], below: [],
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SessionLeaderboardCard runs={[run]} untitled />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText(`+${num(2000)} vs your best`)).toBeDefined());
+    expect(screen.queryByText("Spider — Diagonal X")).toBeNull();
+  });
+
   it("renders nothing when no leaderboard could be read", async () => {
     vi.mocked(getExerciseRankNeighbors).mockResolvedValue(null);
 

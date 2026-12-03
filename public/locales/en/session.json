@@ -273,6 +273,9 @@
     "back_to_menu": "Back to Menu",
     "intonation_over_time": "Intonation, note by note",
     "timing_over_time": "Timing, note by note",
+    "timing_over_run": "Timing across the run",
+    "intonation_over_run": "Intonation across the run",
+    "chart_around_note": "Around note {{n}}",
     "chart_sharp": "sharp",
     "chart_flat": "flat",
     "chart_late_axis": "late",
@@ -1022,10 +1025,22 @@
     "rough": "Run finished",
     "weak_bar": "Bar {{bar}} slipped",
     "next": "Next: {{title}}",
-    "stats": "{{accuracy}}% hit, {{count}} in a row",
     "again": "Again",
     "drill": "Bar {{bar}}, slower",
-    "continue": "Continue"
+    "continue": "Continue",
+    "stats_one": "{{accuracy}}% hit · {{count}} note in a row",
+    "stats_other": "{{accuracy}}% hit · {{count}} notes in a row",
+    "stats_answers_one": "{{accuracy}}% right · {{count}} answer in a row",
+    "stats_answers_other": "{{accuracy}}% right · {{count}} answers in a row",
+    "last": "That was the last one",
+    "finish": "Finish",
+    "lean_on_beat": "Right on the beat",
+    "lean_early": "Mostly early, about {{ms}} ms ahead of the beat",
+    "lean_late": "Mostly late, about {{ms}} ms behind the beat",
+    "lean_early_bar": "Early in bar {{bar}}, about {{ms}} ms ahead of the beat",
+    "lean_late_bar": "Late in bar {{bar}}, about {{ms}} ms behind the beat",
+    "lean_early_bars": "Early in bars {{from}}–{{to}}, about {{ms}} ms ahead of the beat",
+    "lean_late_bars": "Late in bars {{from}}–{{to}}, about {{ms}} ms behind the beat"
   },
   "drill": {
     "title": "Bar {{bar}}, slower",
@@ -1035,13 +1050,24 @@
     "skip": "Skip",
     "passes": "{{done}} of {{total}} clean passes"
   },
-  "interlude": {
-    "halfway": "Halfway there.",
-    "done_of": "{{done}} of {{total}} done.",
-    "streak": "{{streak}} {{progress}}",
-    "in_a_row": "{{count}} in a row."
-  },
   "combo": {
     "in_a_row": "{{count}} in a row"
+  },
+  "run_summary": {
+    "notes_hit": "notes hit",
+    "on_time": "on time",
+    "streak_one": "{{count}} note in a row at best",
+    "streak_other": "{{count}} notes in a row at best",
+    "of_notes_one": "of {{count}} timed note",
+    "of_notes_other": "of {{count}} timed notes",
+    "halfway_title": "{{done}} of {{total}} done",
+    "halfway_detail_one": "Halfway there · {{count}} to go",
+    "halfway_detail_other": "Halfway there · {{count}} to go",
+    "col_exercise": "Exercise",
+    "col_accuracy": "Notes hit",
+    "col_on_time": "On time",
+    "col_timing": "Timing",
+    "not_scored": "Not scored",
+    "next": "Next"
   }
 }

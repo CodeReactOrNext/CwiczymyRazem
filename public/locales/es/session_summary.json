@@ -36,8 +36,10 @@
   "points": "Puntos",
   "time": "Tiempo",
   "skills": "Habilidades",
+  "adds_up": "De dónde sale",
   "next_reward": "Próxima recompensa",
   "points_to_go": "Faltan {{count}} puntos",
+  "next_reward_at": "Próxima recompensa en el nivel {{lvl}}",
   "paid_level": "Nivel {{lvl}} pagado",
   "paid_levels": "{{count}} niveles pagados",
   "done": "Listo",
@@ -94,5 +96,17 @@
     "more": "Ver otros",
     "error": "La púa no llegó. Inténtalo de nuevo.",
     "daily_limit": "No te quedan púas hoy."
+  },
+  "played": {
+    "title": "Cómo tocaste",
+    "scored": "{{count}} de {{total}} ejercicios puntuados",
+    "timer_only": "Solo temporizador, sin puntuación",
+    "notes_hit": "notas acertadas",
+    "weak_bar": "El compás {{bar}} se desvió: {{hit}} de {{total}} notas acertadas",
+    "bpm": "{{bpm}} BPM",
+    "on_time": "a tiempo",
+    "streak_score_one": "{{count}} nota seguida como máximo · puntuación {{score}}",
+    "streak_score_other": "{{count}} notas seguidas como máximo · puntuación {{score}}",
+    "score_label": "Puntuación"
   }
 }

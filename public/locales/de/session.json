@@ -273,6 +273,9 @@
     "back_to_menu": "Zurück zum Menü",
     "intonation_over_time": "Intonation, Ton für Ton",
     "timing_over_time": "Timing, Ton für Ton",
+    "timing_over_run": "Timing über den Durchlauf",
+    "intonation_over_run": "Intonation über den Durchlauf",
+    "chart_around_note": "Um Ton {{n}}",
     "chart_sharp": "zu hoch",
     "chart_flat": "zu tief",
     "chart_late_axis": "zu spät",
@@ -933,10 +936,22 @@
     "rough": "Durchgang beendet",
     "weak_bar": "Takt {{bar}} hat gewackelt",
     "next": "Als Nächstes: {{title}}",
-    "stats": "{{accuracy}} % getroffen, {{count}} in Folge",
     "again": "Nochmal",
     "drill": "Takt {{bar}} langsamer",
-    "continue": "Weiter"
+    "continue": "Weiter",
+    "stats_one": "{{accuracy}} % getroffen · {{count}} Ton in Folge",
+    "stats_other": "{{accuracy}} % getroffen · {{count}} Töne in Folge",
+    "stats_answers_one": "{{accuracy}} % richtig · {{count}} Antwort in Folge",
+    "stats_answers_other": "{{accuracy}} % richtig · {{count}} Antworten in Folge",
+    "last": "Das war die letzte",
+    "finish": "Beenden",
+    "lean_on_beat": "Genau auf dem Beat",
+    "lean_early": "Meist zu früh, etwa {{ms}} ms vor dem Beat",
+    "lean_late": "Meist zu spät, etwa {{ms}} ms hinter dem Beat",
+    "lean_early_bar": "Zu früh in Takt {{bar}}, etwa {{ms}} ms vor dem Beat",
+    "lean_late_bar": "Zu spät in Takt {{bar}}, etwa {{ms}} ms hinter dem Beat",
+    "lean_early_bars": "Zu früh in den Takten {{from}}–{{to}}, etwa {{ms}} ms vor dem Beat",
+    "lean_late_bars": "Zu spät in den Takten {{from}}–{{to}}, etwa {{ms}} ms hinter dem Beat"
   },
   "drill": {
     "title": "Takt {{bar}} langsamer",
@@ -946,13 +961,24 @@
     "skip": "Überspringen",
     "passes": "{{done}} von {{total}} sauberen Durchgängen"
   },
-  "interlude": {
-    "halfway": "Die Hälfte ist geschafft.",
-    "done_of": "{{done}} von {{total}} geschafft.",
-    "streak": "{{streak}} {{progress}}",
-    "in_a_row": "{{count}} in Folge."
-  },
   "combo": {
     "in_a_row": "{{count}} in Folge"
+  },
+  "run_summary": {
+    "notes_hit": "Töne getroffen",
+    "on_time": "im Timing",
+    "streak_one": "bestenfalls {{count}} Ton in Folge",
+    "streak_other": "bestenfalls {{count}} Töne in Folge",
+    "of_notes_one": "von {{count}} gemessenen Ton",
+    "of_notes_other": "von {{count}} gemessenen Tönen",
+    "halfway_title": "{{done}} von {{total}} geschafft",
+    "halfway_detail_one": "Halbzeit · noch {{count}}",
+    "halfway_detail_other": "Halbzeit · noch {{count}}",
+    "col_exercise": "Übung",
+    "col_accuracy": "Getroffen",
+    "col_on_time": "Im Timing",
+    "col_timing": "Timing",
+    "not_scored": "Nicht bewertet",
+    "next": "Als Nächstes"
   }
 }

@@ -184,13 +184,20 @@ interface PickTossStepProps {
   targets: PickTarget[];
   picksLeft: number;
   perDay: number;
+  /** "start" beside another column: heading on the left, the pocket on its right. */
+  align?: "center" | "start";
+  /** For the heading block, so a column beside it can start its card at the same height. */
+  headClassName?: string;
 }
 
 export const PickTossStep = ({
   targets,
   picksLeft,
   perDay,
+  align = "center",
+  headClassName,
 }: PickTossStepProps) => {
+  const start = align === "start";
   const { t } = useTranslation("session_summary");
   const dispatch = useAppDispatch();
   const reduceMotion = useReducedMotion();
@@ -303,55 +310,76 @@ export const PickTossStep = ({
   return (
     <div
       ref={boxRef}
-      className='relative flex w-full max-w-2xl flex-col items-center gap-8 shortwide:gap-4'>
-      <div className='flex flex-col items-center gap-3 text-center'>
-        <h2 className='font-display text-2xl font-extrabold tracking-tight text-zinc-50 shortwide:text-xl sm:text-3xl'>
-          {t("picks.title")}
-        </h2>
-        <p className='max-w-md text-sm leading-relaxed text-zinc-400'>
-          {t("picks.subtitle")}
-        </p>
-      </div>
-
-      {/* The pocket: today's picks, the spent ones as dashed outlines. */}
+      className={cn(
+        "relative flex w-full max-w-2xl flex-col gap-8 shortwide:gap-4",
+        start ? "items-stretch" : "items-center",
+      )}>
       <div
-        className='flex flex-col items-center gap-3'
-        aria-label={t("picks.pocket_aria", { count: left })}>
-        <div className='flex items-end gap-2.5'>
-          {Array.from({ length: perDay }, (_, i) => {
-            const full = i < left;
-            return (
-              <motion.span
-                key={i}
-                ref={(el) => {
-                  pocketRefs.current[i] = el;
-                }}
-                className='inline-flex'
-                initial={
-                  reduceMotion ? false : { scale: 0, rotate: -40, y: 12 }
-                }
-                animate={{
-                  scale: full ? 1 : 0.82,
-                  rotate: full ? -10 + i * 5 : 0,
-                  y: 0,
-                }}
-                transition={{
-                  type: "spring",
-                  stiffness: 520,
-                  damping: 18,
-                  delay: reduceMotion ? 0 : 0.15 + i * 0.07,
-                }}>
-                <PickIcon
-                  spent={!full}
-                  className='h-9 w-9 shortwide:h-7 shortwide:w-7'
-                />
-              </motion.span>
-            );
-          })}
+        className={cn(
+          "flex gap-x-6 gap-y-4",
+          start
+            ? "flex-wrap items-start justify-between"
+            : "flex-col items-center gap-8 shortwide:gap-4",
+          headClassName,
+        )}>
+        <div
+          className={cn(
+            "flex flex-col gap-3",
+            start
+              ? "min-w-0 flex-1 basis-60 gap-2 text-left"
+              : "items-center text-center",
+          )}>
+          <h2 className='font-display text-2xl font-extrabold tracking-tight text-zinc-50 shortwide:text-xl sm:text-3xl'>
+            {t("picks.title")}
+          </h2>
+          <p className='max-w-md text-sm leading-relaxed text-zinc-400'>
+            {t("picks.subtitle")}
+          </p>
         </div>
-        <span className='text-sm font-semibold tabular-nums text-amber-400'>
-          {left > 0 ? t("picks.left", { count: left }) : t("picks.out")}
-        </span>
+
+        {/* The pocket: today's picks, the spent ones as dashed outlines. */}
+        <div
+          className={cn(
+            "flex flex-col gap-3",
+            start ? "items-end gap-2" : "items-center",
+          )}
+          aria-label={t("picks.pocket_aria", { count: left })}>
+          <div className='flex items-end gap-2.5'>
+            {Array.from({ length: perDay }, (_, i) => {
+              const full = i < left;
+              return (
+                <motion.span
+                  key={i}
+                  ref={(el) => {
+                    pocketRefs.current[i] = el;
+                  }}
+                  className='inline-flex'
+                  initial={
+                    reduceMotion ? false : { scale: 0, rotate: -40, y: 12 }
+                  }
+                  animate={{
+                    scale: full ? 1 : 0.82,
+                    rotate: full ? -10 + i * 5 : 0,
+                    y: 0,
+                  }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 520,
+                    damping: 18,
+                    delay: reduceMotion ? 0 : 0.15 + i * 0.07,
+                  }}>
+                  <PickIcon
+                    spent={!full}
+                    className='h-9 w-9 shortwide:h-7 shortwide:w-7'
+                  />
+                </motion.span>
+              );
+            })}
+          </div>
+          <span className='text-sm font-semibold tabular-nums text-amber-400'>
+            {left > 0 ? t("picks.left", { count: left }) : t("picks.out")}
+          </span>
+        </div>
       </div>
 
       <motion.ul

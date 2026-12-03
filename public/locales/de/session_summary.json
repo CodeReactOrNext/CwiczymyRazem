@@ -36,8 +36,10 @@
   "points": "Punkte",
   "time": "Zeit",
   "skills": "Fähigkeiten",
+  "adds_up": "So kommt es zusammen",
   "next_reward": "Nächste Belohnung",
   "points_to_go": "Noch {{count}} Punkte",
+  "next_reward_at": "Nächste Belohnung auf Level {{lvl}}",
   "paid_level": "Level {{lvl}} ausgezahlt",
   "paid_levels": "{{count}} Level ausgezahlt",
   "done": "Fertig",
@@ -94,5 +96,17 @@
     "more": "Andere zeigen",
     "error": "Das Plektrum ist nicht angekommen. Versuch es noch mal.",
     "daily_limit": "Für heute keine Plektren mehr."
+  },
+  "played": {
+    "title": "Wie du gespielt hast",
+    "scored": "{{count}} von {{total}} Übungen gewertet",
+    "timer_only": "Nur Timer, keine Wertung",
+    "notes_hit": "Noten getroffen",
+    "weak_bar": "Takt {{bar}} ist verrutscht: {{hit}} von {{total}} Noten getroffen",
+    "bpm": "{{bpm}} BPM",
+    "on_time": "im Timing",
+    "streak_score_one": "höchstens {{count}} Note in Folge · Punkte {{score}}",
+    "streak_score_other": "höchstens {{count}} Noten in Folge · Punkte {{score}}",
+    "score_label": "Punkte"
   }
 }

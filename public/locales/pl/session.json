@@ -273,6 +273,9 @@
     "back_to_menu": "Wróć do menu",
     "intonation_over_time": "Intonacja, nuta po nucie",
     "timing_over_time": "Timing, nuta po nucie",
+    "timing_over_run": "Timing przez cały przebieg",
+    "intonation_over_run": "Intonacja przez cały przebieg",
+    "chart_around_note": "Okolice nuty {{n}}",
     "chart_sharp": "za wysoko",
     "chart_flat": "za nisko",
     "chart_late_axis": "za późno",
@@ -1040,10 +1043,26 @@
     "rough": "Ćwiczenie skończone",
     "weak_bar": "Takt {{bar}} uciekł",
     "next": "Dalej: {{title}}",
-    "stats": "{{accuracy}}% trafień, {{count}} z rzędu",
     "again": "Jeszcze raz",
     "drill": "Takt {{bar}} wolniej",
-    "continue": "Dalej"
+    "continue": "Dalej",
+    "stats_one": "{{accuracy}}% trafień · {{count}} nuta z rzędu",
+    "stats_few": "{{accuracy}}% trafień · {{count}} nuty z rzędu",
+    "stats_many": "{{accuracy}}% trafień · {{count}} nut z rzędu",
+    "stats_other": "{{accuracy}}% trafień · {{count}} nuty z rzędu",
+    "stats_answers_one": "{{accuracy}}% dobrze · {{count}} odpowiedź z rzędu",
+    "stats_answers_few": "{{accuracy}}% dobrze · {{count}} odpowiedzi z rzędu",
+    "stats_answers_many": "{{accuracy}}% dobrze · {{count}} odpowiedzi z rzędu",
+    "stats_answers_other": "{{accuracy}}% dobrze · {{count}} odpowiedzi z rzędu",
+    "last": "To było ostatnie",
+    "finish": "Zakończ",
+    "lean_on_beat": "Równo z beatem",
+    "lean_early": "Głównie za wcześnie, ok. {{ms}} ms przed beatem",
+    "lean_late": "Głównie za późno, ok. {{ms}} ms po beacie",
+    "lean_early_bar": "Za wcześnie w takcie {{bar}}, ok. {{ms}} ms przed beatem",
+    "lean_late_bar": "Za późno w takcie {{bar}}, ok. {{ms}} ms po beacie",
+    "lean_early_bars": "Za wcześnie w taktach {{from}}–{{to}}, ok. {{ms}} ms przed beatem",
+    "lean_late_bars": "Za późno w taktach {{from}}–{{to}}, ok. {{ms}} ms po beacie"
   },
   "drill": {
     "title": "Takt {{bar}} wolniej",
@@ -1053,13 +1072,30 @@
     "skip": "Pomiń",
     "passes": "Czyste przejścia: {{done}} z {{total}}"
   },
-  "interlude": {
-    "halfway": "Połowa za Tobą.",
-    "done_of": "{{done}} z {{total}} zrobione.",
-    "streak": "{{streak}} {{progress}}",
-    "in_a_row": "{{count}} z rzędu."
-  },
   "combo": {
     "in_a_row": "{{count}} z rzędu"
+  },
+  "run_summary": {
+    "notes_hit": "trafionych nut",
+    "on_time": "w rytmie",
+    "streak_one": "najwięcej {{count}} nuta z rzędu",
+    "streak_few": "najwięcej {{count}} nuty z rzędu",
+    "streak_many": "najwięcej {{count}} nut z rzędu",
+    "streak_other": "najwięcej {{count}} nuty z rzędu",
+    "of_notes_one": "z {{count}} zmierzonej nuty",
+    "of_notes_few": "z {{count}} zmierzonych nut",
+    "of_notes_many": "z {{count}} zmierzonych nut",
+    "of_notes_other": "z {{count}} zmierzonych nut",
+    "halfway_title": "{{done}} z {{total}} za Tobą",
+    "halfway_detail_one": "Połowa za Tobą · zostało {{count}}",
+    "halfway_detail_few": "Połowa za Tobą · zostały {{count}}",
+    "halfway_detail_many": "Połowa za Tobą · zostało {{count}}",
+    "halfway_detail_other": "Połowa za Tobą · zostało {{count}}",
+    "col_exercise": "Ćwiczenie",
+    "col_accuracy": "Trafione",
+    "col_on_time": "W rytmie",
+    "col_timing": "Timing",
+    "not_scored": "Bez oceny",
+    "next": "Następne"
   }
 }

@@ -2,10 +2,12 @@ import { Button } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { Kostek } from "components/Mascot/Kostek";
 import { useTranslation } from "hooks/useTranslation";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import type { Translate } from "lib/i18n/translate";
+import { Check, Pause, Play, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DRILL_PASSES } from "../utils/barPasses";
+import type { RunLean } from "../utils/runLean";
 import type { RunVerdict } from "../utils/runVerdict";
 
 /** The strip's ground: green for a run worth it, plain for everything else. */
@@ -17,6 +19,23 @@ export const getVerdictTone = (verdict: RunVerdict): VerdictTone =>
 export const VERDICT_GROUND: Record<VerdictTone, string> = {
   good: "bg-emerald-950",
   plain: "bg-zinc-900",
+};
+
+/** The answer to a run, as the session views take it: the strip on the bottom
+ *  bar, and what the run came to laid over its tab (RunSummaryPanel). */
+export interface SessionVerdictSlot {
+  tone: VerdictTone;
+  strip: ReactNode;
+  panel?: ReactNode;
+}
+
+/** Where the run sat against the beat, in the strip's second line. */
+export const leanLine = (t: Translate, lean: RunLean): string => {
+  if (lean.kind === "on_beat") return t("verdict.lean_on_beat");
+  const { side, ms, bars } = lean;
+  if (!bars) return t(`verdict.lean_${side}`, { ms });
+  if (bars.from === bars.to) return t(`verdict.lean_${side}_bar`, { bar: bars.from, ms });
+  return t(`verdict.lean_${side}_bars`, { from: bars.from, to: bars.to, ms });
 };
 
 interface StripProps {
@@ -48,6 +67,13 @@ interface RunVerdictStripProps {
   /** Minutes of the exercise's clock, for a run nothing listened to. */
   minutes: number;
   nextTitle: string;
+  /** Where the run sat against the beat; said instead of its numbers, which
+   *  stand over the tab then. Left out for a run that wasn't timed. */
+  lean?: RunLean | null;
+  /** What the streak counts: notes played, or a quiz's answers. */
+  streakOf?: "notes" | "answers";
+  /** The plan's last exercise: the key finishes the session. */
+  isLast?: boolean;
   onAgain: () => void;
   /** Loops the weak bar on its own; left out where the session can't. */
   onDrill?: (measure: number) => void;
@@ -57,10 +83,11 @@ interface RunVerdictStripProps {
 
 /**
  * The session's answer to an exercise that ran its clock down, in the place the
- * transport stood: Continue is where Start and Pause were.
+ * transport stood: Continue is where Start and Pause were — Finish, after the
+ * plan's last exercise.
  */
 export const RunVerdictStrip = ({
-  verdict, minutes, nextTitle, onAgain, onDrill, onContinue, isBusy,
+  verdict, minutes, nextTitle, lean, streakOf = "notes", isLast = false, onAgain, onDrill, onContinue, isBusy,
 }: RunVerdictStripProps) => {
   const { t } = useTranslation("session");
   const tone = getVerdictTone(verdict);
@@ -77,8 +104,10 @@ export const RunVerdictStrip = ({
           : t("verdict.rough");
   const detail =
     verdict.kind === "time"
-      ? t("verdict.next", { title: nextTitle })
-      : t("verdict.stats", { accuracy: verdict.accuracy, count: verdict.streak });
+      ? isLast ? t("verdict.last") : t("verdict.next", { title: nextTitle })
+      : lean
+        ? leanLine(t, lean)
+        : t(streakOf === "answers" ? "verdict.stats_answers" : "verdict.stats", { accuracy: verdict.accuracy, count: verdict.streak });
 
   return (
     <Strip
@@ -109,7 +138,8 @@ export const RunVerdictStrip = ({
       )}
       {/* Focused, so Space and Enter carry on the way Space started the run. */}
       <Button size='lg' autoFocus onClick={onContinue} loading={isBusy}>
-        {t("verdict.continue")}
+        {isLast ? t("verdict.finish") : t("verdict.continue")}
+        {isLast && <Check />}
       </Button>
     </Strip>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getRunVerdict, isPlanHalfway, weakestMeasure } from "./runVerdict";
+import { barHits, getRunVerdict, isPlanHalfway, weakestMeasure } from "./runVerdict";
 import type { RunNote } from "./timingGrade";
 
 const bar = (measure: number, hits: number, misses: number): RunNote[] => [
@@ -46,6 +46,13 @@ describe("getRunVerdict", () => {
     expect(getRunVerdict({ accuracy: 70, maxCombo: 9, noteLog: [...bar(0, 8, 0), ...bar(1, 2, 6)] })).toEqual({
       kind: "rough", accuracy: 70, streak: 9, weakMeasure: 1,
     });
+  });
+});
+
+describe("barHits", () => {
+  it("counts a bar's hits over every pass", () => {
+    expect(barHits([...bar(0, 4, 0), ...bar(1, 2, 2), ...bar(1, 3, 1)], 1)).toEqual({ hits: 5, total: 8 });
+    expect(barHits(bar(0, 4, 0), 3)).toEqual({ hits: 0, total: 0 });
   });
 });
 

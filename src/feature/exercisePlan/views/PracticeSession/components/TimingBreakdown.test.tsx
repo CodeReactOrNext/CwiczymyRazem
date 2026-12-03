@@ -42,6 +42,20 @@ describe("TimingBreakdown", () => {
     expect(screen.queryByText(/Mostly/)).toBeNull();
   });
 
+  it("keeps to the grades when bare, with the lean and footnote said elsewhere", () => {
+    render(
+      <TimingBreakdown
+        timing={{ 3: 5, 2: 3, 1: 12 }}
+        precision={{ medianOffsetMs: 120, measuredNotes: 20, biasMs: -118 }}
+        bare
+      />,
+    );
+    expect(screen.getByText("5")).toBeTruthy();
+    expect(screen.queryByText(/% on time/)).toBeNull();
+    expect(screen.queryByText(/Mostly early/)).toBeNull();
+    expect(screen.queryByText(/still counts, but for less/)).toBeNull();
+  });
+
   it("reads the counts as intonation for pitch-scored runs", () => {
     render(<TimingBreakdown timing={{ 3: 6, 2: 2, 1: 0 }} variant='intonation' />);
     expect(screen.getByText("Intonation")).toBeTruthy();

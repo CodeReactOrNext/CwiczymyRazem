@@ -10,10 +10,11 @@ import { STREAK_MILESTONES } from "constants/streakMilestones";
 import type { AchievementList } from "feature/achievements";
 import { AchievementCard, useAchievementContext } from "feature/achievements";
 import type { ScoredRun } from "feature/exercisePlan/types/exercise.types";
+import type { SessionRun } from "feature/exercisePlan/views/PracticeSession/utils/planRuns";
 import { LiveFameSummary } from "feature/liveMotivate/components/LiveFameSummary";
 import { PickTossStep } from "feature/picks/components/PickTossStep";
 import { usePickTargets } from "feature/picks/hooks/usePickTargets";
-import { NextReward, PaidLevels, useHasNextReward } from "feature/progression/components/NextUpCard";
+import { NextRewardLine, PaidLevels, useHasNextReward } from "feature/progression/components/NextUpCard";
 import type { ReportDataInterface } from "feature/user/view/ReportView/ReportView.types";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAutoClaimLevels } from "hooks/useRewardLedger";
@@ -32,20 +33,20 @@ import {
   hasRestDays,
 } from "utils/gameLogic";
 
-import { RecentRunsCard } from "./components/RecentRunsCard";
 import { MASCOT_LAYOUT_ID, SessionCelebration } from "./components/SessionCelebration";
 import { SessionDetails } from "./components/SessionDetails";
-import { SessionLeaderboardCard } from "./components/SessionLeaderboardCard";
 import { SessionNoteForm, type SessionNoteHandle } from "./components/SessionNoteForm";
-import { SessionTiles, TileTime } from "./components/SessionTiles";
+import { hasPlayStep, SessionPlayStep } from "./components/SessionPlayStep";
+import { SessionTiles, TileCount, TileTime } from "./components/SessionTiles";
 import { StreakWeek } from "./components/StreakWeek";
 import { useRatingPopUp } from "./hooks/useRatingPopUp";
 import { buildFameBreakdown, buildPointsBreakdown } from "./utils/rewardBreakdown";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Post-session summary: one thing on the screen at a time — what the session
-// came to, how the exercise went (only where one was scored), picks to toss at
-// other players (only while there are picks and players), and what comes next. Where the numbers came from stands under them.
+// Post-session summary, three steps at most: what the session came to (with the
+// level, the next reward and the streak, and where the numbers came from under
+// them), how each exercise was played (only where one was timed or scored), and
+// picks to toss at other players beside the note for next time.
 // Styleguide: colour = meaning — cyan points and level, amber Fame and rewards,
 // orange streak.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -64,7 +65,7 @@ type ActivityDay = {
   creativityTime: number;
 };
 
-type SummaryStep = "result" | "exercise" | "picks" | "next";
+type SummaryStep = "result" | "exercise" | "after";
 
 type CatKey = "technique" | "theory" | "hearing" | "creativity";
 
@@ -102,11 +103,16 @@ interface RatingPopUpProps {
   restartLabel?: string;
   /** Scored exercises of this session — each gets its leaderboard placing. */
   scoredRuns?: ScoredRun[];
+  /** The session's exercises as played, with each one's timing where the mic heard it. */
+  playedRuns?: SessionRun[];
   /** Set only after an exam: false turns the celebration into a plain "not passed". */
   examPassed?: boolean;
 }
 
 // ─── Card shell ───────────────────────────────────────────────────────────────
+
+/** The headings of the third step's two columns, one height so the cards below start level. */
+const STEP3_HEAD = "lg:min-h-24 shortwide:min-h-16";
 
 function Card({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn("rounded-lg bg-zinc-800/40 p-7 md:p-8", className)}>{children}</div>;
@@ -141,10 +147,20 @@ const RatingPopUpLayout = ({
   onRestart,
   restartLabel,
   scoredRuns = [],
+  playedRuns = [],
   examPassed,
 }: RatingPopUpProps) => {
   const { t } = useTranslation("session_summary");
   const intlLocale = useIntlLocale();
+
+  // A failed exam still logs its practice, but nothing about it is a win:
+  // no fanfare, no full-screen celebration, and Kostek says so.
+  const examFailed = examPassed === false;
+  const isRest = ratingData.totalPoints <= 0;
+  // A session that earned something opens on the full-screen celebration first,
+  // and the tiles under it count up only once it has gone.
+  const [celebrating, setCelebrating] = useState(!isRest && !examFailed);
+
   const {
     currentLevel,
     displayedPoints,
@@ -154,11 +170,7 @@ const RatingPopUpLayout = ({
     prevProgressPercent,
     currProgressPercent,
     sessionBreakdown,
-  } = useRatingPopUp({ ratingData, currentUserStats, previousUserStats, activityData });
-
-  // A failed exam still logs its practice, but nothing about it is a win:
-  // no fanfare, no full-screen celebration, and Kostek says so.
-  const examFailed = examPassed === false;
+  } = useRatingPopUp({ ratingData, currentUserStats, previousUserStats, activityData, countStarted: !celebrating });
 
   // One cue as the summary lands — the biggest thing that happened wins.
   const summaryCue = isGetNewLevel ? "levelUp" : newAchievements.length > 0 ? "reward" : examFailed ? null : "sessionComplete";
@@ -171,12 +183,9 @@ const RatingPopUpLayout = ({
   // Every component of it is *inside* this number, never on top of it — which is
   // the whole reason the breakdown exists. See `utils/rewardBreakdown`.
   const fame = ratingData.fameEarned ?? 0;
-  const isRest = ratingData.totalPoints <= 0;
-  // A session that earned something opens on the full-screen celebration first.
   const streakMilestone =
     STREAK_MILESTONES.includes(currentUserStats.actualDayWithoutBreak ?? 0) &&
     (currentUserStats.actualDayWithoutBreak ?? 0) > (previousUserStats.actualDayWithoutBreak ?? 0);
-  const [celebrating, setCelebrating] = useState(!isRest && !examFailed);
 
   // Levels are paid by the summary opening, whichever step the player leaves on.
   const collected = useAutoClaimLevels();
@@ -205,13 +214,13 @@ const RatingPopUpLayout = ({
   const picksAvailable = !examFailed && !!pickData && pickData.picksLeft > 0 && pickData.targets.length > 0;
   const [picksLocked, setPicksLocked] = useState<boolean | null>(null);
   const showPicks = picksLocked ?? picksAvailable;
+  const picksHere = showPicks && !!pickData;
 
   // ── Steps ──
   const steps: SummaryStep[] = [
     "result",
-    ...(scoredRuns.length > 0 ? ["exercise" as const] : []),
-    ...(showPicks ? ["picks" as const] : []),
-    ...(hasNextReward || noteCard ? ["next" as const] : []),
+    ...(hasPlayStep(playedRuns, scoredRuns) ? ["exercise" as const] : []),
+    ...(picksHere || noteCard ? ["after" as const] : []),
   ];
   const [stepIndex, setStepIndex] = useState(0);
   const step = steps[Math.min(stepIndex, steps.length - 1)];
@@ -423,42 +432,45 @@ const RatingPopUpLayout = ({
                 exit="hidden"
                 className="flex w-full flex-col items-center gap-8 shortwide:gap-5">
                 {step === "result" ? (
-                  <>
-                    {/* The slot keeps its height while the celebration is up, so the
-                        screen does not jump when Kostek flies in from it. A phone
-                        held sideways has the height for the numbers only. */}
-                    <div className={cn("flex h-24 justify-center md:h-28 shortwide:h-20", !examFailed && "shortwide:hidden")}>
-                      {examFailed ? (
-                        <Kostek mood="sad" delay={0.3} className="h-full" />
-                      ) : (
-                        !celebrating && (
-                          <motion.div layoutId={MASCOT_LAYOUT_ID} transition={{ type: "spring", stiffness: 140, damping: 20 }} className="h-full">
-                            <Kostek lively arrive className="h-full" />
-                          </motion.div>
-                        )
-                      )}
+                  <div className="flex w-full flex-col gap-6 shortwide:gap-3">
+                    {/* Kostek beside the headline. His slot keeps its size while the
+                        celebration is up, so nothing jumps when he flies in from it.
+                        A phone held sideways has the height for the numbers only. */}
+                    <div className="flex items-center justify-center gap-4">
+                      <div className={cn("h-16 w-16 shrink-0 md:h-20 md:w-20 shortwide:h-14 shortwide:w-14", !examFailed && "shortwide:hidden")}>
+                        {examFailed ? (
+                          <Kostek mood="sad" delay={0.3} className="h-full" />
+                        ) : (
+                          !celebrating && (
+                            <motion.div layoutId={MASCOT_LAYOUT_ID} transition={{ type: "spring", stiffness: 140, damping: 20 }} className="h-full">
+                              <Kostek lively arrive className="h-full" />
+                            </motion.div>
+                          )
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <h1 className={cn("font-display text-3xl font-extrabold tracking-tight sm:text-4xl shortwide:text-2xl", examFailed ? "text-red-400" : "text-zinc-50 shortwide:sr-only")}>
+                          {examFailed ? t("exam_failed") : t("great_progress")}
+                        </h1>
+                        {examFailed && <p className="text-sm text-zinc-400">{t("exam_failed_body")}</p>}
+                      </div>
                     </div>
-                    <div className="space-y-1 text-center">
-                      <h1 className={cn("font-display text-3xl font-extrabold tracking-tight sm:text-4xl shortwide:text-2xl", examFailed ? "text-red-400" : "text-zinc-50 shortwide:sr-only")}>
-                        {examFailed ? t("exam_failed") : t("great_progress")}
-                      </h1>
-                      {examFailed && <p className="text-sm text-zinc-400">{t("exam_failed_body")}</p>}
-                    </div>
 
-                    <div className="flex w-full max-w-3xl flex-col gap-6 shortwide:gap-4">
-                      <SessionTiles
-                        tiles={[
-                          { label: t("points"), value: `+${displayedPoints}`, icon: <img src="/images/tokens/pick.png" alt="" className="h-full w-full object-contain" />, tone: "points" as const },
-                          ...(fame > 0 ? [{ label: t("fame"), value: `+${fame}`, icon: <img src="/images/tokens/coin.png" alt="" className="h-full w-full object-contain" />, tone: "fame" as const }] : []),
-                          { label: t("time"), icon: <Timer className="h-full w-full text-zinc-400" aria-hidden />, value: <TileTime minutes={Math.round(sessionTimeMs / MIN)} /> },
-                        ]}
-                      />
+                    <SessionTiles
+                      tiles={[
+                        { label: t("points"), value: `+${displayedPoints}`, icon: <img src="/images/tokens/pick.png" alt="" className="h-full w-full object-contain" />, tone: "points" as const },
+                        ...(fame > 0 ? [{ label: t("fame"), value: <TileCount value={fame} prefix="+" hold={celebrating} />, icon: <img src="/images/tokens/coin.png" alt="" className="h-full w-full object-contain" />, tone: "fame" as const }] : []),
+                        { label: t("time"), icon: <Timer className="h-full w-full text-zinc-400" aria-hidden />, value: <TileTime minutes={Math.round(sessionTimeMs / MIN)} hold={celebrating} /> },
+                      ]}
+                    />
+                    {/* Levels the points just reached, paid beside the points that reached them. */}
+                    {paidLevels && <PaidLevels paid={paidLevels} />}
 
-                      <LiveFameSummary />
+                    <LiveFameSummary />
 
-                      <div className="flex flex-col gap-6 shortwide:flex-row shortwide:items-center">
-                      {/* level progress (XP = cyan) */}
-                      <div className="shortwide:flex-1">
+                    {/* The level, with the reward it is climbing to, beside the streak. */}
+                    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] shortwide:grid-cols-[minmax(0,1fr)_auto] shortwide:gap-3">
+                      <div className="flex min-w-0 flex-col justify-center rounded-lg bg-zinc-800/40 px-5 py-5 sm:px-7 shortwide:px-4 shortwide:py-3">
                         <div className="mb-2.5 flex items-baseline justify-between text-sm">
                           <span className="font-medium text-zinc-300">
                             {t("level")} <span className="font-bold text-zinc-100">{currentLevel}</span>
@@ -480,35 +492,52 @@ const RatingPopUpLayout = ({
                             <span aria-hidden className="light-hide absolute inset-x-2 top-1 h-1 rounded-full bg-white/30" />
                           </motion.div>
                         </div>
+                        {hasNextReward && <NextRewardLine className="mt-4 shortwide:mt-2" />}
                       </div>
 
                       <StreakWeek streak={streak} week={streakDays} bonusPct={streakBonusPct} />
-                      </div>
-                      {paidLevels && <PaidLevels paid={paidLevels} />}
-                      <SessionDetails pointRows={pointRows} fameRows={shownFameRows} time={timeLines} skills={skillLines} />
                     </div>
+                    <SessionDetails pointRows={pointRows} fameRows={shownFameRows} time={timeLines} skills={skillLines} withFame={fame > 0} />
 
                     {newAchievements.length > 0 && <Achievements achievements={newAchievements} />}
-                  </>
-                ) : step === "picks" && pickData ? (
-                  <PickTossStep targets={pickData.targets} picksLeft={pickData.picksLeft} perDay={pickData.perDay} />
-                ) : step === "exercise" ? (
-                  /* Where the run stands, and how the last ones went. Either can
-                     have nothing to show, and the other then takes the row. */
-                  <div className="flex w-full flex-col items-stretch gap-6 lg:flex-row shortwide:flex-row">
-                    <SessionLeaderboardCard runs={scoredRuns} className="min-w-0 lg:flex-1 shortwide:flex-1" />
-                    <RecentRunsCard runs={scoredRuns} className="min-w-0 lg:flex-1 shortwide:flex-1" />
-                    <p className="hidden w-full text-center text-lg font-semibold text-zinc-200 only:block">{t("run_saved")}</p>
                   </div>
+                ) : step === "exercise" ? (
+                  <SessionPlayStep played={playedRuns} scoredRuns={scoredRuns} />
                 ) : (
-                  <div className="flex w-full flex-col items-center gap-10 lg:flex-row lg:items-center lg:gap-12 shortwide:flex-row shortwide:gap-8">
-                    {hasNextReward && (
-                      <div className="flex w-full flex-1 flex-col items-center gap-6 shortwide:gap-3">
-                        <h2 className="font-display text-2xl font-extrabold tracking-tight text-zinc-50 shortwide:text-xl">{t("next_reward")}</h2>
-                        <NextReward className="shortwide:[zoom:0.75]" />
-                      </div>
+                  /* Picks for other players beside the note for next time; either
+                     alone takes the middle. */
+                  <div
+                    className={cn(
+                      "grid w-full items-start gap-6 shortwide:gap-4",
+                      picksHere && noteCard
+                        ? "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] shortwide:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+                        : "max-w-2xl",
+                    )}>
+                    {picksHere && pickData && (
+                      <PickTossStep
+                        targets={pickData.targets}
+                        picksLeft={pickData.picksLeft}
+                        perDay={pickData.perDay}
+                        align={noteCard ? "start" : "center"}
+                        headClassName={noteCard ? STEP3_HEAD : undefined}
+                      />
                     )}
-                    {noteCard && <div className="w-full flex-1">{noteCard}</div>}
+                    {picksHere && reportId ? (
+                      // Beside the picks the note takes their kind of heading,
+                      // the same size and height, so both start on one line.
+                      <div className="flex w-full flex-col gap-8 text-left shortwide:gap-4">
+                        <div className={STEP3_HEAD}>
+                          <h2 className="font-display text-2xl font-extrabold tracking-tight text-zinc-50 sm:text-3xl shortwide:text-xl">
+                            {t("notes_heading")}
+                          </h2>
+                        </div>
+                        <Card className="w-full shortwide:p-5">
+                          <SessionNoteForm ref={noteRef} reportId={reportId} />
+                        </Card>
+                      </div>
+                    ) : (
+                      noteCard
+                    )}
                   </div>
                 )}
               </motion.div>

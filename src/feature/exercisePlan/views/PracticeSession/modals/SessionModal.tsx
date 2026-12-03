@@ -6,7 +6,7 @@ import React, { useState } from "react";
 import type { AudioTrackConfig } from "../../../hooks/useTablatureAudio";
 import type { ExercisePlan } from "../../../types/exercise.types";
 import { FinishSessionDialog } from "../components/FinishSessionDialog";
-import type { VerdictTone } from "../components/SessionVerdict";
+import type { SessionVerdictSlot, VerdictTone } from "../components/SessionVerdict";
 import type { StartGateMic } from "../components/StartGate";
 import type { RiddleProgress } from "../hooks/useRiddleSequenceMatcher";
 import { PhoneSessionModal } from "./PhoneSessionModal";
@@ -74,7 +74,7 @@ interface SessionModalProps {
   exerciseTimes: Record<number, number>;
   gateMic?: StartGateMic;
   /** The answer to a run that just ended, under the exercise. */
-  verdict?: { tone: VerdictTone; strip: React.ReactNode };
+  verdict?: SessionVerdictSlot;
   roundVerdict?: { tone: VerdictTone; strip: React.ReactNode };
 }
 

@@ -51,6 +51,9 @@ interface TimingBreakdownProps {
    *  counts, so the summary and the star verdict never give two numbers for
    *  one timing. Timing only; null falls back to the counts. */
   onTimePct?: number | null;
+  /** The grades alone: where the share, the lean and the note are said around
+   *  it already (the session summary). */
+  bare?: boolean;
   className?: string;
 }
 
@@ -58,14 +61,14 @@ interface TimingBreakdownProps {
  * How the run's hits split across grades — and why the score came out lower
  * than the hit count suggests when some of them were off.
  */
-export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCents, onTimePct = null, className }: TimingBreakdownProps) => {
+export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCents, onTimePct = null, bare = false, className }: TimingBreakdownProps) => {
   const { t } = useTranslation("session");
   const copy = COPY[variant];
   const total = timing[3] + timing[2] + timing[1];
   if (total === 0) return null;
   const topPct = variant === "timing" && onTimePct !== null ? onTimePct : Math.round((timing[3] / total) * 100);
-  const lean = variant === "timing" && precision && Math.abs(precision.biasMs) >= MIN_LEAN_MS ? precision.biasMs : null;
-  const pitchLean = variant === "intonation" && typeof biasCents === "number" && Math.abs(biasCents) >= MIN_INTONATION_LEAN_CENTS
+  const lean = !bare && variant === "timing" && precision && Math.abs(precision.biasMs) >= MIN_LEAN_MS ? precision.biasMs : null;
+  const pitchLean = !bare && variant === "intonation" && typeof biasCents === "number" && Math.abs(biasCents) >= MIN_INTONATION_LEAN_CENTS
     ? biasCents
     : null;
 
@@ -73,9 +76,11 @@ export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCen
     <div className={className}>
       <div className='flex items-baseline justify-between'>
         <p className='text-xs font-medium text-zinc-400'>{t(`${copy.namespace}.title`, copy.title)}</p>
-        <p className='text-[11px] tabular-nums text-zinc-400'>
-          {translateOr(t, `${copy.namespace}.share`, copy.share, { pct: topPct })}
-        </p>
+        {!bare && (
+          <p className='text-[11px] tabular-nums text-zinc-400'>
+            {translateOr(t, `${copy.namespace}.share`, copy.share, { pct: topPct })}
+          </p>
+        )}
       </div>
 
       <div className='mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full' aria-hidden>
@@ -96,7 +101,7 @@ export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCen
             </span>
             <div>
               <div className='text-sm font-bold leading-none tabular-nums text-zinc-100'>{timing[grade]}</div>
-              <div className='mt-1 text-[11px] text-zinc-500'>{t(`${copy.namespace}.grades.${grade}`, copy.grades[grade])}</div>
+              <div className='mt-1 text-[11px] text-zinc-400'>{t(`${copy.namespace}.grades.${grade}`, copy.grades[grade])}</div>
             </div>
           </div>
         ))}
@@ -120,7 +125,7 @@ export const TimingBreakdown = ({ timing, variant = "timing", precision, biasCen
         </p>
       )}
 
-      {timing[3] < total && (
+      {!bare && timing[3] < total && (
         <p className='mt-4 text-xs leading-relaxed text-zinc-400'>{t(`${copy.namespace}.note`, copy.note)}</p>
       )}
     </div>

@@ -15,7 +15,7 @@ const { claimLevels, pickTargets } = vi.hoisted(() => ({
 
 vi.mock("hooks/useRewardLedger", () => ({ useAutoClaimLevels: claimLevels }));
 vi.mock("feature/progression/components/NextUpCard", () => ({
-  NextReward: () => <p>the next reward</p>,
+  NextRewardLine: () => <p>the next reward</p>,
   PaidLevels: () => null,
   useHasNextReward: () => true,
 }));
@@ -39,6 +39,18 @@ const REPORT: ReportDataInterface = {
 const before = { ...statisticsInitial, lvl: 12, points: 1000, actualDayWithoutBreak: 4 };
 const after = { ...before, points: 1086 };
 const run = { exerciseId: "spider", exerciseTitle: "Spider", score: 10, scoreType: "mic" as const, previousBest: 5 };
+const notes = Array.from({ length: 12 }, (_, i) => ({ hit: i !== 4, timingMs: (i % 3) * 40 - 40, cents: null, measure: i % 3 }));
+const timedRun = {
+  accuracy: 92,
+  streak: 31,
+  score: 840,
+  timing: { 3: 9, 2: 2, 1: 1 },
+  precision: { medianOffsetMs: 40, biasMs: 0, measuredNotes: 12 },
+  onTimePct: 75,
+  timedNotes: 12,
+  notes,
+  lean: { kind: "on_beat" as const },
+};
 
 const show = (props: Partial<React.ComponentProps<typeof RatingPopUpLayout>> = {}) =>
   render(
@@ -62,17 +74,20 @@ describe("RatingPopUpLayout", () => {
   });
   afterEach(cleanup);
 
-  it("walks a scored session through its result, the exercise with its chart, and what comes next", async () => {
+  it("walks a scored session through its result, how it was played, and the note for next time", async () => {
     const onClick = vi.fn();
     show({ scoredRuns: [run], onClick });
     expect(screen.getByText("Great progress!")).toBeTruthy();
+    // The next reward stands under the level bar, beside the points that moved it.
+    expect(screen.getByText("the next reward")).toBeTruthy();
 
     fireEvent.click(await key("Continue"));
-    expect(await screen.findByText("standings")).toBeTruthy();
+    expect(await screen.findByText("How you played")).toBeTruthy();
+    expect(screen.getByText("standings")).toBeTruthy();
     expect(screen.getByText("chart")).toBeTruthy();
 
     fireEvent.click(await key("Continue"));
-    expect(await screen.findByText("the next reward")).toBeTruthy();
+    expect(await screen.findByRole("textbox")).toBeTruthy();
     expect(onClick).not.toHaveBeenCalled();
 
     fireEvent.click(await key("Done"));
@@ -80,7 +95,22 @@ describe("RatingPopUpLayout", () => {
     expect(saveReportNote).not.toHaveBeenCalled();
   });
 
-  it("offers picks between the exercise and what comes next, while there are picks and players", async () => {
+  it("shows each exercise as played, with its timing where the mic heard it", async () => {
+    show({
+      playedRuns: [
+        { exerciseId: "chromatic", title: "Chromatic", run: null },
+        { exerciseId: "spider", title: "Spider", run: timedRun },
+      ],
+    });
+    fireEvent.click(await key("Continue"));
+    expect(await screen.findByText("How you played")).toBeTruthy();
+    expect(screen.getByText("Timer only, no score")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Spider/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("notes hit")).toBeTruthy();
+    expect(screen.getByText("Timing, note by note")).toBeTruthy();
+  });
+
+  it("puts the picks beside the note, while there are picks and players", async () => {
     pickTargets.mockReturnValue({ data: { picksLeft: 3, perDay: 5, targets: [{ logId: "l1" }] } });
     show({ scoredRuns: [run] });
 
@@ -88,28 +118,30 @@ describe("RatingPopUpLayout", () => {
     expect(await screen.findByText("standings")).toBeTruthy();
     fireEvent.click(await key("Continue"));
     expect(await screen.findByText("toss a pick")).toBeTruthy();
-    fireEvent.click(await key("Continue"));
-    expect(await screen.findByText("the next reward")).toBeTruthy();
+    expect(screen.getByRole("textbox")).toBeTruthy();
+    expect(await key("Done")).toBeTruthy();
   });
 
   it("leaves the picks out when none are left today", async () => {
     pickTargets.mockReturnValue({ data: { picksLeft: 0, perDay: 5, targets: [{ logId: "l1" }] } });
     show();
     fireEvent.click(await key("Continue"));
-    expect(await screen.findByText("the next reward")).toBeTruthy();
+    expect(await screen.findByRole("textbox")).toBeTruthy();
     expect(screen.queryByText("toss a pick")).toBeNull();
   });
 
-  it("takes a session with no scored exercise straight to what comes next", async () => {
+  it("takes a session with nothing played to score straight to the note", async () => {
     show();
     fireEvent.click(await key("Continue"));
-    expect(await screen.findByText("the next reward")).toBeTruthy();
+    expect(await screen.findByRole("textbox")).toBeTruthy();
+    expect(screen.queryByText("How you played")).toBeNull();
     expect(await key("Done")).toBeTruthy();
   });
 
   it("shows where the numbers came from under them, with no key to press", () => {
     show();
     expect(screen.getByText("Great progress!")).toBeTruthy();
+    expect(screen.getByText("How it adds up")).toBeTruthy();
     expect(screen.getByText("Skills")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
   });

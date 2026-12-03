@@ -273,6 +273,9 @@
     "back_to_menu": "Volver al menú",
     "intonation_over_time": "Afinación, nota a nota",
     "timing_over_time": "Tempo, nota a nota",
+    "timing_over_run": "Tempo a lo largo del intento",
+    "intonation_over_run": "Afinación a lo largo del intento",
+    "chart_around_note": "Hacia la nota {{n}}",
     "chart_sharp": "alto",
     "chart_flat": "bajo",
     "chart_late_axis": "tarde",
@@ -933,10 +936,22 @@
     "rough": "Ejercicio terminado",
     "weak_bar": "Se escapó el compás {{bar}}",
     "next": "Siguiente: {{title}}",
-    "stats": "{{accuracy}} % de aciertos, {{count}} seguidas",
     "again": "Otra vez",
     "drill": "Compás {{bar}} más lento",
-    "continue": "Continuar"
+    "continue": "Continuar",
+    "stats_one": "{{accuracy}} % de aciertos · {{count}} nota seguida",
+    "stats_other": "{{accuracy}} % de aciertos · {{count}} notas seguidas",
+    "stats_answers_one": "{{accuracy}} % correctas · {{count}} respuesta seguida",
+    "stats_answers_other": "{{accuracy}} % correctas · {{count}} respuestas seguidas",
+    "last": "Era el último",
+    "finish": "Terminar",
+    "lean_on_beat": "Justo en el pulso",
+    "lean_early": "Casi siempre pronto, unos {{ms}} ms antes del pulso",
+    "lean_late": "Casi siempre tarde, unos {{ms}} ms después del pulso",
+    "lean_early_bar": "Pronto en el compás {{bar}}, unos {{ms}} ms antes del pulso",
+    "lean_late_bar": "Tarde en el compás {{bar}}, unos {{ms}} ms después del pulso",
+    "lean_early_bars": "Pronto en los compases {{from}}–{{to}}, unos {{ms}} ms antes del pulso",
+    "lean_late_bars": "Tarde en los compases {{from}}–{{to}}, unos {{ms}} ms después del pulso"
   },
   "drill": {
     "title": "Compás {{bar}} más lento",
@@ -946,13 +961,24 @@
     "skip": "Saltar",
     "passes": "{{done}} de {{total}} pasadas limpias"
   },
-  "interlude": {
-    "halfway": "Ya llevas la mitad.",
-    "done_of": "{{done}} de {{total}} hechos.",
-    "streak": "{{streak}} {{progress}}",
-    "in_a_row": "{{count}} seguidas."
-  },
   "combo": {
     "in_a_row": "{{count}} seguidas"
+  },
+  "run_summary": {
+    "notes_hit": "notas acertadas",
+    "on_time": "a tiempo",
+    "streak_one": "como mucho {{count}} nota seguida",
+    "streak_other": "como mucho {{count}} notas seguidas",
+    "of_notes_one": "de {{count}} nota medida",
+    "of_notes_other": "de {{count}} notas medidas",
+    "halfway_title": "{{done}} de {{total}} hechos",
+    "halfway_detail_one": "Ya llevas la mitad · queda {{count}}",
+    "halfway_detail_other": "Ya llevas la mitad · quedan {{count}}",
+    "col_exercise": "Ejercicio",
+    "col_accuracy": "Acertadas",
+    "col_on_time": "A tiempo",
+    "col_timing": "Tempo",
+    "not_scored": "Sin puntuar",
+    "next": "Siguiente"
   }
 }

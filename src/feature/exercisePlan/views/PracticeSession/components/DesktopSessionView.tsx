@@ -14,6 +14,7 @@ import { useSessionUI } from "../contexts/SessionUIContext";
 import type { RiddleProgress } from "../hooks/useRiddleSequenceMatcher";
 import { useStageModeStore } from "../stage/stageModeStore";
 import { StageRoom } from "../stage/StageRoom";
+import type { SessionRun } from "../utils/planRuns";
 import { BackgroundAmbiance } from "./BackgroundAmbiance";
 import { ExerciseContentArea } from "./ExerciseContentArea";
 import { ExerciseHeroHeader } from "./ExerciseHeroHeader";
@@ -23,7 +24,7 @@ import { GpTrackSelector } from "./GpTrackSelector";
 import { LearnModeButton } from "./LearnModeButton";
 import { MediaControlsToolbar } from "./MediaControlsToolbar";
 import { SessionBottomBar } from "./SessionBottomBar";
-import type { VerdictTone } from "./SessionVerdict";
+import type { SessionVerdictSlot, VerdictTone } from "./SessionVerdict";
 import { SpeedsMasteredButton } from "./SpeedsMasteredButton";
 import { StartGate, type StartGateMic, useGateIntro, useStartGate } from "./StartGate";
 import { TablatureViewMenu } from "./TablatureViewMenu";
@@ -31,6 +32,8 @@ import { TablatureViewMenu } from "./TablatureViewMenu";
 interface DesktopSessionViewProps {
   reportResult:             any;
   scoredRuns:               ScoredRun[];
+  /** The session's exercises as played, for the summary's "How you played". */
+  playedRuns:               SessionRun[];
   /** Set only in exam mode: whether the exam was passed (the summary stops celebrating when not). */
   examPassed?:              boolean;
   currentUserStats:         any;
@@ -51,7 +54,7 @@ interface DesktopSessionViewProps {
   isTimeUp:                 boolean;
   gateMic?:                 StartGateMic;
   /** The answer to a run that just ended, in place of the bottom bar's transport. */
-  verdict?:                 { tone: VerdictTone; strip: React.ReactNode };
+  verdict?:                 SessionVerdictSlot;
   roundVerdict?:            { tone: VerdictTone; strip: React.ReactNode };
   handleExerciseSelect:     (idx: number) => void;
   isMicEnabled:             boolean;
@@ -310,6 +313,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                   previousUserStats={p.previousUserStats} onClick={p.onClose}
                   activityData={p.activityDataToUse} hideWrapper={true}
                   scoredRuns={p.scoredRuns}
+                  playedRuns={p.playedRuns}
                   examPassed={p.examPassed}
                   onRestart={p.handleRestartFullSession}
                 />
@@ -397,6 +401,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     stage={stage}
                     onEnterStage={stageAvailable ? enterStage : undefined}
                     obscured={p.setupOpen}
+                    runPanel={p.verdict?.panel}
                     startGate={showStartGate ? (
                       <StartGate
                         onStart={p.handleToggleTimer}

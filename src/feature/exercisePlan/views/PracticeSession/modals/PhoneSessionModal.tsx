@@ -20,7 +20,7 @@ import { MediaControlsToolbar } from "../components/MediaControlsToolbar";
 import { MobileExerciseContent } from "../components/MobileExerciseContent";
 import { MobileInstructionsCard } from "../components/MobileInstructionsCard";
 import { MobileMicGameHud } from "../components/MobileMicGameHud";
-import { VERDICT_GROUND, type VerdictTone } from "../components/SessionVerdict";
+import { type SessionVerdictSlot, VERDICT_GROUND, type VerdictTone } from "../components/SessionVerdict";
 import { StartGate, type StartGateMic, useGateIntro, useStartGate } from "../components/StartGate";
 import { QUARTER_TURN_STYLE } from "../components/tablatureDirection";
 import { useNoteScore } from "../contexts/NoteMatchingContext";
@@ -122,7 +122,7 @@ interface PhoneSessionModalProps {
   exerciseTimes: Record<number, number>;
   gateMic?: StartGateMic;
   /** The answer to a run that just ended, under the exercise. */
-  verdict?: { tone: VerdictTone; strip: React.ReactNode };
+  verdict?: SessionVerdictSlot;
   /** The answer to one round of a hunt — the controls strip stays. */
   roundVerdict?: { tone: VerdictTone; strip: React.ReactNode };
 }
@@ -451,6 +451,10 @@ export function PhoneSessionModal({
                   </div>
                   )}
 
+                  {/* The run's summary lies over the exercise, between the top bar and the
+                      strip; the exercise stays mounted under it for Again. */}
+                  <div className='relative flex min-h-0 w-full flex-1 flex-col'>
+                  {verdict?.panel}
                   {/* Scroll container + min-h-full column: the exercise owns the free height — a
                       tab grows into it, anything shorter is centred in it — while tall exercises
                       (chord hunt, ear training) scroll instead of being clipped under the timer. */}
@@ -507,6 +511,7 @@ export function PhoneSessionModal({
                         </div>
                       )}
                     </div>
+                  </div>
                   </div>
 
                   {/* Stood down while the drawer is open — the drawer's own menus sit over

@@ -273,6 +273,9 @@
     "back_to_menu": "メニューに戻る",
     "intonation_over_time": "音程、1音ずつ",
     "timing_over_time": "タイミング、1音ずつ",
+    "timing_over_run": "タイミングの推移",
+    "intonation_over_run": "音程の推移",
+    "chart_around_note": "{{n}}音目あたり",
     "chart_sharp": "高い",
     "chart_flat": "低い",
     "chart_late_axis": "遅い",
@@ -1013,10 +1016,11 @@
     "rough": "演奏終了",
     "weak_bar": "{{bar}}小節目でつまずき",
     "next": "次：{{title}}",
-    "stats": "{{accuracy}}%ヒット、{{count}}連続",
     "again": "もう一度",
     "drill": "{{bar}}小節目をゆっくり",
-    "continue": "続ける"
+    "continue": "続ける",
+    "stats_other": "{{accuracy}}%ヒット・{{count}}音連続",
+    "finish": "終了"
   },
   "drill": {
     "title": "{{bar}}小節目をゆっくり",
@@ -1026,13 +1030,10 @@
     "skip": "スキップ",
     "passes": "クリーン{{done}}/{{total}}回"
   },
-  "interlude": {
-    "halfway": "半分まで来ました。",
-    "done_of": "{{total}}個中{{done}}個完了。",
-    "streak": "{{streak}} {{progress}}",
-    "in_a_row": "{{count}}連続。"
-  },
   "combo": {
     "in_a_row": "{{count}}連続"
+  },
+  "run_summary": {
+    "next": "次"
   }
 }

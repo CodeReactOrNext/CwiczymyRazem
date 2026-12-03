@@ -8,6 +8,7 @@ import type { ExerciseRun } from "feature/exerciseGoals/types/exerciseGoal.types
 import type { ScoredRun } from "feature/exercisePlan/types/exercise.types";
 import { ExerciseSuccessView } from "feature/exercisePlan/views/PracticeSession/components/ExerciseSuccessView";
 import { TurnedScreen } from "feature/exercisePlan/views/PracticeSession/components/TurnedScreen";
+import { type SessionRun, toPlanRun } from "feature/exercisePlan/views/PracticeSession/utils/planRuns";
 import type { RunNote } from "feature/exercisePlan/views/PracticeSession/utils/timingGrade";
 import type { ExerciseRankNeighbors } from "feature/leadboard/services/getExerciseRankNeighbors";
 import { pickTargetsKey } from "feature/picks/hooks/usePickTargets";
@@ -184,6 +185,24 @@ const NOTE_LOG: RunNote[] = Array.from({ length: 64 }, (_, i) => {
 
 const TIMELINE = NOTE_LOG.map((note) => (note.hit ? ("hit" as const) : ("miss" as const)));
 
+/** The session's exercises as played: one on the clock alone, one the mic timed through a 4-bar tab. */
+const PLAYED_RUNS: SessionRun[] = [
+  { exerciseId: "chromatic_warmup", title: "Chromatic warm-up", run: null },
+  {
+    exerciseId: EXERCISE_ID,
+    title: EXERCISE_TITLE,
+    run: toPlanRun({
+      accuracy: 94,
+      maxCombo: 38,
+      score: 18_450,
+      timing: { 3: 48, 2: 10, 1: 4 },
+      timingPrecision: { medianOffsetMs: 31, biasMs: -12, measuredNotes: 62 },
+      onTimePct: 77,
+      noteLog: NOTE_LOG.map((note, i) => ({ ...note, measure: Math.floor(i / 8) % 4 })),
+    }),
+  },
+];
+
 /** Players the "Toss a pick" step offers. Tossing works here without a server (see picks.service). */
 const PICK_TARGETS: PickTargetsResponse = {
   picksLeft: 5,
@@ -291,6 +310,7 @@ function SummaryPreview() {
       previousUserStats={PREVIOUS_STATS}
       activityData={ACTIVITY}
       scoredRuns={isRest ? [] : SCORED_RUNS}
+      playedRuns={isRest ? [] : PLAYED_RUNS}
       hideWrapper={hideWrapper}
       onClick={noop}
       onRestart={noop}

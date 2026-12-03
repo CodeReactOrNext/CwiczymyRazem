@@ -36,8 +36,10 @@
   "points": "ポイント",
   "time": "時間",
   "skills": "スキル",
+  "adds_up": "内訳",
   "next_reward": "次の報酬",
   "points_to_go": "あと{{count}}ポイント",
+  "next_reward_at": "次の報酬はレベル{{lvl}}",
   "paid_level": "レベル{{lvl}}の報酬を獲得",
   "paid_levels": "{{count}}レベル分の報酬を獲得",
   "done": "完了",
@@ -91,5 +93,16 @@
     "more": "他のプレイヤー",
     "error": "ピックが届きませんでした。もう一度試してください。",
     "daily_limit": "今日のピックはもうありません。"
+  },
+  "played": {
+    "title": "演奏の振り返り",
+    "scored": "採点済み {{count}}/{{total}}",
+    "timer_only": "タイマーのみ・採点なし",
+    "notes_hit": "ノート正解率",
+    "weak_bar": "{{bar}}小節目が乱れました：{{total}}ノート中{{hit}}ノート",
+    "bpm": "{{bpm}} BPM",
+    "on_time": "タイミング一致",
+    "streak_score_other": "最長 {{count}} ノート連続 · スコア {{score}}",
+    "score_label": "スコア"
   }
 }

@@ -78,6 +78,8 @@ function DeltaChip({ run }: { run: ScoredRun }) {
 
 interface ExerciseStandingProps {
   run: ScoredRun;
+  /** Off where the exercise is already named right beside the card. */
+  showTitle: boolean;
   rank: number;
   above: RankNeighbor[];
   below: RankNeighbor[];
@@ -86,16 +88,18 @@ interface ExerciseStandingProps {
 }
 
 function ExerciseStanding({
-  run, rank, above, below, playerName, playerAvatar,
+  run, showTitle, rank, above, below, playerName, playerAvatar,
 }: ExerciseStandingProps) {
   const boardScore = boardScoreOf(run);
 
   return (
     <div>
-      <div className='mb-4 flex items-center justify-between gap-4 shortwide:mb-2'>
-        <p className='min-w-0 truncate text-sm font-semibold text-zinc-200'>{run.exerciseTitle}</p>
-        <DeltaChip run={run} />
-      </div>
+      {showTitle && (
+        <div className='mb-4 flex items-center justify-between gap-4 shortwide:mb-2'>
+          <p className='min-w-0 truncate text-sm font-semibold text-zinc-200'>{run.exerciseTitle}</p>
+          <DeltaChip run={run} />
+        </div>
+      )}
 
       <ol className='flex flex-col gap-1'>
         {above.map((entry) => (
@@ -143,6 +147,9 @@ const closest = (above: RankNeighbor[], below: RankNeighbor[]) => ({
 
 interface SessionLeaderboardCardProps {
   runs: ScoredRun[];
+  /** One run whose exercise is named beside the card already: no title over
+   *  its rows, and its change against the best moves up into the card's header. */
+  untitled?: boolean;
   className?: string;
 }
 
@@ -150,7 +157,7 @@ interface SessionLeaderboardCardProps {
  * Where the session's scored exercises left the player on each exercise
  * leaderboard, with the players standing directly above and below.
  */
-export const SessionLeaderboardCard = ({ runs, className }: SessionLeaderboardCardProps) => {
+export const SessionLeaderboardCard = ({ runs, untitled = false, className }: SessionLeaderboardCardProps) => {
   const { t } = useTranslation("session_summary");
   const userAuth = useAppSelector(selectUserAuth);
   const playerName = useAppSelector(selectUserName) || t('you');
@@ -189,6 +196,7 @@ export const SessionLeaderboardCard = ({ runs, className }: SessionLeaderboardCa
             {t('where_you_stand')}
           </span>
         }
+        action={untitled && runs.length === 1 ? <DeltaChip run={runs[0]} /> : undefined}
         className='mb-6 shortwide:mb-3'
       />
 
@@ -199,6 +207,7 @@ export const SessionLeaderboardCard = ({ runs, className }: SessionLeaderboardCa
               <ExerciseStanding
                 key={run.exerciseId}
                 run={run}
+                showTitle={!(untitled && runs.length === 1)}
                 rank={neighbors.rank}
                 {...closest(neighbors.above, neighbors.below)}
                 playerName={playerName}

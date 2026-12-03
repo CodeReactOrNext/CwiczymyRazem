@@ -208,11 +208,12 @@ export const PaidLevels = ({ paid }: { paid: RewardLike & { levels: number[] } }
 };
 
 /**
- * The next stop of the climb on its own: what it pays, full size, and how far
- * it is. The session summary shows one thing at a time, so the two stops after
- * it stay on the dashboard's card.
+ * The next stop as one line under the level bar: what it pays, small, and how
+ * far it is. The session summary's first step carries it, so the climb is read
+ * beside the points that just moved it; the two stops after it stay on the
+ * dashboard's card.
  */
-export const NextReward = ({ className }: { className?: string }) => {
+export const NextRewardLine = ({ className }: { className?: string }) => {
   const { t } = useTranslation("session_summary");
   const stats = useAppSelector(selectCurrentUserStats);
   const lvl = stats?.lvl ?? 1;
@@ -221,33 +222,13 @@ export const NextReward = ({ className }: { className?: string }) => {
   if (!next) return null;
 
   const reward = rollLevelReward(next);
-  const progress = progressToLvl(points, lvl, next.lvl);
-
   return (
-    <div className={cn("flex w-full flex-col items-center gap-6 text-center", className)}>
-      {reward && <RewardIcons reward={reward} size={112} />}
-      <div className='space-y-1'>
-        <p className='font-display text-2xl font-extrabold text-zinc-50'>
-          {t("level")} {next.lvl}
-        </p>
-        {next.unlocks.length > 0 && (
-          <p className='text-sm font-medium text-zinc-300'>{next.unlocks.map(unlockLabel).join(", ")}</p>
-        )}
-        <p className='text-sm tabular-nums text-zinc-400'>
-          {t("points_to_go", { count: pointsToReachLvl(points, next.lvl) })}
-        </p>
-      </div>
-      <div
-        className='h-4 w-full max-w-md overflow-hidden rounded-full bg-zinc-800'
-        role='progressbar'
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(progress * 100)}
-        aria-label={`${t("level")} ${next.lvl}`}>
-        <div className='relative h-full rounded-full bg-amber-500' style={{ width: `${Math.max(MIN_FILL_PCT, progress * 100)}%` }}>
-          <span aria-hidden className='light-hide absolute inset-x-2 top-1 h-1 rounded-full bg-white/30' />
-        </div>
-      </div>
+    <div className={cn("flex min-w-0 items-center gap-3", className)}>
+      {reward && <RewardIcons reward={reward} size={30} align='end' />}
+      <p className='min-w-0 text-sm text-zinc-300'>
+        {t("next_reward_at", { lvl: next.lvl })}
+        <span className='tabular-nums text-zinc-400'> · {t("points_to_go", { count: pointsToReachLvl(points, next.lvl) })}</span>
+      </p>
     </div>
   );
 };

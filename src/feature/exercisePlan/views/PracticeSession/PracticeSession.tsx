@@ -50,8 +50,8 @@ import { GpLoadingOverlay } from "./components/GpLoadingOverlay";
 import { selectGuitarMonitorLevel, useGuitarMonitorStore } from "./components/guitarMonitorStore";
 import { getRoundVerdictMs, HuntRoundStrip, ROUND_VERDICT_TONE } from "./components/HuntRoundStrip";
 import { OutputStalledNotice } from "./components/OutputStalledNotice";
-import { PlanInterlude } from "./components/PlanInterlude";
 import { PracticeLoadingScreen } from "./components/PracticeLoadingScreen";
+import { PlanHalfwayPanel, RunSummaryPanel } from "./components/RunSummaryPanel";
 import { SessionDialogs } from "./components/SessionDialogs";
 import { gpLoadingSteps, isStillLoading } from "./components/SessionLoadingSteps";
 import { BarDrillStrip, getVerdictTone, RunVerdictStrip } from "./components/SessionVerdict";
@@ -115,6 +115,8 @@ import SessionModal from "./modals/SessionModal";
 import { DRILL_PASSES, DRILL_SPEED } from "./utils/barPasses";
 import type { FreePlayFrame } from "./utils/freePlay";
 import { buildLearnSteps } from "./utils/learnSteps";
+import type { PlanRun, SessionRun } from "./utils/planRuns";
+import { toPlanRun } from "./utils/planRuns";
 import { getRunVerdict, isPlanHalfway } from "./utils/runVerdict";
 import { retuneTabPitch, shiftTabPitch } from "./utils/shiftTabPitch";
 import { tabPlayUntil } from "./utils/tabPlayUntil";
@@ -1185,17 +1187,25 @@ const PracticeSessionInner = ({
     stopTimer();
   }, [huntRoundEnd, advanceHunt, stopTimer]);
   const [successSnapshot, setSuccessSnapshot] = useState<NoteMatchingSnapshot | null>(null);
+  // A plan's last exercise ends on the same strip as every one before it, with
+  // Finish on it. The result view is kept for runs judged as a whole — exams,
+  // boss fights, goals, duels, recording takes — and for play-alongs.
+  const endsOnResultView = isExamMode || !!bossFight || isGoalMode || !!plan.duel || !!plan.recording
+    || !!currentExercise.isPlayalong;
+  const showsResultView = showSuccessView && endsOnResultView;
   // How the exercise on screen went, once its clock ran down — what the bar at
-  // the bottom answers it with. The last exercise has the result view for that.
-  const showsVerdict = isTimeUp && !isLastExercise && !isExamMode && !bossFight && !currentExercise.isPlayalong;
+  // the bottom answers it with.
+  const showsVerdict = isTimeUp && (!isLastExercise || !endsOnResultView)
+    && !isExamMode && !bossFight && !currentExercise.isPlayalong;
   const [runSnapshot, setRunSnapshot] = useState<NoteMatchingSnapshot | null>(null);
+  // What each exercise's run came to (see currentRun), for the table at the plan's halfway mark.
+  const [planRuns, setPlanRuns] = useState<Record<number, PlanRun>>({});
   useEffect(() => {
     // A clock that reads open again is a restart: a new run, and no bar drill over it.
     if (!isTimeUp) stopBarDrill();
     frozenRunRef.current = null;
     setRunSnapshot(isTimeUp ? noteMatchingHandle.current?.snapshot() ?? null : null);
   }, [isTimeUp, currentExerciseIndex, stopBarDrill]);
-  const [showInterlude, setShowInterlude] = useState(false);
   useEffect(() => { if (showSuccessView) setSuccessSnapshot(noteMatchingHandle.current?.snapshot() ?? null); }, [showSuccessView]);
   // Interval-click exams pass on hearts and solved rounds, not on the click rate
   // (see intervalClickExamAccuracy).
@@ -1400,10 +1410,10 @@ const PracticeSessionInner = ({
   } = useSessionControls({
     // The mic prompt and setup wizard sit over the session too: Space on one of
     // their buttons would otherwise start the run (and an exam's clock) behind them.
-    // A verdict and the interlude hold the focus on Continue, so Space is theirs.
+    // A verdict holds the focus on Continue (Finish), so Space is its.
     shortcutsDisabled: !!bossFight?.isOver || !!bossFight?.isHolding
       || (sessionPhase !== "ready" && !(sessionPhase === "mic_prompt" && micAskedOnGate))
-      || (showsVerdict && !isDrilling) || showInterlude || isQuizVerdictShown,
+      || (showsVerdict && !isDrilling) || isQuizVerdictShown,
     isPlaying: isRunning, stopTimer: stopRun, startTimer, resetTimer, metronome,
     currentExercise, currentExerciseIndex, isLastExercise, jumpToExercise,
     handleNextExercise, restartFullSession,
@@ -1421,6 +1431,7 @@ const PracticeSessionInner = ({
   // A restarted session plays the exam again, so its old result must not linger.
   const restartSessionAndExam = () => {
     setExamStars(null);
+    setPlanRuns({});
     handleRestartFullSession();
   };
 
@@ -1481,23 +1492,6 @@ const PracticeSessionInner = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDrillDone]);
 
-  // Saving the run's scores can wait on the network; the tap has to show.
-  const [isMovingOn, setIsMovingOn] = useState(false);
-  const moveOn = async () => {
-    if (isMovingOn) return;
-    setIsMovingOn(true);
-    try {
-      await handleNextExerciseClick();
-    } finally {
-      setIsMovingOn(false);
-      setShowInterlude(false);
-    }
-  };
-  const handleVerdictContinue = () => {
-    if (isPlanHalfway(currentExerciseIndex, plan.exercises.length)) setShowInterlude(true);
-    else void moveOn();
-  };
-
   const isRunJudged = hasTrackedPerformance && !isEarTrainingRiddle;
   // A listening quiz keeps its own run; nothing the mic heard comes into it.
   const quizRun = useEarQuizRunStore();
@@ -1514,6 +1508,65 @@ const PracticeSessionInner = ({
       : isRunJudged ? runSnapshot : null,
   );
   const resultVerdict = getRunVerdict(isRunJudged ? successSnapshot : null);
+
+  // What the run came to, over its tab: the two figures and the timing note by
+  // note. Only a run timed note by note has them — a quiz, a hunt or strumming
+  // keeps to the strip. Null while the clock runs, so it costs nothing then.
+  const currentRun = isRunJudged && !quizResult ? toPlanRun(runSnapshot) : null;
+  // Saving the run's scores can wait on the network; the tap has to show.
+  const [isMovingOn, setIsMovingOn] = useState(false);
+  const moveOn = async () => {
+    if (isMovingOn) return;
+    // Kept for the table at the plan's halfway mark.
+    if (currentRun) setPlanRuns((runs) => ({ ...runs, [currentExerciseIndex]: currentRun }));
+    setIsMovingOn(true);
+    try {
+      await handleNextExerciseClick();
+    } finally {
+      setIsMovingOn(false);
+    }
+  };
+  // The plan's last run, finished from its strip — what the result view's Finish does.
+  const finishFromStrip = async () => {
+    // Kept for the summary's "How you played".
+    if (currentRun) setPlanRuns((runs) => ({ ...runs, [currentExerciseIndex]: currentRun }));
+    const snap = runSnapshot ?? noteMatchingHandle.current?.snapshot() ?? null;
+    metronome.stopMetronome();
+    await saveCurrentScores();
+    autoSubmitReport(exerciseRecordsRef.current,
+      hasTrackedPerformance && !isEarTrainingRiddle && snap
+        ? { score: snap.score, accuracy: snap.accuracy, ...micStandingRef.current }
+        : null,
+      isEarTrainingRiddle ? { score: earTrainingScore, ...earTrainingStandingRef.current } : null);
+  };
+  const runsSoFar = currentRun ? { ...planRuns, [currentExerciseIndex]: currentRun } : planRuns;
+  // A run judged on the result view (an exam, a boss, a goal) may end before
+  // its clock does, with no strip and no runSnapshot: the summary takes it from
+  // the result view's own snapshot.
+  const resultRun = !currentRun && endsOnResultView && isRunJudged && !quizResult && (showsResultView || !!reportResult)
+    ? toPlanRun(successSnapshot)
+    : null;
+  const summaryRuns = resultRun ? { ...runsSoFar, [currentExerciseIndex]: resultRun } : runsSoFar;
+  const hasRunsSoFar = Object.keys(runsSoFar).some((index) => Number(index) <= currentExerciseIndex);
+  // The session's exercises as its summary lists them: each one played long
+  // enough to count, with its run where the mic timed it.
+  const playedRuns: SessionRun[] = plan.exercises.flatMap((exercise, index) =>
+    completedExercises.includes(index) || summaryRuns[index]
+      ? [{ exerciseId: exercise.id, title: exercise.title, run: summaryRuns[index] ?? null }]
+      : [],
+  );
+  const runPanel = !showsVerdict
+    ? undefined
+    : isPlanHalfway(currentExerciseIndex, plan.exercises.length) && hasRunsSoFar
+      ? (
+          <PlanHalfwayPanel
+            titles={plan.exercises.map((exercise) => exercise.title)}
+            done={currentExerciseIndex + 1}
+            runs={runsSoFar}
+          />
+        )
+      : currentRun ? <RunSummaryPanel run={currentRun} /> : undefined;
+
   const sessionVerdict = drill
     ? {
         tone: drill.passes >= DRILL_PASSES ? "good" as const : "plain" as const,
@@ -1536,12 +1589,17 @@ const PracticeSessionInner = ({
               verdict={runVerdict}
               minutes={Math.max(1, Math.round(exerciseDurationSeconds / 60))}
               nextTitle={plan.exercises[currentExerciseIndex + 1]?.title ?? ""}
-              onAgain={handleRestart}
+              lean={currentRun?.lean}
+              streakOf={quizResult ? "answers" : "notes"}
+              isLast={isLastExercise}
+              // The last exercise's clock ran down too: the result view must not take it up.
+              onAgain={() => { resetSuccessView(); handleRestart(); }}
               onDrill={canDrill ? handleStartDrill : undefined}
-              onContinue={handleVerdictContinue}
-              isBusy={isMovingOn}
+              onContinue={isLastExercise ? () => void finishFromStrip() : () => void moveOn()}
+              isBusy={isLastExercise ? !!isFinishing || isSubmittingReport : isMovingOn}
             />
           ),
+          panel: runPanel,
         }
       : undefined;
 
@@ -1778,25 +1836,14 @@ const PracticeSessionInner = ({
         <TurnedScreen turned={isUprightPhone} className="z-[999999999] bg-zinc-950">
           <RatingPopUp ratingData={reportResult} currentUserStats={currentUserStats} previousUserStats={previousUserStats}
             onClick={onClose} activityData={activityDataToUse} onRestart={restartSessionAndExam}
-            scoredRuns={scoredRuns} examPassed={examPassed} hideWrapper
+            scoredRuns={scoredRuns} playedRuns={playedRuns} examPassed={examPassed} hideWrapper
           />
         </TurnedScreen>
       )}
 
       {gpLoading && <GpLoadingOverlay steps={gpSteps} />}
 
-      {showInterlude && (
-        <PlanInterlude
-          done={currentExerciseIndex + 1}
-          total={plan.exercises.length}
-          streak={runVerdict.kind === "clean" ? runVerdict.streak : 0}
-          turned={isUprightPhone}
-          onContinue={moveOn}
-          isBusy={isMovingOn}
-        />
-      )}
-
-      {(showSuccessView || examMistakeFailed) && !isDrilling && !reportResult && successSnapshot && (
+      {(showsResultView || examMistakeFailed) && !isDrilling && !reportResult && successSnapshot && (
         <ExerciseSuccessView
           planTitle={planTitleString} examMode={isExamMode}
           score={examMistakeFailed ? 0 : successSnapshot.score} maxScore={successSnapshot.maxPossibleScore}
@@ -1858,7 +1905,7 @@ const PracticeSessionInner = ({
       {isMobileView && createPortal(
         <SessionModal
           examMode={isExamMode}
-          isOpen={isFullSessionModalOpen && !showCompleteDialog && !reportResult && (!showSuccessView || isDrilling)}
+          isOpen={isFullSessionModalOpen && !showCompleteDialog && !reportResult && (!showsResultView || isDrilling)}
           onClose={onClose}
           canFinishSession={canFinishSession} hasLoggedPractice={hasLoggedPractice}
           onFinish={isLastExercise ? async (options?: { earlyFinish?: boolean }) => {
@@ -1907,7 +1954,7 @@ const PracticeSessionInner = ({
       )}
 
       <DesktopSessionView
-        reportResult={reportResult} scoredRuns={scoredRuns} examPassed={examPassed}
+        reportResult={reportResult} scoredRuns={scoredRuns} playedRuns={playedRuns} examPassed={examPassed}
         currentUserStats={currentUserStats} previousUserStats={previousUserStats}
         activityDataToUse={activityDataToUse} router={router}
         handleRestartFullSession={restartSessionAndExam}
@@ -1978,8 +2025,9 @@ const PracticeSessionInner = ({
         timingAudioContext={metronome.audioContext} estimateLatencyMs={getLatencyMs}
         onBeforeTimingRun={stopSessionPlayback}
         exerciseId={activeExercise.id} isMounted={isMounted}
-        hasReportResult={!!reportResult} showSuccessView={showSuccessView}
-        isLastExercise={isLastExercise}
+        hasReportResult={!!reportResult} showSuccessView={showsResultView}
+        // Ending on the strip, the last exercise chimes like every other one.
+        isLastExercise={isLastExercise && endsOnResultView}
       />
 
       <TimingCalibrationDialog

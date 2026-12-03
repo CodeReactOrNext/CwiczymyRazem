@@ -2,8 +2,6 @@ import type { RunNote } from "./timingGrade";
 
 /** From here up a run reads as clean: green strip, confetti at the end. */
 export const CLEAN_RUN_ACCURACY = 90;
-/** A streak this long is worth saying out loud between two exercises. */
-export const PROUD_STREAK = 16;
 
 /** A bar is only called out once it has had this many graded notes… */
 const MIN_BAR_NOTES = 4;
@@ -35,6 +33,13 @@ export const weakestMeasure = (noteLog: readonly RunNote[] | null | undefined): 
   return worst?.measure ?? null;
 };
 
+/** How many of a bar's notes were hit — every pass of a looping tab counted. */
+export const barHits = (noteLog: readonly RunNote[], measure: number): { hits: number; total: number } =>
+  noteLog.reduce(
+    (bar, note) => (note.measure === measure ? { hits: bar.hits + (note.hit ? 1 : 0), total: bar.total + 1 } : bar),
+    { hits: 0, total: 0 },
+  );
+
 /** How a run that just ran its clock down is answered on the session's bar. */
 export type RunVerdict =
   /** Nothing listened (or nothing was heard): only the time is confirmed. */
@@ -58,7 +63,8 @@ export const getRunVerdict = (run: RunSummary | null): RunVerdict => {
   return { kind: "rough", accuracy, streak: run.maxCombo, weakMeasure: weakestMeasure(run.noteLog) };
 };
 
-/** The plan is played half through once the exercise at `index` is done. Short
- *  plans have no half worth stopping for. */
+/** The plan is played half through once the exercise at `index` is done — where
+ *  the run's summary becomes the table of the plan so far. Short plans have no
+ *  half worth a table. */
 export const isPlanHalfway = (index: number, total: number): boolean =>
   total >= 4 && index + 1 === Math.ceil(total / 2);

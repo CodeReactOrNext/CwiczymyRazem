@@ -1,4 +1,5 @@
 import { cn } from "assets/lib/utils";
+import { CountUp } from "feature/arsenal/components/CaseOpeningModal/CountUp";
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
 
@@ -52,8 +53,22 @@ export const SessionTiles = ({ tiles }: SessionTilesProps) => (
   </div>
 );
 
+/**
+ * A count that rolls up once it can be seen, read out whole. `hold` keeps it
+ * at zero while something covers it (the summary's celebration).
+ */
+export const TileCount = ({ value, prefix = "", hold = false }: { value: number; prefix?: string; hold?: boolean }) => (
+  <>
+    <span aria-hidden>
+      {prefix}
+      <CountUp to={hold ? 0 : value} delay={0.35} />
+    </span>
+    <span className='sr-only'>{`${prefix}${value}`}</span>
+  </>
+);
+
 /** A duration as big digits with small units, so the number leads and "min" follows. */
-export const TileTime = ({ minutes }: { minutes: number }) => {
+export const TileTime = ({ minutes, hold = false }: { minutes: number; hold?: boolean }) => {
   const hours = Math.floor(minutes / 60);
   const unit = "text-xl font-medium text-zinc-400 sm:text-3xl shortwide:text-2xl";
   return (
@@ -64,7 +79,7 @@ export const TileTime = ({ minutes }: { minutes: number }) => {
           <span className={unit}>h</span>
         </>
       )}
-      {minutes % 60}
+      <TileCount value={minutes % 60} hold={hold} />
       <span className={unit}>min</span>
     </>
   );
