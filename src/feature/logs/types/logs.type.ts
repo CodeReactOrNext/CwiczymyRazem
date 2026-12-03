@@ -335,6 +335,29 @@ export interface FirebaseLogsRoadmapStepInterface {
 }
 
 /**
+ * A player's roadmap going up on the Players board, for everyone to start. One per roadmap: the
+ * document id is `roadmap-published-{roadmapId}`, so taking it private and public again posts
+ * nothing new. Written only by the server (lib/roadmaps/roadmapPublishedLog).
+ */
+export interface FirebaseLogsRoadmapPublishedInterface {
+  type: "roadmap_published";
+  uid: string;
+  userName: string;
+  timestamp: string | number | Date;
+  data: string;
+  roadmapId: string;
+  roadmapTitle: string;
+  level: string;
+  stepCount: number;
+  avatarUrl: string | null;
+  userAvatarFrame?: number;
+  guildBadge?: GuildBadge | null;
+  id?: string;
+  reactions?: string[];
+  reactionFame?: LogReactionFame;
+}
+
+/**
  * A new player finishing onboarding — the feed's "say hi" row, answered with Motivate. One per
  * account: the document id is `welcome-{uid}`. Written only by `/api/logs/player-joined`.
  */

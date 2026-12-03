@@ -87,6 +87,7 @@ import type {
   FirebaseLogsPlayerJoinedInterface,
   FirebaseLogsPlaylistInterface,
   FirebaseLogsRecordingsInterface,
+  FirebaseLogsRoadmapPublishedInterface,
   FirebaseLogsRoadmapStepInterface,
   FirebaseLogsSongsInterface,
   FirebaseLogsSupportAskInterface,
@@ -1797,6 +1798,34 @@ const GroupedLogLine = ({
           />
         }
         facts={[stepLog.phaseTitle]}
+      />
+    );
+  }
+
+  if (type === "roadmapPublished") {
+    const publishedLog = log as FirebaseLogsRoadmapPublishedInterface;
+
+    return (
+      <FeedRow
+        title={
+          <Interpolate
+            text={t("feed:published_roadmap")}
+            values={{
+              roadmap: (
+                <Link
+                  href={`/ai-coach?roadmapId=${publishedLog.roadmapId}`}
+                  className={FEED_OBJECT_LINK}>
+                  {publishedLog.roadmapTitle}
+                  <LinkMark />
+                </Link>
+              ),
+            }}
+          />
+        }
+        facts={[
+          publishedLog.stepCount > 0 &&
+            t("feed:roadmap_step_count", { count: publishedLog.stepCount }),
+        ]}
       />
     );
   }

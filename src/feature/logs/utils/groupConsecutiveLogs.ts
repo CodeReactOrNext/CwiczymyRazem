@@ -15,6 +15,7 @@ import type {
   FirebaseLogsPlayerJoinedInterface,
   FirebaseLogsPlaylistInterface,
   FirebaseLogsRecordingsInterface,
+  FirebaseLogsRoadmapPublishedInterface,
   FirebaseLogsRoadmapStepInterface,
   FirebaseLogsSongsInterface,
   FirebaseLogsSupportAskInterface,
@@ -33,6 +34,7 @@ export type AnyFirebaseLog =
   | FirebaseLogsPlaylistInterface
   | FirebaseLogsExamPassedInterface
   | FirebaseLogsRoadmapStepInterface
+  | FirebaseLogsRoadmapPublishedInterface
   | FirebaseLogsGoalCompletedInterface
   | FirebaseLogsGoalCreatedInterface
   | FirebaseLogsSupportAskInterface
@@ -101,6 +103,12 @@ export const isFirebaseLogsRoadmapStep = (
   log: AnyFirebaseLog
 ): log is FirebaseLogsRoadmapStepInterface => {
   return (log as FirebaseLogsRoadmapStepInterface).type === "roadmap_step_completed";
+};
+
+export const isFirebaseLogsRoadmapPublished = (
+  log: AnyFirebaseLog
+): log is FirebaseLogsRoadmapPublishedInterface => {
+  return (log as FirebaseLogsRoadmapPublishedInterface).type === "roadmap_published";
 };
 
 export const isFirebaseLogsGoalCompleted = (
@@ -176,6 +184,7 @@ export type LogActivityType =
   | "topPlayers"
   | "examPassed"
   | "roadmapStep"
+  | "roadmapPublished"
   | "goalCompleted"
   | "goalCreated"
   | "supportAsk"
@@ -200,6 +209,7 @@ export const getLogActivityType = (log: AnyFirebaseLog): LogActivityType => {
   if (isFirebaseLogsPlaylist(log)) return "playlist";
   if (isFirebaseLogsExamPassed(log)) return "examPassed";
   if (isFirebaseLogsRoadmapStep(log)) return "roadmapStep";
+  if (isFirebaseLogsRoadmapPublished(log)) return "roadmapPublished";
   if (isFirebaseLogsGoalCompleted(log)) return "goalCompleted";
   if (isFirebaseLogsGoalCreated(log)) return "goalCreated";
   if (isFirebaseLogsSupportAsk(log)) return "supportAsk";

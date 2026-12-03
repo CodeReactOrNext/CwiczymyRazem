@@ -22,6 +22,7 @@ import { STRUCTURE_LIMITS } from "lib/roadmaps/generation/limits";
 import { finishSkeleton } from "lib/roadmaps/generation/structure";
 import { IN_APP_ROADMAP_GENERATION } from "lib/roadmaps/generationSwitch";
 import { phaseFingerprint } from "lib/roadmaps/phaseQuizzes";
+import { postRoadmapPublishedLog } from "lib/roadmaps/roadmapPublishedLog";
 import { findLibrarySong } from "lib/roadmaps/songLookup";
 import { isRoadmapWritten, visibilityOf } from "lib/roadmaps/visibility";
 import { v4 as uuidv4 } from "uuid";
@@ -568,6 +569,8 @@ export function registerRoadmapTools(server: McpServer, context: McpContext) {
         await Promise.all(
           toPublish.refs.map((ref) => ref.update({ isPublic: true })),
         );
+        // Posts only once the roadmap is up for everyone — written, too.
+        await postRoadmapPublishedLog(firestore, roadmap);
 
         return jsonResult({
           ...left,
@@ -750,6 +753,10 @@ export function registerRoadmapTools(server: McpServer, context: McpContext) {
         });
 
         const missing = withoutText(saved);
+        // The last step's text puts a public roadmap on the board.
+        if (missing.length === 0 && visibilityOf(saved) === "public") {
+          await postRoadmapPublishedLog(firestore, saved);
+        }
         return jsonResult({
           ...left,
           saved: steps.length,
@@ -817,6 +824,7 @@ export function registerRoadmapTools(server: McpServer, context: McpContext) {
         await Promise.all(
           toPublish.refs.map((ref) => ref.update({ isPublic: true })),
         );
+        await postRoadmapPublishedLog(firestore, { ...roadmap, visibility });
         return jsonResult({
           ...left,
           roadmapId,

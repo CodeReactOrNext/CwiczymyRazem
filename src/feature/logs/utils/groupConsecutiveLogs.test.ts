@@ -6,6 +6,7 @@ import type {
   FirebaseLogsGoalCreatedInterface,
   FirebaseLogsMarketplaceInterface,
   FirebaseLogsMarketplacePurchaseInterface,
+  FirebaseLogsRoadmapPublishedInterface,
   FirebaseLogsSongsInterface,
 } from "feature/logs/types/logs.type";
 import { describe, expect, it } from "vitest";
@@ -300,5 +301,25 @@ describe("dropIncompleteTailGroup", () => {
     const single = groupConsecutiveLogs([caseOpenLog(), marketplaceLog()]);
 
     expect(dropIncompleteTailGroup(single, true)).toEqual(single);
+  });
+});
+
+describe("roadmap published", () => {
+  const published: FirebaseLogsRoadmapPublishedInterface = {
+    type: "roadmap_published",
+    uid: "u1",
+    userName: "Cookie",
+    avatarUrl: null,
+    timestamp: "2026-12-03T20:00:00.000Z",
+    data: "2026-12-03T20:00:00.000Z",
+    roadmapId: "r1",
+    roadmapTitle: "Blues lead",
+    level: "intermediate",
+    stepCount: 24,
+  };
+
+  it("is its own activity and its own card", () => {
+    expect(getLogActivityType(published)).toBe("roadmapPublished");
+    expect(groupConsecutiveLogs([published, caseOpenLog()])).toHaveLength(2);
   });
 });

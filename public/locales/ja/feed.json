@@ -46,6 +46,8 @@
   "song_count_other": "{{count}}曲",
   "passed_exam": "{{step}}の試験に合格しました",
   "completed_roadmap_step": "ロードマップ「{{roadmap}}」の{{step}}を完了しました",
+  "published_roadmap": "ロードマップ「{{roadmap}}」を公開しました",
+  "roadmap_step_count_other": "{{count}}ステップ",
   "reached_exercise_goal": "{{exercise}}でテンポ目標を達成しました",
   "joined": "Riff Questに参加しました",
   "joined_with": "Riff Questに参加しました。{{phrase}}",

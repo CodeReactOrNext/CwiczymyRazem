@@ -14,6 +14,7 @@ import { userRef } from "lib/support/tokenWallet";
 import { firestore } from "utils/firebase/api/firebase.config";
 
 import { searchLessonsForStep } from "../lessonSearch";
+import { postRoadmapPublishedLog } from "../roadmapPublishedLog";
 import { findLibrarySong, findLibrarySongsByArtist } from "../songLookup";
 import { briefForModel, effectiveGoal } from "./brief";
 import { describePhaseSteps } from "./descriptions";
@@ -501,6 +502,8 @@ async function runUnit(ticket: TicketWithJob): Promise<TicketWithJob> {
         .collection("roadmaps")
         .doc(roadmap.id)
         .set(clean(roadmap));
+      // A public roadmap goes up on the Players board — and in the feed.
+      await postRoadmapPublishedLog(firestore, roadmap);
       const done = await saveJob(ticket.id, {
         ...job,
         // The whole roadmap's bill: the skeleton on the ticket, the rest on the job.

@@ -1,7 +1,9 @@
-import type { RoadmapVisibility } from "feature/aiCoach/types/roadmap.types";
+import type { Roadmap, RoadmapVisibility } from "feature/aiCoach/types/roadmap.types";
 import { communityDocId } from "feature/communityExercises/utils/communityToExercise";
 import { isReadyToPublish } from "feature/communityExercises/utils/isReadyToPublish";
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
+
+import { postRoadmapPublishedLog } from "./roadmapPublishedLog";
 
 const ROADMAPS_COLLECTION = "roadmaps";
 const EXERCISES_COLLECTION = "communityExercises";
@@ -69,5 +71,12 @@ export async function setRoadmapVisibility(
     batch.update(exerciseRef, { isPublic: true }),
   );
   await batch.commit();
+  if (visibility === "public") {
+    await postRoadmapPublishedLog(db, {
+      ...(snap.data() as Roadmap),
+      id: roadmapId,
+      visibility,
+    });
+  }
   return { status: "ok", published: toPublish.length, notReady };
 }
