@@ -1,3 +1,5 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Button } from "assets/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "assets/components/ui/dialog";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { EmptyState } from "components/EmptyState/EmptyState";
@@ -5,10 +7,19 @@ import { RankRow } from "feature/leadboard/components/RankRow";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import { Trophy } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useAppSelector } from "store/hooks";
 
-import { getExerciseLeaderboard, type LeaderboardEntry } from "../services/bpmProgressService";
+import {
+  getExerciseLeaderboardCount,
+  getExerciseLeaderboardPage,
+} from "../services/bpmProgressService";
+import {
+  EXERCISE_LEADERBOARD_PAGE_SIZE,
+  EXERCISE_LEADERBOARD_SIZE,
+} from "../utils/exerciseLeaderboard";
+
+/** Reopening the board within this window reads nothing again. */
+const BOARD_CACHE_MS = 10 * 60 * 1000;
 
 interface EarTrainingLeaderboardDialogProps {
   isOpen: boolean;
@@ -25,17 +36,36 @@ export const EarTrainingLeaderboardDialog = ({
 }: EarTrainingLeaderboardDialogProps) => {
   const { t } = useTranslation("plans");
   const userAuth = useAppSelector(selectUserAuth);
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const enabled = isOpen && !!exerciseId;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setIsLoading(true);
-    getExerciseLeaderboard(exerciseId).then((data) => {
-      setEntries(data);
-      setIsLoading(false);
-    });
-  }, [isOpen, exerciseId]);
+  // The top 100 at most, a page at a time: most players only look at the top.
+  const board = useInfiniteQuery({
+    queryKey: ["exerciseLeaderboard", exerciseId],
+    queryFn: ({ pageParam }) =>
+      getExerciseLeaderboardPage(exerciseId, EXERCISE_LEADERBOARD_PAGE_SIZE, pageParam),
+    initialPageParam: null as Awaited<ReturnType<typeof getExerciseLeaderboardPage>>["cursor"],
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.cursor &&
+      lastPage.entries.length === EXERCISE_LEADERBOARD_PAGE_SIZE &&
+      pages.length * EXERCISE_LEADERBOARD_PAGE_SIZE < EXERCISE_LEADERBOARD_SIZE
+        ? lastPage.cursor
+        : undefined,
+    enabled,
+    staleTime: BOARD_CACHE_MS,
+    gcTime: BOARD_CACHE_MS,
+  });
+
+  const { data: playerCount } = useQuery({
+    queryKey: ["exerciseLeaderboardCount", exerciseId],
+    queryFn: () => getExerciseLeaderboardCount(exerciseId),
+    enabled,
+    staleTime: BOARD_CACHE_MS,
+    gcTime: BOARD_CACHE_MS,
+  });
+
+  const entries = board.data?.pages.flatMap((page) => page.entries) ?? [];
+  const players = playerCount ?? entries.length;
+  const isCut = !board.hasNextPage && players > entries.length;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -46,9 +76,9 @@ export const EarTrainingLeaderboardDialog = ({
             <div className="flex items-center gap-3 mb-3">
               <Trophy className="w-5 h-5 text-amber-400" />
               <span className="text-xs font-medium text-zinc-400">{t("leaderboard.title")}</span>
-              {entries.length > 0 && (
+              {players > 0 && (
                 <span className="text-xs font-semibold text-zinc-500 tabular-nums">
-                  · {entries.length === 1 ? t("leaderboard.player_one") : t("leaderboard.players", { count: entries.length })}
+                  · {players === 1 ? t("leaderboard.player_one") : t("leaderboard.players", { count: players })}
                 </span>
               )}
             </div>
@@ -59,7 +89,7 @@ export const EarTrainingLeaderboardDialog = ({
         </div>
 
         <div className="overflow-y-auto flex-1 px-8 pb-8 min-h-0 custom-scrollbar">
-          {isLoading ? (
+          {board.isPending ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-4 p-4 rounded-lg bg-zinc-900/40">
@@ -79,22 +109,39 @@ export const EarTrainingLeaderboardDialog = ({
               className="bg-transparent px-0"
             />
           ) : (
-            <ol className="flex flex-col gap-2">
-              {entries.map((entry, index) => (
-                <RankRow
-                  key={entry.userId}
-                  place={index + 1}
-                  nick={entry.displayName || t("custom.anonymous")}
-                  avatarUrl={entry.avatar}
-                  profileId={entry.userId}
-                  isCurrentUser={entry.userId === userAuth}
-                  score={entry.score}
-                  // Older entries and metronome-less exercises simply have no tempo to show.
-                  scoreLabel={entry.bpm != null ? `${entry.bpm} BPM` : undefined}
-                  density="compact"
-                />
-              ))}
-            </ol>
+            <>
+              <ol className="flex flex-col gap-2">
+                {entries.map((entry, index) => (
+                  <RankRow
+                    key={entry.userId}
+                    place={index + 1}
+                    nick={entry.displayName || t("custom.anonymous")}
+                    avatarUrl={entry.avatar}
+                    profileId={entry.userId}
+                    isCurrentUser={entry.userId === userAuth}
+                    score={entry.score}
+                    // Older entries and metronome-less exercises simply have no tempo to show.
+                    scoreLabel={entry.bpm != null ? `${entry.bpm} BPM` : undefined}
+                    density="compact"
+                  />
+                ))}
+              </ol>
+              {board.hasNextPage && (
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  className="mt-4 w-full"
+                  loading={board.isFetchingNextPage}
+                  onClick={() => board.fetchNextPage()}>
+                  {t("leaderboard.show_more")}
+                </Button>
+              )}
+              {isCut && (
+                <p className="mt-6 text-center text-sm text-zinc-500">
+                  {t("leaderboard.top_only", { count: EXERCISE_LEADERBOARD_SIZE })}
+                </p>
+              )}
+            </>
           )}
         </div>
       </DialogContent>

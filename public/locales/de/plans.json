@@ -145,7 +145,9 @@
     "player_one": "1 Spieler",
     "players": "{{count}} Spieler",
     "empty": "Noch keine Scores",
-    "empty_hint": "Stell als Erster einen Rekord auf!"
+    "empty_hint": "Stell als Erster einen Rekord auf!",
+    "show_more": "Mehr anzeigen",
+    "top_only": "Angezeigt werden die Top {{count}}"
   },
   "my": {
     "published": "Plan für die Community veröffentlicht",

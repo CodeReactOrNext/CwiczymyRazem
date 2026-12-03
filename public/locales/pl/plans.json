@@ -145,7 +145,9 @@
     "player_one": "1 gracz",
     "players": "graczy: {{count}}",
     "empty": "Brak wyników",
-    "empty_hint": "Bądź pierwszy i ustanów rekord!"
+    "empty_hint": "Bądź pierwszy i ustanów rekord!",
+    "show_more": "Pokaż więcej",
+    "top_only": "Pokazujemy top {{count}}"
   },
   "my": {
     "published": "Plan opublikowany dla społeczności",

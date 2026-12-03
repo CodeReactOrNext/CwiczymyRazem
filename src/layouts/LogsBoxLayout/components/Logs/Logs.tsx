@@ -54,6 +54,7 @@ import { formatRatingDelta } from "feature/duels/utils/duelFormat";
 import { EarTrainingLeaderboardDialog } from "feature/exercisePlan/components/EarTrainingLeaderboardDialog";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import { formatExercisePlace } from "feature/exercisePlan/utils/exerciseLeaderboard";
 import { hasLeaderboard } from "feature/exercisePlan/utils/hasLeaderboard";
 import { GuildTagBadge } from "feature/guilds/components/GuildTagBadge";
 import { findCosmetic } from "feature/guilds/data/guildCosmetics";
@@ -2062,7 +2063,7 @@ const GroupedLogLine = ({
   const placeStat = (rank: number | null | undefined): FeedStat =>
     rank != null && {
       label: t("feed:stat.place"),
-      value: ranked(`#${rank}`, t("feed:leaderboard_place_hint")),
+      value: ranked(formatExercisePlace(rank), t("feed:leaderboard_place_hint")),
     };
 
   // Always in this order, so the eye finds the same number in the same column on every card —

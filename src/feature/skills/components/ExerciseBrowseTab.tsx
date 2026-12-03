@@ -12,6 +12,7 @@ import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { useLocalizeExercise } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { BpmProgressData } from "feature/exercisePlan/services/bpmProgressService";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import { formatExercisePlace } from "feature/exercisePlan/utils/exerciseLeaderboard";
 import { generateBpmStages } from "feature/exercisePlan/utils/generateBpmStages";
 import { getExerciseFamily, getVariantLabel } from "feature/exercisePlan/utils/getExerciseFamily";
 import { getExerciseModes, PRACTICE_MODE_LABELS, PRACTICE_MODES, type PracticeMode } from "feature/exercisePlan/utils/getExerciseModes";
@@ -864,7 +865,7 @@ export const ExerciseBrowseTab = ({
                 rankClass(rank)
               )}
             >
-              #{rank}
+              {formatExercisePlace(rank)}
             </span>
           )}
           {resultText ? (

@@ -1,5 +1,15 @@
 import { logger } from "feature/logger/Logger";
-import { collection, doc, limit, orderBy, query, Timestamp } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getCountFromServer,
+  limit,
+  orderBy,
+  query,
+  type QueryDocumentSnapshot,
+  startAfter,
+  Timestamp,
+} from "firebase/firestore";
 import { db } from "utils/firebase/client/firebase.utils";
 import {
   trackedGetDoc,
@@ -454,18 +464,40 @@ export const getLeaderboardEntryScore = async (
   }
 };
 
-export const getExerciseLeaderboard = async (
+export interface LeaderboardPage {
+  entries: LeaderboardEntry[];
+  /** Last row read — where the next page starts; null when nothing was read. */
+  cursor: QueryDocumentSnapshot | null;
+}
+
+/** One page of an exercise leaderboard, best score first, starting after `after`. */
+export const getExerciseLeaderboardPage = async (
   exerciseId: string,
-  limitCount = 20
-): Promise<LeaderboardEntry[]> => {
+  pageSize: number,
+  after: QueryDocumentSnapshot | null = null
+): Promise<LeaderboardPage> => {
   try {
     const colRef = collection(db, "exerciseLeaderboards", exerciseId, "entries");
-    const q = query(colRef, orderBy("score", "desc"), limit(limitCount));
-    const snapshot = await trackedGetDocs(q);
-    return snapshot.docs.map((d) => ({ ...d.data(), userId: d.id }) as LeaderboardEntry);
+    const base = query(colRef, orderBy("score", "desc"), limit(pageSize));
+    const snapshot = await trackedGetDocs(after ? query(base, startAfter(after)) : base);
+    return {
+      entries: snapshot.docs.map((d) => ({ ...d.data(), userId: d.id }) as LeaderboardEntry),
+      cursor: snapshot.docs[snapshot.docs.length - 1] ?? null,
+    };
   } catch (error) {
-    logger.error(error, { context: "getExerciseLeaderboard" });
-    return [];
+    logger.error(error, { context: "getExerciseLeaderboardPage" });
+    return { entries: [], cursor: null };
+  }
+};
+
+/** How many players hold a score on the exercise — one count read, not one per row. */
+export const getExerciseLeaderboardCount = async (exerciseId: string): Promise<number | null> => {
+  try {
+    const colRef = collection(db, "exerciseLeaderboards", exerciseId, "entries");
+    return (await getCountFromServer(colRef)).data().count;
+  } catch (error) {
+    logger.error(error, { context: "getExerciseLeaderboardCount" });
+    return null;
   }
 };
 
