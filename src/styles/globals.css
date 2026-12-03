@@ -85,8 +85,17 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   position: relative;
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   font-optical-sizing: auto;
   background-color: #09090b;
   @apply bg-zinc-950;
@@ -100,7 +109,9 @@ body {
 html:lang(ja) body,
 html:lang(ja) .font-sans,
 html:lang(ja) .font-body {
-  font-family: 'Inter', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', Meiryo, 'Noto Sans JP', system-ui, sans-serif;
+  font-family:
+    "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    Meiryo, "Noto Sans JP", system-ui, sans-serif;
 }
 
 html:lang(ja) body {
@@ -232,11 +243,13 @@ button,
 
 @layer utilities {
   .clip-bg {
-    clip-path: polygon(min(25%, 240px) 0%,
-        100% 0,
-        100% 100%,
-        0 100%,
-        min(13%, 130px) 60%);
+    clip-path: polygon(
+      min(25%, 240px) 0%,
+      100% 0,
+      100% 100%,
+      0 100%,
+      min(13%, 130px) 60%
+    );
   }
 
   .clip-bg-mobile {
@@ -248,11 +261,13 @@ button,
   }
 
   .hover-animation {
-    animation: hover-effect 3s infinite alternate cubic-bezier(0.5, 0.05, 1, 0.57);
+    animation: hover-effect 3s infinite alternate
+      cubic-bezier(0.5, 0.05, 1, 0.57);
   }
 
   .shadow-animation {
-    animation: shadow-effect 3s infinite alternate cubic-bezier(0.5, 0.05, 1, 0.57);
+    animation: shadow-effect 3s infinite alternate
+      cubic-bezier(0.5, 0.05, 1, 0.57);
   }
 
   .shake-animation {
@@ -379,7 +394,6 @@ button,
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 @keyframes music-pulse {
-
   0%,
   100% {
     height: 10%;
@@ -405,10 +419,13 @@ button,
 }
 
 @keyframes shimmer-slide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
-
 
 @layer utilities {
   .animate-shimmer {
@@ -661,7 +678,8 @@ html.theme-light:has([data-app-shell]) {
    would turn white — pin it back to a dark tint. A near-black key (primary, or
    a bg-white face that the light theme turns to ink) gets a slightly lighter
    face and a solid black lip, or the lip would vanish into the face. */
-html.theme-light:has([data-app-shell]) [class*="border-b-[3px]"][class*="border-b-black"]:not(.force-dark *) {
+html.theme-light:has([data-app-shell])
+  [class*="border-b-[3px]"][class*="border-b-black"]:not(.force-dark *) {
   border-bottom-color: rgb(0 0 0 / 0.22) !important;
 }
 html.theme-light:has([data-app-shell])
@@ -670,7 +688,9 @@ html.theme-light:has([data-app-shell])
   border-bottom-color: #000000 !important;
 }
 html.theme-light:has([data-app-shell])
-  :is(.bg-primary, .bg-white)[class*="border-b-[3px]"]:not(.force-dark *):hover {
+  :is(.bg-primary, .bg-white)[class*="border-b-[3px]"]:not(
+    .force-dark *
+  ):hover {
   background-color: #34343a !important;
 }
 
@@ -678,7 +698,10 @@ html.theme-light:has([data-app-shell])
    like). On a light page the fade reads as a stain — flatten it to its first
    stop, a plain tint. */
 html.theme-light:has([data-app-shell]) .light-tint {
-  background-image: linear-gradient(var(--tw-gradient-from), var(--tw-gradient-from)) !important;
+  background-image: linear-gradient(
+    var(--tw-gradient-from),
+    var(--tw-gradient-from)
+  ) !important;
 }
 
 /* CorridorBackdrop doodles: kept very faint on black, where white lines catch
@@ -746,16 +769,35 @@ html.theme-light:has([data-app-shell]) .force-dark .tooltip-ink {
 html.theme-light:has([data-app-shell]) .force-dark,
 html.theme-light:has([data-app-shell]) .tooltip-ink {
   --ink-mix: 0%;
-  --tx-a1a1aa: initial; --tx-d4d4d8: initial; --tx-9ca3af: initial;
-  --tx-10b981: initial; --tx-34d399: initial; --tx-3b82f6: initial;
-  --tx-38bdf8: initial; --tx-818cf8: initial; --tx-a855f7: initial;
-  --tx-c084fc: initial; --tx-f43f5e: initial; --tx-fbbf24: initial;
-  --tx-f59e0b: initial; --tx-67e8f9: initial; --tx-06b6d4: initial;
-  --tx-d4a373: initial; --tx-b45454: initial; --tx-f97316: initial;
-  --tx-ff7f7f: initial; --tx-ffbf7f: initial; --tx-ffff7f: initial;
-  --tx-7fff7f: initial; --tx-7fffff: initial;
-  --tx-f5a524: initial; --tx-7dd3fc: initial; --tx-6ee7b7: initial;
-  --tx-52525b: initial; --affix-panel: initial; --card-footer: initial;
+  --tx-a1a1aa: initial;
+  --tx-d4d4d8: initial;
+  --tx-9ca3af: initial;
+  --tx-10b981: initial;
+  --tx-34d399: initial;
+  --tx-3b82f6: initial;
+  --tx-38bdf8: initial;
+  --tx-818cf8: initial;
+  --tx-a855f7: initial;
+  --tx-c084fc: initial;
+  --tx-f43f5e: initial;
+  --tx-fbbf24: initial;
+  --tx-f59e0b: initial;
+  --tx-67e8f9: initial;
+  --tx-06b6d4: initial;
+  --tx-d4a373: initial;
+  --tx-b45454: initial;
+  --tx-f97316: initial;
+  --tx-ff7f7f: initial;
+  --tx-ffbf7f: initial;
+  --tx-ffff7f: initial;
+  --tx-7fff7f: initial;
+  --tx-7fffff: initial;
+  --tx-f5a524: initial;
+  --tx-7dd3fc: initial;
+  --tx-6ee7b7: initial;
+  --tx-52525b: initial;
+  --affix-panel: initial;
+  --card-footer: initial;
 }
 
 /* Rig display (GuitarRack). The lit niches stay exactly as in the dark theme
@@ -798,7 +840,10 @@ html.theme-light:has([data-app-shell]) .force-dark {
    a dark, lighter scrim instead, like app-scrim. Hover tints over thumbnails
    (absolute, no blur) are left alone, and so are force-dark stages. */
 html.theme-light:has([data-app-shell])
-  :is(.fixed.inset-0, .absolute.inset-0[class*="backdrop-blur"])[class*="bg-black/"]:not(.force-dark, .force-dark *) {
+  :is(
+    .fixed.inset-0,
+    .absolute.inset-0[class*="backdrop-blur"]
+  )[class*="bg-black/"]:not(.force-dark, .force-dark *) {
   background-color: rgb(24 24 27 / 0.4) !important;
 }
 
@@ -848,6 +893,19 @@ html.theme-light:has([data-app-shell]) .support-warm .funding-bar {
   background-image: none !important;
   background-color: #f59e0b !important;
 }
+/* An unpaid month keeps its rose: gold would sink into the warm card. */
+html.theme-light:has([data-app-shell])
+  .support-warm
+  .funding-short
+  .funding-amount {
+  color: #fb7185 !important;
+}
+html.theme-light:has([data-app-shell])
+  .support-warm
+  .funding-short
+  .funding-bar {
+  background-color: #f43f5e !important;
+}
 
 /* The Motivate key (LogReaction) on an ink supporter card: its zinc-800/60
    face disappears into #18181b — give it a face and text that read. */
@@ -855,7 +913,9 @@ html.theme-light:has([data-app-shell]) .support-warm [class*="bg-zinc-800/60"] {
   background-color: #34343a !important;
   color: #f4f4f5 !important;
 }
-html.theme-light:has([data-app-shell]) .support-warm [class*="bg-zinc-800/60"]:hover {
+html.theme-light:has([data-app-shell])
+  .support-warm
+  [class*="bg-zinc-800/60"]:hover {
   background-color: #3f3f46 !important;
 }
 
@@ -916,11 +976,17 @@ html.theme-light:has([data-app-shell]) {
   animation: journey-pendulum 1s ease-in-out infinite alternate;
 }
 @keyframes journey-pendulum {
-  from { transform: rotate(-13deg); }
-  to { transform: rotate(13deg); }
+  from {
+    transform: rotate(-13deg);
+  }
+  to {
+    transform: rotate(13deg);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journey-pendulum { animation: none; }
+  .journey-pendulum {
+    animation: none;
+  }
 }
 
 /* Recharts on a light page. The charts pass white strokes/fills as SVG
@@ -999,16 +1065,20 @@ html.theme-light:has([data-app-shell]) .stash-socket:not(.force-dark *) {
 /* Achievement icons (AchievementIcon) are tinted by rarity in colours picked
    to glow on black — white, ice blue, pale yellow. On white they vanish, so
    the light theme takes the same hues at their deep end. */
-html.theme-light:has([data-app-shell]) .text-achievements-common:not(.force-dark *) {
+html.theme-light:has([data-app-shell])
+  .text-achievements-common:not(.force-dark *) {
   color: #52525b !important;
 }
-html.theme-light:has([data-app-shell]) .text-achievements-rare:not(.force-dark *) {
+html.theme-light:has([data-app-shell])
+  .text-achievements-rare:not(.force-dark *) {
   color: #0e7490 !important;
 }
-html.theme-light:has([data-app-shell]) .text-achievements-veryRare:not(.force-dark *) {
+html.theme-light:has([data-app-shell])
+  .text-achievements-veryRare:not(.force-dark *) {
   color: #b45309 !important;
 }
-html.theme-light:has([data-app-shell]) .text-achievements-epic:not(.force-dark *) {
+html.theme-light:has([data-app-shell])
+  .text-achievements-epic:not(.force-dark *) {
   color: #6d28d9 !important;
 }
 
@@ -1051,21 +1121,32 @@ html.phone-session [data-radix-popper-content-wrapper] > [role="menu"]::before {
   border-radius: 9999px;
   background-color: rgb(var(--c-zinc-600) / 0.7);
 }
-html.phone-session [data-radix-popper-content-wrapper] > [role="menu"][data-state="open"] {
+html.phone-session
+  [data-radix-popper-content-wrapper]
+  > [role="menu"][data-state="open"] {
   animation: phone-sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
-html.phone-session [data-radix-popper-content-wrapper] > [role="menu"][data-state="closed"] {
+html.phone-session
+  [data-radix-popper-content-wrapper]
+  > [role="menu"][data-state="closed"] {
   animation: phone-sheet-down 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
-html.phone-session [data-radix-popper-content-wrapper] > [role="menu"] [role^="menuitem"] {
+html.phone-session
+  [data-radix-popper-content-wrapper]
+  > [role="menu"]
+  [role^="menuitem"] {
   min-height: 2.75rem;
   font-size: 0.875rem;
 }
 @keyframes phone-sheet-up {
-  from { transform: translateY(100%); }
+  from {
+    transform: translateY(100%);
+  }
 }
 @keyframes phone-sheet-down {
-  to { transform: translateY(100%); }
+  to {
+    transform: translateY(100%);
+  }
 }
 
 /* Same screen, the dialogs (tuning, tab look, mic help…): a phone held sideways
@@ -1094,7 +1175,8 @@ html.phone-session [role="dialog"][data-state]:not([data-vaul-drawer]) {
 html.phone-session [role="dialog"][data-state="open"]:not([data-vaul-drawer]) {
   animation: phone-sheet-up 220ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
-html.phone-session [role="dialog"][data-state="closed"]:not([data-vaul-drawer]) {
+html.phone-session
+  [role="dialog"][data-state="closed"]:not([data-vaul-drawer]) {
   animation: phone-sheet-down 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 

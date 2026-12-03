@@ -27,7 +27,10 @@ const player = (
 const settled = (
   a: Partial<DuelPlayer>,
   b: Partial<DuelPlayer>,
-  outcome: { kind: "win" | "draw" | "walkover" | "void"; winnerId: string | null },
+  outcome: {
+    kind: "win" | "draw" | "walkover" | "void";
+    winnerId: string | null;
+  },
   patch: Partial<DuelDoc> = {},
 ): DuelDoc => ({
   id: "d1",
@@ -97,6 +100,22 @@ describe("buildDuelResultLog", () => {
 
     expect(row.kind).toBe("walkover");
     expect(row.players.map((side) => side.userId)).toEqual(["b", "a"]);
+  });
+
+  it("marks a friendly duel, and only a friendly one", () => {
+    const sides = [
+      { attempts: 1, bestScore: 900 },
+      { attempts: 1, bestScore: 400 },
+    ] as const;
+    const outcome = { kind: "win" as const, winnerId: "a" };
+    expect(
+      buildDuelResultLog(
+        settled(sides[0], sides[1], outcome, { friendly: true }),
+      ),
+    ).toMatchObject({ friendly: true });
+    expect(
+      buildDuelResultLog(settled(sides[0], sides[1], outcome)),
+    ).not.toHaveProperty("friendly");
   });
 
   it("keeps the pairing order on a draw", () => {

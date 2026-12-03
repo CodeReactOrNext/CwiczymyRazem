@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "Gewertet, 1 gegen 1",
     "title": "Duelle",
-    "subtitle": "Du und ein Fremder bekommt dieselbe Übung. 48 Stunden, so viele Durchgänge du willst — der bessere Bestwert gewinnt, und die ELO bewegt sich."
+    "subtitle": "Du und ein Fremder bekommt dieselbe Übung. 48 Stunden, so viele Durchgänge du willst — der bessere Bestwert gewinnt, die ELO bewegt sich, und ihr beide bekommt Fame."
   },
   "rating": {
     "label": "ELO",
@@ -28,7 +28,8 @@
     "ticket_expires": "Läuft ab in {{time}}",
     "cancel": "Warteschlange verlassen",
     "live_one": "{{count}} Duell läuft gerade",
-    "live_other": "{{count}} Duelle laufen gerade"
+    "live_other": "{{count}} Duelle laufen gerade",
+    "error_unplayed": "Spiel zuerst dein offenes Duell — dann kannst du ein neues starten."
   },
   "category": {
     "technique": "Technik",
@@ -143,14 +144,17 @@
     "locked": "Ergebnis festgelegt",
     "new": "Neu",
     "left": "übrig",
-    "open_aria": "Duell öffnen: {{title}}"
+    "open_aria": "Duell öffnen: {{title}}",
+    "play_first": "Spiel zuerst dein offenes Duell",
+    "named_attempts_one": "{{name}} · {{count}} Versuch",
+    "named_attempts_other": "{{name}} · {{count}} Versuche"
   },
   "join": {
     "title": "Neues Duell",
-    "waiting_one": "{{count}} Spieler wartet, du startest sofort.",
-    "waiting_other": "{{count}} Spieler warten, du startest sofort.",
-    "nobody": "Gerade wartet niemand. Dein Ticket wartet bis zu 24 Stunden.",
-    "confirm": "Gegner suchen"
+    "nobody": "Gerade wartet niemand darauf. Dein Ticket wartet bis zu 24 Stunden.",
+    "confirm": "Gegner suchen",
+    "waiting_one": "{{count}} Spieler wartet auf etwas davon, du startest sofort.",
+    "waiting_other": "{{count}} Spieler warten auf etwas davon, du startest sofort."
   },
   "pending": {
     "title": "Ergebnis da",
@@ -173,12 +177,13 @@
     "place": "Platz",
     "place_of": "von {{total}}",
     "unranked": "Ohne Rang",
-    "continue": "Weiter"
+    "continue": "Weiter",
+    "fame": "+{{amount}} Fame"
   },
   "onboarding": {
     "0": {
       "title": "Du gegen einen Unbekannten",
-      "body": "Ihr bekommt beide dieselbe zufällige Übung. Dein Gegner bleibt anonym, bis das Duell endet."
+      "body": "Ihr bekommt beide dieselbe Übung aus den Gruppen, die du wählst. Dein Gegner bleibt anonym, bis das Duell endet."
     },
     "1": {
       "title": "48 Stunden, so viele Versuche du willst",
@@ -198,25 +203,29 @@
     "first_time_body": "Regeln und ELO in einer Minute",
     "steps": {
       "0": {
-        "title": "Dieselbe Übung",
-        "body": "Du und ein anonymer Gegner bekommt dieselbe zufällige Übung."
+        "title": "Wähl deine Liga und was du spielst",
+        "body": "Die Liga ist dein Niveau: leicht, mittel oder schwer. Dein Gegner ist in derselben Liga und hat mindestens eine deiner Gruppen gewählt."
       },
       "1": {
         "title": "48 Stunden, der beste Durchlauf zählt",
         "body": "Spiel so oft du willst. Dein bester Durchlauf ist dein Ergebnis."
       },
       "2": {
-        "title": "Der Bessere gewinnt ELO",
-        "body": "Ein Sieg gegen einen Stärkeren bringt mehr."
+        "title": "ELO gewinnen, Fame verdienen",
+        "body": "Ein Sieg gegen einen Stärkeren bringt mehr ELO. Jedes gespielte Duell bringt Fame — +{{win}} für einen Sieg."
       }
     },
     "more": "Mehr Details",
     "more_list": {
-      "0": "Bis zu 3 Duelle gleichzeitig, Tickets in der Warteschlange eingerechnet.",
+      "0": "Bis zu {{max}} Duelle gleichzeitig — Tickets in der Warteschlange und Herausforderungen eingerechnet.",
       "1": "Gespielte Übungen zählen nur mit Mikrofon. Quiz: +100 für eine richtige Antwort, −100 für eine falsche.",
       "2": "Früher fertig? Leg dein Ergebnis fest. Wenn ihr beide das tut, endet das Duell sofort.",
-      "3": "Du siehst, wie viele Versuche dein Gegner hatte, aber nie Namen oder Ergebnis, bis es endet.",
-      "4": "Gar nicht gespielt? Das ist eine Niederlage. Keiner hat gespielt? ELO bleibt gleich."
+      "3": "Du siehst, wie viele Versuche dein Gegner hatte, aber nie Namen oder Ergebnis, bis es endet. Ein Freundschaftsduell zeigt den Namen, nie das Ergebnis.",
+      "4": "Gar nicht gespielt? Das ist eine Niederlage und kein Fame. Keiner hat gespielt? ELO bleibt gleich.",
+      "5": "Fame: +{{win}} für einen Sieg, +{{draw}} für ein Remis, +{{loss}} für eine Niederlage — für bis zu {{count}} Duelle am Tag. Ein gespielter Durchgang reicht.",
+      "6": "Ein Duell noch nicht gespielt? Spiel es, bevor du ein neues startest.",
+      "7": "Fordere einen Freund über sein Profil heraus oder schick einen Link. Freundschaftsduelle sind nicht anonym und bewegen die ELO nicht.",
+      "8": "Es gibt ein ELO für alle Ligen. Die Liga wählst du bei jedem neuen Duell."
     }
   },
   "elo": {
@@ -246,5 +255,66 @@
   },
   "history": {
     "title": "Abgerechnete Duelle"
+  },
+  "pool": {
+    "fingers": "Fingerübungen",
+    "picking": "Picking & Legato",
+    "riffs": "Riffs",
+    "fretboard": "Griffbrett",
+    "ear": "Gehör"
+  },
+  "league": {
+    "label": "Deine Liga",
+    "easy": "Leicht",
+    "medium": "Mittel",
+    "hard": "Schwer",
+    "name": {
+      "easy": "Leichte Liga",
+      "medium": "Mittlere Liga",
+      "hard": "Schwere Liga"
+    },
+    "hint": {
+      "easy": "Grundlegende Übungen, gegen Spieler, die gerade anfangen.",
+      "medium": "Übungen auf mittlerem Niveau, gegen Spieler mit etwas Erfahrung.",
+      "hard": "Die schwersten Übungen, gegen die erfahrensten Spieler."
+    }
+  },
+  "pick": {
+    "label": "Was du spielst",
+    "mic": "Vom Mikrofon bewertet"
+  },
+  "fame": {
+    "line": "Fame fürs Spielen: Sieg +{{win}} · Remis +{{draw}} · Niederlage +{{loss}}"
+  },
+  "friendly": {
+    "badge": "Freundschaft",
+    "short": "Freundschaftsduell",
+    "body": "Ein Freundschaftsduell: Ihr wisst beide, gegen wen ihr spielt, und die ELO bewegt sich nicht. Fame gibt es wie immer.",
+    "no_elo": "Freundschaftsduell — keine ELO im Spiel"
+  },
+  "invite": {
+    "by_link": "Freund per Link herausfordern",
+    "link_title": "Dein Herausforderungslink",
+    "link_body": "Schick ihn einem Freund. Wer ihn zuerst öffnet und annimmt, spielt gegen dich. Er gilt 24 Stunden.",
+    "copy": "Link kopieren",
+    "copied": "Kopiert",
+    "done": "Fertig",
+    "sent_to": "Herausforderung an {{name}} gesendet",
+    "sent_link": "Herausforderung per Link",
+    "expires": "Läuft ab in {{time}}",
+    "incoming": "{{name}} fordert dich zum Duell heraus",
+    "accept": "Annehmen",
+    "decline": "Ablehnen",
+    "not_now": "Nicht jetzt",
+    "closed": "Diese Herausforderung ist nicht mehr offen.",
+    "yours_title": "Deine Herausforderung"
+  },
+  "challenge": {
+    "button": "Zum Duell herausfordern",
+    "title": "{{name}} herausfordern",
+    "send": "Herausforderung senden",
+    "sent_title": "Herausforderung gesendet",
+    "sent_body": "{{name}} bekommt eine Benachrichtigung. Sobald angenommen wird, startet das Duell und du erfährst es.",
+    "to_duels": "Zu den Duellen"
   }
 }

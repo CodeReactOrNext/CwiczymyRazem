@@ -22,11 +22,15 @@
     "resume": "Fortsetzen",
     "progress": "{{done}} / {{total}} Lektionen",
     "offline": "Laufwerk nicht verbunden",
-    "source_folder": "Ordner auf diesem Computer",
-    "source_youtube": "YouTube-Playlist",
     "empty_title": "Noch keine Kurse",
     "empty_desktop": "Füge einen Ordner mit Lektionen von deinem Computer oder eine YouTube-Playlist hinzu. Die Dateien bleiben auf deiner Festplatte.",
-    "empty_web": "Füge eine YouTube-Playlist hinzu. Kurse aus einem Ordner funktionieren in der Desktop-App."
+    "empty_web": "Füge eine YouTube-Playlist hinzu. Kurse aus einem Ordner funktionieren in der Desktop-App.",
+    "mark_done": "Lektion {{number}} als erledigt markieren",
+    "mark_not_done": "Lektion {{number}} als nicht erledigt markieren",
+    "mark_earlier_one": "Die davor auch markieren",
+    "mark_earlier_other": "Die {{count}} davor auch markieren",
+    "lesson_left": "Lektion {{number}} · noch {{time}}",
+    "lesson_number": "Lektion {{number}}"
   },
   "add": {
     "title": "Kurs hinzufügen",
@@ -40,20 +44,21 @@
     "scanning": "Ordner wird gelesen…",
     "no_lessons": "In diesem Ordner gibt es keine Video- oder Audiolektionen.",
     "scan_failed": "Dieser Ordner konnte nicht gelesen werden.",
-    "playlist_label": "Link zur Playlist",
+    "playlist_label": "Playlist-Link einfügen",
     "playlist_placeholder": "https://www.youtube.com/playlist?list=…",
-    "find": "Suchen",
     "playlist_invalid": "Das ist kein Link zu einer YouTube-Playlist.",
     "playlist_not_found": "Diese Playlist ist privat oder existiert nicht.",
     "playlist_failed": "YouTube hat nicht geantwortet. Versuch es noch einmal.",
     "add_to_shelf": "Ins Regal stellen",
     "added": "Im Regal",
-    "add_failed": "Der Kurs konnte nicht hinzugefügt werden."
+    "add_failed": "Der Kurs konnte nicht hinzugefügt werden.",
+    "finding": "Playlist wird gesucht…",
+    "saved_in_browser": "Nur in diesem Browser gespeichert"
   },
   "preview": {
     "back": "Zurück",
     "name": "Name",
-    "log_as": "Übungszeit eintragen als",
+    "log_as": "Worum geht es?",
     "files_stay": "Die Dateien bleiben auf deiner Festplatte.",
     "found_courses_one": "{{count}} Kurs gefunden",
     "found_courses_other": "{{count}} Kurse gefunden",
@@ -63,7 +68,8 @@
     "issue_partial": "{{name}} wird noch heruntergeladen. Die Lektion erscheint, sobald der Download fertig ist.",
     "issue_external_one": "{{count}} Video öffnet sich im Player deines Systems. Die Zeit läuft weiter.",
     "issue_external_other": "{{count}} Videos öffnen sich im Player deines Systems. Die Zeit läuft weiter.",
-    "unnamed_module": "Lektionen"
+    "unnamed_module": "Lektionen",
+    "log_as_hint": "Wähle alles, was passt."
   },
   "course": {
     "progress": "{{done}} von {{total}} Lektionen",
@@ -87,7 +93,9 @@
     "offline_body": "Verbinde das Laufwerk, auf dem dieser Kurs liegt. Dein Fortschritt bleibt erhalten.",
     "missing_title": "Dieser Kurs ist nicht auf diesem Gerät",
     "missing_body": "Kurse bleiben auf dem Gerät, auf dem sie hinzugefügt wurden.",
-    "back_to_shelf": "Zurück zum Regal"
+    "back_to_shelf": "Zurück zum Regal",
+    "edit": "Kurs bearbeiten",
+    "time_left": "noch ~{{time}}"
   },
   "player": {
     "back": "Zurück zum Kurs",
@@ -100,9 +108,8 @@
     "forward5": "5 Sekunden vor",
     "speed": "Tempo",
     "seek": "Position in der Lektion",
-    "loop": "Schleife",
-    "loop_set_end": "Ende setzen",
-    "loop_started": "Die Schleife beginnt hier. Drück am Ende noch einmal.",
+    "loop": "Schleife A–B",
+    "loop_set_end": "B setzen",
     "loop_too_early": "Spiel erst ein Stück weiter.",
     "more": "Mehr",
     "mirror": "Video spiegeln",
@@ -120,7 +127,27 @@
     "external_title": "Dieses Video kann hier nicht abgespielt werden",
     "external_body": "Es öffnet sich im Player deines Systems. Die Zeit der Session läuft weiter.",
     "open_external": "Video öffnen",
-    "load_error": "Diese Lektion konnte nicht geladen werden."
+    "load_error": "Diese Lektion konnte nicht geladen werden.",
+    "loop_hint": "Schleife A–B: am Anfang der Stelle drücken, dann an ihrem Ende",
+    "loop_set_here": "{{point}} setzen",
+    "loop_earlier": "{{point}} früher",
+    "loop_later": "{{point}} später",
+    "loop_clear": "Schleife entfernen",
+    "wide": "Breites Video",
+    "fullscreen": "Vollbild",
+    "exit_fullscreen": "Vollbild beenden",
+    "close_speed": "Tempo schließen",
+    "pause_session": "Pause machen",
+    "resume_session": "Weiter",
+    "previous_lesson": "Vorherige Lektion",
+    "next_lesson": "Nächste Lektion",
+    "course_done": "Kurs abgeschlossen",
+    "course_done_body": "Das war die letzte Lektion.",
+    "up_next": "Weiter: {{number}}. {{title}}",
+    "watch_again": "Nochmal ansehen",
+    "loop_gap": "1 s Pause vor der Wiederholung",
+    "key_space": "Leertaste",
+    "take_item": "Video: {{title}}"
   },
   "end": {
     "title": "{{time}} geübt",
@@ -131,7 +158,10 @@
     "save": "Eintragen",
     "keep_practicing": "Weiter üben",
     "logged": "{{time}} Übung eingetragen.",
-    "failed": "Die Session konnte nicht eingetragen werden. Versuch es noch einmal."
+    "failed": "Die Session konnte nicht eingetragen werden. Versuch es noch einmal.",
+    "split_between": "Aufgeteilt auf die Themen des Kurses. Zum Ändern ziehen.",
+    "split_label": "Aufteilung zwischen {{first}} und {{second}}",
+    "other_category": "+ Andere Kategorie"
   },
   "idle": {
     "title": "Übst du noch?",
@@ -155,5 +185,23 @@
     "faster": "Schneller",
     "loop_track": "Track wiederholen",
     "close_track": "Backing-Track schließen"
+  },
+  "edit": {
+    "title": "Kurs bearbeiten",
+    "body": "Name und worum es geht.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "saved": "Kurs aktualisiert",
+    "failed": "Der Kurs konnte nicht gespeichert werden."
+  },
+  "metronome": {
+    "tempo": "Tempo",
+    "slower": "Langsamer",
+    "faster": "Schneller",
+    "tap": "Tap",
+    "beats_one": "{{count}} Schlag",
+    "beats_other": "{{count}} Schläge",
+    "beats_label": "Schläge pro Takt: {{count}}",
+    "close": "Metronom schließen"
   }
 }

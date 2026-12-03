@@ -22,11 +22,14 @@
     "resume": "続きから",
     "progress": "{{done}} / {{total}} レッスン",
     "offline": "ドライブが接続されていません",
-    "source_folder": "このパソコンのフォルダ",
-    "source_youtube": "YouTubeの再生リスト",
     "empty_title": "コースはまだありません",
     "empty_desktop": "パソコンにあるレッスンのフォルダか、YouTubeの再生リストを追加しましょう。ファイルはディスクに残ります。",
-    "empty_web": "YouTubeの再生リストを追加しましょう。フォルダのコースはデスクトップアプリで使えます。"
+    "empty_web": "YouTubeの再生リストを追加しましょう。フォルダのコースはデスクトップアプリで使えます。",
+    "mark_done": "レッスン{{number}}を完了にする",
+    "mark_not_done": "レッスン{{number}}を未完了にする",
+    "mark_earlier_other": "前の{{count}}件も完了にする",
+    "lesson_left": "レッスン{{number}} · 残り{{time}}",
+    "lesson_number": "レッスン{{number}}"
   },
   "add": {
     "title": "コースを追加",
@@ -40,20 +43,21 @@
     "scanning": "フォルダを読み込み中…",
     "no_lessons": "このフォルダには動画や音声のレッスンがありません。",
     "scan_failed": "このフォルダを読み込めませんでした。",
-    "playlist_label": "再生リストのリンク",
+    "playlist_label": "再生リストのリンクを貼り付け",
     "playlist_placeholder": "https://www.youtube.com/playlist?list=…",
-    "find": "探す",
     "playlist_invalid": "YouTubeの再生リストのリンクではありません。",
     "playlist_not_found": "この再生リストは非公開か、存在しません。",
     "playlist_failed": "YouTubeから応答がありません。もう一度お試しください。",
     "add_to_shelf": "シェルフに追加",
     "added": "シェルフに追加しました",
-    "add_failed": "コースを追加できませんでした。"
+    "add_failed": "コースを追加できませんでした。",
+    "finding": "再生リストを検索中…",
+    "saved_in_browser": "このブラウザにのみ保存されます"
   },
   "preview": {
     "back": "戻る",
     "name": "名前",
-    "log_as": "練習の記録先",
+    "log_as": "内容は？",
     "files_stay": "ファイルはディスクに残ります。",
     "found_courses_one": "{{count}}件のコースが見つかりました",
     "found_courses_other": "{{count}}件のコースが見つかりました",
@@ -63,7 +67,8 @@
     "issue_partial": "{{name}}はまだダウンロード中です。完了すると表示されます。",
     "issue_external_one": "{{count}}本の動画はシステムのプレーヤーで開きます。時間はそのまま計測されます。",
     "issue_external_other": "{{count}}本の動画はシステムのプレーヤーで開きます。時間はそのまま計測されます。",
-    "unnamed_module": "レッスン"
+    "unnamed_module": "レッスン",
+    "log_as_hint": "当てはまるものをすべて選んでください。"
   },
   "course": {
     "progress": "{{total}}レッスン中{{done}}完了",
@@ -87,7 +92,9 @@
     "offline_body": "このコースが入っているドライブを接続してください。進み具合は残っています。",
     "missing_title": "このコースはこの端末にありません",
     "missing_body": "コースは追加した端末に残ります。",
-    "back_to_shelf": "シェルフに戻る"
+    "back_to_shelf": "シェルフに戻る",
+    "edit": "コースを編集",
+    "time_left": "残り約{{time}}"
   },
   "player": {
     "back": "コースに戻る",
@@ -100,9 +107,8 @@
     "forward5": "5秒進む",
     "speed": "速度",
     "seek": "レッスン内の位置",
-    "loop": "ループ",
-    "loop_set_end": "終点を決める",
-    "loop_started": "ここからループします。終点でもう一度押してください。",
+    "loop": "A–Bループ",
+    "loop_set_end": "Bを設定",
     "loop_too_early": "もう少し先まで再生してください。",
     "more": "その他",
     "mirror": "動画を左右反転",
@@ -120,7 +126,27 @@
     "external_title": "この動画はここでは再生できません",
     "external_body": "システムのプレーヤーで開きます。セッションの時間はそのまま計測されます。",
     "open_external": "動画を開く",
-    "load_error": "このレッスンを読み込めませんでした。"
+    "load_error": "このレッスンを読み込めませんでした。",
+    "loop_hint": "A–Bループ：区間の始めで押し、終わりでもう一度押します",
+    "loop_set_here": "{{point}}を設定",
+    "loop_earlier": "{{point}}を前へ",
+    "loop_later": "{{point}}を後ろへ",
+    "loop_clear": "ループを解除",
+    "wide": "ワイド表示",
+    "fullscreen": "全画面",
+    "exit_fullscreen": "全画面を終了",
+    "close_speed": "速度を閉じる",
+    "pause_session": "休憩する",
+    "resume_session": "再開",
+    "previous_lesson": "前のレッスン",
+    "next_lesson": "次のレッスン",
+    "course_done": "コース完了",
+    "course_done_body": "これが最後のレッスンでした。",
+    "up_next": "次：{{number}}. {{title}}",
+    "watch_again": "もう一度見る",
+    "loop_gap": "繰り返し前に1秒休む",
+    "key_space": "スペース",
+    "take_item": "動画：{{title}}"
   },
   "end": {
     "title": "練習 {{time}}",
@@ -131,7 +157,10 @@
     "save": "記録する",
     "keep_practicing": "練習を続ける",
     "logged": "{{time}}の練習を記録しました。",
-    "failed": "セッションを記録できませんでした。もう一度お試しください。"
+    "failed": "セッションを記録できませんでした。もう一度お試しください。",
+    "split_between": "このコースの内容に振り分けます。ドラッグで変更できます。",
+    "split_label": "{{first}}と{{second}}の配分",
+    "other_category": "+ ほかのカテゴリー"
   },
   "idle": {
     "title": "まだ練習していますか？",
@@ -155,5 +184,22 @@
     "faster": "速く",
     "loop_track": "トラックを繰り返す",
     "close_track": "バッキングトラックを閉じる"
+  },
+  "edit": {
+    "title": "コースを編集",
+    "body": "名前と内容。",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "saved": "コースを更新しました",
+    "failed": "コースを保存できませんでした。"
+  },
+  "metronome": {
+    "tempo": "テンポ",
+    "slower": "遅く",
+    "faster": "速く",
+    "tap": "タップ",
+    "beats_other": "{{count}}拍",
+    "beats_label": "1小節の拍数：{{count}}",
+    "close": "メトロノームを閉じる"
   }
 }

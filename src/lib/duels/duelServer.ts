@@ -1,7 +1,19 @@
+import {
+  normalizeDuelCategories,
+  sharedDuelCategories,
+} from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
+import {
+  leagueForOnboardingLevel,
+  normalizeDuelLeague,
+} from "feature/duels/data/duelLeagues";
 import { drawDuelExercise, getDuelExercise } from "feature/duels/data/duelPool";
 import type {
   DuelDoc,
   DuelFeedEntry,
+  DuelInvite,
+  DuelInviteResult,
+  DuelInviteView,
   DuelJoinResult,
   DuelOverview,
   DuelPlayer,
@@ -14,23 +26,29 @@ import type {
   DuelView,
 } from "feature/duels/types/duel.types";
 import {
-  canOpenDuel,
   canPlayerRun,
   decidedFeed,
   DUEL_DURATION_MS,
   DUEL_FEED_SIZE,
+  DUEL_FIRST_REMIND_BEFORE_MS,
+  DUEL_INVITE_TTL_MS,
   DUEL_RANKING_SIZE,
-  DUEL_REMIND_BEFORE_MS,
   DUEL_START_RATING,
   DUEL_SUBMIT_GRACE_MS,
   DUEL_TICKET_TTL_MS,
+  duelFamePayout,
+  inviteAcceptRefusal,
   isEveryoneReady,
+  joinRefusal,
   liveTickets,
+  nextRemindAt,
   pickOpponentTicket,
   readyRefusal,
+  reminderHoursLeft,
   settledProfileUpdate,
   settleDuel,
   toDuelFeedEntry,
+  toDuelInviteView,
   toDuelView,
 } from "feature/duels/utils/duelRules";
 import type {
@@ -42,13 +60,19 @@ import type {
 } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { buildDuelResultLog, duelResultLogId } from "lib/duels/duelResultLog";
-import { buildDuelWaitingLog, duelWaitingLogId } from "lib/duels/duelWaitingLog";
+import {
+  buildDuelWaitingLog,
+  duelWaitingLogId,
+} from "lib/duels/duelWaitingLog";
+import { awardFame } from "lib/support/fameWallet";
 import { firestore } from "utils/firebase/api/firebase.config";
 
-const duels =(): CollectionReference => firestore.collection("duels");
+const duels = (): CollectionReference => firestore.collection("duels");
 const queue = (): CollectionReference => firestore.collection("duelQueue");
 const profiles = (): CollectionReference =>
   firestore.collection("duelProfiles");
+/** Challenges — server-only like the rest; the default-deny in firestore.rules covers them. */
+const invites = (): CollectionReference => firestore.collection("duelInvites");
 
 /** The feed's "someone is waiting" row for a ticket — lives exactly as long as the ticket. */
 const waitingLog = (ticketId: string): DocumentReference =>
@@ -60,9 +84,12 @@ const waitingLog = (ticketId: string): DocumentReference =>
 const QUEUE_SCAN = 50;
 /** How many due duels / tickets one cron run works through. */
 const CRON_BATCH = 50;
+/** Challenges by name the overview lists — more than the slots anyone can send. */
+const INVITES_IN_SCAN = 20;
 
 export type DuelErrorCode =
   | "LIMIT"
+  | "UNPLAYED"
   | "NOT_FOUND"
   | "FORBIDDEN"
   | "CLOSED"
@@ -97,6 +124,14 @@ export const readDuelIdentity = async (
     lvl: user.statistics?.lvl ?? 1,
   };
 };
+
+/** Copied field by field so nothing but these four ever reaches a stored duel. */
+const pickIdentity = (player: DuelIdentity): DuelIdentity => ({
+  userId: player.userId,
+  displayName: player.displayName,
+  avatar: player.avatar,
+  lvl: player.lvl,
+});
 
 const emptyProfile = (identity: DuelIdentity, now: number): DuelProfile => ({
   ...identity,
@@ -135,25 +170,71 @@ const notify = (tx: Transaction, payload: Record<string, unknown>) => {
   });
 };
 
+/** The duels a profile has running, read inside the transaction — for the "play first" rule. */
+const readRunningDuels = async (
+  tx: Transaction,
+  profile: Pick<DuelProfile, "active"> | null,
+): Promise<DuelDoc[]> => {
+  const refs = (profile?.active ?? []).map(
+    (entry) => duels().doc(entry.duelId) as DocumentReference,
+  );
+  if (refs.length === 0) return [];
+  const snaps: DocumentSnapshot[] = await tx.getAll(...refs);
+  return snaps
+    .filter((snap) => snap.exists)
+    .map((snap) => snap.data() as DuelDoc);
+};
+
+/** A new duel between two profiles, its clock starting now. */
+const newDuel = (
+  id: string,
+  exerciseId: string,
+  first: DuelProfile,
+  second: DuelProfile,
+  now: number,
+  friendly: boolean,
+  league: DuelLeague,
+): DuelDoc => {
+  const endsAt = now + DUEL_DURATION_MS;
+  return {
+    id,
+    exerciseId,
+    status: "active",
+    createdAt: now,
+    endsAt,
+    settleAt: endsAt + DUEL_SUBMIT_GRACE_MS,
+    remindAt: endsAt - DUEL_FIRST_REMIND_BEFORE_MS,
+    playerIds: [first.userId, second.userId],
+    players: {
+      [first.userId]: newPlayer(first),
+      [second.userId]: newPlayer(second),
+    },
+    ...(friendly ? { friendly: true } : {}),
+    league,
+  };
+};
+
 // ── Joining ──────────────────────────────────────────────────────────────────
+
+/** What a player picked in the join dialog — as sent, cleaned on the server. */
+export interface DuelPick {
+  categories?: unknown;
+  league?: unknown;
+}
 
 /**
  * Puts the player in a duel: paired at once with the oldest ticket still
- * waiting, or queued as a ticket of their own when there is nobody to pair
- * with. One transaction, so two players racing for the same ticket can't both
- * get it — the loser of the race is retried and finds the next one.
+ * waiting in their league that shares a group with their pick, or queued as a
+ * ticket of their own when there is nobody to pair with. One transaction, so two players
+ * racing for the same ticket can't both get it — the loser of the race is
+ * retried and finds the next one.
  */
 export async function joinDuelQueue(
   player: DuelIdentity,
+  pick: DuelPick = {},
   now: number = Date.now(),
 ): Promise<DuelJoinResult> {
-  // Copied field by field so nothing but these four ever reaches a stored duel.
-  const identity: DuelIdentity = {
-    userId: player.userId,
-    displayName: player.displayName,
-    avatar: player.avatar,
-    lvl: player.lvl,
-  };
+  const identity = pickIdentity(player);
   const { userId } = identity;
   const profileRef = profiles().doc(userId) as DocumentReference;
 
@@ -165,7 +246,22 @@ export async function joinDuelQueue(
         ...(stored ?? emptyProfile(identity, now)),
         ...identity,
       };
-      if (!canOpenDuel(profile, now)) throw new DuelError("LIMIT");
+      const refusal = joinRefusal(
+        profile,
+        await readRunningDuels(tx, stored),
+        userId,
+        now,
+      );
+      if (refusal) throw new DuelError(refusal);
+
+      // No pick sent: the one saved last time (every group before the first).
+      const categories = normalizeDuelCategories(
+        pick.categories ?? profile.categories,
+      );
+      const league = normalizeDuelLeague(
+        pick.league,
+        normalizeDuelLeague(profile.league),
+      );
 
       const waitingSnap = await tx.get(
         queue().orderBy("createdAt", "asc").limit(QUEUE_SCAN),
@@ -176,10 +272,17 @@ export async function joinDuelQueue(
       const busyWith = new Set(
         (profile.active ?? []).map((entry) => entry.opponentId),
       );
-      const ticket = pickOpponentTicket(waiting, userId, busyWith, now);
+      const ticket = pickOpponentTicket(
+        waiting,
+        userId,
+        busyWith,
+        now,
+        categories,
+        league,
+      );
 
       const myTickets = liveTickets(profile.tickets ?? [], now);
-      const identityFields = { ...identity };
+      const identityFields = { ...identity, categories, league };
 
       if (!ticket) {
         const ticketRef = queue().doc() as DocumentReference;
@@ -188,6 +291,8 @@ export async function joinDuelQueue(
           userId,
           createdAt: now,
           expiresAt: now + DUEL_TICKET_TTL_MS,
+          categories,
+          league,
         };
         tx.set(ticketRef, newTicket);
         tx.set(waitingLog(newTicket.id), buildDuelWaitingLog(newTicket));
@@ -202,6 +307,8 @@ export async function joinDuelQueue(
                 id: newTicket.id,
                 createdAt: newTicket.createdAt,
                 expiresAt: newTicket.expiresAt,
+                categories,
+                league,
               },
             ],
             updatedAt: now,
@@ -225,24 +332,22 @@ export async function joinDuelQueue(
           now,
         );
 
-      const exercise = drawDuelExercise();
+      const exercise = drawDuelExercise(
+        sharedDuelCategories(ticket.categories, categories),
+        league,
+      );
       const duelRef = duels().doc() as DocumentReference;
-      const endsAt = now + DUEL_DURATION_MS;
-      const duel: DuelDoc = {
-        id: duelRef.id,
-        exerciseId: exercise.id,
-        status: "active",
-        createdAt: now,
-        endsAt,
-        settleAt: endsAt + DUEL_SUBMIT_GRACE_MS,
-        remindAt: endsAt - DUEL_REMIND_BEFORE_MS,
-        // The one who waited first.
-        playerIds: [ticket.userId, userId],
-        players: {
-          [ticket.userId]: newPlayer(opponent),
-          [userId]: newPlayer(profile),
-        },
-      };
+      // The one who waited first.
+      const duel = newDuel(
+        duelRef.id,
+        exercise.id,
+        opponent,
+        profile,
+        now,
+        false,
+        league,
+      );
+      const { endsAt } = duel;
 
       tx.set(duelRef, duel);
       tx.delete(queue().doc(ticket.id) as DocumentReference);
@@ -320,11 +425,277 @@ export async function cancelDuelTicket(
   });
 }
 
+// ── Challenges ───────────────────────────────────────────────────────────────
+
+/**
+ * Sends a challenge: to one player by name (they get a notification), or —
+ * with no `toUserId` — as a link anyone can accept. It holds one of the
+ * sender's slots like a ticket, and the same "play your open duel first" rule
+ * applies. Accepted, it starts a friendly duel: named, no rating change.
+ */
+export async function createDuelInvite(
+  player: DuelIdentity,
+  options: { toUserId?: string | null } & DuelPick,
+  now: number = Date.now(),
+): Promise<DuelInviteResult> {
+  const identity = pickIdentity(player);
+  const { userId } = identity;
+  const toUserId = options.toUserId || null;
+  if (toUserId === userId) throw new DuelError("FORBIDDEN");
+  const profileRef = profiles().doc(userId) as DocumentReference;
+  const targetRef = toUserId
+    ? (firestore.collection("users").doc(toUserId) as DocumentReference)
+    : null;
+
+  return firestore.runTransaction(
+    async (tx: Transaction): Promise<DuelInviteResult> => {
+      const profileSnap = await tx.get(profileRef);
+      const stored = readProfile(profileSnap);
+      const profile: DuelProfile = {
+        ...(stored ?? emptyProfile(identity, now)),
+        ...identity,
+      };
+      const targetSnap = targetRef ? await tx.get(targetRef) : null;
+      if (targetSnap && !targetSnap.exists) throw new DuelError("NOT_FOUND");
+      const refusal = joinRefusal(
+        profile,
+        await readRunningDuels(tx, stored),
+        userId,
+        now,
+      );
+      if (refusal) throw new DuelError(refusal);
+
+      const categories = normalizeDuelCategories(
+        options.categories ?? profile.categories,
+      );
+      const league = normalizeDuelLeague(
+        options.league,
+        normalizeDuelLeague(profile.league),
+      );
+      const inviteRef = invites().doc() as DocumentReference;
+      const invite: DuelInvite = {
+        id: inviteRef.id,
+        fromUserId: userId,
+        fromName: identity.displayName,
+        fromAvatar: identity.avatar,
+        toUserId,
+        toName:
+          targetSnap?.data()?.displayName || (toUserId ? "Anonymous" : null),
+        categories,
+        league,
+        createdAt: now,
+        expiresAt: now + DUEL_INVITE_TTL_MS,
+      };
+      tx.set(inviteRef, invite);
+      tx.set(
+        profileRef,
+        {
+          ...(stored ? {} : emptyProfile(identity, now)),
+          ...identity,
+          categories,
+          league,
+          invites: [
+            ...liveTickets(profile.invites ?? [], now),
+            {
+              id: invite.id,
+              createdAt: invite.createdAt,
+              expiresAt: invite.expiresAt,
+            },
+          ],
+          updatedAt: now,
+        },
+        { merge: true },
+      );
+      if (toUserId) {
+        notify(tx, {
+          userId: toUserId,
+          type: "duel_challenge",
+          inviteId: invite.id,
+          senderId: userId,
+          senderName: identity.displayName,
+          senderAvatarUrl: identity.avatar || null,
+        });
+      }
+      return { inviteId: invite.id };
+    },
+  );
+}
+
+/**
+ * Accepts a challenge: the friendly duel starts at once, on an exercise from
+ * the groups the sender picked. The sender is told — they may not be looking.
+ */
+export async function acceptDuelInvite(
+  player: DuelIdentity,
+  inviteId: string,
+  now: number = Date.now(),
+): Promise<DuelJoinResult> {
+  const identity = pickIdentity(player);
+  const { userId } = identity;
+  const inviteRef = invites().doc(inviteId) as DocumentReference;
+  const profileRef = profiles().doc(userId) as DocumentReference;
+
+  return firestore.runTransaction(
+    async (tx: Transaction): Promise<DuelJoinResult> => {
+      const inviteSnap = await tx.get(inviteRef);
+      if (!inviteSnap.exists) throw new DuelError("CLOSED");
+      const invite = inviteSnap.data() as DuelInvite;
+      const inviteRefusal = inviteAcceptRefusal(invite, userId, now);
+      if (inviteRefusal) throw new DuelError(inviteRefusal);
+
+      const senderRef = profiles().doc(invite.fromUserId) as DocumentReference;
+      const [profileSnap, senderSnap] = await Promise.all([
+        tx.get(profileRef),
+        tx.get(senderRef),
+      ]);
+      const stored = readProfile(profileSnap);
+      const profile: DuelProfile = {
+        ...(stored ?? emptyProfile(identity, now)),
+        ...identity,
+      };
+      const refusal = joinRefusal(
+        profile,
+        await readRunningDuels(tx, stored),
+        userId,
+        now,
+      );
+      if (refusal) throw new DuelError(refusal);
+
+      const sender =
+        readProfile(senderSnap) ??
+        emptyProfile(
+          {
+            userId: invite.fromUserId,
+            displayName: invite.fromName,
+            avatar: invite.fromAvatar,
+            lvl: 1,
+          },
+          now,
+        );
+
+      const league = normalizeDuelLeague(invite.league);
+      const exercise = drawDuelExercise(invite.categories, league);
+      const duelRef = duels().doc() as DocumentReference;
+      const duel = newDuel(
+        duelRef.id,
+        exercise.id,
+        sender,
+        profile,
+        now,
+        true,
+        league,
+      );
+      const { endsAt } = duel;
+
+      tx.set(duelRef, duel);
+      tx.delete(inviteRef);
+      tx.set(
+        senderRef,
+        {
+          ...(senderSnap.exists ? {} : sender),
+          invites: (sender.invites ?? []).filter(
+            (entry) => entry.id !== inviteId,
+          ),
+          active: [
+            ...(sender.active ?? []),
+            { duelId: duel.id, opponentId: userId, endsAt },
+          ],
+          updatedAt: now,
+        },
+        { merge: true },
+      );
+      tx.set(
+        profileRef,
+        {
+          ...(stored ? {} : emptyProfile(identity, now)),
+          ...identity,
+          active: [
+            ...(profile.active ?? []),
+            { duelId: duel.id, opponentId: invite.fromUserId, endsAt },
+          ],
+          updatedAt: now,
+        },
+        { merge: true },
+      );
+      notify(tx, {
+        userId: invite.fromUserId,
+        type: "duel_matched",
+        duelId: duel.id,
+        exerciseTitle: exercise.title,
+        // A challenge: they know who they asked, so the bell can say who said yes.
+        opponentName: identity.displayName,
+      });
+      return { kind: "matched", duelId: duel.id };
+    },
+  );
+}
+
+/**
+ * Takes a challenge off the table: the sender withdrawing it, or the player
+ * it names declining it. A link challenge can only be withdrawn — anyone
+ * else simply doesn't accept it. False when it was already gone.
+ */
+export async function withdrawDuelInvite(
+  userId: string,
+  inviteId: string,
+  now: number = Date.now(),
+): Promise<boolean> {
+  const inviteRef = invites().doc(inviteId) as DocumentReference;
+  return firestore.runTransaction(async (tx: Transaction) => {
+    const inviteSnap = await tx.get(inviteRef);
+    if (!inviteSnap.exists) return false;
+    const invite = inviteSnap.data() as DuelInvite;
+    if (invite.fromUserId !== userId && invite.toUserId !== userId) {
+      throw new DuelError("FORBIDDEN");
+    }
+    const senderRef = profiles().doc(invite.fromUserId) as DocumentReference;
+    const sender = readProfile(await tx.get(senderRef));
+    tx.delete(inviteRef);
+    if (sender) {
+      tx.update(senderRef, {
+        invites: liveTickets(sender.invites ?? [], now).filter(
+          (entry) => entry.id !== inviteId,
+        ),
+        updatedAt: now,
+      });
+    }
+    return true;
+  });
+}
+
+/**
+ * A challenge as a link's visitor sees it. One sent to somebody else by name
+ * is not shown to anyone but its two players.
+ */
+export async function getDuelInviteForViewer(
+  userId: string,
+  inviteId: string,
+  now: number = Date.now(),
+): Promise<DuelInviteView> {
+  const snap: DocumentSnapshot = await (
+    invites().doc(inviteId) as DocumentReference
+  ).get();
+  if (!snap.exists) throw new DuelError("CLOSED");
+  const invite = snap.data() as DuelInvite;
+  if (invite.expiresAt <= now) throw new DuelError("CLOSED");
+  if (
+    invite.toUserId !== null &&
+    invite.toUserId !== userId &&
+    invite.fromUserId !== userId
+  ) {
+    throw new DuelError("FORBIDDEN");
+  }
+  return toDuelInviteView(invite);
+}
+
 // ── Runs ─────────────────────────────────────────────────────────────────────
 
 /**
  * Books one scored run of a duel session: always an attempt, and the new best
  * when it beats the old one. A player who pressed Ready sends no more.
+ *
+ * The first run of a duel also nudges an opponent who hasn't played yet —
+ * "your move" brings back the half of the walkovers that are just forgetting.
  */
 export async function submitDuelRun(
   userId: string,
@@ -362,6 +733,21 @@ export async function submitDuelRun(
             }
           : {}),
       });
+
+      const opponentId = duel.playerIds.find((id) => id !== userId);
+      const opponent = opponentId ? duel.players[opponentId] : undefined;
+      if (me.attempts === 0 && opponentId && opponent?.attempts === 0) {
+        const exerciseTitle = getDuelExercise(duel.exerciseId)?.title;
+        notify(tx, {
+          userId: opponentId,
+          type: "duel_opponent_played",
+          duelId: duel.id,
+          ...(exerciseTitle ? { exerciseTitle } : {}),
+          // A ranked opponent stays anonymous until the end.
+          ...(duel.friendly ? { opponentName: me.displayName } : {}),
+        });
+      }
+
       return {
         attempts,
         bestScore: isNewBest ? score : me.bestScore,
@@ -396,7 +782,32 @@ async function expireTicket(ticketId: string, now: number): Promise<void> {
   });
 }
 
-/** Nudges whoever has not played yet, once, a few hours before the end. */
+/** Drops one challenge nobody answered, freeing the sender's slot. */
+async function expireInvite(inviteId: string, now: number): Promise<void> {
+  const inviteRef = invites().doc(inviteId) as DocumentReference;
+  await firestore.runTransaction(async (tx: Transaction) => {
+    const inviteSnap = await tx.get(inviteRef);
+    if (!inviteSnap.exists) return;
+    const invite = inviteSnap.data() as DuelInvite;
+    if (invite.expiresAt > now) return;
+    const senderRef = profiles().doc(invite.fromUserId) as DocumentReference;
+    const sender = readProfile(await tx.get(senderRef));
+    tx.delete(inviteRef);
+    if (sender) {
+      tx.update(senderRef, {
+        invites: liveTickets(sender.invites ?? [], now).filter(
+          (entry) => entry.id !== inviteId,
+        ),
+        updatedAt: now,
+      });
+    }
+  });
+}
+
+/**
+ * Nudges whoever has not played yet: with a day left, then with a few hours
+ * left. Each due reminder moves `remindAt` on to the next one, or clears it.
+ */
 async function remindDuel(duelId: string, now: number): Promise<void> {
   const duelRef = duels().doc(duelId) as DocumentReference;
   await firestore.runTransaction(async (tx: Transaction) => {
@@ -404,15 +815,22 @@ async function remindDuel(duelId: string, now: number): Promise<void> {
     if (!snap.exists) return;
     const duel = snap.data() as DuelDoc;
     if (duel.remindAt === undefined || duel.remindAt > now) return;
-    tx.update(duelRef, { remindAt: FieldValue.delete() });
+    // A cron run that came late may already be past the next one: this one is the last then.
+    const next = nextRemindAt(duel, duel.remindAt);
+    const isNextAhead = duel.status === "active" && next !== null && next > now;
+    tx.update(duelRef, {
+      remindAt: isNextAhead ? next : FieldValue.delete(),
+    });
     if (duel.status !== "active") return;
     const exerciseTitle = getDuelExercise(duel.exerciseId)?.title;
+    const hoursLeft = reminderHoursLeft(duel, now);
     for (const playerId of duel.playerIds) {
       if ((duel.players[playerId]?.attempts ?? 0) > 0) continue;
       notify(tx, {
         userId: playerId,
         type: "duel_reminder",
         duelId,
+        hoursLeft,
         ...(exerciseTitle ? { exerciseTitle } : {}),
       });
     }
@@ -420,9 +838,10 @@ async function remindDuel(duelId: string, now: number): Promise<void> {
 }
 
 /**
- * Closes one duel: picks the winner, moves both ratings, files the duel under
- * both players' recent duels and tells them how it went. Idempotent — the
- * status is checked and flipped in the same transaction.
+ * Closes one duel: picks the winner, moves both ratings (not on a friendly
+ * duel), pays the Fame for taking part, files the duel under both players'
+ * recent duels and tells them how it went. Idempotent — the status is checked
+ * and flipped in the same transaction.
  */
 export async function settleDuelById(
   duelId: string,
@@ -445,13 +864,23 @@ export async function settleDuelById(
       [aId]: profiles().doc(aId) as DocumentReference,
       [bId]: profiles().doc(bId) as DocumentReference,
     };
-    const [aSnap, bSnap] = await Promise.all([
+    const userRefs = {
+      [aId]: firestore.collection("users").doc(aId) as DocumentReference,
+      [bId]: firestore.collection("users").doc(bId) as DocumentReference,
+    };
+    const [aSnap, bSnap, aUserSnap, bUserSnap] = await Promise.all([
       tx.get(refs[aId]),
       tx.get(refs[bId]),
+      tx.get(userRefs[aId]),
+      tx.get(userRefs[bId]),
     ]);
     const stored: Record<string, DuelProfile | null> = {
       [aId]: readProfile(aSnap),
       [bId]: readProfile(bSnap),
+    };
+    const users: Record<string, DocumentSnapshot> = {
+      [aId]: aUserSnap,
+      [bId]: bUserSnap,
     };
 
     const settlement = settleDuel(duel, {
@@ -464,6 +893,17 @@ export async function settleDuelById(
         played: stored[bId]?.played ?? 0,
       },
     });
+    const fame = Object.fromEntries(
+      duel.playerIds.map((id) => [
+        id,
+        duelFamePayout(
+          settlement.players[id].result,
+          duel.players[id]?.attempts ?? 0,
+          stored[id],
+          now,
+        ),
+      ]),
+    );
     const exerciseTitle = getDuelExercise(duel.exerciseId)?.title;
 
     tx.update(duelRef, {
@@ -475,6 +915,7 @@ export async function settleDuelById(
         duel.playerIds.flatMap((id) => [
           [`players.${id}.ratingBefore`, settlement.players[id].ratingBefore],
           [`players.${id}.ratingAfter`, settlement.players[id].ratingAfter],
+          [`players.${id}.fameAwarded`, fame[id].fame],
         ]),
       ),
     });
@@ -523,16 +964,23 @@ export async function settleDuelById(
         refs[id],
         {
           ...(stored[id] ? {} : profile),
-          ...settledProfileUpdate(profile, duelId, side, now),
+          ...settledProfileUpdate(profile, duelId, side, now, {
+            friendly: !!duel.friendly,
+            fame: fame[id],
+          }),
         },
         { merge: true },
       );
+      // An increment, never `balance + fame`: a session filed meanwhile keeps its Fame.
+      // A deleted account just isn't paid.
+      if (users[id].exists) awardFame(tx, users[id], fame[id].fame);
       notify(tx, {
         userId: id,
         type: "duel_result",
         duelId,
         duelResult: side.result,
         ratingDelta: side.ratingAfter - side.ratingBefore,
+        ...(fame[id].fame > 0 ? { fameAwarded: fame[id].fame } : {}),
         // Settled, so the opponent is no longer a secret.
         opponentName: duel.players[opponentId]?.displayName ?? "Anonymous",
         ...(exerciseTitle ? { exerciseTitle } : {}),
@@ -542,15 +990,18 @@ export async function settleDuelById(
 }
 
 /**
- * The cron's whole job: sweep expired tickets, send due reminders, settle
- * finished duels. Each item fails on its own — the next run tries it again.
+ * The cron's whole job: sweep expired tickets and challenges, send due
+ * reminders, settle finished duels. Each item fails on its own — the next run
+ * tries it again.
  */
 export async function runDuelCron(now: number = Date.now()) {
-  const [expiredSnap, remindSnap, dueSnap] = await Promise.all([
-    queue().where("expiresAt", "<=", now).limit(CRON_BATCH).get(),
-    duels().where("remindAt", "<=", now).limit(CRON_BATCH).get(),
-    duels().where("settleAt", "<=", now).limit(CRON_BATCH).get(),
-  ]);
+  const [expiredSnap, expiredInvitesSnap, remindSnap, dueSnap] =
+    await Promise.all([
+      queue().where("expiresAt", "<=", now).limit(CRON_BATCH).get(),
+      invites().where("expiresAt", "<=", now).limit(CRON_BATCH).get(),
+      duels().where("remindAt", "<=", now).limit(CRON_BATCH).get(),
+      duels().where("settleAt", "<=", now).limit(CRON_BATCH).get(),
+    ]);
   const ids = (snap: { docs: QueryDocumentSnapshot[] }) =>
     snap.docs.map((doc) => doc.id);
 
@@ -574,6 +1025,11 @@ export async function runDuelCron(now: number = Date.now()) {
   return {
     expired: await run("expiring ticket", ids(expiredSnap), (id) =>
       expireTicket(id, now),
+    ),
+    expiredInvites: await run(
+      "expiring challenge",
+      ids(expiredInvitesSnap),
+      (id) => expireInvite(id, now),
     ),
     reminded: await run("reminding", ids(remindSnap), (id) =>
       remindDuel(id, now),
@@ -659,22 +1115,34 @@ export async function getDuelOverview(
   const duelRefs = [...activeIds, ...recentIds].map(
     (id) => duels().doc(id) as DocumentReference,
   );
+  const sentInviteRefs = liveTickets(profile?.invites ?? [], now).map(
+    (entry) => invites().doc(entry.id) as DocumentReference,
+  );
 
   const [
     duelSnaps,
+    sentInviteSnaps,
+    receivedInvitesSnap,
     rankingSnap,
     rankedCount,
-    waitingCount,
+    waitingSnap,
     liveCount,
     aboveCount,
     feedSnap,
+    userSnap,
   ] = await Promise.all([
     duelRefs.length
       ? (firestore.getAll(...duelRefs) as Promise<DocumentSnapshot[]>)
       : Promise.resolve([]),
+    sentInviteRefs.length
+      ? (firestore.getAll(...sentInviteRefs) as Promise<DocumentSnapshot[]>)
+      : Promise.resolve([]),
+    invites().where("toUserId", "==", userId).limit(INVITES_IN_SCAN).get(),
     profiles().orderBy("rating", "desc").limit(DUEL_RANKING_SIZE).get(),
     profiles().where("rating", ">=", 0).count().get(),
-    queue().where("expiresAt", ">", now).count().get(),
+    // The queue is a handful of tickets at most — read them, so the join
+    // dialog can tell whose ticket a pick would meet.
+    queue().where("expiresAt", ">", now).limit(QUEUE_SCAN).get(),
     duels().where("status", "==", "active").count().get(),
     profile?.rating !== undefined
       ? profiles().where("rating", ">", profile.rating).count().get()
@@ -682,7 +1150,15 @@ export async function getDuelOverview(
     // Only settled duels carry `outcome`, so ordering by it leaves the running
     // ones out — no status filter, no composite index.
     duels().orderBy("outcome.settledAt", "desc").limit(DUEL_FEED_SIZE).get(),
+    // Never picked a league: start where the onboarding answer points. One
+    // read, and only until the first join saves a pick on the profile.
+    profile?.league === undefined
+      ? (firestore.collection("users").doc(userId) as DocumentReference).get()
+      : Promise.resolve(null),
   ]);
+  const league: DuelLeague = userSnap
+    ? leagueForOnboardingLevel(userSnap.data()?.onboarding?.level)
+    : normalizeDuelLeague(profile?.league);
 
   const views = new Map<string, DuelView>();
   for (const snap of duelSnaps) {
@@ -693,6 +1169,10 @@ export async function getDuelOverview(
   const pick = (ids: string[]) =>
     ids.map((id) => views.get(id)).filter((view): view is DuelView => !!view);
   const myLiveTickets = liveTickets(profile?.tickets ?? [], now);
+  const liveInvite = (invite: DuelInvite) => invite.expiresAt > now;
+  const othersWaiting = waitingSnap.docs
+    .map((doc: QueryDocumentSnapshot) => doc.data() as DuelTicket)
+    .filter((ticket) => ticket.userId !== userId);
 
   return {
     rating: profile?.rating ?? DUEL_START_RATING,
@@ -703,6 +1183,19 @@ export async function getDuelOverview(
     losses: profile?.losses ?? 0,
     draws: profile?.draws ?? 0,
     tickets: myLiveTickets.sort((a, b) => a.createdAt - b.createdAt),
+    invitesOut: sentInviteSnaps
+      .filter((snap) => snap.exists)
+      .map((snap) => snap.data() as DuelInvite)
+      .filter(liveInvite)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map(toDuelInviteView),
+    invitesIn: receivedInvitesSnap.docs
+      .map((doc: QueryDocumentSnapshot) => doc.data() as DuelInvite)
+      .filter(liveInvite)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map(toDuelInviteView),
+    categories: normalizeDuelCategories(profile?.categories),
+    league,
     active: pick(activeIds).sort((a, b) => a.endsAt - b.endsAt),
     recent: pick(recentIds).filter((view) => view.status === "finished"),
     ranking: rankingSnap.docs.map((doc: QueryDocumentSnapshot) =>
@@ -716,10 +1209,11 @@ export async function getDuelOverview(
         )
         .filter((entry): entry is DuelFeedEntry => !!entry),
     ),
-    waitingOthers: Math.max(
-      0,
-      waitingCount.data().count - myLiveTickets.length,
-    ),
+    waitingOthers: othersWaiting.length,
+    waiting: othersWaiting.map((ticket) => ({
+      league: normalizeDuelLeague(ticket.league),
+      categories: normalizeDuelCategories(ticket.categories),
+    })),
     liveDuels: liveCount.data().count,
   };
 }

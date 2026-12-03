@@ -2,6 +2,7 @@ import {
   calculateGroupFame,
   getGroupSessionMs,
 } from "feature/logs/utils/activityFame";
+import { isHiddenFromFeed } from "feature/logs/utils/feedVisibility";
 import {
   type AnyFirebaseLog,
   dropIncompleteTailGroup,
@@ -146,7 +147,7 @@ export const buildPickTargets = ({
   limit?: number;
 }): PickTarget[] => {
   const groups = dropIncompleteTailGroup(
-    groupConsecutiveLogs(logs),
+    groupConsecutiveLogs(logs.filter((log) => !isHiddenFromFeed(log))),
     hasOlderLogs,
   );
   const seen = new Set<string>();

@@ -143,7 +143,8 @@ describe("CourseView", () => {
     renderWithQuery(<CourseView courseId='cf_1' />);
 
     expect(await screen.findByRole("heading", { name: "Blues Fundamentals" })).toBeTruthy();
-    expect(screen.getByText("1 of 3 lessons")).toBeTruthy();
+    // Every lesson's length is known: 8 min left of lesson 2, all 10 of lesson 3.
+    expect(screen.getByText("1 of 3 lessons · ~18 min left")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Resume lesson 2/ }).getAttribute("href")).toBe(
       "/shelf/watch/cf_1?lesson=b",
     );
@@ -161,6 +162,40 @@ describe("CourseView", () => {
     expect(await screen.findByText("Drive not connected")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Resume/ })).toBeNull();
     expect(screen.getByText("Tuning")).toBeTruthy();
+  });
+
+  it("ticks off a lesson watched elsewhere without moving Resume, and offers the ones before it", async () => {
+    const fresh = course({ progress: {}, lastLessonId: null });
+    repository.refreshCourse.mockResolvedValue(fresh);
+    repository.saveLessonProgress.mockResolvedValue(fresh);
+    renderWithQuery(<CourseView courseId='cf_1' />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Mark lesson 2 as done" }));
+    await waitFor(() =>
+      expect(repository.saveLessonProgress).toHaveBeenCalledWith("cf_1", "b", { done: true, touch: false }),
+    );
+    const [, options] = toast.success.mock.calls[0];
+    expect(options.action.label).toBe("Mark the one before too");
+    await options.action.onClick();
+    expect(repository.saveLessonProgress).toHaveBeenCalledWith("cf_1", "a", { done: true, touch: false });
+  });
+
+  it("changes what a course covers from its menu", async () => {
+    repository.refreshCourse.mockResolvedValue(course());
+    repository.updateCourse.mockResolvedValue(course({ categories: ["technique", "theory"] }));
+    renderWithQuery(<CourseView courseId='cf_1' />);
+
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "More" }), { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit course" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Theory" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(repository.updateCourse).toHaveBeenCalledWith("cf_1", {
+        title: "Blues Fundamentals",
+        categories: ["technique", "theory"],
+      }),
+    );
   });
 
   it("explains a course that is not on this device", async () => {
@@ -243,6 +278,67 @@ describe("CoursePlayer", () => {
     });
   });
 
+  it("opens already split for a course about several kinds", async () => {
+    timerState.technique = 9 * 60 * 1000;
+    repository.getCourse.mockResolvedValue(course({ categories: ["technique", "theory"] }));
+    renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='c' />);
+
+    await endSession();
+    fireEvent.click(await screen.findByRole("button", { name: "Log it" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(loggedReport()).toMatchObject({ techniqueMinutes: "5", theoryMinutes: "4", hearingMinutes: "0" });
+  });
+
+  it("stops the session clock for a break, and starts it again", async () => {
+    repository.getCourse.mockResolvedValue(course());
+    renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='c' />);
+
+    // The clock is the break key.
+    const clock = await screen.findByRole("button", { name: "Take a break" });
+    fireEvent.click(clock);
+    const onBreak = screen.getByRole("button", { name: "Back to it" });
+    expect(onBreak.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(onBreak);
+    expect(screen.getByRole("button", { name: "Take a break" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("says what comes next when the lesson's video ends, in place of the controls", async () => {
+    repository.getCourse.mockResolvedValue(course());
+    const { container } = renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='a' />);
+
+    await screen.findByRole("heading", { name: "Welcome" });
+    fireEvent.ended(container.querySelector("video")!);
+    expect(await screen.findByText("Lesson 1 done")).toBeTruthy();
+    expect(screen.getByText("Next: 2. Tuning · 10:00")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+
+    // The bar's key is the last of the two "Next lesson" keys; the header's is the first.
+    const [, barNext] = screen.getAllByRole("button", { name: "Next lesson" });
+    fireEvent.click(barNext);
+    expect(await screen.findByRole("heading", { name: "Tuning" })).toBeTruthy();
+  });
+
+  it("asks how to log the time when the player leaves by the back arrow", async () => {
+    timerState.technique = 5 * 60 * 1000;
+    repository.getCourse.mockResolvedValue(course());
+    renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='c' />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Back to course" }));
+    expect(await screen.findByText("5 min of practice")).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("steps to the next and previous lesson from the header", async () => {
+    repository.getCourse.mockResolvedValue(course());
+    renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='a' />);
+
+    expect((await screen.findByRole("button", { name: "Previous lesson" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Next lesson" }));
+    expect(await screen.findByRole("heading", { name: "Tuning" })).toBeTruthy();
+    expect(replace).toHaveBeenCalledWith("/shelf/watch/cf_1?lesson=b", undefined, { shallow: true });
+  });
+
   it("never hands out more than the session lasted", async () => {
     timerState.technique = 2 * 60 * 1000;
     repository.getCourse.mockResolvedValue(course());
@@ -286,21 +382,30 @@ describe("CoursePlayer", () => {
     repository.getCourse.mockResolvedValue(withTake);
     const { container } = renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='l_main' />);
 
-    const slow = await screen.findByRole("button", { name: "Slow" });
-    expect(container.querySelector("video")?.getAttribute("src")).toBe("rq-media://course/cf_1/l_main");
-    expect(screen.getByRole("button", { name: "Main" }).getAttribute("aria-pressed")).toBe("true");
+    const openMenu = async () =>
+      fireEvent.pointerDown(await screen.findByRole("button", { name: "More" }), { button: 0, ctrlKey: false });
 
-    fireEvent.click(slow);
+    await openMenu();
+    expect(container.querySelector("video")?.getAttribute("src")).toBe("rq-media://course/cf_1/l_main");
+    expect(
+      (await screen.findByRole("menuitemcheckbox", { name: "Video: Main" })).getAttribute("aria-checked"),
+    ).toBe("true");
+
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Video: Slow" }));
     expect(container.querySelector("video")?.getAttribute("src")).toBe("rq-media://course/cf_1/l_slow");
-    expect(slow.getAttribute("aria-pressed")).toBe("true");
+    await openMenu();
+    expect(
+      (await screen.findByRole("menuitemcheckbox", { name: "Video: Slow" })).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("offers no take switch for a lesson with a single video", async () => {
     repository.getCourse.mockResolvedValue(course());
     renderWithQuery(<CoursePlayer courseId='cf_1' lessonId='a' />);
 
-    await screen.findByRole("heading", { name: "Welcome" });
-    expect(screen.queryByRole("button", { name: "Main" })).toBeNull();
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "More" }), { button: 0, ctrlKey: false });
+    await screen.findByRole("menuitem", { name: "Metronome" });
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Video: Main" })).toBeNull();
   });
 
   it("falls back to the lesson to resume when the address names none", async () => {

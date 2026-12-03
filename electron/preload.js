@@ -303,17 +303,17 @@ contextBridge.exposeInMainWorld("courses", {
       return null;
     }
   },
-  /** Saves the confirmed courses of a scan: [{ index, title, category }]. */
+  /** Saves the confirmed courses of a scan: [{ index, title, category, categories }]. */
   addScanned: (scanId, choices) => ipcRenderer.invoke("courses:add-scanned", scanId, choices),
 
   list: () => ipcRenderer.invoke("courses:list"),
   get: (id) => ipcRenderer.invoke("courses:get", id),
   /** Re-reads the folder; lessons that are new come back in `newLessonIds`. */
   rescan: (id) => ipcRenderer.invoke("courses:rescan", id),
-  /** { pos, done, addMs }: where the lesson stopped, and practice time since the last save. */
+  /** { pos, done, addMs, touch }: where the lesson stopped, and practice time since the last save. touch: false leaves "Resume" alone. */
   saveProgress: (id, lessonId, patch) => ipcRenderer.invoke("courses:save-progress", id, lessonId, patch),
   setDuration: (id, lessonId, seconds) => ipcRenderer.invoke("courses:set-duration", id, lessonId, seconds),
-  /** { title, category } */
+  /** { title, categories }: the first category is the main one. */
   update: (id, patch) => ipcRenderer.invoke("courses:update", id, patch),
   /** Forgets the course; its folder is left alone. */
   remove: (id) => ipcRenderer.invoke("courses:remove", id),

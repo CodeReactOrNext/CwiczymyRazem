@@ -1,5 +1,4 @@
-import type { Course, ProgressPatch } from "feature/courses/types/course.types";
-import type { SkillsType } from "types/skillsTypes";
+import type { Course, CoursePatch, ProgressPatch } from "feature/courses/types/course.types";
 
 import { getCoursesApi } from "./coursesBridge";
 import {
@@ -50,12 +49,11 @@ export const saveLessonDuration = async (id: string, lessonId: string, seconds: 
   if (isFolderCourseId(id)) await getCoursesApi()?.setDuration(id, lessonId, seconds);
 };
 
-export const updateCourse = async (
-  id: string,
-  patch: { title?: string; category?: SkillsType },
-): Promise<Course | null> => {
+export const updateCourse = async (id: string, patch: CoursePatch): Promise<Course | null> => {
   if (!isFolderCourseId(id)) return updateYoutubeCourse(id, patch);
-  return (await getCoursesApi()?.update(id, patch)) ?? null;
+  // `category` too: a desktop build from before `categories` reads only that.
+  const withMain = patch.categories?.length ? { ...patch, category: patch.categories[0] } : patch;
+  return (await getCoursesApi()?.update(id, withMain)) ?? null;
 };
 
 /** Takes the course off the shelf. A folder course's files are left alone. */

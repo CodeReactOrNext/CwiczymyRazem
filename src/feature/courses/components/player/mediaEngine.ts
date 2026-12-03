@@ -23,5 +23,17 @@ export interface MediaEngineProps {
   onError: () => void;
 }
 
-/** The speeds the player offers. YouTube supports all of them too. */
+/** The speeds one press away. Any speed between MIN_RATE and MAX_RATE can be set on the slider. */
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25] as const;
+
+export const MIN_RATE = 0.25;
+export const MAX_RATE = 1.5;
+/** A file slows down in 5% steps; YouTube rounds to its own quarters. */
+export const RATE_STEP_FILE = 0.05;
+export const RATE_STEP_YOUTUBE = 0.25;
+
+/** A speed on the slider's grid, without float dust: 0.8500000001 → 0.85. */
+export const snapRate = (rate: number, step: number): number => {
+  const snapped = Math.round(rate / step) * step;
+  return Math.round(Math.min(MAX_RATE, Math.max(MIN_RATE, snapped)) * 100) / 100;
+};

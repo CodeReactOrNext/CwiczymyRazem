@@ -47,6 +47,28 @@ export const lessonFraction = (course: Course, lesson: CourseLesson): number => 
   return Math.min(pos / lesson.durationSec, 1);
 };
 
+/** Seconds left in a lesson, or null while its length is unknown. A finished lesson has none left. */
+export const lessonTimeLeft = (course: Course, lesson: CourseLesson): number | null => {
+  if (lesson.durationSec === null) return null;
+  if (isLessonDone(course, lesson.id)) return 0;
+  return Math.max(lesson.durationSec - (course.progress[lesson.id]?.pos ?? 0), 0);
+};
+
+/**
+ * Seconds left in the whole course, or null unless every lesson's length is
+ * known (a folder lesson's is only after it was opened once): a guess from
+ * half the lessons would be a made-up number.
+ */
+export const courseTimeLeft = (course: Course): number | null => {
+  let total = 0;
+  for (const { lesson } of numberedLessons(course)) {
+    const left = lessonTimeLeft(course, lesson);
+    if (left === null) return null;
+    total += left;
+  }
+  return total;
+};
+
 /** The lesson after `lessonId`, or null at the end of the course. */
 export const nextLesson = (course: Course, lessonId: string): NumberedLesson | null => {
   const lessons = numberedLessons(course);
@@ -80,4 +102,17 @@ export const formatClock = (totalSeconds: number): string => {
   const m = Math.floor((seconds % 3600) / 60);
   const s = String(seconds % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+};
+
+/** The unfinished lessons before `lessonId`, in order. */
+export const earlierOpenLessons = (course: Course, lessonId: string): NumberedLesson[] => {
+  const lessons = numberedLessons(course);
+  const index = lessons.findIndex((entry) => entry.lesson.id === lessonId);
+  return lessons.slice(0, Math.max(index, 0)).filter((entry) => !isLessonDone(course, entry.lesson.id));
+};
+
+/** "4:05.3": a loop point, to the tenth of a second. */
+export const formatClockPrecise = (totalSeconds: number): string => {
+  const tenths = Math.max(0, Math.round(totalSeconds * 10));
+  return `${formatClock(Math.floor(tenths / 10))}.${tenths % 10}`;
 };

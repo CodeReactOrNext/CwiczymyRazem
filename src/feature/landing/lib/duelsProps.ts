@@ -1,4 +1,5 @@
-import { DUEL_POOL, getDuelExercise } from "feature/duels/data/duelPool";
+import { DUEL_CATEGORIES } from "feature/duels/data/duelCategories";
+import { duelCategoryPool, getDuelExercise } from "feature/duels/data/duelPool";
 import { DUELS_REAL_DUEL } from "feature/landing/data/duels";
 
 export interface DuelsPageProps {
@@ -20,10 +21,14 @@ export const buildDuelsProps = (): DuelsPageProps => {
     );
   }
 
-  // Every fifth pool title, so the reel crosses all three kinds.
-  const drawReel = DUEL_POOL.filter((_, idx) => idx % 5 === 0)
-    .map((exercise) => exercise.title)
-    .filter((title) => title !== real.title)
+  // A title from each group in turn, the first and then the middle one, so the
+  // reel crosses every group instead of running through the finger drills.
+  const groups = DUEL_CATEGORIES.map((category) => duelCategoryPool(category));
+  const titles = [0, 0.5].flatMap((at) =>
+    groups.map((group) => group[Math.floor(at * group.length)]?.title),
+  );
+  const drawReel = [...new Set(titles)]
+    .filter((title): title is string => !!title && title !== real.title)
     .slice(0, 7);
 
   return { realDuelExercise: real.title, drawReel };

@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   courseFraction,
+  courseTimeLeft,
   doneCount,
+  earlierOpenLessons,
   findLesson,
   formatClock,
   lessonFraction,
+  lessonTimeLeft,
   nextLesson,
   numberedLessons,
   resumeLesson,
@@ -70,6 +73,34 @@ describe("progress", () => {
     expect(lessonFraction(c, c.modules[0].lessons[1])).toBe(0.25);
     expect(lessonFraction(c, c.modules[1].lessons[0])).toBe(0);
     expect(lessonFraction(c, c.modules[1].lessons[1])).toBe(0);
+  });
+});
+
+describe("time left", () => {
+  it("counts what is left of a lesson, none of a finished one", () => {
+    const c = course({ progress: { a: { pos: 30, done: false, at: 1 }, b: done } });
+    const [a, b, , d] = numberedLessons(c).map((entry) => entry.lesson);
+    expect(lessonTimeLeft(c, a)).toBe(70);
+    expect(lessonTimeLeft(c, b)).toBe(0);
+    expect(lessonTimeLeft(c, d)).toBeNull();
+  });
+
+  it("gives the course's time left only when every lesson's length is known", () => {
+    expect(courseTimeLeft(course())).toBeNull();
+    const known = course({
+      modules: [{ id: "m1", title: "", lessons: [lesson("a"), lesson("b")], materials: [] }],
+      progress: { a: { pos: 40, done: false, at: 1 } },
+    });
+    expect(courseTimeLeft(known)).toBe(160);
+  });
+});
+
+describe("earlierOpenLessons", () => {
+  it("lists the unfinished lessons before one, across modules", () => {
+    const withB = course({ progress: { b: done } });
+    expect(earlierOpenLessons(withB, "d").map((entry) => entry.lesson.id)).toEqual(["a", "c"]);
+    expect(earlierOpenLessons(withB, "a")).toEqual([]);
+    expect(earlierOpenLessons(withB, "zzz")).toEqual([]);
   });
 });
 

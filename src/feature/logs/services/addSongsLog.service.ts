@@ -2,6 +2,7 @@ import { formatDiscordMessage } from "feature/discordBot/formatters/formatDiscor
 import { sendDiscordMessage } from "feature/discordBot/utils/discord.utils";
 import { logger } from "feature/logger/Logger";
 import type { FirebaseLogsSongsStatuses } from "feature/logs/types/logs.type";
+import { isFeedSongStatus } from "feature/logs/utils/feedVisibility";
 import {
   collection,
   doc,
@@ -46,7 +47,9 @@ export const firebaseAddSongsLog = async (
     timestamp: new Date().toISOString(),
   };
 
-  await trackedSetDoc(logsDocRef, logData);
+  // List chores (added, want to learn, rated) stay off the Activity feed — see isFeedSongStatus.
+  // Nothing else reads song logs, so they aren't written at all; Discord still hears about them.
+  if (isFeedSongStatus(status)) await trackedSetDoc(logsDocRef, logData);
 
   try {
     const discordMessage = await formatDiscordMessage(

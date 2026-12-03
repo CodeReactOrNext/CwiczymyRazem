@@ -72,7 +72,6 @@ import {
 import { useUnreadMessages } from "feature/logs/hooks/useUnreadMessages";
 import type {
   FirebaseLogsCaseOpenInterface,
-  FirebaseLogsDailyQuestInterface,
   FirebaseLogsDiscordPromoInterface,
   FirebaseLogsDonationInterface,
   FirebaseLogsDuelPlayer,
@@ -80,7 +79,6 @@ import type {
   FirebaseLogsDuelWaitingInterface,
   FirebaseLogsExamPassedInterface,
   FirebaseLogsGoalCompletedInterface,
-  FirebaseLogsGoalCreatedInterface,
   FirebaseLogsGuildLevelInterface,
   FirebaseLogsInterface,
   FirebaseLogsMarketplaceInterface,
@@ -95,6 +93,7 @@ import type {
 } from "feature/logs/types/logs.type";
 import { calculateGroupFame } from "feature/logs/utils/activityFame";
 import { getFeedDayHeadings } from "feature/logs/utils/feedDayHeadings";
+import { isHiddenFromFeed } from "feature/logs/utils/feedVisibility";
 import { formatLogTime } from "feature/logs/utils/formatLogTime";
 import {
   type AnyFirebaseLog,
@@ -1063,7 +1062,11 @@ const FirebaseLogsDuelResultItem = ({
       <div className='sm:pl-[68px]'>
         <FeedRow
           title={<span className={FEED_OBJECT}>{log.exerciseTitle}</span>}
-          facts={[t("feed:duel_finished")]}
+          facts={[
+            log.friendly
+              ? t("feed:duel_friendly_finished")
+              : t("feed:duel_finished"),
+          ]}
           stats={[
             {
               label: t("feed:stat.score"),
@@ -1077,7 +1080,8 @@ const FirebaseLogsDuelResultItem = ({
                 </>
               ),
             },
-            !isDraw && {
+            // A friendly duel moved no rating — a "+0" would read as a result.
+            !(isDraw || log.friendly) && {
               label: t("feed:stat.rating"),
               value: (
                 <span
@@ -1106,8 +1110,14 @@ const FirebaseLogsDuelWaitingItem = ({
   log: FirebaseLogsDuelWaitingInterface;
   isNew: boolean;
 }) => {
-  const { t } = useTranslation("feed");
+  const { t } = useTranslation(["feed", "duels"]);
   const date = new Date(log.data);
+  // The league and a narrowed pick say what the duel will be, so nobody joins in for one they won't be paired into.
+  const pickParts = [
+    ...(log.league ? [t(`duels:league.name.${log.league}`)] : []),
+    ...(log.categories ?? []).map((category) => t(`duels:pool.${category}`)),
+  ];
+  const categories = pickParts.length > 0 ? pickParts.join(" · ") : null;
 
   return (
     <div
@@ -1125,6 +1135,9 @@ const FirebaseLogsDuelWaitingItem = ({
         <h3 className='text-sm font-bold text-white sm:text-base'>
           {t("duel_waiting_title")}
         </h3>
+        {categories && (
+          <p className='mt-1 text-xs font-medium text-zinc-300'>{categories}</p>
+        )}
         <p className='mt-1 text-xs text-zinc-400'>{t("duel_waiting_hint")}</p>
       </div>
 
@@ -1812,34 +1825,6 @@ const GroupedLogLine = ({
     );
   }
 
-  if (type === "goalCreated") {
-    const goalLog = log as FirebaseLogsGoalCreatedInterface;
-
-    return (
-      <FeedRow
-        title={
-          <Interpolate
-            text={t("feed:set_exercise_goal")}
-            values={{
-              exercise: (
-                <GoalExerciseName
-                  exerciseId={goalLog.exerciseId}
-                  title={goalLog.exerciseTitle}
-                />
-              ),
-            }}
-          />
-        }
-        stats={[
-          {
-            label: t("feed:stat.tempo"),
-            value: `${goalLog.startBpm} → ${goalLog.targetBpm} BPM`,
-          },
-        ]}
-      />
-    );
-  }
-
   if (type === "playerJoined") {
     const joinedLog = log as FirebaseLogsPlayerJoinedInterface;
     const phrase = welcomeGoalPhrase(joinedLog.goal, joinedLog.planTitle, t);
@@ -1847,26 +1832,6 @@ const GroupedLogLine = ({
     return (
       <FeedRow
         title={phrase ? t("feed:joined_with", { phrase }) : t("feed:joined")}
-      />
-    );
-  }
-
-  if (type === "dailyQuest") {
-    const questLog = log as FirebaseLogsDailyQuestInterface;
-
-    return (
-      <FeedRow
-        title={
-          <Interpolate
-            text={t("feed:completed_daily_quests")}
-            values={{
-              quests: (
-                <span className={FEED_OBJECT}>{t("feed:daily_quests")}</span>
-              ),
-            }}
-          />
-        }
-        stats={[pointsStat(questLog.points, t("feed:stat.points"))]}
       />
     );
   }
@@ -2178,6 +2143,23 @@ const GroupedLogLine = ({
         />
       )}
 
+      {!!genericLog.streakMilestone && (
+        <FeedRow
+          title={
+            <Interpolate
+              text={t("feed:reached_streak")}
+              values={{
+                days: (
+                  <span className={FEED_OBJECT}>
+                    {genericLog.streakMilestone}
+                  </span>
+                ),
+              }}
+            />
+          }
+        />
+      )}
+
       {genericLog.newAchievements?.length > 0 && (
         <FeedRow
           title={
@@ -2378,7 +2360,9 @@ const Logs = ({
   const now = useNow();
   const { groups, pinnedCount } = useMemo(() => {
     const { pinned, rest } = splitPinnedDonations(
-      logs.filter((log) => !isExpiredDuelWaiting(log, now)),
+      logs.filter(
+        (log) => !isExpiredDuelWaiting(log, now) && !isHiddenFromFeed(log),
+      ),
     );
 
     const pinnedGroups = groupConsecutiveLogs(pinned);

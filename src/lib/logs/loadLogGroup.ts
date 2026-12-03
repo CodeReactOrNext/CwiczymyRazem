@@ -1,3 +1,4 @@
+import { isHiddenFromFeed } from "feature/logs/utils/feedVisibility";
 import type { AnyFirebaseLog } from "feature/logs/utils/groupConsecutiveLogs";
 import { groupConsecutiveLogs } from "feature/logs/utils/groupConsecutiveLogs";
 import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
@@ -62,7 +63,10 @@ export const loadTargetGroup = async (
     byId.set(doc.id, toStoredLog(doc));
   byId.set(target.id, target);
 
-  const window = [...byId.values()].sort(byFeedOrder);
+  // The logs the feed hides are left out here too, so the row rebuilt is the row the feed shows.
+  const window = [...byId.values()]
+    .filter((log) => log.id === target.id || !isHiddenFromFeed(log))
+    .sort(byFeedOrder);
   const group = groupConsecutiveLogs(window).find((candidate) =>
     candidate.logs.some((log) => (log as StoredLog).id === target.id),
   );

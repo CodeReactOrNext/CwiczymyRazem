@@ -1,3 +1,4 @@
+import { getReachedFeedStreakMilestone } from "constants/streakMilestones";
 import { summarizeArsenal } from "feature/arsenal/data/arsenalSummary";
 import { getRigLevel } from "feature/arsenal/data/rigLevel";
 import { getChainFameRate } from "feature/arsenal/data/signalChain";
@@ -391,6 +392,14 @@ export async function submitPracticeReport(
     const discordStreak =
       report.currentUserStats.streakDays ??
       report.raitingData.bonusPoints.streak;
+    // Measured against the streak the last report stored, so only the day's
+    // first session — the one that moved it — announces a milestone.
+    const streakMilestone = getReachedFeedStreakMilestone(
+      report.previousUserStats?.streakDays ??
+        report.previousUserStats?.actualDayWithoutBreak ??
+        0,
+      discordStreak,
+    );
 
     writePromises.push(
       firebaseAddLogReport(
@@ -419,6 +428,7 @@ export async function submitPracticeReport(
           lessonVideoId: sanitizeLessonVideoId(inputData.lessonVideoId),
         },
         sanitizeBossRun(inputData.bossRun),
+        streakMilestone,
       ),
     );
   }

@@ -15,6 +15,10 @@ import {
 } from "components/PageTabs/tabNav";
 import { SectionHeader } from "components/SectionHeader/SectionHeader";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
+import {
+  DuelInviteScreen,
+  IncomingInviteCard,
+} from "feature/duels/components/DuelInviteCard";
 import { DuelJoinDialog } from "feature/duels/components/DuelJoinDialog";
 import { DuelOnboarding } from "feature/duels/components/DuelOnboarding";
 import {
@@ -28,14 +32,19 @@ import { DuelScreen } from "feature/duels/components/DuelScreen";
 import { DuelSlotTile } from "feature/duels/components/DuelSlotTile";
 import { DuelStatsStrip } from "feature/duels/components/DuelStatsStrip";
 import { LatestDuels, RecentDuels } from "feature/duels/components/RecentDuels";
+import { DUEL_CATEGORIES } from "feature/duels/data/duelCategories";
+import { DUEL_DEFAULT_LEAGUE } from "feature/duels/data/duelLeagues";
 import { getDuelExercise } from "feature/duels/data/duelPool";
 import {
   useCancelDuelTicket,
+  useCreateDuelInvite,
   useDuelOverview,
   useJoinDuel,
   useNow,
+  useWithdrawDuelInvite,
 } from "feature/duels/hooks/useDuels";
 import { useDuelsSeen } from "feature/duels/hooks/useDuelsSeen";
+import type { DuelPickInput } from "feature/duels/services/duels.service";
 import { duelErrorCode } from "feature/duels/services/duels.service";
 import type { DuelJoinResult } from "feature/duels/types/duel.types";
 import { DUEL_MAX_OPEN } from "feature/duels/utils/duelRules";
@@ -43,6 +52,7 @@ import type { DuelsTab } from "feature/duels/utils/duelScreens";
 import {
   buildDuelSlots,
   parseDuelsTab,
+  unplayedDuel,
   unseenResult,
 } from "feature/duels/utils/duelScreens";
 import {
@@ -68,6 +78,7 @@ const queryParam = (value: string | string[] | undefined) =>
  * - `?duel=<id>`: one running duel on its own screen (a lesson start).
  * - `?result=<id>`: a settled duel's result screen (a lesson end). A result the
  *   player hasn't seen yet is offered by a banner on Home.
+ * - `?invite=<id>`: where a challenge link lands — who challenges, and Accept.
  * - The first visit, before any duel, gets three intro screens instead.
  *
  * Screens live in the URL, so the phone's back button walks back through them
@@ -89,14 +100,20 @@ export const DuelsView = () => {
   const { seen, markResultSeen, markOnboarded } = useDuelsSeen();
   const join = useJoinDuel(uid);
   const cancel = useCancelDuelTicket(uid);
+  const createInvite = useCreateDuelInvite(uid);
+  const withdrawInvite = useWithdrawDuelInvite(uid);
 
   const [isJoinOpen, setIsJoinOpen] = useState(false);
+  // A fresh dialog per opening, so the pick starts from the saved one again.
+  const [joinKey, setJoinKey] = useState(0);
+  const [createdInviteId, setCreatedInviteId] = useState<string | null>(null);
   const [rulesView, setRulesView] = useState<DuelRulesView | null>(null);
   const [lastJoin, setLastJoin] = useState<DuelJoinResult | null>(null);
 
   const tab = parseDuelsTab(router.query.tab);
   const duelParam = queryParam(router.query.duel);
   const resultParam = queryParam(router.query.result);
+  const inviteParam = queryParam(router.query.invite);
 
   const go = (query: Record<string, string>, replace = false) => {
     const url = { pathname: "/duels", query };
@@ -130,34 +147,48 @@ export const DuelsView = () => {
     !seen.onboarded &&
     !duelParam &&
     !resultParam &&
+    !inviteParam &&
     overview.played === 0 &&
     overview.active.length === 0 &&
-    overview.tickets.length === 0;
+    overview.tickets.length === 0 &&
+    overview.invitesOut.length === 0 &&
+    overview.invitesIn.length === 0;
 
   const slots = overview ? buildDuelSlots(overview, DUEL_MAX_OPEN) : [];
   const used = slots.filter((slot) => slot.kind !== "free").length;
   const isFull = !!overview && used >= DUEL_MAX_OPEN;
+  const unplayed = overview ? unplayedDuel(overview.active, now) : null;
 
-  const joinErrorCode = join.isError ? duelErrorCode(join.error) : null;
+  const joinError = join.error ?? createInvite.error;
+  const joinErrorCode = joinError ? duelErrorCode(joinError) : null;
   const joinErrorText =
     joinErrorCode === "LIMIT"
       ? t("queue.error_limit", { max: DUEL_MAX_OPEN })
-      : join.isError
-        ? t("queue.error")
-        : null;
+      : joinErrorCode === "UNPLAYED"
+        ? t("queue.error_unplayed")
+        : joinError
+          ? t("queue.error")
+          : null;
 
   const openJoin = () => {
     join.reset();
+    createInvite.reset();
+    setCreatedInviteId(null);
+    setJoinKey((key) => key + 1);
     setIsJoinOpen(true);
   };
-  const confirmJoin = () =>
-    join.mutate(undefined, {
+  const confirmJoin = (pick: DuelPickInput) =>
+    join.mutate(pick, {
       onSuccess: (result) => {
         setIsJoinOpen(false);
         setLastJoin(result);
         // Paired on the spot: straight to the duel, like starting a lesson.
         if (result.kind === "matched") go({ duel: result.duelId });
       },
+    });
+  const inviteByLink = (pick: DuelPickInput) =>
+    createInvite.mutate(pick, {
+      onSuccess: (result) => setCreatedInviteId(result.inviteId),
     });
 
   const status = lastJoin
@@ -169,11 +200,19 @@ export const DuelsView = () => {
   const dialogs = (
     <>
       <DuelJoinDialog
+        key={joinKey}
         open={isJoinOpen}
         onOpenChange={setIsJoinOpen}
-        waitingOthers={overview?.waitingOthers ?? 0}
-        onConfirm={confirmJoin}
+        initialPick={{
+          categories: overview?.categories ?? [...DUEL_CATEGORIES],
+          league: overview?.league ?? DUEL_DEFAULT_LEAGUE,
+        }}
+        waiting={overview?.waiting ?? []}
+        onFind={confirmJoin}
+        onInvite={inviteByLink}
         isJoining={join.isPending}
+        isInviting={createInvite.isPending}
+        inviteId={createdInviteId}
         errorText={joinErrorText}
       />
       <DuelRulesDialog
@@ -227,6 +266,16 @@ export const DuelsView = () => {
         <Skeleton className='h-10 w-48 rounded-lg' />
         <Skeleton variant='block' className='h-24 w-full' />
       </div>,
+    );
+  }
+
+  if (inviteParam) {
+    return shell(
+      <DuelInviteScreen
+        uid={uid}
+        inviteId={inviteParam}
+        onAccepted={(duelId) => go({ duel: duelId }, true)}
+      />,
     );
   }
 
@@ -304,6 +353,15 @@ export const DuelsView = () => {
                   </div>
                 )}
 
+                {overview?.invitesIn.map((invite) => (
+                  <IncomingInviteCard
+                    key={invite.id}
+                    invite={invite}
+                    uid={uid}
+                    onAccepted={(duelId) => go({ duel: duelId })}
+                  />
+                ))}
+
                 <section className='flex flex-col gap-4'>
                   <SectionHeader
                     title={t("slots.title")}
@@ -323,15 +381,22 @@ export const DuelsView = () => {
                                 ? slot.duel.id
                                 : slot.kind === "searching"
                                   ? slot.ticketId
-                                  : `free-${i}`
+                                  : slot.kind === "invite"
+                                    ? slot.invite.id
+                                    : `free-${i}`
                             }
                             slot={slot}
                             now={now}
                             waitingOthers={overview.waitingOthers}
                             onJoin={openJoin}
                             joinDisabled={isFull || join.isPending}
+                            unplayed={unplayed}
                             onCancel={(ticketId) => cancel.mutate(ticketId)}
                             isCancelling={cancel.isPending}
+                            onWithdrawInvite={(inviteId) =>
+                              withdrawInvite.mutate(inviteId)
+                            }
+                            isWithdrawing={withdrawInvite.isPending}
                           />
                         ))
                       : Array.from({ length: DUEL_MAX_OPEN }, (_, i) => (

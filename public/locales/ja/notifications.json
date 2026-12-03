@@ -50,6 +50,12 @@
     "duel_lost": "{{name}}とのデュエルに負けました",
     "duel_draw": "{{name}}とのデュエルは引き分けでした",
     "duel_void": "デュエルは期限切れ — 誰もプレイせず、レーティングは変わりません",
-    "open_duel": "デュエルを開く"
+    "open_duel": "デュエルを開く",
+    "duel_accepted": "{{name}}があなたの挑戦を受けました — デュエル開始",
+    "duel_reminder_hours_other": "デュエル終了まであと{{count}}時間、まだプレイしていません",
+    "duel_opponent_played": "相手がデュエルをプレイしました — あなたの番です",
+    "duel_opponent_played_named": "{{name}}がデュエルをプレイしました — あなたの番です",
+    "duel_challenge": "があなたにデュエルを挑んでいます",
+    "open_challenge": "挑戦を開く"
   }
 }

@@ -7,7 +7,7 @@ import {
   DuelCountdown,
   DuelFuse,
 } from "feature/duels/components/DuelBits";
-import { getDuelExercise } from "feature/duels/data/duelPool";
+import { duelCategoryOf, getDuelExercise } from "feature/duels/data/duelPool";
 import { useMarkDuelReady } from "feature/duels/hooks/useDuels";
 import { duelErrorCode } from "feature/duels/services/duels.service";
 import type { DuelView } from "feature/duels/types/duel.types";
@@ -100,6 +100,9 @@ export const DuelScreen = ({
   const isReady = duel.me.isReady;
   const isOpponentReady = !duel.opponent.revealed && duel.opponent.isReady;
   const opponentAttempts = duel.opponent.attempts;
+  // A friendly duel's opponent has a face and a name; a ranked one stays a silhouette.
+  const known = !duel.opponent.revealed ? duel.opponent.known : undefined;
+  const group = duelCategoryOf(duel.exerciseId);
   const score = (value: number) => value.toLocaleString(intlLocale);
 
   const readyErrorCode = ready.isError ? duelErrorCode(ready.error) : null;
@@ -140,7 +143,11 @@ export const DuelScreen = ({
 
       <div>
         <p className='text-xs font-medium text-zinc-500'>
-          {t(`category.${exercise?.category ?? "technique"}`)}
+          {duel.isFriendly && `${t("friendly.badge")} · `}
+          {group
+            ? t(`pool.${group}`)
+            : t(`category.${exercise?.category ?? "technique"}`)}
+          {duel.league && ` · ${t(`league.name.${duel.league}`)}`}
         </p>
         <h2 className='mt-1.5 text-2xl font-semibold leading-tight text-zinc-50 [text-wrap:balance] sm:text-3xl'>
           {exercise?.title ?? duel.exerciseId}
@@ -218,13 +225,26 @@ export const DuelScreen = ({
 
         <div className='flex min-w-0 flex-col items-end gap-3 text-right'>
           <div className='flex flex-row-reverse items-center gap-2.5'>
+            {known ? (
+              <Avatar
+                avatarURL={known.avatar || undefined}
+                name={known.displayName}
+                size='sm'
+                className='shrink-0'
+              />
+            ) : (
+              <span
+                className='flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-500'
+                aria-hidden='true'>
+                <UserRound className='h-5 w-5' />
+              </span>
+            )}
             <span
-              className='flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-500'
-              aria-hidden='true'>
-              <UserRound className='h-5 w-5' />
-            </span>
-            <span className='truncate text-sm font-semibold text-zinc-400'>
-              {t("active.anonymous")}
+              className={cn(
+                "truncate text-sm font-semibold",
+                known ? "text-zinc-200" : "text-zinc-400",
+              )}>
+              {known?.displayName ?? t("active.anonymous")}
             </span>
           </div>
           <p className='font-teko text-5xl font-semibold leading-none text-zinc-700 sm:text-6xl'>
@@ -256,10 +276,7 @@ export const DuelScreen = ({
           <>
             <Link
               href={`/practice/duel/${duel.id}`}
-              className={cn(
-                buttonVariants({ size: "xl" }),
-                "w-full",
-              )}>
+              className={cn(buttonVariants({ size: "xl" }), "w-full")}>
               <Play className='fill-current' />
               {hasPlayed ? t("active.beat_best") : t("active.play")}
             </Link>

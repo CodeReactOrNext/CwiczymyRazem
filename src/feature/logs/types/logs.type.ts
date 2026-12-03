@@ -1,6 +1,8 @@
 import type { AchievementList } from "feature/achievements/types";
 import type { EffectInventoryItem, InventoryItem } from "feature/arsenal/types/arsenal.types";
 import type { TopPlayerData } from "feature/discordBot/services/topPlayersService";
+import type { DuelCategory } from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
 import type { GuildBadge } from "feature/guilds/types/guild.types";
 import type { OwnedComponent } from "feature/guitarBuilder/types/guitarBuilder.types";
 import type { SupportVariantId } from "feature/support/content/supportVariants";
@@ -85,6 +87,11 @@ export interface FirebaseLogsInterface {
   };
   points: number;
   streak?: number;
+  /**
+   * Set only on the session that moved the streak onto a feed milestone (see
+   * `isFeedStreakMilestone`) — the number of days reached. Absent on every other log.
+   */
+  streakMilestone?: number;
   timeSumary: {
     techniqueTime: number;
     theoryTime: number;
@@ -229,6 +236,7 @@ export interface FirebaseLogsPlaylistInterface {
   reactionFame?: LogReactionFame;
 }
 
+/** Still written, because guild quests count them, but kept off the Activity feed (isHiddenFromFeed). */
 export interface FirebaseLogsDailyQuestInterface {
   uid: string;
   userName: string;
@@ -283,7 +291,10 @@ export interface FirebaseLogsGoalCompletedInterface {
   reactionFame?: LogReactionFame;
 }
 
-/** An exercise goal set: the tempo the player starts the ladder at and the one they're after. */
+/**
+ * An exercise goal set: the tempo the player starts the ladder at and the one they're after.
+ * No longer written — kept so the feed can recognise and hide the old ones (isHiddenFromFeed).
+ */
 export interface FirebaseLogsGoalCreatedInterface {
   uid: string;
   userName: string;
@@ -393,6 +404,8 @@ export interface FirebaseLogsDuelResultInterface {
   kind: "win" | "walkover" | "draw";
   /** The winner first; on a draw, in the order they were paired. */
   players: [FirebaseLogsDuelPlayer, FirebaseLogsDuelPlayer];
+  /** A challenge between two players who chose each other — no rating moved. */
+  friendly?: boolean;
   id?: string;
   reactions?: string[];
   reactionFame?: LogReactionFame;
@@ -411,6 +424,10 @@ export interface FirebaseLogsDuelWaitingInterface {
   ticketId: string;
   /** When the ticket lapses (ms) — past it the row is stale even if the cron has not swept it yet. */
   expiresAt: number;
+  /** The duel groups the waiting player picked — absent when they take any. */
+  categories?: DuelCategory[];
+  /** The league they wait in — only that league can pair with them. Absent on rows from before the leagues. */
+  league?: DuelLeague;
   id?: string;
   reactions?: string[];
   reactionFame?: LogReactionFame;

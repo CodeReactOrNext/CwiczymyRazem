@@ -73,6 +73,7 @@ const RecentDuelRow = ({ duel }: { duel: DuelView }) => {
             {opponent?.displayName ?? t("active.anonymous")}
           </span>
           <span className='block truncate text-xs text-zinc-500'>
+            {duel.isFriendly && `${t("friendly.badge")} · `}
             {note ?? exercise?.title ?? duel.exerciseId}
           </span>
         </span>
@@ -81,7 +82,10 @@ const RecentDuelRow = ({ duel }: { duel: DuelView }) => {
             "w-12 shrink-0 text-right font-teko text-2xl font-semibold tabular-nums leading-none",
             delta > 0 ? "text-emerald-400" : "text-zinc-500",
           )}>
-          {result === "void" ? "—" : formatRatingDelta(delta)}
+          {/* A friendly duel never moves the rating — a "+0" would read as a result. */}
+          {result === "void" || duel.isFriendly
+            ? "—"
+            : formatRatingDelta(delta)}
         </span>
       </Link>
     </li>

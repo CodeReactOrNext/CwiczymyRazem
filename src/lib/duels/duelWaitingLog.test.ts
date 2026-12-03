@@ -28,6 +28,27 @@ describe("buildDuelWaitingLog", () => {
     });
   });
 
+  it("names the groups only when the pick narrows the duel down", () => {
+    const base = { id: "t1", createdAt: CREATED_AT, expiresAt: EXPIRES_AT };
+    expect(
+      buildDuelWaitingLog({ ...base, categories: ["ear", "fretboard"] }),
+    ).toMatchObject({ categories: ["fretboard", "ear"] });
+    expect(
+      buildDuelWaitingLog({
+        ...base,
+        categories: ["fingers", "picking", "riffs", "fretboard", "ear"],
+      }),
+    ).not.toHaveProperty("categories");
+  });
+
+  it("says the league, so nobody from another league walks in for nothing", () => {
+    const base = { id: "t1", createdAt: CREATED_AT, expiresAt: EXPIRES_AT };
+    expect(buildDuelWaitingLog({ ...base, league: "easy" })).toMatchObject({
+      league: "easy",
+    });
+    expect(buildDuelWaitingLog(base)).not.toHaveProperty("league");
+  });
+
   it("never carries who is waiting, even when handed the whole ticket", () => {
     const row = buildDuelWaitingLog({
       id: "t1",

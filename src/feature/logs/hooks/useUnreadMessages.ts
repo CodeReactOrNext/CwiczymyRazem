@@ -1,3 +1,5 @@
+import { isHiddenFromFeed } from "feature/logs/utils/feedVisibility";
+import type { AnyFirebaseLog } from "feature/logs/utils/groupConsecutiveLogs";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import {
   collection,
@@ -44,20 +46,24 @@ export const useUnreadMessages = () => {
     };
     window.addEventListener("unreadMessagesMarkAsRead", handleExternalMarkAsRead);
 
+    // Ordered like the feed itself. Not by `data`: some rows keep a sentence there instead of a
+    // date ("Completed all Daily Quests!"), and those sorted above every real date, filling the
+    // window with rows that can never count as new.
     const messagesRef = collection(db, "logs");
-    const limitedQuery = query(messagesRef, orderBy("data", "desc"), limit(30));
+    const limitedQuery = query(
+      messagesRef,
+      orderBy("timestamp", "desc"),
+      limit(30),
+    );
 
     const unsubscribe = onSnapshot(limitedQuery, (snapshot) => {
       const currentLastReadTime = lastReadTimeRef.current;
 
-      const sortedDocs = snapshot.docs.sort((a, b) => {
-        const dateA = new Date(a.data().data);
-        const dateB = new Date(b.data().data);
-        return dateB.getTime() - dateA.getTime();
-      });
-
-      const count = sortedDocs.filter((doc) => {
-        const logDate = new Date(doc.data().data);
+      // Only what the feed will actually show.
+      const count = snapshot.docs.filter((doc) => {
+        const log = doc.data() as AnyFirebaseLog & { data?: string };
+        if (isHiddenFromFeed(log)) return false;
+        const logDate = new Date(log.timestamp ?? log.data ?? 0);
         return logDate > currentLastReadTime;
       }).length;
 

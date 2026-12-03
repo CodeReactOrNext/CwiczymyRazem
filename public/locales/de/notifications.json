@@ -50,6 +50,13 @@
     "duel_lost": "Du hast das Duell gegen {{name}} verloren",
     "duel_draw": "Dein Duell gegen {{name}} endete unentschieden",
     "duel_void": "Dein Duell ist abgelaufen — niemand hat gespielt, keine Wertung geändert",
-    "open_duel": "Duell öffnen"
+    "open_duel": "Duell öffnen",
+    "duel_accepted": "{{name}} hat deine Herausforderung angenommen — das Duell läuft",
+    "duel_reminder_hours_one": "Dein Duell endet in {{count}} Stunde und du hast noch nicht gespielt",
+    "duel_reminder_hours_other": "Dein Duell endet in {{count}} Stunden und du hast noch nicht gespielt",
+    "duel_opponent_played": "Dein Gegner hat euer Duell gespielt — du bist dran",
+    "duel_opponent_played_named": "{{name}} hat euer Duell gespielt — du bist dran",
+    "duel_challenge": "fordert dich zum Duell heraus",
+    "open_challenge": "Herausforderung öffnen"
   }
 }

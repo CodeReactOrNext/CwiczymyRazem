@@ -48,11 +48,8 @@
   "passed_exam": "passed the {{step}} exam",
   "completed_roadmap_step": "completed {{step}} on the {{roadmap}} roadmap",
   "reached_exercise_goal": "reached their tempo goal on {{exercise}}",
-  "set_exercise_goal": "set a tempo goal on {{exercise}}",
   "joined": "joined Riff Quest",
   "joined_with": "joined Riff Quest, {{phrase}}",
-  "completed_daily_quests": "completed all {{quests}}!",
-  "daily_quests": "Daily Quests",
   "session_time_hint": "Practice time logged in this session",
   "level_short": "{{level}} lvl",
   "plan_hint": "Click to see what this plan practices",
@@ -69,6 +66,7 @@
   "phase_cleared": "phase {{phase}} cleared",
   "logged_session": "logged a practice session",
   "reached_level": "reached level {{level}}",
+  "reached_streak": "hit a {{days}}-day streak",
   "stat": {
     "points": "Points",
     "time": "Time",
@@ -192,5 +190,6 @@
   "live_keep_playing": "Keep playing!",
   "live_hype": "Hype ×{{count}}!",
   "live_summary_one": "{{name}} motivated you while you played",
-  "live_summary_many": "{{name}} and {{count}} more motivated you while you played"
+  "live_summary_many": "{{name}} and {{count}} more motivated you while you played",
+  "duel_friendly_finished": "Friendly duel finished"
 }

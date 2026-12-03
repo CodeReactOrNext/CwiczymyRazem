@@ -269,10 +269,15 @@ const cleanTitle = (value, fallback) => {
   return title || fallback;
 };
 const cleanCategory = (value, fallback) => (CATEGORIES.includes(value) ? value : fallback);
+/** Every category the course's time goes to, known ones only, each once; the first is the main one. */
+const cleanCategories = (value, fallback) => {
+  const list = Array.isArray(value) ? [...new Set(value.filter((item) => CATEGORIES.includes(item)))] : [];
+  return list.length > 0 ? list : fallback;
+};
 
 /**
  * Saves the courses of a scan the player confirmed.
- * @param {{ index: number, title?: string, category?: string }[]} choices
+ * @param {{ index: number, title?: string, category?: string, categories?: string[] }[]} choices
  */
 function addScanned(scanId, choices) {
   const scan = pendingScans.get(scanId);
@@ -301,6 +306,8 @@ function addScanned(scanId, choices) {
       practicedMs: previous?.practicedMs ?? 0,
       ...built,
     };
+    course.categories = cleanCategories(choice.categories, previous?.categories ?? [course.category]);
+    course.category = course.categories[0];
     writeCourse(course);
     added.push(toPublic(course));
   }
@@ -362,8 +369,11 @@ function saveProgress(id, lessonId, patch) {
   const addMs = Number.isFinite(patch?.addMs) ? Math.min(Math.max(patch.addMs, 0), MAX_ADDED_MS) : 0;
 
   course.progress[lessonId] = { pos, done, at: Date.now() };
-  course.lastLessonId = lessonId;
-  course.lastPlayedAt = Date.now();
+  // A lesson ticked off from the list was not played: "Resume" stays where it was.
+  if (patch?.touch !== false) {
+    course.lastLessonId = lessonId;
+    course.lastPlayedAt = Date.now();
+  }
   course.practicedMs = (course.practicedMs ?? 0) + addMs;
   course.newLessonIds = (course.newLessonIds ?? []).filter((newId) => newId !== lessonId);
   writeCourse(course);
@@ -383,7 +393,12 @@ function updateCourse(id, patch) {
   const course = readCourse(id);
   if (!course) return null;
   course.title = cleanTitle(patch?.title, course.title);
-  course.category = cleanCategory(patch?.category, course.category);
+  const categories = cleanCategories(
+    patch?.categories ?? (patch?.category ? [patch.category] : undefined),
+    course.categories ?? [course.category],
+  );
+  course.categories = categories;
+  course.category = categories[0];
   writeCourse(course);
   return toPublic(course);
 }

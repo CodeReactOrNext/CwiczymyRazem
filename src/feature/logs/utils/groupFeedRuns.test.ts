@@ -68,6 +68,7 @@ describe("groupFeedRuns", () => {
       feedRunKey(session("b", { newAchievements: ["first_hour"] as never })),
     ).toBeNull();
     expect(feedRunKey(session("c", { songTitle: "Paranoid" }))).toBeNull();
+    expect(feedRunKey(session("e", { streakMilestone: 30 }))).toBeNull();
     expect(feedRunKey(session("d", { exerciseTitle: undefined }))).toBeNull();
 
     const runs = groupFeedRuns([

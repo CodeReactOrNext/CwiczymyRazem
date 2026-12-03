@@ -1,3 +1,6 @@
+import type { DuelCategory } from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
+
 /**
  * Duels: two players, one exercise, 48 hours, best run wins, ELO moves.
  *
@@ -30,6 +33,8 @@ export interface DuelPlayer {
   readyAt?: number;
   /** Set on settlement. */
   ratingAfter?: number;
+  /** Fame paid on settlement — 0 for a no-show or past the daily cap. */
+  fameAwarded?: number;
 }
 
 export type DuelOutcomeKind =
@@ -72,12 +77,43 @@ export interface DuelDoc {
   playerIds: [string, string];
   players: Record<string, DuelPlayer>;
   outcome?: DuelOutcome;
+  /**
+   * A duel started from a challenge between two players who chose each other:
+   * not anonymous, and the rating never moves. Absent on a ranked duel.
+   */
+  friendly?: boolean;
+  /** The league it was drawn in. Absent on duels from before the leagues. */
+  league?: DuelLeague;
 }
 
 /** A player waiting in the queue for an opponent. */
 export interface DuelTicket {
   id: string;
   userId: string;
+  createdAt: number;
+  expiresAt: number;
+  /** The groups the player will duel in. Absent on tickets from before the groups: every group. */
+  categories?: DuelCategory[];
+  /** The league the player duels in — met only by the same league. Absent on old tickets: medium. */
+  league?: DuelLeague;
+}
+
+/**
+ * A challenge one player sends: to a named player (from their profile), or to
+ * whoever opens its link first. Holds one of the sender's slots until it is
+ * accepted, declined, withdrawn or expires; accepted, it starts a friendly duel.
+ */
+export interface DuelInvite {
+  id: string;
+  fromUserId: string;
+  fromName: string;
+  fromAvatar: string;
+  /** Null for a link anyone may accept. */
+  toUserId: string | null;
+  toName: string | null;
+  categories: DuelCategory[];
+  /** Which league's exercises the duel is drawn from. Absent on old challenges: medium. */
+  league?: DuelLeague;
   createdAt: number;
   expiresAt: number;
 }
@@ -106,7 +142,17 @@ export interface DuelProfile {
   draws: number;
   /** Waiting tickets (may include expired ones the cron has not swept yet). */
   tickets: Omit<DuelTicket, "userId">[];
+  /** Challenges sent and not yet answered — each holds a slot like a ticket. */
+  invites?: Pick<DuelInvite, "id" | "createdAt" | "expiresAt">[];
   active: DuelProfileActive[];
+  /** The groups picked last time — the join dialog starts from them. */
+  categories?: DuelCategory[];
+  /** The league picked last time. Absent before the first pick: the onboarding level decides. */
+  league?: DuelLeague;
+  /** Server day (YYYY-MM-DD) the Fame count below belongs to. */
+  fameDay?: string;
+  /** Duels that paid Fame on `fameDay` — capped, see DUEL_FAME_DAILY_DUELS. */
+  fameDuels?: number;
   /** Settled duels, newest first, capped. */
   recentDuelIds: string[];
   updatedAt: number;
@@ -114,12 +160,21 @@ export interface DuelProfile {
 
 // ── What the client gets ─────────────────────────────────────────────────────
 
+/** Who a friendly duel is against — known from the start, since they chose each other. */
+export interface DuelKnownOpponent {
+  userId: string;
+  displayName: string;
+  avatar: string;
+}
+
 /** The other side of an active duel: how hard they are trying, nothing more. */
 export interface DuelOpponentHidden {
   revealed: false;
   attempts: number;
   /** They locked in their best — Ready on your side ends the duel. */
   isReady: boolean;
+  /** A friendly duel's opponent by name; absent on a ranked duel, which stays anonymous. */
+  known?: DuelKnownOpponent;
 }
 
 /** The other side once the duel is settled. */
@@ -146,6 +201,8 @@ export interface DuelSelfView {
   bestBpm: number | null;
   ratingBefore: number;
   ratingAfter: number | null;
+  /** Fame this duel paid the viewer; absent while it runs. */
+  fameAwarded?: number;
 }
 
 /** One duel as its participant sees it. */
@@ -163,6 +220,10 @@ export interface DuelView {
   result: "won" | "lost" | "draw" | "void" | null;
   /** Rating change for the viewer; null while active. */
   ratingDelta: number | null;
+  /** Started from a challenge: named opponent, no rating change. */
+  isFriendly?: boolean;
+  /** The league it was drawn in; absent on duels from before the leagues. */
+  league?: DuelLeague;
 }
 
 export interface DuelRankingEntry {
@@ -201,6 +262,19 @@ export interface DuelFeedEntry {
   kind: DuelOutcomeKind;
   /** The winner first; on a draw or a void duel, in the order they were paired. */
   players: [DuelFeedPlayer, DuelFeedPlayer];
+  isFriendly?: boolean;
+}
+
+/** A challenge as either of its two sides — or a link's visitor — sees it. */
+export interface DuelInviteView {
+  id: string;
+  from: DuelKnownOpponent;
+  /** Null for a link challenge. */
+  to: { userId: string; displayName: string } | null;
+  categories: DuelCategory[];
+  league: DuelLeague;
+  createdAt: number;
+  expiresAt: number;
 }
 
 export interface DuelOverview {
@@ -214,6 +288,14 @@ export interface DuelOverview {
   losses: number;
   draws: number;
   tickets: Omit<DuelTicket, "userId">[];
+  /** Challenges the viewer sent that nobody has answered yet. */
+  invitesOut: DuelInviteView[];
+  /** Challenges sent to the viewer by name. */
+  invitesIn: DuelInviteView[];
+  /** The groups the viewer picked last time (every group before the first pick). */
+  categories: DuelCategory[];
+  /** The league the viewer picked last time — before the first pick, the one their onboarding level points to. */
+  league: DuelLeague;
   active: DuelView[];
   recent: DuelView[];
   ranking: DuelRankingEntry[];
@@ -222,13 +304,25 @@ export interface DuelOverview {
   feed: DuelFeedEntry[];
   /** Players waiting in the queue right now, the viewer's own tickets excluded. */
   waitingOthers: number;
+  /** What each of those players will duel in — the join dialog says whose ticket a pick would meet. */
+  waiting: DuelWaitingPick[];
   /** Duels running across the whole app right now, the viewer's own included. */
   liveDuels: number;
+}
+
+/** What one waiting ticket would meet: its league and its groups. */
+export interface DuelWaitingPick {
+  league: DuelLeague;
+  categories: DuelCategory[];
 }
 
 export type DuelJoinResult =
   | { kind: "matched"; duelId: string }
   | { kind: "queued"; ticketId: string };
+
+export interface DuelInviteResult {
+  inviteId: string;
+}
 
 export interface DuelRunSubmission {
   duelId: string;

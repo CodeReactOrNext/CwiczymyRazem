@@ -13,7 +13,7 @@ import { EmptyState } from "components/EmptyState/EmptyState";
 import { PAGE_CONTENT, PageShell } from "components/PageShell/PageShell";
 import { pageTitleClass } from "components/PageTitle/PageTitle";
 import { useTranslation } from "hooks/useTranslation";
-import { ChevronRight, FolderOpen, MoreHorizontal, Play, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronRight, FolderOpen, MoreHorizontal, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
@@ -21,11 +21,13 @@ import { toast } from "sonner";
 import { convertMsToHM } from "utils/converter";
 
 import { useCourse, useCourseCache } from "../hooks/useCourses";
+import { useLessonDone } from "../hooks/useLessonDone";
 import { refreshCourse, removeCourse } from "../services/courseRepository";
 import { getCoursesApi } from "../services/coursesBridge";
 import type { Course, CourseModule } from "../types/course.types";
 import {
   courseFraction,
+  courseTimeLeft,
   doneCount,
   formatClock,
   isLessonDone,
@@ -37,7 +39,8 @@ import {
 import { SHELF_COURSES_HREF, watchHref } from "../utils/courseRoutes";
 import { CourseCover } from "./CourseCover";
 import { CourseProgressBar } from "./CourseProgressBar";
-import { LessonStatus } from "./LessonStatus";
+import { EditCourseDialog } from "./EditCourseDialog";
+import { LessonStatusToggle } from "./LessonStatus";
 
 interface LessonListProps {
   course: Course;
@@ -48,6 +51,7 @@ interface LessonListProps {
 /** Every lesson of the course under its module. Modules fold; a course with one unnamed module is a plain list. */
 const LessonList = ({ course, resumeId }: LessonListProps) => {
   const { t } = useTranslation("courses");
+  const setLessonDone = useLessonDone(course);
   const numbers = new Map(numberedLessons(course).map((entry) => [entry.lesson.id, entry.number]));
   const [open, setOpen] = useState<Set<string>>(() => {
     const current = course.modules.find((mod) => mod.lessons.some((lesson) => lesson.id === resumeId));
@@ -64,11 +68,11 @@ const LessonList = ({ course, resumeId }: LessonListProps) => {
     <ul>
       {mod.lessons.map((lesson) => {
         const isNew = course.newLessonIds.includes(lesson.id);
+        const number = numbers.get(lesson.id) ?? 0;
         const row = (
           <>
-            <LessonStatus done={isLessonDone(course, lesson.id)} fraction={lessonFraction(course, lesson)} />
             <span className='w-6 shrink-0 text-right text-[13px] tabular-nums text-zinc-500'>
-              {numbers.get(lesson.id)}
+              {number}
             </span>
             <span className='min-w-0 flex-1 truncate text-sm text-zinc-100'>{lesson.title}</span>
             {isNew && (
@@ -84,18 +88,24 @@ const LessonList = ({ course, resumeId }: LessonListProps) => {
           </>
         );
         return (
-          <li key={lesson.id}>
+          <li
+            key={lesson.id}
+            className={cn("flex items-center gap-1 rounded-lg", lesson.id === resumeId && "bg-zinc-800/50")}>
+            {/* Its own key: a lesson watched before the course was on the shelf gets ticked off here. */}
+            <LessonStatusToggle
+              number={number}
+              done={isLessonDone(course, lesson.id)}
+              fraction={lessonFraction(course, lesson)}
+              onToggle={(done) => void setLessonDone(lesson.id, done)}
+            />
             {course.available ? (
               <Link
                 href={watchHref(course.id, lesson.id)}
-                className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-lg px-3 transition-background hover:bg-zinc-800/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                  lesson.id === resumeId && "bg-zinc-800/50",
-                )}>
+                className='flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg pr-3 transition-background hover:bg-zinc-800/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'>
                 {row}
               </Link>
             ) : (
-              <div className='flex min-h-11 items-center gap-3 px-3 opacity-50'>{row}</div>
+              <div className='flex min-h-11 min-w-0 flex-1 items-center gap-3 pr-3 opacity-50'>{row}</div>
             )}
           </li>
         );
@@ -149,6 +159,7 @@ export const CourseView = ({ courseId }: CourseViewProps) => {
   const { store, invalidateList } = useCourseCache();
   const [isRemoving, setIsRemoving] = useState(false);
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
   if (isLoading) {
     return (
@@ -184,6 +195,7 @@ export const CourseView = ({ courseId }: CourseViewProps) => {
   const resume = resumeLesson(course);
   const started = course.lastLessonId !== null;
   const allDone = total > 0 && done === total;
+  const secondsLeft = allDone ? null : courseTimeLeft(course);
   const resumeIsNext = started && resume !== null && resume.lesson.id !== course.lastLessonId;
   const resumeLabel = !resume
     ? null
@@ -223,6 +235,9 @@ export const CourseView = ({ courseId }: CourseViewProps) => {
               <CourseProgressBar value={courseFraction(course)} label={course.title} className='max-w-md' />
               <p className='text-sm tabular-nums text-zinc-400'>
                 {t("course.progress", { done, total })}
+                {secondsLeft !== null &&
+                  secondsLeft >= 60 &&
+                  ` · ${t("course.time_left", { time: convertMsToHM(secondsLeft * 1000) })}`}
                 {course.practicedMs >= 60000 &&
                   ` · ${t("course.practiced", { time: convertMsToHM(course.practicedMs) })}`}
               </p>
@@ -251,6 +266,10 @@ export const CourseView = ({ courseId }: CourseViewProps) => {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='start' className='min-w-56'>
+                  <DropdownMenuItem onSelect={() => setIsEditing(true)}>
+                    <Pencil className='text-zinc-400' />
+                    {t("course.edit")}
+                  </DropdownMenuItem>
                   {course.source === "folder" && course.available && (
                     <>
                       <DropdownMenuItem onSelect={() => void rescan()}>
@@ -275,6 +294,8 @@ export const CourseView = ({ courseId }: CourseViewProps) => {
 
         <LessonList key={course.id} course={course} resumeId={resume?.lesson.id ?? null} />
       </div>
+
+      {isEditing && <EditCourseDialog course={course} onClose={() => setIsEditing(false)} />}
 
       <ConfirmDialog
         open={isConfirmingRemove}

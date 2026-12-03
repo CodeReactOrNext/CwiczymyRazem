@@ -50,6 +50,15 @@
     "duel_lost": "Przegrałeś duel z {{name}}",
     "duel_draw": "Twój duel z {{name}} zakończył się remisem",
     "duel_void": "Duel wygasł — nikt nie zagrał, ranking bez zmian",
-    "open_duel": "Otwórz duel"
+    "open_duel": "Otwórz duel",
+    "duel_accepted": "{{name}} przyjął twoje wyzwanie — duel trwa",
+    "duel_reminder_hours_one": "Twój duel kończy się za {{count}} godzinę, a jeszcze nie zagrałeś",
+    "duel_reminder_hours_few": "Twój duel kończy się za {{count}} godziny, a jeszcze nie zagrałeś",
+    "duel_reminder_hours_many": "Twój duel kończy się za {{count}} godzin, a jeszcze nie zagrałeś",
+    "duel_reminder_hours_other": "Twój duel kończy się za {{count}} godziny, a jeszcze nie zagrałeś",
+    "duel_opponent_played": "Rywal zagrał już wasz duel — twój ruch",
+    "duel_opponent_played_named": "{{name}} zagrał już wasz duel — twój ruch",
+    "duel_challenge": "wyzywa cię na duel",
+    "open_challenge": "Otwórz wyzwanie"
   }
 }

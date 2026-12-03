@@ -13,6 +13,13 @@ describe("getFundingStatus", () => {
     expect(status.showsTier).toBe(false);
     expect(status.covered).toBe(MONTHLY_RUNNING_COST / 2);
     expect(status.costPct).toBe(50);
+    expect(status.costToGo).toBe(MONTHLY_RUNNING_COST / 2);
+  });
+
+  it("rounds the missing cost up so a few cents short still asks", () => {
+    const status = getFundingStatus(0, MONTHLY_RUNNING_COST - 0.4);
+
+    expect(status.costToGo).toBe(1);
   });
 
   it("switches to the next unlock once the cost is covered", () => {
@@ -40,6 +47,7 @@ describe("getFundingStatus", () => {
 
     expect(status.covered).toBe(MONTHLY_RUNNING_COST);
     expect(status.costPct).toBe(100);
+    expect(status.costToGo).toBe(0);
   });
 
   it("has no tier left once every goal is funded", () => {

@@ -97,7 +97,7 @@ export const ScanPreview = ({ scan, onBack, onAdded }: ScanPreviewProps) => {
 
   const [title, setTitle] = useState(single?.title ?? "");
   const [included, setIncluded] = useState<boolean[]>(() => scan.courses.map(() => true));
-  const [category, setCategory] = useState<SkillsType>("technique");
+  const [categories, setCategories] = useState<SkillsType[]>(["technique"]);
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
 
@@ -113,7 +113,7 @@ export const ScanPreview = ({ scan, onBack, onAdded }: ScanPreviewProps) => {
     setIsAdding(true);
     try {
       const choices = scan.courses
-        .map((_, index) => ({ index, category, ...(single && { title }) }))
+        .map((_, index) => ({ index, category: categories[0], categories, ...(single && { title }) }))
         .filter((choice) => included[choice.index]);
       onAdded(await api.addScanned(scan.scanId, choices));
     } catch {
@@ -209,7 +209,7 @@ export const ScanPreview = ({ scan, onBack, onAdded }: ScanPreviewProps) => {
             />
           </div>
         )}
-        <CategoryPicker value={category} onChange={setCategory} />
+        <CategoryPicker value={categories} onChange={setCategories} />
         <div className='mt-auto space-y-3 pt-2'>
           <div className='flex gap-2'>
             <Button variant='ghost' onClick={onBack} disabled={isAdding}>

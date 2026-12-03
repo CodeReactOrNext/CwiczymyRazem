@@ -27,11 +27,13 @@ export const FundingStatusBlock = ({
   className,
 }: FundingStatusBlockProps) => {
   const { t } = useTranslation("supporter");
-  const { isCovered, costPct, nextTier, toGo, tierPct, showsTier } =
+  const { isCovered, costPct, costToGo, nextTier, toGo, tierPct, showsTier } =
     getFundingStatus(totalRaised, raisedThisMonth);
 
   return (
-    <div className={cn("min-w-0", className)}>
+    // `funding-short` lets the light theme keep the rose on the support card,
+    // where it otherwise paints every amount and bar gold (globals.css).
+    <div className={cn("min-w-0", !isCovered && "funding-short", className)}>
       <div className='flex items-center justify-between gap-4 text-xs sm:text-sm'>
         {showsTier && nextTier ? (
           <>
@@ -53,11 +55,16 @@ export const FundingStatusBlock = ({
               <span
                 className={cn(
                   "truncate font-medium",
-                  isCovered ? "text-zinc-300" : "text-orange-200",
+                  isCovered ? "text-zinc-300" : "text-rose-300",
                 )}>
                 {isCovered ? t("funding.covered") : t("funding.needs_help")}
               </span>
             </span>
+            {!isCovered && (
+              <span className='funding-amount shrink-0 font-semibold text-rose-400'>
+                {t("funding.to_go", { amount: costToGo })}
+              </span>
+            )}
           </>
         )}
       </div>
@@ -70,7 +77,9 @@ export const FundingStatusBlock = ({
               ? "bg-gradient-to-r from-cyan-500 to-cyan-400"
               : isCovered
                 ? "bg-emerald-400"
-                : "bg-gradient-to-r from-orange-500 to-orange-400",
+                : // Rose, not the support orange: an unpaid month is the
+                  // one state that should stand out on the warm banner.
+                  "bg-gradient-to-r from-rose-500 to-rose-400",
           )}
           style={{ width: `${showsTier ? tierPct : costPct}%` }}
         />

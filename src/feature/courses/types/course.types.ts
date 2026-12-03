@@ -65,8 +65,14 @@ export interface Course {
   id: string;
   title: string;
   source: CourseSource;
-  /** The category its practice time is logged under. */
+  /** The main category its practice time is logged under: `categories[0]`. */
   category: SkillsType;
+  /**
+   * Every category the course is about, the main one first: a course is often
+   * technique and theory at once. Absent in courses added before it existed;
+   * read it through `courseCategories`.
+   */
+  categories?: SkillsType[];
   /** Folder: id of the cover file. YouTube: a thumbnail URL. */
   cover: string | null;
   addedAt: number;
@@ -104,7 +110,17 @@ export interface CourseScan {
 export interface CourseScanChoice {
   index: number;
   title?: string;
+  /** The main category, for desktop builds that don't know `categories` yet. */
   category?: SkillsType;
+  categories?: SkillsType[];
+}
+
+/** What "Edit course" can change. */
+export interface CoursePatch {
+  title?: string;
+  /** The main category, for desktop builds that don't know `categories` yet. */
+  category?: SkillsType;
+  categories?: SkillsType[];
 }
 
 export interface ProgressPatch {
@@ -112,4 +128,6 @@ export interface ProgressPatch {
   done?: boolean;
   /** Practice time since the last save, in ms. */
   addMs?: number;
+  /** False for a lesson ticked off from the list: "Resume" stays where it was. */
+  touch?: boolean;
 }

@@ -34,6 +34,7 @@ const STATUS: Record<DuelErrorCode, number> = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   LIMIT: 409,
+  UNPLAYED: 409,
   CLOSED: 409,
   NO_RUN: 409,
 };

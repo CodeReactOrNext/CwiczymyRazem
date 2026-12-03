@@ -30,11 +30,17 @@
     "resume": "Wznów",
     "progress": "{{done}} / {{total}} lekcji",
     "offline": "Dysk niepodłączony",
-    "source_folder": "Folder na tym komputerze",
-    "source_youtube": "Playlista YouTube",
     "empty_title": "Nie masz jeszcze kursów",
     "empty_desktop": "Dodaj folder z lekcjami z komputera albo playlistę z YouTube. Pliki zostają na dysku.",
-    "empty_web": "Dodaj playlistę z YouTube. Kursy z folderu działają w aplikacji desktopowej."
+    "empty_web": "Dodaj playlistę z YouTube. Kursy z folderu działają w aplikacji desktopowej.",
+    "mark_done": "Oznacz lekcję {{number}} jako zrobioną",
+    "mark_not_done": "Oznacz lekcję {{number}} jako niezrobioną",
+    "mark_earlier_one": "Oznacz też poprzednią",
+    "mark_earlier_few": "Oznacz też {{count}} poprzednie",
+    "mark_earlier_many": "Oznacz też {{count}} poprzednich",
+    "mark_earlier_other": "Oznacz też {{count}} poprzednich",
+    "lesson_left": "Lekcja {{number}} · zostało {{time}}",
+    "lesson_number": "Lekcja {{number}}"
   },
   "add": {
     "title": "Dodaj kurs",
@@ -48,20 +54,21 @@
     "scanning": "Czytam folder…",
     "no_lessons": "W tym folderze nie ma lekcji wideo ani audio.",
     "scan_failed": "Nie udało się odczytać tego folderu.",
-    "playlist_label": "Link do playlisty",
+    "playlist_label": "Wklej link do playlisty",
     "playlist_placeholder": "https://www.youtube.com/playlist?list=…",
-    "find": "Znajdź",
     "playlist_invalid": "To nie jest link do playlisty YouTube.",
     "playlist_not_found": "Ta playlista jest prywatna albo nie istnieje.",
     "playlist_failed": "YouTube nie odpowiedział. Spróbuj ponownie.",
     "add_to_shelf": "Dodaj na półkę",
     "added": "Dodano na półkę",
-    "add_failed": "Nie udało się dodać kursu."
+    "add_failed": "Nie udało się dodać kursu.",
+    "finding": "Szukam playlisty…",
+    "saved_in_browser": "Zapisany tylko w tej przeglądarce"
   },
   "preview": {
     "back": "Wstecz",
     "name": "Nazwa",
-    "log_as": "Zapisuj ćwiczenie jako",
+    "log_as": "Czego dotyczy?",
     "files_stay": "Pliki zostają na dysku.",
     "found_courses_one": "Znaleziono {{count}} kurs",
     "found_courses_few": "Znaleziono {{count}} kursy",
@@ -77,7 +84,8 @@
     "issue_external_few": "{{count}} filmy otwierają się w odtwarzaczu systemowym. Czas dalej się liczy.",
     "issue_external_many": "{{count}} filmów otwiera się w odtwarzaczu systemowym. Czas dalej się liczy.",
     "issue_external_other": "{{count}} filmu otwiera się w odtwarzaczu systemowym. Czas dalej się liczy.",
-    "unnamed_module": "Lekcje"
+    "unnamed_module": "Lekcje",
+    "log_as_hint": "Zaznacz wszystko, co pasuje."
   },
   "course": {
     "progress": "{{done}} z {{total}} lekcji",
@@ -101,7 +109,9 @@
     "offline_body": "Podłącz dysk, na którym jest ten kurs. Postęp jest zachowany.",
     "missing_title": "Tego kursu nie ma na tym urządzeniu",
     "missing_body": "Kursy zostają na urządzeniu, na którym je dodano.",
-    "back_to_shelf": "Wróć na półkę"
+    "back_to_shelf": "Wróć na półkę",
+    "edit": "Edytuj kurs",
+    "time_left": "zostało ~{{time}}"
   },
   "player": {
     "back": "Wróć do kursu",
@@ -114,9 +124,8 @@
     "forward5": "Do przodu o 5 sekund",
     "speed": "Prędkość",
     "seek": "Pozycja w lekcji",
-    "loop": "Pętla",
-    "loop_set_end": "Ustaw koniec",
-    "loop_started": "Pętla zaczyna się tutaj. Naciśnij ponownie na końcu.",
+    "loop": "Pętla A–B",
+    "loop_set_end": "Ustaw B",
     "loop_too_early": "Odtwórz najpierw kawałek dalej.",
     "more": "Więcej",
     "mirror": "Odbicie lustrzane",
@@ -134,7 +143,27 @@
     "external_title": "Tego filmu nie da się tu odtworzyć",
     "external_body": "Otwiera się w odtwarzaczu systemowym. Czas sesji dalej się liczy.",
     "open_external": "Otwórz film",
-    "load_error": "Nie udało się wczytać tej lekcji."
+    "load_error": "Nie udało się wczytać tej lekcji.",
+    "loop_hint": "Pętla A–B: naciśnij na początku fragmentu, potem na jego końcu",
+    "loop_set_here": "Ustaw {{point}}",
+    "loop_earlier": "Przesuń {{point}} wcześniej",
+    "loop_later": "Przesuń {{point}} później",
+    "loop_clear": "Usuń pętlę",
+    "wide": "Szerokie wideo",
+    "fullscreen": "Pełny ekran",
+    "exit_fullscreen": "Wyjdź z pełnego ekranu",
+    "close_speed": "Zamknij prędkość",
+    "pause_session": "Przerwa",
+    "resume_session": "Wracam",
+    "previous_lesson": "Poprzednia lekcja",
+    "next_lesson": "Następna lekcja",
+    "course_done": "Kurs ukończony",
+    "course_done_body": "To była ostatnia lekcja.",
+    "up_next": "Dalej: {{number}}. {{title}}",
+    "watch_again": "Jeszcze raz",
+    "loop_gap": "1 s przerwy przed powtórką",
+    "key_space": "Spacja",
+    "take_item": "Wideo: {{title}}"
   },
   "end": {
     "title": "{{time}} ćwiczenia",
@@ -145,7 +174,10 @@
     "save": "Zapisz",
     "keep_practicing": "Ćwicz dalej",
     "logged": "Zapisano {{time}} ćwiczenia.",
-    "failed": "Nie udało się zapisać sesji. Spróbuj ponownie."
+    "failed": "Nie udało się zapisać sesji. Spróbuj ponownie.",
+    "split_between": "Podział między to, czego dotyczy kurs. Przeciągnij, żeby zmienić.",
+    "split_label": "Podział między {{first}} a {{second}}",
+    "other_category": "+ Inna kategoria"
   },
   "idle": {
     "title": "Dalej ćwiczysz?",
@@ -169,5 +201,25 @@
     "faster": "Szybciej",
     "loop_track": "Powtarzaj podkład",
     "close_track": "Zamknij podkład"
+  },
+  "edit": {
+    "title": "Edytuj kurs",
+    "body": "Nazwa i czego dotyczy.",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "saved": "Kurs zaktualizowany",
+    "failed": "Nie udało się zapisać kursu."
+  },
+  "metronome": {
+    "tempo": "Tempo",
+    "slower": "Wolniej",
+    "faster": "Szybciej",
+    "tap": "Tap",
+    "beats_one": "{{count}} uderzenie",
+    "beats_few": "{{count}} uderzenia",
+    "beats_many": "{{count}} uderzeń",
+    "beats_other": "{{count}} uderzeń",
+    "beats_label": "Uderzeń w takcie: {{count}}",
+    "close": "Zamknij metronom"
   }
 }

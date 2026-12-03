@@ -32,13 +32,14 @@ import type {
   TraitExtractor,
 } from "feature/arsenal/types/arsenal.types";
 import { buildDiscoveredSet } from "feature/arsenal/utils/dex";
-import { hasPity, isAtLeast, readPity } from "feature/arsenal/utils/pity";
+import { hasPity, readPity } from "feature/arsenal/utils/pity";
 import { planDraws } from "feature/arsenal/utils/planDraws";
 import type { OwnedComponent } from "feature/guitarBuilder/types/guitarBuilder.types";
 import {
   getComponent,
   rollCaseComponent,
 } from "feature/guitarBuilder/utils/components";
+import { isFeedWorthyDrop } from "feature/logs/utils/feedVisibility";
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { readRewardLedger } from "lib/rewards/rewardLedger";
@@ -50,9 +51,6 @@ const LOG_CASE_OPENS = true;
 
 /** How many cases one request may open. 1 is the plain open; the rest are packs. */
 const PACK_SIZES: number[] = [1, ...CASE_PACK_SIZES];
-
-/** In a pack, only drops at or above this make it into the public feed. */
-const PACK_FEED_RARITY: GuitarRarity = "Epic";
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -425,7 +423,10 @@ async function logOpen(
 }
 
 const rarityOfResult = (result: OpenCaseResult): GuitarRarity | null =>
-  result.guitar?.rarity ?? result.effect?.rarity ?? null;
+  result.guitar?.rarity ??
+  result.effect?.rarity ??
+  result.component?.rarity ??
+  null;
 
 export default async function handler(
   req: NextApiRequest,
@@ -478,14 +479,10 @@ export default async function handler(
 
     // Everything on the feed goes out together rather than one after another: a
     // pack that took one write per Epic would be waiting on the feed, not the
-    // draw. A single open is always shown; in a pack only the notable pulls are.
+    // draw. Only the notable pulls are shown, from a single open or a pack alike.
     await Promise.all(
       results
-        .filter((result) => {
-          if (packSize === 1) return true;
-          const rarity = rarityOfResult(result);
-          return rarity ? isAtLeast(rarity, PACK_FEED_RARITY) : false;
-        })
+        .filter((result) => isFeedWorthyDrop(rarityOfResult(result)))
         .map((result) => logOpen(userId, userData, caseType, caseDef, result)),
     );
 

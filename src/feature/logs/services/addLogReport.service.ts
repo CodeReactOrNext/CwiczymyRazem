@@ -51,7 +51,9 @@ export const firebaseAddLogReport = async (
   /** What the session practiced, so the feed can open it — already sanitized by the caller. */
   practiced?: { exerciseIds?: string[]; lessonVideoId?: string },
   /** A boss fight's furthest phase cleared — already sanitized by the caller. */
-  bossRun?: LoggedBossRun
+  bossRun?: LoggedBossRun,
+  /** The feed streak milestone this session reached, when it reached one. */
+  streakMilestone?: number | null
 ) => {
   const logsDocRef = doc(collection(db, "logs"));
   const userDocRef = doc(db, "users", uid);
@@ -75,6 +77,7 @@ export const firebaseAddLogReport = async (
     avatarUrl: avatarUrl || userData.avatar || null,
     planId,
     streak,
+    ...(streakMilestone && { streakMilestone }),
     ...(exerciseTitle && { exerciseTitle }),
     ...(micPerformance && { micPerformance }),
     ...(earTrainingPerformance && { earTrainingPerformance }),

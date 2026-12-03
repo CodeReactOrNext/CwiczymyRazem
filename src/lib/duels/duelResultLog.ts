@@ -49,5 +49,6 @@ export const buildDuelResultLog = (duel: DuelDoc): DuelResultLogDoc | null => {
     exerciseTitle: getDuelExercise(entry.exerciseId)?.title ?? entry.exerciseId,
     kind: entry.kind,
     players: [toLogPlayer(entry.players[0]), toLogPlayer(entry.players[1])],
+    ...(entry.isFriendly ? { friendly: true } : {}),
   };
 };

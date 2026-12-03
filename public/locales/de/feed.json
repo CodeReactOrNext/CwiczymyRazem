@@ -48,11 +48,8 @@
   "passed_exam": "hat die Prüfung {{step}} bestanden",
   "completed_roadmap_step": "hat {{step}} in der Roadmap {{roadmap}} abgeschlossen",
   "reached_exercise_goal": "hat das Tempoziel in {{exercise}} erreicht",
-  "set_exercise_goal": "hat sich ein Tempoziel in {{exercise}} gesetzt",
   "joined": "ist Riff Quest beigetreten",
   "joined_with": "ist Riff Quest beigetreten, {{phrase}}",
-  "completed_daily_quests": "hat alle {{quests}} abgeschlossen!",
-  "daily_quests": "Tagesquests",
   "session_time_hint": "In dieser Session erfasste Übungszeit",
   "level_short": "Lvl {{level}}",
   "plan_hint": "Klicken, um zu sehen, was dieser Plan übt",
@@ -69,6 +66,7 @@
   "phase_cleared": "Phase {{phase}} geschafft",
   "logged_session": "hat eine Übungssession eingetragen",
   "reached_level": "hat Level {{level}} erreicht",
+  "reached_streak": "übt seit {{days}} Tagen am Stück",
   "stat": {
     "points": "Punkte",
     "time": "Zeit",
@@ -192,5 +190,6 @@
   "live_keep_playing": "Spiel weiter!",
   "live_hype": "Hype ×{{count}}!",
   "live_summary_one": "{{name}} hat dich beim Spielen motiviert",
-  "live_summary_many": "{{name}} und {{count}} weitere haben dich beim Spielen motiviert"
+  "live_summary_many": "{{name}} und {{count}} weitere haben dich beim Spielen motiviert",
+  "duel_friendly_finished": "Freundschaftsduell beendet"
 }

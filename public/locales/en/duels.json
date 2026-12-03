@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "Ranked 1 vs 1",
     "title": "Duels",
-    "subtitle": "You and a stranger get the same exercise. 48 hours, as many runs as you like — the better best run wins and the ELO moves."
+    "subtitle": "You and a stranger get the same exercise. 48 hours, as many runs as you like — the better best run wins, the ELO moves, and you both earn Fame."
   },
   "rating": {
     "label": "ELO",
@@ -28,7 +28,8 @@
     "ticket_expires": "Expires in {{time}}",
     "cancel": "Leave the queue",
     "live_one": "{{count}} duel in progress right now",
-    "live_other": "{{count}} duels in progress right now"
+    "live_other": "{{count}} duels in progress right now",
+    "error_unplayed": "Play your open duel first — then you can start a new one."
   },
   "category": {
     "technique": "Technique",
@@ -143,14 +144,17 @@
     "locked": "Result locked in",
     "new": "New",
     "left": "left",
-    "open_aria": "Open duel: {{title}}"
+    "open_aria": "Open duel: {{title}}",
+    "play_first": "Play your open duel first",
+    "named_attempts_one": "{{name}} · {{count}} attempt",
+    "named_attempts_other": "{{name}} · {{count}} attempts"
   },
   "join": {
     "title": "New duel",
-    "waiting_one": "{{count}} player is waiting, so you start right away.",
-    "waiting_other": "{{count}} players are waiting, so you start right away.",
-    "nobody": "Nobody is waiting right now. Your ticket waits up to 24 hours.",
-    "confirm": "Find an opponent"
+    "nobody": "Nobody is waiting for these right now. Your ticket waits up to 24 hours.",
+    "confirm": "Find an opponent",
+    "waiting_one": "{{count}} player is waiting for one of these, so you start right away.",
+    "waiting_other": "{{count}} players are waiting for one of these, so you start right away."
   },
   "pending": {
     "title": "Result ready",
@@ -173,12 +177,13 @@
     "place": "Place",
     "place_of": "of {{total}}",
     "unranked": "Unranked",
-    "continue": "Continue"
+    "continue": "Continue",
+    "fame": "+{{amount}} Fame"
   },
   "onboarding": {
     "0": {
       "title": "You against a stranger",
-      "body": "You both get the same random exercise. Your opponent stays anonymous until the duel ends."
+      "body": "You both get the same exercise, drawn from the groups you pick. Your opponent stays anonymous until the duel ends."
     },
     "1": {
       "title": "48 hours, as many runs as you like",
@@ -198,25 +203,29 @@
     "first_time_body": "Rules and ELO in a minute",
     "steps": {
       "0": {
-        "title": "The same exercise",
-        "body": "You and an anonymous opponent get the same random exercise."
+        "title": "Pick your league and what you'll play",
+        "body": "The league is your level: easy, medium or hard. You're paired with someone in the same league who picked at least one of your groups."
       },
       "1": {
         "title": "48 hours, best run counts",
         "body": "Play as often as you like. Your best run is your score."
       },
       "2": {
-        "title": "The better run wins ELO",
-        "body": "A win over a stronger player is worth more."
+        "title": "Win ELO, earn Fame",
+        "body": "A win over a stronger player is worth more ELO. Every duel you play pays Fame — +{{win}} for a win."
       }
     },
     "more": "More details",
     "more_list": {
-      "0": "Up to 3 duels at once, tickets in the queue included.",
+      "0": "Up to {{max}} duels at once — tickets in the queue and challenges included.",
       "1": "Playing drills only count with the mic on. Quizzes give +100 for a right answer and −100 for a wrong one.",
       "2": "Done early? Lock in your result. When both of you have, the duel ends right away.",
-      "3": "You see how many attempts your opponent made, never their name or score until it ends.",
-      "4": "Didn't play at all? That's a loss. Nobody played? ELO stays the same."
+      "3": "You see how many attempts your opponent made, never their name or score until it ends. A friendly duel shows the name, never the score.",
+      "4": "Didn't play at all? That's a loss and no Fame. Nobody played? ELO stays the same.",
+      "5": "Fame: +{{win}} for a win, +{{draw}} for a draw, +{{loss}} for a loss — for up to {{count}} duels a day. A run sent is what earns it.",
+      "6": "Haven't played one of your duels yet? Play it before you start another.",
+      "7": "Challenge a friend from their profile, or send a link. Friendly duels aren't anonymous and don't move ELO.",
+      "8": "There's one ELO across all leagues. You pick the league for each new duel."
     }
   },
   "elo": {
@@ -246,5 +255,66 @@
   },
   "history": {
     "title": "Settled duels"
+  },
+  "pool": {
+    "fingers": "Finger drills",
+    "picking": "Picking & legato",
+    "riffs": "Riffs",
+    "fretboard": "Fretboard",
+    "ear": "Ear"
+  },
+  "league": {
+    "label": "Your league",
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard",
+    "name": {
+      "easy": "Easy league",
+      "medium": "Medium league",
+      "hard": "Hard league"
+    },
+    "hint": {
+      "easy": "Basic drills, against players who are just starting out.",
+      "medium": "Mid-level drills, against players who have been at it a while.",
+      "hard": "The hardest drills, against the most experienced players."
+    }
+  },
+  "pick": {
+    "label": "What you'll play",
+    "mic": "Scored by the mic"
+  },
+  "fame": {
+    "line": "Fame for playing: win +{{win}} · draw +{{draw}} · loss +{{loss}}"
+  },
+  "friendly": {
+    "badge": "Friendly",
+    "short": "Friendly duel",
+    "body": "A friendly duel: you both know who you're up against, and the ELO doesn't move. Fame is paid as usual.",
+    "no_elo": "Friendly duel — no ELO at stake"
+  },
+  "invite": {
+    "by_link": "Challenge a friend by link",
+    "link_title": "Your challenge link",
+    "link_body": "Send it to a friend. Whoever opens it first and accepts plays you. It works for 24 hours.",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "done": "Done",
+    "sent_to": "Challenge sent to {{name}}",
+    "sent_link": "Challenge link",
+    "expires": "Expires in {{time}}",
+    "incoming": "{{name}} challenges you to a duel",
+    "accept": "Accept",
+    "decline": "Decline",
+    "not_now": "Not now",
+    "closed": "This challenge is no longer open.",
+    "yours_title": "Your challenge"
+  },
+  "challenge": {
+    "button": "Challenge to a duel",
+    "title": "Challenge {{name}}",
+    "send": "Send challenge",
+    "sent_title": "Challenge sent",
+    "sent_body": "{{name}} gets a notification. When they accept, the duel starts and you'll hear about it.",
+    "to_duels": "Go to duels"
   }
 }

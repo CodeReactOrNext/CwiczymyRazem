@@ -26,7 +26,7 @@ Rysowany w układzie 112 × 110 (viewBox `4 16 112 110`, z miejscem na dłonie).
 | Ciało | kostka do gitary: szeroka i okrągła u góry, zwęża się do miękkiego czubka; jeden płaski kolor |
 | Oczy | dwie wąskie pionowe szczeliny **wycięte** w ciele (maska — widać przez nie tło); emocję niesie ich wysokość, pochylenie albo zamiana na łuki / linię / spiralki |
 | Dłonie | dwie okrągłe rękawice bez ramion, w kolorze ciała; kształty: dłoń, pięść, palec wskazujący, „rock” (dwa palce w górze) |
-| Rekwizyty | przedmiot trzymany w dłoni, gdy sam gest kółkiem nic nie mówi: tabliczka z ptaszkiem, lupa, mikrofon, wtyk jack z kablem, miecz, skrzynia (case z arsenału). Płaskie: kolor ciała, jego cień i cyjan na części, która niesie znaczenie |
+| Rekwizyty | przedmiot trzymany w dłoni, gdy sam gest kółkiem nic nie mówi: tabliczka z ptaszkiem, lupa, mikrofon, wtyk jack z kablem, miecz, skrzynia (case z arsenału), serce i serwer (tylko baner wsparcia, §7). Płaskie: kolor ciała, jego cień i cyjan na części, która niesie znaczenie |
 | Fale dźwięku | cienkie cyjanowe okręgi — jedyny akcent: słuchanie, reakcje, mówienie |
 | Cień | mały owal pod czubkiem, w kolorze ciała, 18% krycia |
 
@@ -130,6 +130,20 @@ w dymku — bez znikania i ponownego pojawiania się.
 **Nie wolno:** w trakcie grania (sesja, tabulatura, strojenie); w nawigacji, na przyciskach,
 w wierszach list; więcej niż jedna Kostek na ekranie (wyjątek: moment anime przechodzący w kartę
 pod spodem); nad treścią.
+
+**Baner wsparcia** (`SupportHeart`, dashboard) pokazuje stan miesięcznego kosztu serwera tym, co
+Kostek trzyma albo przy czym stoi. Kolor rekwizytu niesie stan zbiórki z paska obok, nie jest kolorem postaci:
+
+- koszt **niepokryty** — Kostek (mniejszy, 0,78) stoi obok grafitowej wieży-serwera na ziemi, kładzie na
+  niej dłoń i patrzy na nią (`lookAt` w jej stronę). Co ~3,6 s serwer się krztusi: kołysze się na stopce
+  (dłoń razem z nim), diody migają na **rose** (kolor alarmu — pasek i kwota obok też są wtedy rose),
+  z góry ulatują dwa szare kłęby dymu, a Kostek na ten moment robi szerokie oczy (`wide`, twarde cięcie
+  warstw oczu jak przy wejściu do sesji). Bez smutnej miny — prosi, nie zawstydza (§1). Trzymany przed
+  sobą serwer zasłaniał pół ciała i czytał się jak tułów — dlatego stoi obok;
+- koszt **pokryty** — `celebrate`, przytula pomarańczowe serce, które bije, a co chwilę ulatuje z niego
+  małe serduszko;
+- **ładowanie** kwot — puste dłonie; serwer albo serce pojawia się po wczytaniu (krótkie uniesienie),
+  zamiast podmiany jednego na drugie.
 
 Jeśli po usunięciu Kostek ekran nic nie traci — nie dodawaj jej. Dobieraj nastrój do tego, co
 ekran mówi (§5); nie wszędzie ta sama poza.

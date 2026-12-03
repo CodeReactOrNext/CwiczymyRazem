@@ -100,7 +100,7 @@ export const DUELS_FAQS: faqQuestionInterface[] = [
   {
     title: "Can I pick the exercise or the opponent?",
     message:
-      "No. Both are drawn for you: the exercise at random from the duel pool, the opponent as the next player in the queue. It keeps the matchups honest.",
+      "Not exactly. You pick your league (easy, medium or hard) and the kinds of exercise you're up for. The exercise is then drawn at random from those, and the opponent is the next player waiting in the same league. It keeps the matchups honest.",
   },
   {
     title: "What if my opponent never plays?",

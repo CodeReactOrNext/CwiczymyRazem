@@ -5,7 +5,7 @@ import { cn } from "assets/lib/utils";
 import axios from "axios";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { useTranslation } from "hooks/useTranslation";
-import { FolderOpen, Loader2 } from "lucide-react";
+import { FolderOpen, Loader2, Monitor } from "lucide-react";
 import type { DragEvent } from "react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -46,7 +46,7 @@ export const AddCourseDialog = ({ open, onOpenChange }: AddCourseDialogProps) =>
   const [scan, setScan] = useState<CourseScan | null>(null);
   const [link, setLink] = useState("");
   const [playlist, setPlaylist] = useState<PlaylistData | null>(null);
-  const [category, setCategory] = useState<SkillsType>("technique");
+  const [categories, setCategories] = useState<SkillsType[]>(["technique"]);
   const moduleCount = playlist ? groupIntoModules(playlist.videos).length : 0;
 
   const reset = () => {
@@ -56,7 +56,7 @@ export const AddCourseDialog = ({ open, onOpenChange }: AddCourseDialogProps) =>
     setScan(null);
     setLink("");
     setPlaylist(null);
-    setCategory("technique");
+    setCategories(["technique"]);
   };
 
   const close = () => {
@@ -101,16 +101,16 @@ export const AddCourseDialog = ({ open, onOpenChange }: AddCourseDialogProps) =>
     if (api && folderPath) void runScan(() => api.scanPath(folderPath));
   };
 
-  const findPlaylist = async () => {
+  const findPlaylist = async (value: string = link) => {
     setError(null);
     setPlaylist(null);
-    if (!parsePlaylistId(link)) {
+    if (!parsePlaylistId(value)) {
       setError(t("add.playlist_invalid"));
       return;
     }
     setIsBusy(true);
     try {
-      setPlaylist(await fetchYoutubePlaylist(link));
+      setPlaylist(await fetchYoutubePlaylist(value));
     } catch (failure) {
       const status = axios.isAxiosError(failure) ? failure.response?.status : undefined;
       setError(
@@ -129,7 +129,7 @@ export const AddCourseDialog = ({ open, onOpenChange }: AddCourseDialogProps) =>
 
   const addPlaylist = () => {
     if (!playlist) return;
-    finish([saveYoutubeCourse({ ...buildYoutubeCourse(playlist, Date.now()), category })]);
+    finish([saveYoutubeCourse({ ...buildYoutubeCourse(playlist, Date.now()), category: categories[0], categories })]);
   };
 
   return (
@@ -202,17 +202,29 @@ export const AddCourseDialog = ({ open, onOpenChange }: AddCourseDialogProps) =>
                   <label htmlFor='course-playlist-link' className='text-sm font-medium text-zinc-200'>
                     {t("add.playlist_label")}
                   </label>
-                  <div className='flex gap-2'>
+                  {/* A pasted link is looked up at once; a typed one on Enter. No "Find" key in between. */}
+                  <div className='relative'>
                     <Input
                       id='course-playlist-link'
                       value={link}
                       onChange={(event) => setLink(event.target.value)}
+                      onPaste={(event) => {
+                        const pasted = event.clipboardData.getData("text").trim();
+                        if (!pasted) return;
+                        event.preventDefault();
+                        setLink(pasted);
+                        void findPlaylist(pasted);
+                      }}
                       placeholder={t("add.playlist_placeholder")}
                       autoComplete='off'
+                      className='pr-10'
                     />
-                    <Button type='submit' variant='ghost' loading={isBusy} disabled={!link.trim()}>
-                      {t("add.find")}
-                    </Button>
+                    {isBusy && (
+                      <Loader2
+                        className='absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-zinc-400'
+                        aria-label={t("add.finding")}
+                      />
+                    )}
                   </div>
                 </form>
 
@@ -235,8 +247,13 @@ export const AddCourseDialog = ({ open, onOpenChange }: AddCourseDialogProps) =>
                         </p>
                       </div>
                     </div>
-                    <CategoryPicker value={category} onChange={setCategory} />
-                    <div className='flex justify-end'>
+                    <CategoryPicker value={categories} onChange={setCategories} />
+                    <div className='flex flex-wrap items-center justify-between gap-4'>
+                      {/* Said here, before it surprises anyone on another computer. */}
+                      <p className='flex items-center gap-2 text-[13px] text-zinc-400'>
+                        <Monitor className='h-4 w-4 shrink-0' aria-hidden='true' />
+                        {t("add.saved_in_browser")}
+                      </p>
                       <Button size='lg' onClick={addPlaylist}>
                         {t("add.add_to_shelf")}
                       </Button>

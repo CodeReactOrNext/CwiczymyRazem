@@ -29,6 +29,9 @@ interface UseCourseSessionTimerOptions {
  * and with nothing playing stops the clock and raises `isIdle`. The answer
  * decides what those minutes were: `resolveIdle(true)` counts them (and the
  * wait for the answer), `resolveIdle(false)` takes them back.
+ *
+ * A break is the player's own call: `pause()` stops the clock until
+ * `resume()`, and nothing is asked while it is stopped.
  */
 export const useCourseSessionTimer = ({ category, idleCheck }: UseCourseSessionTimerOptions) => {
   const dispatch = useAppDispatch();
@@ -41,6 +44,7 @@ export const useCourseSessionTimer = ({ category, idleCheck }: UseCourseSessionT
 
   const lastActivityRef = useRef(0);
   const [idle, setIdle] = useState<{ lastActivity: number; askedAt: number } | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
     setInitialStartTime(seedMs);
@@ -71,7 +75,7 @@ export const useCourseSessionTimer = ({ category, idleCheck }: UseCourseSessionT
   }, [markActive]);
 
   useEffect(() => {
-    if (!idleCheck || idle) return undefined;
+    if (!idleCheck || idle || isPaused) return undefined;
     const interval = setInterval(() => {
       const lastActivity = lastActivityRef.current;
       if (Date.now() - lastActivity < IDLE_AFTER_MS) return;
@@ -79,7 +83,7 @@ export const useCourseSessionTimer = ({ category, idleCheck }: UseCourseSessionT
       setIdle({ lastActivity, askedAt: Date.now() });
     }, IDLE_CHECK_MS);
     return () => clearInterval(interval);
-  }, [idleCheck, idle, stopTimer]);
+  }, [idleCheck, idle, isPaused, stopTimer]);
 
   const resolveIdle = useCallback(
     (stillPracticing: boolean) => {
@@ -107,11 +111,18 @@ export const useCourseSessionTimer = ({ category, idleCheck }: UseCourseSessionT
     return getTime();
   }, [stopTimer, getTime]);
 
-  /** Starts the clock again after `finish`, when the player decides to keep going. */
+  /** A break: the clock stops until `resume`. */
+  const pause = useCallback(() => {
+    stopTimer();
+    setIsPaused(true);
+  }, [stopTimer]);
+
+  /** Starts the clock again after a break or after `finish`, when the player decides to keep going. */
   const resume = useCallback(() => {
     markActive();
+    setIsPaused(false);
     startTimer();
   }, [markActive, startTimer]);
 
-  return { timeMs, isIdle: idle !== null, resolveIdle, markActive, finish, resume };
+  return { timeMs, isIdle: idle !== null, isPaused, resolveIdle, markActive, finish, pause, resume };
 };

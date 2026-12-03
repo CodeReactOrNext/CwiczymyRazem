@@ -58,9 +58,183 @@
   }
 }
 
+/* The server or the heart, picked up once the funding numbers arrive: a
+   short rise into the hands, once per mount. */
+.enter {
+  transform-box: fill-box;
+  animation: enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The sputtering server. Everything below runs on one 3.6 s loop, so the
+   hiccup, the flicker, the smoke and Kostek's wide eyes land together: calm
+   until ~58%, the hiccup to ~72%, then the smoke drifts off. */
+
+/* The tower rocks on its foot, so it turns about the bottom edge. */
+.hiccup {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hiccup 3.6s ease-in-out infinite;
+}
+@keyframes hiccup {
+  0%,
+  57%,
+  73%,
+  100% {
+    transform: none;
+  }
+  59% {
+    transform: translate(-3px, -1px) rotate(-4deg);
+  }
+  61.5% {
+    transform: translate(3px, 0) rotate(4deg);
+  }
+  64% {
+    transform: translate(-2.4px, -0.5px) rotate(-2.6deg);
+  }
+  66.5% {
+    transform: translate(1.8px, 0) rotate(1.8deg);
+  }
+  69% {
+    transform: translate(-0.8px, 0) rotate(-0.8deg);
+  }
+}
+
+/* Top LED: a slow hard blink at rest, a flicker through the hiccup. Dims
+   rather than going dark, so the rose is always there. */
+.ledMain {
+  animation: ledMain 3.6s steps(1, end) infinite;
+}
+@keyframes ledMain {
+  0% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0.15;
+  }
+  61% {
+    opacity: 1;
+  }
+  64% {
+    opacity: 0.15;
+  }
+  67% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.15;
+  }
+  76% {
+    opacity: 1;
+  }
+}
+
+/* Middle LED: grey, it only catches two rose flashes in the hiccup. */
+.ledFlash {
+  opacity: 0;
+  animation: ledFlash 3.6s steps(1, end) infinite;
+}
+@keyframes ledFlash {
+  0% {
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  62.5% {
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  67.5% {
+    opacity: 0;
+  }
+}
+
+/* Kostek's eyes: two layers cut hard, never faded into each other. */
+.eyesCalm {
+  animation: eyesCalm 3.6s steps(1, end) infinite;
+}
+@keyframes eyesCalm {
+  0% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+.eyesWide {
+  opacity: 0;
+  animation: eyesWide 3.6s steps(1, end) infinite;
+}
+@keyframes eyesWide {
+  0% {
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0;
+  }
+}
+
+/* Drawn halfway up; starts small at the server's corner and drifts past. */
+.puff {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: puff 3.6s ease-out infinite;
+}
+@keyframes puff {
+  0%,
+  62% {
+    opacity: 0;
+    transform: translate(-10px, 14px) scale(0.35);
+  }
+  68% {
+    opacity: 0.95;
+    transform: translate(-6px, 8px) scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(4px, -10px) scale(1.2);
+  }
+}
+
+/* Two puffs per hiccup, the second a beat behind. */
+.puffA {
+  animation-delay: 0s;
+}
+.puffB {
+  animation-delay: 0.28s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .beat,
-  .float {
+  .float,
+  .enter,
+  .hiccup,
+  .ledMain,
+  .ledFlash,
+  .eyesCalm,
+  .eyesWide,
+  .puff {
     animation: none;
   }
 }

@@ -6,10 +6,11 @@ import { useTranslation } from "hooks/useTranslation";
 import { ArrowLeft, AudioLines, ChevronRight, ExternalLink, FileMusic, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useLessonDone } from "../../hooks/useLessonDone";
 import { courseMediaUrl, getCoursesApi, readCourseFile } from "../../services/coursesBridge";
 import type { AttachmentKind, Course, CourseAttachment, CourseLesson } from "../../types/course.types";
 import { formatClock, isLessonDone, lessonFraction, numberedLessons } from "../../utils/courseProgress";
-import { LessonStatus } from "../LessonStatus";
+import { LessonStatusToggle } from "../LessonStatus";
 import { BackingTrackBar } from "./BackingTrackBar";
 import { CourseTabStrip } from "./CourseTabStrip";
 
@@ -86,6 +87,7 @@ interface LessonPanelProps {
   onSelectLesson: (lessonId: string) => void;
   /** A backing track or a tab started to sound: the video should give way. */
   onMediaStart: () => void;
+  className?: string;
 }
 
 /**
@@ -94,12 +96,13 @@ interface LessonPanelProps {
  * next to the video; the bar between the two sets how much room each gets. A
  * backing track keeps playing above whatever else the panel shows.
  */
-export const LessonPanel = ({ course, lesson, onSelectLesson, onMediaStart }: LessonPanelProps) => {
+export const LessonPanel = ({ course, lesson, onSelectLesson, onMediaStart, className }: LessonPanelProps) => {
   const { t } = useTranslation("courses");
   const [tab, setTab] = useState<PanelTab>("lessons");
   // The sheet or tab on show, and the backing track playing above it.
   const [viewed, setViewed] = useState<CourseAttachment | null>(null);
   const [audio, setAudio] = useState<CourseAttachment | null>(null);
+  const setLessonDone = useLessonDone(course);
 
   const lessons = numberedLessons(course);
   const currentModule = course.modules.find((mod) => mod.lessons.some((item) => item.id === lesson.id));
@@ -156,7 +159,10 @@ export const LessonPanel = ({ course, lesson, onSelectLesson, onMediaStart }: Le
   return (
     <aside
       aria-label={t("player.panel")}
-      className='flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-lg bg-zinc-900 p-4 lg:h-[calc(100dvh-11rem)] lg:min-h-[520px]'>
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-lg bg-zinc-900 p-4 lg:h-[calc(100dvh-11rem)] lg:min-h-[520px]",
+        className,
+      )}>
       {hasFiles && (
         <SegmentedControl<PanelTab>
           label={t("player.panel")}
@@ -193,16 +199,19 @@ export const LessonPanel = ({ course, lesson, onSelectLesson, onMediaStart }: Le
                     {moduleTitle}
                   </p>
                 )}
+                <div className={cn("flex items-center gap-1 rounded-lg", isCurrent && "bg-zinc-800/70")}>
+                <LessonStatusToggle
+                  number={number}
+                  done={isLessonDone(course, item.id)}
+                  fraction={lessonFraction(course, item)}
+                  onToggle={(done) => void setLessonDone(item.id, done)}
+                />
                 <button
                   type='button'
                   onClick={() => onSelectLesson(item.id)}
                   aria-current={isCurrent ? "true" : undefined}
                   ref={isCurrent ? currentRef : undefined}
-                  className={cn(
-                    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left transition-background hover:bg-zinc-800/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                    isCurrent && "bg-zinc-800/70",
-                  )}>
-                  <LessonStatus done={isLessonDone(course, item.id)} fraction={lessonFraction(course, item)} />
+                  className='flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg pr-3 text-left transition-background hover:bg-zinc-800/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'>
                   <span className='w-6 shrink-0 text-right text-[13px] tabular-nums text-zinc-500'>{number}</span>
                   <span className='min-w-0 flex-1 truncate text-sm text-zinc-100'>{item.title}</span>
                   {item.durationSec !== null && (
@@ -211,6 +220,7 @@ export const LessonPanel = ({ course, lesson, onSelectLesson, onMediaStart }: Le
                     </span>
                   )}
                 </button>
+                </div>
               </li>
             );
           })}

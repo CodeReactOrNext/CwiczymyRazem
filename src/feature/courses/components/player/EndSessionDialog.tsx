@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "assets/components/ui/dialog";
+import { Slider } from "assets/components/ui/slider";
 import { useActivityLog } from "components/ActivityLog/hooks/useActivityLog";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { selectCurrentUserStats, selectUserAuth, selectUserAvatar, updateTimerTime } from "feature/user/store/userSlice";
@@ -26,10 +27,9 @@ import { getClientReportContext, hasRestDays } from "utils/gameLogic";
 
 import { courseSessionsQueryKey } from "../../hooks/useCourseSessions";
 import type { Course } from "../../types/course.types";
+import { COURSE_CATEGORIES as CATEGORIES, courseCategories, splitMinutes } from "../../utils/courseCategories";
 import type { CourseSessionLesson } from "../../utils/courseSession";
 import { courseReportTitle } from "../../utils/courseSession";
-
-const CATEGORIES: SkillsType[] = ["technique", "theory", "hearing", "creativity"];
 
 const SKILL_TIME_QUEST: Record<SkillsType, DailyQuestTaskType> = {
   technique: "practice_technique_time",
@@ -37,8 +37,6 @@ const SKILL_TIME_QUEST: Record<SkillsType, DailyQuestTaskType> = {
   hearing: "practice_hearing_time",
   creativity: "practice_creativity_time",
 };
-
-const NO_EXTRA: Record<SkillsType, number> = { technique: 0, theory: 0, hearing: 0, creativity: 0 };
 
 const minutesText = (minutes: number) => convertMsToHM(minutes * 60000);
 
@@ -57,7 +55,9 @@ interface EndSessionDialogProps {
  * The end of a course session, logged right here. One question: what was it?
  * The picked kind gets all the time. Splitting is there for those who want it:
  * minutes added to another kind come out of the picked one, so the total
- * never changes and there is nothing left to balance.
+ * never changes and there is nothing left to balance. A course about several
+ * kinds opens already split between them, in equal parts; a course about
+ * exactly two gets one slider between them, the other kinds a click away.
  */
 export const EndSessionDialog = ({ course, totalMs, lessons, onCancel, onLogged }: EndSessionDialogProps) => {
   const { t } = useTranslation(["courses", "common"]);
@@ -69,11 +69,18 @@ export const EndSessionDialog = ({ course, totalMs, lessons, onCancel, onLogged 
   const { reportList } = useActivityLog(userAuth || "");
 
   const totalMinutes = Math.max(1, Math.round(totalMs / 60000));
-  const [main, setMain] = useState<SkillsType>(course.category);
-  const [isSplitting, setIsSplitting] = useState(false);
+  const [categories] = useState(() => courseCategories(course));
+  const [main, setMain] = useState<SkillsType>(categories[0]);
+  const [isSplitting, setIsSplitting] = useState(categories.length > 1);
   // Minutes given to the other kinds; the picked one holds the rest.
-  const [extra, setExtra] = useState(NO_EXTRA);
+  const [extra, setExtra] = useState(() => ({
+    ...splitMinutes(totalMinutes, categories),
+    [categories[0]]: 0,
+  }));
   const others = CATEGORIES.filter((category) => category !== main);
+  // Two kinds: one slider between them, until the player asks for the others.
+  const [showAll, setShowAll] = useState(false);
+  const pair = categories.length === 2 && !showAll ? categories : null;
 
   const minutesOf = (category: SkillsType) =>
     category === main
@@ -149,17 +156,51 @@ export const EndSessionDialog = ({ course, totalMs, lessons, onCancel, onLogged 
       <DialogContent className='gap-6 sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>{t("end.title", { time: minutesText(totalMinutes) })}</DialogTitle>
-          <DialogDescription>{t("end.question")}</DialogDescription>
+          <DialogDescription>{t(pair ? "end.split_between" : "end.question")}</DialogDescription>
         </DialogHeader>
 
-        <SegmentedControl<SkillsType>
-          label={t("end.question")}
-          options={CATEGORIES.map((category) => ({ value: category, label: categoryName(category) }))}
-          selected={[main]}
-          onSelect={pickMain}
-        />
+        {pair ? (
+          <>
+            <div className='space-y-4'>
+              <div className='flex items-center justify-between gap-4 text-sm tabular-nums'>
+                <span>
+                  <span className='font-semibold text-zinc-100'>{categoryName(pair[0])}</span>{" "}
+                  <span className='text-zinc-400'>{minutesText(minutesOf(pair[0]))}</span>
+                </span>
+                <span>
+                  <span className='text-zinc-400'>{minutesText(minutesOf(pair[1]))}</span>{" "}
+                  <span className='font-semibold text-zinc-100'>{categoryName(pair[1])}</span>
+                </span>
+              </div>
+              <Slider
+                aria-label={t("end.split_label", { first: categoryName(pair[0]), second: categoryName(pair[1]) })}
+                value={[minutesOf(pair[0])]}
+                min={0}
+                max={totalMinutes}
+                step={1}
+                onValueChange={([first]) => setExtra((current) => ({ ...current, [pair[1]]: totalMinutes - first }))}
+              />
+            </div>
+            <button
+              type='button'
+              onClick={() => {
+                setShowAll(true);
+                setIsSplitting(true);
+              }}
+              className='self-start rounded text-sm text-zinc-400 underline-offset-4 transition-colors hover:text-zinc-200 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'>
+              {t("end.other_category")}
+            </button>
+          </>
+        ) : (
+          <SegmentedControl<SkillsType>
+            label={t("end.question")}
+            options={CATEGORIES.map((category) => ({ value: category, label: categoryName(category) }))}
+            selected={[main]}
+            onSelect={pickMain}
+          />
+        )}
 
-        {isSplitting ? (
+        {pair ? null : isSplitting ? (
           <ul className='space-y-1'>
             <li className='flex min-h-10 items-center justify-between gap-4'>
               <span className='text-sm font-medium text-zinc-100'>{categoryName(main)}</span>

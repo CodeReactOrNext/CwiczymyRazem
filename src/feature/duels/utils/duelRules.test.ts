@@ -10,24 +10,36 @@ import {
   canPlayerRun,
   decidedFeed,
   DUEL_DURATION_MS,
+  DUEL_FAME,
+  DUEL_FAME_DAILY_DUELS,
+  DUEL_FIRST_REMIND_BEFORE_MS,
   DUEL_MAX_OPEN,
   DUEL_MIN_RATING,
   DUEL_RECENT_LIMIT,
+  DUEL_REMIND_BEFORE_MS,
   DUEL_START_RATING,
   DUEL_SUBMIT_GRACE_MS,
+  duelFameDay,
+  duelFamePayout,
   expectedScore,
+  hasUnplayedDuel,
+  inviteAcceptRefusal,
   isDuelOpenForRuns,
   isEveryoneReady,
+  joinRefusal,
   kFactor,
   nextRating,
+  nextRemindAt,
   openDuelCount,
   pickOpponentTicket,
   pushRecent,
   readyRefusal,
+  reminderHoursLeft,
   resolveDuelOutcome,
   settledProfileUpdate,
   settleDuel,
   toDuelFeedEntry,
+  toDuelInviteView,
   toDuelView,
 } from "./duelRules";
 
@@ -470,5 +482,316 @@ describe("isEveryoneReady", () => {
 describe("DUEL_DURATION_MS", () => {
   it("gives the two of them 48 hours", () => {
     expect(DUEL_DURATION_MS).toBe(48 * 60 * 60 * 1000);
+  });
+});
+
+// ── 2026-12-03: groups, the "play first" rule, Fame, friendly duels, reminders ──
+
+describe("pickOpponentTicket with groups", () => {
+  const now = 100;
+  const t = (
+    id: string,
+    userId: string,
+    createdAt: number,
+    categories?: DuelTicket["categories"],
+  ): DuelTicket => ({ id, userId, createdAt, expiresAt: 1000, categories });
+
+  it("skips a ticket whose pick doesn't meet yours", () => {
+    const waiting = [
+      t("1", "b", 1, ["fingers"]),
+      t("2", "c", 2, ["ear", "riffs"]),
+    ];
+    expect(pickOpponentTicket(waiting, "me", new Set(), now, ["ear"])?.id).toBe(
+      "2",
+    );
+    expect(
+      pickOpponentTicket(waiting, "me", new Set(), now, ["fretboard"]),
+    ).toBeNull();
+  });
+
+  it("pairs an old ticket with no pick with anybody", () => {
+    expect(
+      pickOpponentTicket([t("1", "b", 1)], "me", new Set(), now, ["ear"])?.id,
+    ).toBe("1");
+  });
+});
+
+// ── 2026-12-03: leagues ──
+
+describe("pickOpponentTicket with leagues", () => {
+  const now = 100;
+  const t = (
+    id: string,
+    userId: string,
+    createdAt: number,
+    league?: DuelTicket["league"],
+  ): DuelTicket => ({ id, userId, createdAt, expiresAt: 1000, league });
+
+  it("pairs only inside the league, however long another league's ticket has waited", () => {
+    const waiting = [t("1", "b", 1, "hard"), t("2", "c", 2, "easy")];
+    expect(
+      pickOpponentTicket(waiting, "me", new Set(), now, undefined, "easy")?.id,
+    ).toBe("2");
+    expect(
+      pickOpponentTicket(waiting, "me", new Set(), now, undefined, "medium"),
+    ).toBeNull();
+  });
+
+  it("puts an old ticket with no league in the medium one", () => {
+    expect(
+      pickOpponentTicket(
+        [t("1", "b", 1)],
+        "me",
+        new Set(),
+        now,
+        undefined,
+        "medium",
+      )?.id,
+    ).toBe("1");
+    expect(
+      pickOpponentTicket(
+        [t("1", "b", 1)],
+        "me",
+        new Set(),
+        now,
+        undefined,
+        "easy",
+      ),
+    ).toBeNull();
+  });
+
+  it("still needs a shared group inside the league", () => {
+    const ticket: DuelTicket = {
+      ...t("1", "b", 1, "easy"),
+      categories: ["fingers"],
+    };
+    expect(
+      pickOpponentTicket([ticket], "me", new Set(), now, ["ear"], "easy"),
+    ).toBeNull();
+  });
+});
+
+describe("the play-first rule", () => {
+  const now = 500;
+  const running = (attempts: number, patch: Partial<DuelDoc> = {}) =>
+    duel({ attempts }, { attempts: 3 }, patch);
+
+  it("blocks a new duel while one has no run from you", () => {
+    expect(hasUnplayedDuel([running(0)], "a", now)).toBe(true);
+    expect(hasUnplayedDuel([running(2)], "a", now)).toBe(false);
+  });
+
+  it("lets go of a duel whose clock is out or that is settled", () => {
+    expect(hasUnplayedDuel([running(0)], "a", 1000)).toBe(false);
+    expect(
+      hasUnplayedDuel([running(0, { status: "finished" })], "a", now),
+    ).toBe(false);
+  });
+
+  it("says why: the slots first, then the unplayed duel", () => {
+    const free = { tickets: [], active: [] };
+    expect(joinRefusal(free, [], "a", now)).toBeNull();
+    expect(joinRefusal(free, [running(0)], "a", now)).toBe("UNPLAYED");
+    const full = {
+      tickets: [],
+      active: [],
+      invites: [
+        { id: "i1", createdAt: 0, expiresAt: now + 1 },
+        { id: "i2", createdAt: 0, expiresAt: now + 1 },
+        { id: "i3", createdAt: 0, expiresAt: now + 1 },
+      ],
+    };
+    expect(joinRefusal(full, [], "a", now)).toBe("LIMIT");
+  });
+
+  it("counts live challenges as open slots, lapsed ones not", () => {
+    const profile = {
+      tickets: [],
+      active: [],
+      invites: [
+        { id: "i1", createdAt: 0, expiresAt: now + 1 },
+        { id: "i2", createdAt: 0, expiresAt: now - 1 },
+      ],
+    };
+    expect(openDuelCount(profile, now)).toBe(1);
+  });
+});
+
+describe("duelFamePayout", () => {
+  const now = Date.UTC(2026, 11, 3, 12);
+  const today = duelFameDay(now);
+
+  it("pays by result, with a run sent", () => {
+    expect(duelFamePayout("won", 1, null, now).fame).toBe(DUEL_FAME.won);
+    expect(duelFamePayout("draw", 2, null, now).fame).toBe(DUEL_FAME.draw);
+    expect(duelFamePayout("lost", 1, null, now)).toEqual({
+      fame: DUEL_FAME.lost,
+      fameDay: today,
+      fameDuels: 1,
+    });
+  });
+
+  it("pays a no-show nothing, and a void duel nothing", () => {
+    expect(duelFamePayout("lost", 0, null, now).fame).toBe(0);
+    expect(duelFamePayout("void", 0, null, now).fame).toBe(0);
+  });
+
+  it("stops at the daily cap and starts over the next day", () => {
+    const capped = { fameDay: today, fameDuels: DUEL_FAME_DAILY_DUELS };
+    expect(duelFamePayout("won", 1, capped, now).fame).toBe(0);
+    expect(duelFamePayout("won", 1, capped, now).fameDuels).toBe(
+      DUEL_FAME_DAILY_DUELS,
+    );
+    const yesterday = {
+      fameDay: "2026-12-02",
+      fameDuels: DUEL_FAME_DAILY_DUELS,
+    };
+    expect(duelFamePayout("won", 1, yesterday, now)).toEqual({
+      fame: DUEL_FAME.won,
+      fameDay: today,
+      fameDuels: 1,
+    });
+  });
+});
+
+describe("friendly duels", () => {
+  const friendly = duel(
+    { attempts: 2, bestScore: 900, ratingBefore: 1000 },
+    { attempts: 1, bestScore: 400, ratingBefore: 1000 },
+    { friendly: true },
+  );
+  const standings = {
+    a: { rating: 1100, played: 20 },
+    b: { rating: 900, played: 20 },
+  };
+
+  it("names a winner but moves no rating", () => {
+    const settled = settleDuel(friendly, standings);
+    expect(settled.outcome.winnerId).toBe("a");
+    expect(settled.players.a.ratingAfter).toBe(1100);
+    expect(settled.players.b.ratingAfter).toBe(900);
+  });
+
+  it("stays out of the ranked record but keeps the Fame count", () => {
+    const profile = {
+      played: 20,
+      wins: 10,
+      losses: 10,
+      draws: 0,
+      active: [{ duelId: "d1", opponentId: "b", endsAt: 1000 }],
+      recentDuelIds: [],
+    };
+    const update = settledProfileUpdate(
+      profile,
+      "d1",
+      { result: "won", ratingBefore: 1100, ratingAfter: 1100 },
+      5,
+      {
+        friendly: true,
+        fame: { fame: 100, fameDay: "2026-12-03", fameDuels: 1 },
+      },
+    );
+    expect(update.played).toBeUndefined();
+    expect(update.wins).toBeUndefined();
+    expect(update.rating).toBeUndefined();
+    expect(update.active).toEqual([]);
+    expect(update.recentDuelIds).toEqual(["d1"]);
+    expect(update.fameDuels).toBe(1);
+  });
+
+  it("shows the opponent by name while it runs, never the score", () => {
+    const view = toDuelView({ ...friendly, status: "active" }, "a");
+    expect(view?.isFriendly).toBe(true);
+    expect(view?.opponent.revealed).toBe(false);
+    expect(view?.opponent).toMatchObject({
+      known: { userId: "b", displayName: "B" },
+    });
+    expect(view?.opponent).not.toHaveProperty("bestScore");
+  });
+
+  it("keeps a ranked duel anonymous", () => {
+    const view = toDuelView(duel({}, {}), "a");
+    expect(view?.opponent).not.toHaveProperty("known");
+    expect(view?.isFriendly).toBeUndefined();
+  });
+});
+
+describe("toDuelView Fame", () => {
+  it("shows what the duel paid once it is settled", () => {
+    const settled = duel(
+      { attempts: 1, bestScore: 10, fameAwarded: 100 },
+      { attempts: 1, bestScore: 5, fameAwarded: 40 },
+      {
+        status: "finished",
+        outcome: { kind: "win", winnerId: "a", settledAt: 900 },
+      },
+    );
+    expect(toDuelView(settled, "a")?.me.fameAwarded).toBe(100);
+    expect(toDuelView(settled, "b")?.me.fameAwarded).toBe(40);
+  });
+});
+
+describe("challenges", () => {
+  const invite = {
+    id: "i1",
+    fromUserId: "a",
+    fromName: "A",
+    fromAvatar: "",
+    toUserId: null as string | null,
+    toName: null as string | null,
+    categories: ["ear" as const],
+    createdAt: 0,
+    expiresAt: 1000,
+  };
+
+  it("lets anybody but the sender accept a link challenge", () => {
+    expect(inviteAcceptRefusal(invite, "b", 10)).toBeNull();
+    expect(inviteAcceptRefusal(invite, "a", 10)).toBe("FORBIDDEN");
+  });
+
+  it("lets only the named player accept a challenge by name", () => {
+    const named = { ...invite, toUserId: "b", toName: "B" };
+    expect(inviteAcceptRefusal(named, "b", 10)).toBeNull();
+    expect(inviteAcceptRefusal(named, "c", 10)).toBe("FORBIDDEN");
+  });
+
+  it("is closed once it lapses", () => {
+    expect(inviteAcceptRefusal(invite, "b", 1000)).toBe("CLOSED");
+  });
+
+  it("shows who sent it and to whom", () => {
+    expect(toDuelInviteView({ ...invite, toUserId: "b", toName: "B" })).toEqual(
+      {
+        id: "i1",
+        from: { userId: "a", displayName: "A", avatar: "" },
+        to: { userId: "b", displayName: "B" },
+        categories: ["ear"],
+        league: "medium",
+        createdAt: 0,
+        expiresAt: 1000,
+      },
+    );
+    expect(toDuelInviteView(invite).to).toBeNull();
+  });
+
+  it("carries the league, an old challenge with none as medium", () => {
+    expect(toDuelInviteView({ ...invite, league: "easy" }).league).toBe("easy");
+    expect(toDuelInviteView(invite).league).toBe("medium");
+  });
+});
+
+describe("reminders", () => {
+  const HOUR = 60 * 60 * 1000;
+  const d = { endsAt: 48 * HOUR };
+
+  it("follows the day-left reminder with the hours-left one, then stops", () => {
+    const first = d.endsAt - DUEL_FIRST_REMIND_BEFORE_MS;
+    expect(nextRemindAt(d, first)).toBe(d.endsAt - DUEL_REMIND_BEFORE_MS);
+    expect(nextRemindAt(d, d.endsAt - DUEL_REMIND_BEFORE_MS)).toBeNull();
+  });
+
+  it("says how many hours are left, never zero", () => {
+    expect(reminderHoursLeft(d, d.endsAt - 24 * HOUR)).toBe(24);
+    expect(reminderHoursLeft(d, d.endsAt - 60_000)).toBe(1);
   });
 });

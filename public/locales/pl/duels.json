@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "Rankingowe 1 na 1",
     "title": "Duele",
-    "subtitle": "Ty i nieznajomy dostajecie to samo ćwiczenie. 48 godzin, ile chcesz podejść — wygrywa lepszy najlepszy wynik, a ELO idzie w górę albo w dół."
+    "subtitle": "Ty i nieznajomy dostajecie to samo ćwiczenie. 48 godzin, ile chcesz podejść — wygrywa lepszy najlepszy wynik, ELO idzie w górę albo w dół, a obaj dostajecie Fame."
   },
   "rating": {
     "label": "ELO",
@@ -32,7 +32,8 @@
     "live_one": "Trwa teraz {{count}} duel",
     "live_few": "Trwają teraz {{count}} duele",
     "live_many": "Trwa teraz {{count}} duelów",
-    "live_other": "Trwa teraz {{count}} duelów"
+    "live_other": "Trwa teraz {{count}} duelów",
+    "error_unplayed": "Najpierw zagraj otwarty duel — potem zaczniesz nowy."
   },
   "category": {
     "technique": "Technika",
@@ -153,16 +154,21 @@
     "locked": "Wynik zatwierdzony",
     "new": "Nowy",
     "left": "do końca",
-    "open_aria": "Otwórz duel: {{title}}"
+    "open_aria": "Otwórz duel: {{title}}",
+    "play_first": "Najpierw zagraj otwarty duel",
+    "named_attempts_one": "{{name}} · {{count}} podejście",
+    "named_attempts_few": "{{name}} · {{count}} podejścia",
+    "named_attempts_many": "{{name}} · {{count}} podejść",
+    "named_attempts_other": "{{name}} · {{count}} podejścia"
   },
   "join": {
     "title": "Nowy duel",
-    "waiting_one": "{{count}} gracz czeka, więc zaczniesz od razu.",
-    "waiting_few": "{{count}} graczy czeka, więc zaczniesz od razu.",
-    "waiting_many": "{{count}} graczy czeka, więc zaczniesz od razu.",
-    "waiting_other": "{{count}} graczy czeka, więc zaczniesz od razu.",
-    "nobody": "Nikt teraz nie czeka. Twoje zgłoszenie poczeka do 24 godzin.",
-    "confirm": "Szukaj rywala"
+    "nobody": "Nikt teraz na to nie czeka. Twoje zgłoszenie poczeka do 24 godzin.",
+    "confirm": "Szukaj rywala",
+    "waiting_one": "{{count}} gracz czeka na coś z tego, więc zaczniesz od razu.",
+    "waiting_few": "{{count}} graczy czeka na coś z tego, więc zaczniesz od razu.",
+    "waiting_many": "{{count}} graczy czeka na coś z tego, więc zaczniesz od razu.",
+    "waiting_other": "{{count}} graczy czeka na coś z tego, więc zaczniesz od razu."
   },
   "pending": {
     "title": "Wynik gotowy",
@@ -185,12 +191,13 @@
     "place": "Miejsce",
     "place_of": "z {{total}}",
     "unranked": "Bez rankingu",
-    "continue": "Dalej"
+    "continue": "Dalej",
+    "fame": "+{{amount}} Fame"
   },
   "onboarding": {
     "0": {
       "title": "Ty kontra nieznajomy",
-      "body": "Dostajecie to samo losowe ćwiczenie. Rywal jest anonimowy, aż duel się skończy."
+      "body": "Dostajecie to samo ćwiczenie z grup, które wybierzesz. Rywal jest anonimowy, aż duel się skończy."
     },
     "1": {
       "title": "48 godzin, ile chcesz podejść",
@@ -210,25 +217,29 @@
     "first_time_body": "Zasady i ELO w minutę",
     "steps": {
       "0": {
-        "title": "To samo ćwiczenie",
-        "body": "Ty i anonimowy rywal dostajecie to samo losowe ćwiczenie."
+        "title": "Wybierz ligę i co zagrasz",
+        "body": "Liga to twój poziom: łatwa, średnia albo trudna. Trafisz na rywala z tej samej ligi, który wybrał choć jedną z twoich grup."
       },
       "1": {
         "title": "48 godzin, liczy się najlepszy wynik",
         "body": "Graj, ile chcesz. Twój najlepszy wynik to twój wynik."
       },
       "2": {
-        "title": "Lepszy wygrywa ELO",
-        "body": "Wygrana z mocniejszym daje więcej punktów."
+        "title": "Wygraj ELO, zdobądź Fame",
+        "body": "Wygrana z mocniejszym daje więcej ELO. Każdy zagrany duel daje Fame — +{{win}} za wygraną."
       }
     },
     "more": "Więcej szczegółów",
     "more_list": {
-      "0": "Maksymalnie 3 duele naraz, razem ze zgłoszeniami w kolejce.",
+      "0": "Maksymalnie {{max}} duele naraz — razem ze zgłoszeniami w kolejce i wyzwaniami.",
       "1": "Grane ćwiczenia liczą się tylko z mikrofonem. Quizy: +100 za dobrą odpowiedź, −100 za złą.",
       "2": "Skończyłeś wcześniej? Zatwierdź wynik. Gdy obaj zatwierdzicie, duel kończy się od razu.",
-      "3": "Widzisz liczbę podejść rywala, ale nie jego nick ani wynik, dopóki duel się nie skończy.",
-      "4": "Nie zagrasz ani razu: przegrywasz walkowerem. Nikt nie zagra: ELO bez zmian."
+      "3": "Widzisz liczbę podejść rywala, ale nie jego nick ani wynik, dopóki duel się nie skończy. W duelu towarzyskim widać nick, ale nie wynik.",
+      "4": "Nie zagrasz ani razu: przegrywasz walkowerem i nie dostajesz Fame. Nikt nie zagra: ELO bez zmian.",
+      "5": "Fame: +{{win}} za wygraną, +{{draw}} za remis, +{{loss}} za przegraną — za maksymalnie {{count}} duele dziennie. Liczy się, że zagrałeś choć raz.",
+      "6": "Masz duel, w którym jeszcze nie zagrałeś? Zagraj go, zanim zaczniesz kolejny.",
+      "7": "Wyzwij znajomego z jego profilu albo wyślij link. Duele towarzyskie nie są anonimowe i nie zmieniają ELO.",
+      "8": "ELO jest jedno dla wszystkich lig. Ligę wybierasz przy każdym nowym duelu."
     }
   },
   "elo": {
@@ -258,5 +269,66 @@
   },
   "history": {
     "title": "Rozliczone duele"
+  },
+  "pool": {
+    "fingers": "Ćwiczenia palców",
+    "picking": "Kostkowanie i legato",
+    "riffs": "Riffy",
+    "fretboard": "Gryf",
+    "ear": "Słuch"
+  },
+  "league": {
+    "label": "Twoja liga",
+    "easy": "Łatwa",
+    "medium": "Średnia",
+    "hard": "Trudna",
+    "name": {
+      "easy": "Liga łatwa",
+      "medium": "Liga średnia",
+      "hard": "Liga trudna"
+    },
+    "hint": {
+      "easy": "Podstawowe ćwiczenia. Grasz z tymi, którzy dopiero zaczynają.",
+      "medium": "Ćwiczenia średniego poziomu. Grasz z tymi, którzy już trochę grają.",
+      "hard": "Najtrudniejsze ćwiczenia. Grasz z najbardziej doświadczonymi."
+    }
+  },
+  "pick": {
+    "label": "Co zagrasz",
+    "mic": "Ocenia mikrofon"
+  },
+  "fame": {
+    "line": "Fame za grę: wygrana +{{win}} · remis +{{draw}} · przegrana +{{loss}}"
+  },
+  "friendly": {
+    "badge": "Towarzyski",
+    "short": "Duel towarzyski",
+    "body": "Duel towarzyski: obaj wiecie, z kim gracie, a ELO się nie zmienia. Fame dostajesz jak zwykle.",
+    "no_elo": "Duel towarzyski — bez ELO"
+  },
+  "invite": {
+    "by_link": "Wyzwij znajomego linkiem",
+    "link_title": "Twój link do wyzwania",
+    "link_body": "Wyślij go znajomemu. Kto pierwszy go otworzy i przyjmie, gra z tobą. Działa przez 24 godziny.",
+    "copy": "Kopiuj link",
+    "copied": "Skopiowano",
+    "done": "Gotowe",
+    "sent_to": "Wyzwanie wysłane do {{name}}",
+    "sent_link": "Wyzwanie przez link",
+    "expires": "Wygasa za {{time}}",
+    "incoming": "{{name}} wyzywa cię na duel",
+    "accept": "Przyjmij",
+    "decline": "Odrzuć",
+    "not_now": "Nie teraz",
+    "closed": "To wyzwanie nie jest już aktualne.",
+    "yours_title": "Twoje wyzwanie"
+  },
+  "challenge": {
+    "button": "Wyzwij na duel",
+    "title": "Wyzwij {{name}}",
+    "send": "Wyślij wyzwanie",
+    "sent_title": "Wyzwanie wysłane",
+    "sent_body": "{{name}} dostanie powiadomienie. Gdy przyjmie, duel się zacznie i dam ci znać.",
+    "to_duels": "Przejdź do duelów"
   }
 }

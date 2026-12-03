@@ -1,3 +1,4 @@
+import type { AnyFirebaseLog } from "feature/logs/utils/groupConsecutiveLogs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -108,6 +109,32 @@ describe("buildPickTargets", () => {
     });
 
     expect(target).toMatchObject({ logId: "first", minutes: 30, fame: 30 });
+  });
+
+  it("groups as the feed does, past the logs the feed hides", () => {
+    const logs = [
+      practice("later", "dana", 5 * MIN, 10),
+      {
+        id: "quest",
+        type: "daily_quest_completed",
+        uid: "dana",
+        userName: "DANA",
+        avatarUrl: null,
+        data: "Completed all Daily Quests!",
+        timestamp: new Date(NOW - 10 * MIN).toISOString(),
+        points: 10,
+      } as AnyFirebaseLog & { id: string },
+      practice("earlier", "dana", 20 * MIN, 10),
+    ];
+
+    const [target] = buildPickTargets({
+      logs,
+      viewerId: "me",
+      nowMs: NOW,
+      hasOlderLogs: false,
+    });
+
+    expect(target).toMatchObject({ logId: "earlier", minutes: 20, fame: 20 });
   });
 
   it("skips a player the viewer already motivated, rather than offering their older row", () => {

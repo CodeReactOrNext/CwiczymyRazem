@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "Clasificatorio, 1 contra 1",
     "title": "Duelos",
-    "subtitle": "Tú y un desconocido recibís el mismo ejercicio. 48 horas, tantos intentos como quieras — gana el mejor resultado y el ELO se mueve."
+    "subtitle": "Tú y un desconocido recibís el mismo ejercicio. 48 horas, tantos intentos como quieras — gana el mejor resultado, el ELO se mueve y los dos ganáis Fame."
   },
   "rating": {
     "label": "ELO",
@@ -28,7 +28,8 @@
     "ticket_expires": "Caduca en {{time}}",
     "cancel": "Salir de la cola",
     "live_one": "{{count}} duelo en curso ahora mismo",
-    "live_other": "{{count}} duelos en curso ahora mismo"
+    "live_other": "{{count}} duelos en curso ahora mismo",
+    "error_unplayed": "Primero juega tu duelo abierto — luego podrás empezar otro."
   },
   "category": {
     "technique": "Técnica",
@@ -143,14 +144,17 @@
     "locked": "Resultado fijado",
     "new": "Nuevo",
     "left": "restante",
-    "open_aria": "Abrir duelo: {{title}}"
+    "open_aria": "Abrir duelo: {{title}}",
+    "play_first": "Primero juega tu duelo abierto",
+    "named_attempts_one": "{{name}} · {{count}} intento",
+    "named_attempts_other": "{{name}} · {{count}} intentos"
   },
   "join": {
     "title": "Nuevo duelo",
-    "waiting_one": "{{count}} jugador está esperando, así que empiezas ya.",
-    "waiting_other": "{{count}} jugadores están esperando, así que empiezas ya.",
-    "nobody": "Ahora no espera nadie. Tu ticket espera hasta 24 horas.",
-    "confirm": "Buscar rival"
+    "nobody": "Ahora nadie espera esto. Tu ticket espera hasta 24 horas.",
+    "confirm": "Buscar rival",
+    "waiting_one": "{{count}} jugador espera algo de esto, así que empiezas ya.",
+    "waiting_other": "{{count}} jugadores esperan algo de esto, así que empiezas ya."
   },
   "pending": {
     "title": "Resultado listo",
@@ -173,12 +177,13 @@
     "place": "Puesto",
     "place_of": "de {{total}}",
     "unranked": "Sin ranking",
-    "continue": "Continuar"
+    "continue": "Continuar",
+    "fame": "+{{amount}} Fame"
   },
   "onboarding": {
     "0": {
       "title": "Tú contra un desconocido",
-      "body": "Los dos recibís el mismo ejercicio al azar. Tu rival es anónimo hasta que termina el duelo."
+      "body": "Los dos recibís el mismo ejercicio de los grupos que elijas. Tu rival es anónimo hasta que termina el duelo."
     },
     "1": {
       "title": "48 horas, todos los intentos que quieras",
@@ -198,25 +203,29 @@
     "first_time_body": "Reglas y ELO en un minuto",
     "steps": {
       "0": {
-        "title": "El mismo ejercicio",
-        "body": "Tú y un rival anónimo recibís el mismo ejercicio al azar."
+        "title": "Elige tu liga y qué vas a tocar",
+        "body": "La liga es tu nivel: fácil, media o difícil. Tu rival está en la misma liga y eligió al menos uno de tus grupos."
       },
       "1": {
         "title": "48 horas, cuenta el mejor intento",
         "body": "Toca las veces que quieras. Tu mejor intento es tu resultado."
       },
       "2": {
-        "title": "El mejor gana ELO",
-        "body": "Ganar a alguien más fuerte vale más."
+        "title": "Gana ELO y Fame",
+        "body": "Ganar a alguien más fuerte da más ELO. Cada duelo que juegas da Fame — +{{win}} por una victoria."
       }
     },
     "more": "Más detalles",
     "more_list": {
-      "0": "Hasta 3 duelos a la vez, contando los tickets en cola.",
+      "0": "Hasta {{max}} duelos a la vez — contando los tickets en cola y los retos.",
       "1": "Los ejercicios tocados solo cuentan con el micrófono. Quizzes: +100 por respuesta correcta y −100 por incorrecta.",
       "2": "¿Has terminado antes? Fija tu resultado. Cuando los dos lo hagáis, el duelo termina al momento.",
-      "3": "Ves cuántos intentos hizo tu rival, nunca su nombre ni su resultado hasta que termina.",
-      "4": "¿No jugaste nada? Es una derrota. ¿No jugó nadie? El ELO no cambia."
+      "3": "Ves cuántos intentos hizo tu rival, nunca su nombre ni su resultado hasta que termina. Un duelo amistoso muestra el nombre, nunca el resultado.",
+      "4": "¿No jugaste nada? Es una derrota y sin Fame. ¿No jugó nadie? El ELO no cambia.",
+      "5": "Fame: +{{win}} por victoria, +{{draw}} por empate, +{{loss}} por derrota — hasta {{count}} duelos al día. Basta con haber jugado un intento.",
+      "6": "¿Tienes un duelo sin jugar? Júgalo antes de empezar otro.",
+      "7": "Reta a un amigo desde su perfil o envía un enlace. Los duelos amistosos no son anónimos y no mueven el ELO.",
+      "8": "Hay un solo ELO para todas las ligas. Eliges la liga en cada duelo nuevo."
     }
   },
   "elo": {
@@ -246,5 +255,66 @@
   },
   "history": {
     "title": "Duelos resueltos"
+  },
+  "pool": {
+    "fingers": "Ejercicios de dedos",
+    "picking": "Púa y legato",
+    "riffs": "Riffs",
+    "fretboard": "Mástil",
+    "ear": "Oído"
+  },
+  "league": {
+    "label": "Tu liga",
+    "easy": "Fácil",
+    "medium": "Media",
+    "hard": "Difícil",
+    "name": {
+      "easy": "Liga fácil",
+      "medium": "Liga media",
+      "hard": "Liga difícil"
+    },
+    "hint": {
+      "easy": "Ejercicios básicos, contra jugadores que están empezando.",
+      "medium": "Ejercicios de nivel medio, contra jugadores con algo de experiencia.",
+      "hard": "Los ejercicios más difíciles, contra los jugadores más experimentados."
+    }
+  },
+  "pick": {
+    "label": "Qué vas a tocar",
+    "mic": "Lo puntúa el micrófono"
+  },
+  "fame": {
+    "line": "Fame por jugar: victoria +{{win}} · empate +{{draw}} · derrota +{{loss}}"
+  },
+  "friendly": {
+    "badge": "Amistoso",
+    "short": "Duelo amistoso",
+    "body": "Un duelo amistoso: los dos sabéis contra quién jugáis y el ELO no se mueve. El Fame se paga como siempre.",
+    "no_elo": "Duelo amistoso — sin ELO en juego"
+  },
+  "invite": {
+    "by_link": "Reta a un amigo con un enlace",
+    "link_title": "Tu enlace de reto",
+    "link_body": "Envíaselo a un amigo. Quien lo abra primero y acepte juega contra ti. Vale durante 24 horas.",
+    "copy": "Copiar enlace",
+    "copied": "Copiado",
+    "done": "Listo",
+    "sent_to": "Reto enviado a {{name}}",
+    "sent_link": "Reto por enlace",
+    "expires": "Caduca en {{time}}",
+    "incoming": "{{name}} te reta a un duelo",
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "not_now": "Ahora no",
+    "closed": "Este reto ya no está abierto.",
+    "yours_title": "Tu reto"
+  },
+  "challenge": {
+    "button": "Retar a un duelo",
+    "title": "Retar a {{name}}",
+    "send": "Enviar reto",
+    "sent_title": "Reto enviado",
+    "sent_body": "{{name}} recibirá una notificación. Cuando acepte, empieza el duelo y te avisaremos.",
+    "to_duels": "Ir a los duelos"
   }
 }

@@ -13,10 +13,6 @@ export interface GoalCompletedLogParams {
   targetBpm: number;
 }
 
-export interface GoalCreatedLogParams extends GoalCompletedLogParams {
-  startBpm: number;
-}
-
 /** Writes one goal row with the player's feed identity on it. */
 const addGoalLog = async (
   uid: string,
@@ -62,23 +58,4 @@ export const firebaseAddGoalCompletedLog = (
       targetBpm,
     },
     "addGoalCompletedLog",
-  );
-
-/** A goal set — the feed shows where the player starts and what they're after. */
-export const firebaseAddGoalCreatedLog = (
-  uid: string,
-  { goalId, exerciseId, exerciseTitle, targetBpm, startBpm }: GoalCreatedLogParams,
-) =>
-  addGoalLog(
-    uid,
-    {
-      type: "exercise_goal_created",
-      data: `Set a goal of ${targetBpm} BPM on "${exerciseTitle}"`,
-      goalId,
-      exerciseId,
-      exerciseTitle,
-      targetBpm,
-      startBpm,
-    },
-    "addGoalCreatedLog",
   );

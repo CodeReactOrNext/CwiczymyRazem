@@ -6,8 +6,12 @@ import {
   DuelFuse,
   SearchingDots,
 } from "feature/duels/components/DuelBits";
-import { getDuelExercise } from "feature/duels/data/duelPool";
-import type { DuelView } from "feature/duels/types/duel.types";
+import { useDuelPickLine } from "feature/duels/components/DuelCategoryPicker";
+import { CopyInviteLinkButton } from "feature/duels/components/DuelInviteBits";
+import type { DuelCategory } from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
+import { duelCategoryOf, getDuelExercise } from "feature/duels/data/duelPool";
+import type { DuelInviteView, DuelView } from "feature/duels/types/duel.types";
 import { formatTimeLeft } from "feature/duels/utils/duelFormat";
 import { DUEL_REMIND_BEFORE_MS } from "feature/duels/utils/duelRules";
 import type { DuelSlot } from "feature/duels/utils/duelScreens";
@@ -36,7 +40,12 @@ const ActiveTile = ({ duel, now }: { duel: DuelView; now: number }) => {
   const isEnding = !isOver && msLeft <= DUEL_REMIND_BEFORE_MS;
   const hasPlayed = duel.me.attempts > 0;
   const opponentReady = !duel.opponent.revealed && duel.opponent.isReady;
+  const knownName =
+    !duel.opponent.revealed && duel.opponent.known
+      ? duel.opponent.known.displayName
+      : null;
   const isNew = isFreshDuel(duel, now);
+  const group = duelCategoryOf(duel.exerciseId);
 
   return (
     <div
@@ -54,7 +63,23 @@ const ActiveTile = ({ duel, now }: { duel: DuelView; now: number }) => {
               <span aria-hidden='true'>·</span>
             </>
           )}
-          {t(`category.${exercise?.category ?? "technique"}`)}
+          {duel.isFriendly && (
+            <>
+              <span className='font-semibold text-zinc-200'>
+                {t("friendly.badge")}
+              </span>
+              <span aria-hidden='true'>·</span>
+            </>
+          )}
+          {group
+            ? t(`pool.${group}`)
+            : t(`category.${exercise?.category ?? "technique"}`)}
+          {duel.league && (
+            <>
+              <span aria-hidden='true'>·</span>
+              {t(`league.name.${duel.league}`)}
+            </>
+          )}
         </p>
         {/* The stretched link: the whole tile opens the duel, the key below sits above it. */}
         <Link
@@ -110,7 +135,12 @@ const ActiveTile = ({ duel, now }: { duel: DuelView; now: number }) => {
         </span>
         <div className='min-w-0 text-right'>
           <p className='truncate text-xs text-zinc-400 lg:text-sm'>
-            {t("slots.opp_attempts", { count: duel.opponent.attempts })}
+            {knownName
+              ? t("slots.named_attempts", {
+                  name: knownName,
+                  count: duel.opponent.attempts,
+                })
+              : t("slots.opp_attempts", { count: duel.opponent.attempts })}
             {opponentReady && ` · ${t("slots.opp_ready")}`}
           </p>
           <p
@@ -148,16 +178,21 @@ const ActiveTile = ({ duel, now }: { duel: DuelView; now: number }) => {
 /** A ticket still out: Kostek drums his fingers until someone joins. */
 const SearchingTile = ({
   expiresAt,
+  categories,
+  league,
   now,
   onCancel,
   isCancelling,
 }: {
   expiresAt: number;
+  categories?: DuelCategory[];
+  league: DuelLeague;
   now: number;
   onCancel: () => void;
   isCancelling: boolean;
 }) => {
   const { t } = useTranslation("duels");
+  const categoryLine = useDuelPickLine()(categories ?? [], league);
   return (
     <div
       className={cn(
@@ -169,6 +204,11 @@ const SearchingTile = ({
         {t("slots.searching")}
         <SearchingDots />
       </p>
+      {categoryLine && (
+        <p className='-mt-2 text-xs font-medium text-zinc-300 lg:text-sm'>
+          {categoryLine}
+        </p>
+      )}
       <p className='max-w-[16rem] text-sm text-zinc-400 lg:text-base'>
         {t("slots.searching_expires", {
           time: formatTimeLeft(expiresAt - now),
@@ -185,17 +225,94 @@ const SearchingTile = ({
   );
 };
 
-/** An empty seat: the key that starts a duel, and whether someone is already waiting. */
+/**
+ * A challenge still out: to whom (or "by link"), how long it stands, and the
+ * link again — the sender may want to paste it somewhere else.
+ */
+const InviteTile = ({
+  invite,
+  now,
+  onWithdraw,
+  isWithdrawing,
+}: {
+  invite: DuelInviteView;
+  now: number;
+  onWithdraw: () => void;
+  isWithdrawing: boolean;
+}) => {
+  const { t } = useTranslation("duels");
+  const categoryLine = useDuelPickLine()(invite.categories, invite.league);
+  return (
+    <div
+      className={cn(
+        TILE,
+        "items-center justify-center bg-zinc-800/40 text-center",
+      )}>
+      <Kostek mood='wait' className='h-16 lg:h-20' />
+      <p className='flex items-center gap-2 font-semibold text-zinc-100 lg:text-lg'>
+        {invite.to
+          ? t("invite.sent_to", { name: invite.to.displayName })
+          : t("invite.sent_link")}
+        <SearchingDots />
+      </p>
+      {categoryLine && (
+        <p className='-mt-2 text-xs font-medium text-zinc-300 lg:text-sm'>
+          {categoryLine}
+        </p>
+      )}
+      <p className='max-w-[16rem] text-sm text-zinc-400 lg:text-base'>
+        {t("invite.expires", { time: formatTimeLeft(invite.expiresAt - now) })}
+      </p>
+      <div className='flex flex-wrap justify-center gap-2'>
+        <CopyInviteLinkButton inviteId={invite.id} size='sm' />
+        <Button
+          variant='ghost'
+          size='sm'
+          onClick={onWithdraw}
+          disabled={isWithdrawing}>
+          {t("slots.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * An empty seat: the key that starts a duel, and whether someone is already
+ * waiting. While one of the player's duels has no run from them, the seat
+ * points at that duel instead — the server won't start another until it does.
+ */
 const FreeTile = ({
   waitingOthers,
   onJoin,
   disabled,
+  unplayed,
 }: {
   waitingOthers: number;
   onJoin: () => void;
   disabled: boolean;
+  unplayed: DuelView | null;
 }) => {
   const { t } = useTranslation("duels");
+  if (unplayed) {
+    return (
+      <div
+        className={cn(
+          TILE,
+          "items-center justify-center text-center outline-dashed outline-2 -outline-offset-2 outline-zinc-800",
+        )}>
+        <p className='max-w-[15rem] text-sm text-zinc-400 lg:text-base'>
+          {t("slots.play_first")}
+        </p>
+        <Link
+          href={`/practice/duel/${unplayed.id}`}
+          className={buttonVariants({ size: "xl", variant: "ghost" })}>
+          <Play className='fill-current' />
+          {t("active.play")}
+        </Link>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -223,8 +340,12 @@ interface DuelSlotTileProps {
   waitingOthers: number;
   onJoin: () => void;
   joinDisabled: boolean;
+  /** A running duel with no run from the player — free seats point at it. */
+  unplayed: DuelView | null;
   onCancel: (ticketId: string) => void;
   isCancelling: boolean;
+  onWithdrawInvite: (inviteId: string) => void;
+  isWithdrawing: boolean;
 }
 
 export const DuelSlotTile = ({
@@ -233,17 +354,32 @@ export const DuelSlotTile = ({
   waitingOthers,
   onJoin,
   joinDisabled,
+  unplayed,
   onCancel,
   isCancelling,
+  onWithdrawInvite,
+  isWithdrawing,
 }: DuelSlotTileProps) => {
   if (slot.kind === "active") return <ActiveTile duel={slot.duel} now={now} />;
   if (slot.kind === "searching") {
     return (
       <SearchingTile
         expiresAt={slot.expiresAt}
+        categories={slot.categories}
+        league={slot.league}
         now={now}
         onCancel={() => onCancel(slot.ticketId)}
         isCancelling={isCancelling}
+      />
+    );
+  }
+  if (slot.kind === "invite") {
+    return (
+      <InviteTile
+        invite={slot.invite}
+        now={now}
+        onWithdraw={() => onWithdrawInvite(slot.invite.id)}
+        isWithdrawing={isWithdrawing}
       />
     );
   }
@@ -252,6 +388,7 @@ export const DuelSlotTile = ({
       waitingOthers={waitingOthers}
       onJoin={onJoin}
       disabled={joinDisabled}
+      unplayed={unplayed}
     />
   );
 };

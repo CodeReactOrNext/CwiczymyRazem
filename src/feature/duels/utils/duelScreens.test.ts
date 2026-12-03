@@ -12,6 +12,7 @@ import {
   parseDuelsTab,
   rankGap,
   rankNeighbours,
+  unplayedDuel,
   unseenResult,
 } from "./duelScreens";
 
@@ -70,6 +71,11 @@ const overview = (over: Partial<DuelOverview> = {}): DuelOverview => ({
   rankedPlayers: 5,
   feed: [],
   waitingOthers: 0,
+  waiting: [],
+  invitesOut: [],
+  invitesIn: [],
+  categories: ["fingers", "picking", "riffs", "fretboard", "ear"],
+  league: "medium",
   liveDuels: 0,
   ...over,
 });
@@ -105,6 +111,44 @@ describe("buildDuelSlots", () => {
       "searching",
       "free",
     ]);
+  });
+
+  it("puts unanswered challenges after tickets, before free places", () => {
+    const slots = buildDuelSlots(
+      {
+        active: [],
+        tickets: [{ id: "t1", createdAt: 0, expiresAt: 10 }],
+        invitesOut: [
+          {
+            id: "i1",
+            from: { userId: "me", displayName: "Me", avatar: "" },
+            to: null,
+            categories: ["ear"],
+            league: "easy",
+            createdAt: 0,
+            expiresAt: 10,
+          },
+        ],
+      },
+      3,
+    );
+    expect(slots.map((s) => s.kind)).toEqual(["searching", "invite", "free"]);
+  });
+
+  it("files a ticket under its league, an old one with none under medium", () => {
+    const slots = buildDuelSlots(
+      {
+        active: [],
+        tickets: [
+          { id: "t1", createdAt: 0, expiresAt: 10, league: "hard" },
+          { id: "t2", createdAt: 1, expiresAt: 10 },
+        ],
+      },
+      3,
+    );
+    expect(
+      slots.map((s) => (s.kind === "searching" ? s.league : s.kind)),
+    ).toEqual(["hard", "medium", "free"]);
   });
 
   it("never draws a negative number of free places", () => {
@@ -225,5 +269,31 @@ describe("eloExamples", () => {
       { opponent: 1100, strength: "equal", win: 10, draw: 0, loss: -10 },
       { opponent: 900, strength: "weaker", win: 5, draw: -5, loss: -15 },
     ]);
+  });
+});
+
+describe("unplayedDuel", () => {
+  const now = 1_000;
+  it("finds a running duel with no run from the viewer", () => {
+    const played = duel({ id: "p", status: "active", endsAt: 5_000 });
+    const unplayed = duel({
+      id: "u",
+      status: "active",
+      endsAt: 5_000,
+      me: { ...played.me, attempts: 0 },
+    });
+    expect(
+      unplayedDuel(
+        [{ ...played, me: { ...played.me, attempts: 2 } }, unplayed],
+        now,
+      )?.id,
+    ).toBe("u");
+  });
+
+  it("lets go of a duel whose clock is out", () => {
+    const over = duel({ id: "o", status: "active", endsAt: 500 });
+    expect(
+      unplayedDuel([{ ...over, me: { ...over.me, attempts: 0 } }], now),
+    ).toBeNull();
   });
 });

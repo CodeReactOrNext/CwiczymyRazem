@@ -1,5 +1,5 @@
-import type { Course, ProgressPatch } from "feature/courses/types/course.types";
-import type { SkillsType } from "types/skillsTypes";
+import type { Course, CoursePatch, ProgressPatch } from "feature/courses/types/course.types";
+import { cleanCategories } from "feature/courses/utils/courseCategories";
 
 /**
  * YouTube courses, kept in this browser only: the owner chose not to sync them
@@ -75,21 +75,19 @@ export const saveYoutubeProgress = (id: string, lessonId: string, patch: Progres
           at: Date.now(),
         },
       },
-      lastLessonId: lessonId,
-      lastPlayedAt: Date.now(),
+      ...(patch.touch !== false && { lastLessonId: lessonId, lastPlayedAt: Date.now() }),
       practicedMs: course.practicedMs + Math.max(0, patch.addMs ?? 0),
     };
   });
 
-export const updateYoutubeCourse = (
-  id: string,
-  patch: { title?: string; category?: SkillsType },
-): Course | null =>
-  change(id, (course) => ({
-    ...course,
-    title: patch.title?.trim() || course.title,
-    category: patch.category ?? course.category,
-  }));
+export const updateYoutubeCourse = (id: string, patch: CoursePatch): Course | null =>
+  change(id, (course) => {
+    const categories = cleanCategories(
+      patch.categories ?? (patch.category ? [patch.category] : undefined),
+      course.categories ?? [course.category],
+    );
+    return { ...course, title: patch.title?.trim() || course.title, category: categories[0], categories };
+  });
 
 export const removeYoutubeCourse = (id: string) => {
   write(read().filter((course) => course.id !== id));

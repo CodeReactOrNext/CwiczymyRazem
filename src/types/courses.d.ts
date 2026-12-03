@@ -5,11 +5,11 @@
 
 import type {
   Course,
+  CoursePatch,
   CourseScan,
   CourseScanChoice,
   ProgressPatch,
 } from "feature/courses/types/course.types";
-import type { SkillsType } from "types/skillsTypes";
 
 export interface CourseFileData {
   name: string;
@@ -31,7 +31,7 @@ export interface CoursesApi {
   setDuration: (id: string, lessonId: string, seconds: number) => Promise<void>;
   update: (
     id: string,
-    patch: { title?: string; category?: SkillsType },
+    patch: CoursePatch,
   ) => Promise<Course | null>;
   remove: (id: string) => Promise<void>;
   readFile: (id: string, fileId: string) => Promise<CourseFileData | null>;

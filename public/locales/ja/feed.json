@@ -47,11 +47,8 @@
   "passed_exam": "{{step}}の試験に合格しました",
   "completed_roadmap_step": "ロードマップ「{{roadmap}}」の{{step}}を完了しました",
   "reached_exercise_goal": "{{exercise}}でテンポ目標を達成しました",
-  "set_exercise_goal": "{{exercise}}にテンポ目標を設定しました",
   "joined": "Riff Questに参加しました",
   "joined_with": "Riff Questに参加しました。{{phrase}}",
-  "completed_daily_quests": "{{quests}}をすべてクリアしました！",
-  "daily_quests": "デイリークエスト",
   "session_time_hint": "このセッションで記録した練習時間",
   "level_short": "Lv {{level}}",
   "plan_hint": "クリックしてこのプランの内容を見る",
@@ -68,6 +65,7 @@
   "phase_cleared": "フェーズ{{phase}}クリア",
   "logged_session": "練習セッションを記録しました",
   "reached_level": "レベル{{level}}に到達しました",
+  "reached_streak": "{{days}}日連続の練習を達成しました",
   "stat": {
     "points": "ポイント",
     "time": "時間",
@@ -189,5 +187,6 @@
   "live_keep_playing": "その調子！",
   "live_hype": "Hype ×{{count}}！",
   "live_summary_one": "演奏中に{{name}}が応援してくれました",
-  "live_summary_many": "演奏中に{{name}}ほか{{count}}人が応援してくれました"
+  "live_summary_many": "演奏中に{{name}}ほか{{count}}人が応援してくれました",
+  "duel_friendly_finished": "フレンドリーデュエル終了"
 }

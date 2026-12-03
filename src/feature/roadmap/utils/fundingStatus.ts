@@ -11,6 +11,8 @@ export interface FundingStatus {
   isCovered: boolean;
   /** 0-100, this month's server cost. */
   costPct: number;
+  /** Whole dollars still missing for this month's server cost; 0 once covered. */
+  costToGo: number;
   /** First tier the lifetime total hasn't reached yet, if any is left. */
   nextTier: RoadmapTier | null;
   /** Dollars still missing for `nextTier`. */
@@ -53,6 +55,8 @@ export const getFundingStatus = (
     covered,
     isCovered,
     costPct: clampPct((covered / MONTHLY_RUNNING_COST) * 100),
+    // Rounded up so a few cents short never reads as "$0 to go".
+    costToGo: Math.ceil(Math.max(0, MONTHLY_RUNNING_COST - covered)),
     nextTier,
     toGo: nextTier ? Math.max(0, nextTier.goal - totalRaised) : 0,
     tierPct:

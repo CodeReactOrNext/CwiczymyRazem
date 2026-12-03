@@ -50,6 +50,13 @@
     "duel_lost": "You lost the duel against {{name}}",
     "duel_draw": "Your duel against {{name}} ended in a draw",
     "duel_void": "Your duel expired — nobody played, no rating changed",
-    "open_duel": "Open duel"
+    "open_duel": "Open duel",
+    "duel_accepted": "{{name}} accepted your challenge — the duel is on",
+    "duel_reminder_hours_one": "Your duel ends in {{count}} hour and you haven't played yet",
+    "duel_reminder_hours_other": "Your duel ends in {{count}} hours and you haven't played yet",
+    "duel_opponent_played": "Your opponent has played your duel — your move",
+    "duel_opponent_played_named": "{{name}} has played your duel — your move",
+    "duel_challenge": "challenges you to a duel",
+    "open_challenge": "Open challenge"
   }
 }

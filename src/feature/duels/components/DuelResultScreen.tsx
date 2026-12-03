@@ -1,6 +1,7 @@
 import { Button } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { Kostek } from "components/Mascot/Kostek";
+import { FameIcon } from "feature/challenges/components/RewardIcons";
 import { getDuelExercise } from "feature/duels/data/duelPool";
 import type {
   DuelOpponentRevealed,
@@ -103,6 +104,7 @@ export const DuelResultScreen = ({
   const before = duel.me.ratingBefore;
   const after = duel.me.ratingAfter ?? before + delta;
   const isWin = result === "won";
+  const fame = duel.me.fameAwarded ?? 0;
 
   // Why a walkover went the way it did.
   const note =
@@ -135,6 +137,9 @@ export const DuelResultScreen = ({
           {t("result.vs", { name: opponentName })}
           {exercise && ` · ${exercise.title}`}
         </p>
+        {duel.isFriendly && (
+          <p className='mt-1 text-sm text-zinc-500'>{t("friendly.no_elo")}</p>
+        )}
         {note && <p className='mt-1 text-sm text-zinc-500'>{note}</p>}
       </div>
 
@@ -156,52 +161,61 @@ export const DuelResultScreen = ({
         </div>
       )}
 
-      <div className='grid w-full grid-cols-2 gap-3 text-left'>
-        <div className='rounded-lg bg-zinc-800/40 p-5 sm:p-6'>
-          <p className='text-xs font-semibold text-zinc-500'>
-            {t("result.elo")}
-          </p>
-          <p className='mt-2 flex items-baseline gap-2'>
-            <span className='font-teko text-4xl font-semibold tabular-nums leading-none text-zinc-50'>
-              <RatingCountUp from={before} to={after} />
-            </span>
-            {result !== "void" && (
-              <span
-                className={cn(
-                  "text-sm font-semibold tabular-nums",
-                  delta > 0 ? "text-emerald-400" : "text-zinc-400",
-                )}>
-                {formatRatingDelta(delta)}
-              </span>
-            )}
-          </p>
-          <p className='mt-1 text-xs tabular-nums text-zinc-500'>
-            {t("result.was", { rating: before })}
-          </p>
-        </div>
-        <div className='rounded-lg bg-zinc-800/40 p-5 sm:p-6'>
-          <p className='text-xs font-semibold text-zinc-500'>
-            {t("result.place")}
-          </p>
-          {overview.isRated && overview.rank ? (
-            <>
-              <p className='mt-2 font-teko text-4xl font-semibold tabular-nums leading-none text-zinc-50'>
-                #{overview.rank}
-              </p>
-              <p className='mt-1 text-xs tabular-nums text-zinc-500'>
-                {t("result.place_of", { total: overview.rankedPlayers })}
-              </p>
-            </>
-          ) : (
-            <p className='mt-2 text-sm text-zinc-400'>{t("result.unranked")}</p>
-          )}
-        </div>
-      </div>
+      {fame > 0 && (
+        <p className='flex items-center gap-2 text-lg font-semibold text-zinc-50'>
+          <FameIcon className='h-5 w-5' />
+          {t("result.fame", { amount: fame })}
+        </p>
+      )}
 
-      <Button
-        size='lg'
-        onClick={onContinue}
-        className='w-full'>
+      {/* A friendly duel moved no rating, so there is no ELO or place to show. */}
+      {!duel.isFriendly && (
+        <div className='grid w-full grid-cols-2 gap-3 text-left'>
+          <div className='rounded-lg bg-zinc-800/40 p-5 sm:p-6'>
+            <p className='text-xs font-semibold text-zinc-500'>
+              {t("result.elo")}
+            </p>
+            <p className='mt-2 flex items-baseline gap-2'>
+              <span className='font-teko text-4xl font-semibold tabular-nums leading-none text-zinc-50'>
+                <RatingCountUp from={before} to={after} />
+              </span>
+              {result !== "void" && (
+                <span
+                  className={cn(
+                    "text-sm font-semibold tabular-nums",
+                    delta > 0 ? "text-emerald-400" : "text-zinc-400",
+                  )}>
+                  {formatRatingDelta(delta)}
+                </span>
+              )}
+            </p>
+            <p className='mt-1 text-xs tabular-nums text-zinc-500'>
+              {t("result.was", { rating: before })}
+            </p>
+          </div>
+          <div className='rounded-lg bg-zinc-800/40 p-5 sm:p-6'>
+            <p className='text-xs font-semibold text-zinc-500'>
+              {t("result.place")}
+            </p>
+            {overview.isRated && overview.rank ? (
+              <>
+                <p className='mt-2 font-teko text-4xl font-semibold tabular-nums leading-none text-zinc-50'>
+                  #{overview.rank}
+                </p>
+                <p className='mt-1 text-xs tabular-nums text-zinc-500'>
+                  {t("result.place_of", { total: overview.rankedPlayers })}
+                </p>
+              </>
+            ) : (
+              <p className='mt-2 text-sm text-zinc-400'>
+                {t("result.unranked")}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      <Button size='lg' onClick={onContinue} className='w-full'>
         {t("result.continue")}
       </Button>
     </div>

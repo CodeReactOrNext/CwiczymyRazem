@@ -6,6 +6,7 @@ import { SupportHeart } from "feature/dashboard/components/SupportHeart";
 import { FundingStatusBlock } from "feature/roadmap/components/FundingStatusBlock";
 import { ROADMAP_RAISED_OFFSET } from "feature/roadmap/data/roadmap.data";
 import { useBuyMeACoffeeFunding } from "feature/roadmap/hooks/useBuyMeACoffeeFunding";
+import { getFundingStatus } from "feature/roadmap/utils/fundingStatus";
 import { useTranslation } from "hooks/useTranslation";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -20,14 +21,16 @@ export const SupportBanner = () => {
   // Same tier ladder as /roadmap — must apply the same reset offset,
   // otherwise "next unlock" here disagrees with the roadmap page.
   const totalRaised = Math.max(0, rawTotalRaised - ROADMAP_RAISED_OFFSET);
+  const { isCovered } = getFundingStatus(totalRaised, raisedThisMonth);
+  const isShort = !isLoading && !isCovered;
 
   return (
     <Link
       href='/roadmap'
       // force-dark + support-warm: in the light theme this is the one dark card
-      // on the page (globals.css) — ink surface, orange bar and amount, the
-      // white key. The dark theme is unchanged.
-      className='force-dark support-warm group relative block overflow-hidden rounded-lg bg-zinc-800/50 p-5 transition-background hover:bg-zinc-800/70 sm:p-7'>
+      // on the page (globals.css) — ink surface, gold bar and amount (rose
+      // while the month is unpaid), the white key. The dark theme is unchanged.
+      className='support-warm group force-dark relative block overflow-hidden rounded-lg bg-zinc-800/50 p-5 transition-background hover:bg-zinc-800/70 sm:p-7'>
       {/* Light theme: the pattern and the warm wash go (light-hide) — on a pale
           card they read as a peach stain. The heart and the progress bar carry
           the colour there. */}
@@ -35,10 +38,22 @@ export const SupportBanner = () => {
         className='light-hide opacity-[0.08]'
         maskImage='linear-gradient(to right, black 0%, transparent 55%)'
       />
-      {/* The warm wash and the heart stay on regardless of funding state — tying
-          them to `isCovered` made the banner flip tint the moment the funding
-          request resolved. The actual status still lives in FundingStatusBlock. */}
-      <div className='pointer-events-none absolute inset-0 light-hide bg-gradient-to-r from-orange-500/10 via-transparent to-transparent' />
+      {/* The wash follows the month: warm orange, rose while the server cost
+          is unpaid. Two layers crossfading rather than one class swap — a hard
+          swap made the banner flip tint the moment the funding request
+          resolved. It starts warm and only turns once the numbers are in. */}
+      <div
+        className={cn(
+          "light-hide pointer-events-none absolute inset-0 bg-gradient-to-r from-orange-500/10 via-transparent to-transparent transition-opacity duration-slow",
+          isShort && "opacity-0",
+        )}
+      />
+      <div
+        className={cn(
+          "light-hide pointer-events-none absolute inset-0 bg-gradient-to-r from-rose-500/15 via-transparent to-transparent transition-opacity duration-slow",
+          !isShort && "opacity-0",
+        )}
+      />
       <div className='relative z-10 flex flex-wrap items-center gap-x-12 gap-y-6'>
         {/* Wraps on the banner's own width, not the viewport's: the dashboard
             column next to the sidebar is narrow on a landscape tablet even past
@@ -46,11 +61,18 @@ export const SupportBanner = () => {
             there. The copy never goes below 26rem before the funding block and
             the button drop to the next row; its huge grow keeps the funding
             block at its basis when they share a row. */}
-        <div className='flex min-w-0 flex-[999_1_26rem] items-center gap-4'>
-          <SupportHeart className='size-16 shrink-0 sm:size-20' />
+        <div className='flex min-w-0 flex-[999_1_26rem] items-center gap-5'>
+          {/* Empty hands while the numbers load: Kostek then picks up the
+              server or the heart, instead of swapping one for the other. */}
+          <SupportHeart
+            funding={isLoading ? "loading" : isShort ? "short" : "covered"}
+            className='size-20 shrink-0 sm:size-28'
+          />
           <div className='min-w-0'>
             <p className='text-sm font-semibold text-zinc-100 sm:text-base'>
-              {t("support.title")}
+              {/* An unpaid month asks for the running costs, not the build.
+                  The default stays up while the numbers load. */}
+              {isShort ? t("support.title_short") : t("support.title")}
             </p>
             <p className='mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm'>
               {t("support.body")}

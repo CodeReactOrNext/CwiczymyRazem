@@ -7,6 +7,7 @@ import { getEquippedRarity } from "feature/arsenal/data/equippedGuitar";
 import { guitarDefinitionByImageId } from "feature/arsenal/data/guitarDefinitions";
 import { useEquippedGuitar } from "feature/arsenal/hooks/useUserArsenal";
 import { getRankBadgeSrc, isGuitarImageId } from "feature/arsenal/utils/guitarImage";
+import { DuelChallengeButton } from "feature/duels/components/DuelChallengeButton";
 import { GuildTagBadge } from "feature/guilds/components/GuildTagBadge";
 import { getProfileBanner } from "feature/profile/data/profileBanners";
 import { PROFILE_ACCENT_COLORS } from "feature/profile/data/profileSectionCatalog";
@@ -336,6 +337,12 @@ export const ProfileHeader = ({
                 )}
               </div>
             )}
+
+            <DuelChallengeButton
+              userId={userAuth}
+              displayName={displayName}
+              className='mt-4'
+            />
           </div>
         </div>
 

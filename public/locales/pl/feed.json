@@ -48,11 +48,8 @@
   "passed_exam": "zdał egzamin {{step}}",
   "completed_roadmap_step": "ukończył {{step}} w roadmapie {{roadmap}}",
   "reached_exercise_goal": "osiągnął cel tempa w {{exercise}}",
-  "set_exercise_goal": "wyznaczył cel tempa w {{exercise}}",
   "joined": "dołączył(a) do Riff Quest",
   "joined_with": "dołączył(a) do Riff Quest, {{phrase}}",
-  "completed_daily_quests": "ukończył wszystkie {{quests}}!",
-  "daily_quests": "dzienne zadania",
   "session_time_hint": "Czas ćwiczeń zapisany w tej sesji",
   "level_short": "poz. {{level}}",
   "plan_hint": "Kliknij, aby zobaczyć, co ćwiczy ten plan",
@@ -69,6 +66,7 @@
   "phase_cleared": "zaliczona faza {{phase}}",
   "logged_session": "zapisał sesję ćwiczeń",
   "reached_level": "awansował na poziom {{level}}",
+  "reached_streak": "ćwiczy już {{days}} dni z rzędu",
   "stat": {
     "points": "Punkty",
     "time": "Czas",
@@ -192,5 +190,6 @@
   "live_keep_playing": "Graj dalej!",
   "live_hype": "Hype ×{{count}}!",
   "live_summary_one": "{{name}} motywował(a) cię podczas grania",
-  "live_summary_many": "{{name}} i {{count}} więcej motywowali cię podczas grania"
+  "live_summary_many": "{{name}} i {{count}} więcej motywowali cię podczas grania",
+  "duel_friendly_finished": "Duel towarzyski zakończony"
 }

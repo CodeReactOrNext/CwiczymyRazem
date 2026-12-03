@@ -1,7 +1,16 @@
+import type { DuelCategory } from "feature/duels/data/duelCategories";
+import { sharedDuelCategories } from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
+import {
+  DUEL_DEFAULT_LEAGUE,
+  normalizeDuelLeague,
+} from "feature/duels/data/duelLeagues";
 import type {
   DuelDoc,
   DuelFeedEntry,
   DuelFeedPlayer,
+  DuelInvite,
+  DuelInviteView,
   DuelOutcome,
   DuelOutcomeKind,
   DuelPlayer,
@@ -12,7 +21,7 @@ import type {
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Waiting tickets and running duels together — a player never has more open. */
+/** Waiting tickets, unanswered challenges and running duels together — a player never has more open. */
 export const DUEL_MAX_OPEN = 3;
 /** A ticket nobody answered disappears after this long. */
 export const DUEL_TICKET_TTL_MS = 24 * HOUR_MS;
@@ -23,8 +32,24 @@ export const DUEL_DURATION_MS = 48 * HOUR_MS;
  * it — this long past the deadline it still counts. Settlement waits for it.
  */
 export const DUEL_SUBMIT_GRACE_MS = 15 * 60 * 1000;
-/** A player who has not played yet hears about it this long before the end. */
+/** A player who has not played yet hears about it this long before the end… */
 export const DUEL_REMIND_BEFORE_MS = 6 * HOUR_MS;
+/** …and once before that, with a day still left. */
+export const DUEL_FIRST_REMIND_BEFORE_MS = 24 * HOUR_MS;
+/** A challenge nobody answered disappears after this long, like a ticket. */
+export const DUEL_INVITE_TTL_MS = 24 * HOUR_MS;
+
+/**
+ * Fame for taking part (owner, 2026-12-03): a run sent is what earns it, so a
+ * no-show gets nothing. A walkover win pays as a win — the one who turned up
+ * did nothing wrong.
+ */
+export const DUEL_FAME = { won: 100, draw: 60, lost: 40 } as const;
+/**
+ * Duels a player is paid Fame for per server day. Two accounts could otherwise
+ * run Ready-Ready friendly duels back to back for Fame.
+ */
+export const DUEL_FAME_DAILY_DUELS = 3;
 
 export const DUEL_START_RATING = 1000;
 /** Nobody falls below this — a floor keeps a losing streak from going nowhere. */
@@ -118,10 +143,10 @@ export interface DuelSettlement {
 /**
  * Settles a duel against the players' ratings as they stand now — not as they
  * stood at pairing, since a player can have other duels settle in between.
- * A void duel moves nobody.
+ * A void duel moves nobody, and neither does a friendly one.
  */
 export const settleDuel = (
-  duel: Pick<DuelDoc, "playerIds" | "players">,
+  duel: Pick<DuelDoc, "playerIds" | "players" | "friendly">,
   standings: Record<string, PlayerStanding>,
 ): DuelSettlement => {
   const outcome = resolveDuelOutcome(duel);
@@ -132,8 +157,9 @@ export const settleDuel = (
   const sideOf = (id: string, opponentId: string) => {
     const result = resultFor(outcome, id);
     const { rating, played } = standing(id);
+    // A friendly duel names a winner but never moves the ladder.
     const ratingAfter =
-      result === "void"
+      result === "void" || duel.friendly
         ? rating
         : nextRating(
             rating,
@@ -157,32 +183,76 @@ export const liveTickets = <T extends Pick<DuelTicket, "expiresAt">>(
   now: number,
 ): T[] => tickets.filter((ticket) => ticket.expiresAt > now);
 
-/** Waiting tickets that have not expired plus running duels. */
+type SlotHolder = Pick<DuelProfile, "tickets" | "active" | "invites">;
+
+/** Waiting tickets and unanswered challenges that have not expired, plus running duels. */
 export const openDuelCount = (
-  profile: Pick<DuelProfile, "tickets" | "active"> | null | undefined,
+  profile: SlotHolder | null | undefined,
   now: number,
 ): number =>
   profile
     ? liveTickets(profile.tickets ?? [], now).length +
+      liveTickets(profile.invites ?? [], now).length +
       (profile.active ?? []).length
     : 0;
 
 export const canOpenDuel = (
-  profile: Pick<DuelProfile, "tickets" | "active"> | null | undefined,
+  profile: SlotHolder | null | undefined,
   now: number,
 ): boolean => openDuelCount(profile, now) < DUEL_MAX_OPEN;
 
 /**
+ * A running duel the player has not sent a single run in. While one is open
+ * they can't start another (owner, 2026-12-03): opening three duels and
+ * playing none left three opponents waiting two days for a walkover. A duel
+ * whose clock is out no longer counts — it is only waiting to be settled.
+ */
+export const hasUnplayedDuel = (
+  duels: readonly Pick<DuelDoc, "status" | "endsAt" | "players">[],
+  userId: string,
+  now: number,
+): boolean =>
+  duels.some(
+    (duel) =>
+      duel.status === "active" &&
+      now < duel.endsAt &&
+      (duel.players[userId]?.attempts ?? 0) === 0,
+  );
+
+export type DuelJoinRefusal = "LIMIT" | "UNPLAYED";
+
+/** Why the player can't start one more duel (queue, challenge or accept), or null when they can. */
+export const joinRefusal = (
+  profile: SlotHolder | null | undefined,
+  runningDuels: readonly Pick<DuelDoc, "status" | "endsAt" | "players">[],
+  userId: string,
+  now: number,
+): DuelJoinRefusal | null => {
+  if (!canOpenDuel(profile, now)) return "LIMIT";
+  if (hasUnplayedDuel(runningDuels, userId, now)) return "UNPLAYED";
+  return null;
+};
+
+/** Whether a waiting ticket is in `league` — one from before the leagues counts as medium. */
+export const isTicketInLeague = (
+  ticket: Pick<DuelTicket, "league">,
+  league: DuelLeague,
+): boolean => normalizeDuelLeague(ticket.league) === league;
+
+/**
  * The ticket a new player is paired with: the oldest one still waiting that
- * belongs to somebody else — and to nobody they already have a duel running
+ * belongs to somebody else — to nobody they already have a duel running
  * against, so two people queueing at once never end up in three duels with
- * each other.
+ * each other — in the same league, and sharing at least one group with the
+ * player's pick.
  */
 export const pickOpponentTicket = (
   waiting: readonly DuelTicket[],
   userId: string,
   busyWith: ReadonlySet<string>,
   now: number,
+  categories?: readonly DuelCategory[],
+  league: DuelLeague = DUEL_DEFAULT_LEAGUE,
 ): DuelTicket | null =>
   [...waiting]
     .sort((a, b) => a.createdAt - b.createdAt)
@@ -190,11 +260,46 @@ export const pickOpponentTicket = (
       (ticket) =>
         ticket.userId !== userId &&
         ticket.expiresAt > now &&
-        !busyWith.has(ticket.userId),
+        !busyWith.has(ticket.userId) &&
+        isTicketInLeague(ticket, league) &&
+        sharedDuelCategories(ticket.categories, categories).length > 0,
     ) ?? null;
 
 export const pushRecent = (ids: readonly string[], duelId: string): string[] =>
   [duelId, ...ids.filter((id) => id !== duelId)].slice(0, DUEL_RECENT_LIMIT);
+
+/** The server day a duel's Fame is counted against — UTC, like the rest of the server. */
+export const duelFameDay = (now: number): string =>
+  new Date(now).toISOString().slice(0, 10);
+
+export interface DuelFamePayout {
+  fame: number;
+  /** The profile's Fame count after this duel — unchanged when nothing is paid. */
+  fameDay: string | undefined;
+  fameDuels: number;
+}
+
+/**
+ * What one side of a settled duel earns in Fame: by result, but only with a
+ * run sent, and only for the first few duels of the day.
+ */
+export const duelFamePayout = (
+  result: DuelResult,
+  attempts: number,
+  profile: Pick<DuelProfile, "fameDay" | "fameDuels"> | null | undefined,
+  now: number,
+): DuelFamePayout => {
+  const day = duelFameDay(now);
+  const paidToday = profile?.fameDay === day ? (profile.fameDuels ?? 0) : 0;
+  const unchanged = {
+    fame: 0,
+    fameDay: profile?.fameDay,
+    fameDuels: profile?.fameDuels ?? 0,
+  };
+  if (result === "void" || attempts <= 0) return unchanged;
+  if (paidToday >= DUEL_FAME_DAILY_DUELS) return unchanged;
+  return { fame: DUEL_FAME[result], fameDay: day, fameDuels: paidToday + 1 };
+};
 
 /** The profile fields a settled duel changes for one of its players. */
 export const settledProfileUpdate = (
@@ -205,13 +310,20 @@ export const settledProfileUpdate = (
   duelId: string,
   side: DuelSettlement["players"][string],
   now: number,
+  options: { friendly?: boolean; fame?: DuelFamePayout } = {},
 ): Partial<DuelProfile> => {
+  const { friendly = false, fame } = options;
   const base: Partial<DuelProfile> = {
     active: (profile.active ?? []).filter((entry) => entry.duelId !== duelId),
     recentDuelIds: pushRecent(profile.recentDuelIds ?? [], duelId),
     updatedAt: now,
+    ...(fame && fame.fame > 0
+      ? { fameDay: fame.fameDay, fameDuels: fame.fameDuels }
+      : {}),
   };
-  if (side.result === "void") return base;
+  // A friendly duel stays out of the record the ranking shows, and out of the
+  // count that picks the K-factor.
+  if (side.result === "void" || friendly) return base;
   return {
     ...base,
     rating: side.ratingAfter,
@@ -228,7 +340,7 @@ export const settledProfileUpdate = (
  * One duel from `viewerId`'s side. While it runs the opponent is a number of
  * attempts and nothing else — no name, no score, no rating — so the duel stays
  * anonymous and nobody can wait to just edge past a known score. Settled, it
- * shows everything.
+ * shows everything. A friendly duel names the opponent from the start.
  */
 export const toDuelView = (
   duel: DuelDoc,
@@ -257,6 +369,9 @@ export const toDuelView = (
       bestBpm: me.bestBpm,
       ratingBefore: me.ratingBefore,
       ratingAfter: isFinished ? (me.ratingAfter ?? me.ratingBefore) : null,
+      ...(isFinished && me.fameAwarded !== undefined
+        ? { fameAwarded: me.fameAwarded }
+        : {}),
     },
     opponent: isFinished
       ? {
@@ -276,12 +391,61 @@ export const toDuelView = (
           revealed: false,
           attempts: opponent.attempts,
           isReady: !!opponent.readyAt,
+          // They chose each other, so there is nobody to keep secret — only
+          // the score stays hidden, so nobody can wait to just edge past it.
+          ...(duel.friendly
+            ? {
+                known: {
+                  userId: opponent.userId,
+                  displayName: opponent.displayName,
+                  avatar: opponent.avatar,
+                },
+              }
+            : {}),
         },
     result,
     ratingDelta: isFinished
       ? (me.ratingAfter ?? me.ratingBefore) - me.ratingBefore
       : null,
+    ...(duel.friendly ? { isFriendly: true } : {}),
+    ...(duel.league ? { league: duel.league } : {}),
   };
+};
+
+/** A challenge as the client gets it — the sender's id is fine to show, they chose to be known. */
+export const toDuelInviteView = (invite: DuelInvite): DuelInviteView => ({
+  id: invite.id,
+  from: {
+    userId: invite.fromUserId,
+    displayName: invite.fromName,
+    avatar: invite.fromAvatar,
+  },
+  to:
+    invite.toUserId !== null
+      ? { userId: invite.toUserId, displayName: invite.toName ?? "" }
+      : null,
+  categories: invite.categories,
+  league: normalizeDuelLeague(invite.league),
+  createdAt: invite.createdAt,
+  expiresAt: invite.expiresAt,
+});
+
+export type DuelInviteRefusal = "CLOSED" | "FORBIDDEN";
+
+/**
+ * Why `userId` can't accept this challenge now, or null when they can: it has
+ * lapsed, it is their own, or it was sent to somebody else by name.
+ */
+export const inviteAcceptRefusal = (
+  invite: Pick<DuelInvite, "fromUserId" | "toUserId" | "expiresAt">,
+  userId: string,
+  now: number,
+): DuelInviteRefusal | null => {
+  if (invite.expiresAt <= now) return "CLOSED";
+  if (invite.fromUserId === userId) return "FORBIDDEN";
+  if (invite.toUserId !== null && invite.toUserId !== userId)
+    return "FORBIDDEN";
+  return null;
 };
 
 // ── What everyone may see ────────────────────────────────────────────────────
@@ -318,6 +482,7 @@ export const toDuelFeedEntry = (duel: DuelDoc): DuelFeedEntry | null => {
     settledAt,
     kind,
     players: [toFeedPlayer(sides[0]), toFeedPlayer(sides[1])],
+    ...(duel.friendly ? { isFriendly: true } : {}),
   };
 };
 
@@ -358,6 +523,25 @@ export const readyRefusal = (
   if ((duel.players[userId]?.attempts ?? 0) === 0) return "NO_RUN";
   return null;
 };
+
+/**
+ * When the reminder after the one due at `sentAt` is due: the day-left one is
+ * followed by the hours-left one; that one is the last. Duels paired before
+ * the first reminder existed carry only the last one.
+ */
+export const nextRemindAt = (
+  duel: Pick<DuelDoc, "endsAt">,
+  sentAt: number,
+): number | null => {
+  const last = duel.endsAt - DUEL_REMIND_BEFORE_MS;
+  return sentAt < last ? last : null;
+};
+
+/** Hours left on the clock, as a reminder says it — rounded to the hour, never 0. */
+export const reminderHoursLeft = (
+  duel: Pick<DuelDoc, "endsAt">,
+  now: number,
+): number => Math.max(1, Math.round((duel.endsAt - now) / HOUR_MS));
 
 /** Both players pressed Ready — nothing left to wait for. */
 export const isEveryoneReady = (

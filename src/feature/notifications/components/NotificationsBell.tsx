@@ -285,7 +285,21 @@ const typeConfig = {
     tone: "cyan",
     label: (n: any, t: Translate) => (
       <span>
-        {t("bell.duel_matched")}
+        {/* A challenge that was accepted names who said yes; a queue pairing stays anonymous. */}
+        {n.opponentName ? (
+          <Interpolate
+            text={t("bell.duel_accepted")}
+            values={{
+              name: (
+                <span className='font-semibold text-zinc-100'>
+                  {n.opponentName}
+                </span>
+              ),
+            }}
+          />
+        ) : (
+          t("bell.duel_matched")
+        )}
         {n.exerciseTitle && (
           <span className='mt-1 block truncate text-xs text-zinc-500'>
             {n.exerciseTitle}
@@ -299,7 +313,9 @@ const typeConfig = {
     tone: "orange",
     label: (n: any, t: Translate) => (
       <span>
-        {t("bell.duel_reminder")}
+        {n.hoursLeft
+          ? t("bell.duel_reminder_hours", { count: n.hoursLeft })
+          : t("bell.duel_reminder")}
         {n.exerciseTitle && (
           <span className='mt-1 block truncate text-xs text-zinc-500'>
             {n.exerciseTitle}
@@ -307,6 +323,39 @@ const typeConfig = {
         )}
       </span>
     ),
+  },
+  duel_opponent_played: {
+    icon: <Swords />,
+    tone: "orange",
+    label: (n: any, t: Translate) => (
+      <span>
+        {n.opponentName ? (
+          <Interpolate
+            text={t("bell.duel_opponent_played_named")}
+            values={{
+              name: (
+                <span className='font-semibold text-zinc-100'>
+                  {n.opponentName}
+                </span>
+              ),
+            }}
+          />
+        ) : (
+          t("bell.duel_opponent_played")
+        )}
+        {n.exerciseTitle && (
+          <span className='mt-1 block truncate text-xs text-zinc-500'>
+            {n.exerciseTitle}
+          </span>
+        )}
+      </span>
+    ),
+  },
+  // From a player: their avatar and name lead the row, this finishes the sentence.
+  duel_challenge: {
+    icon: <Swords />,
+    tone: "cyan",
+    label: (_n: any, t: Translate) => t("bell.duel_challenge"),
   },
   duel_result: {
     icon: <Swords />,
@@ -325,6 +374,16 @@ const typeConfig = {
             )}>
             {n.ratingDelta > 0 ? "+" : ""}
             {n.ratingDelta} ELO
+          </span>
+        )}
+        {!!n.fameAwarded && (
+          <span className='ml-1.5 inline-flex items-center gap-1 font-semibold tabular-nums text-zinc-200'>
+            +{n.fameAwarded}
+            <img
+              src='/images/tokens/coin.png'
+              alt='coin'
+              className='h-3 w-3 object-contain'
+            />
           </span>
         )}
       </span>
@@ -469,6 +528,7 @@ export const NotificationsBell = () => {
                   n.type === "daily_exercise_place" ||
                   n.type === "duel_matched" ||
                   n.type === "duel_reminder" ||
+                  n.type === "duel_opponent_played" ||
                   n.type === "duel_result" ||
                   // Legacy marketplace sales stored without a buyer fall back to
                   // the system (Store) icon; new ones show the buyer's avatar.
@@ -599,9 +659,16 @@ export const NotificationsBell = () => {
                       )}
                       {(n.type === "duel_matched" ||
                         n.type === "duel_reminder" ||
+                        n.type === "duel_opponent_played" ||
                         n.type === "duel_result") && (
                         <p className='mt-1 flex items-center gap-1 text-xs font-medium text-cyan-400/80'>
                           {t("bell.open_duel")}
+                          <ArrowRight className='h-3 w-3' />
+                        </p>
+                      )}
+                      {n.type === "duel_challenge" && (
+                        <p className='mt-1 flex items-center gap-1 text-xs font-medium text-cyan-400/80'>
+                          {t("bell.open_challenge")}
                           <ArrowRight className='h-3 w-3' />
                         </p>
                       )}

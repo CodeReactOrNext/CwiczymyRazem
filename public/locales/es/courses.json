@@ -22,11 +22,15 @@
     "resume": "Continuar",
     "progress": "{{done}} / {{total}} lecciones",
     "offline": "Unidad no conectada",
-    "source_folder": "Carpeta en este ordenador",
-    "source_youtube": "Lista de YouTube",
     "empty_title": "Aún no tienes cursos",
     "empty_desktop": "Añade una carpeta de lecciones de tu ordenador o una lista de YouTube. Los archivos se quedan en tu disco.",
-    "empty_web": "Añade una lista de YouTube. Los cursos de una carpeta funcionan en la app de escritorio."
+    "empty_web": "Añade una lista de YouTube. Los cursos de una carpeta funcionan en la app de escritorio.",
+    "mark_done": "Marcar la lección {{number}} como hecha",
+    "mark_not_done": "Marcar la lección {{number}} como no hecha",
+    "mark_earlier_one": "Marcar también la anterior",
+    "mark_earlier_other": "Marcar también las {{count}} anteriores",
+    "lesson_left": "Lección {{number}} · quedan {{time}}",
+    "lesson_number": "Lección {{number}}"
   },
   "add": {
     "title": "Añadir un curso",
@@ -40,20 +44,21 @@
     "scanning": "Leyendo la carpeta…",
     "no_lessons": "En esa carpeta no hay lecciones de vídeo ni de audio.",
     "scan_failed": "No se pudo leer esa carpeta.",
-    "playlist_label": "Enlace de la lista",
+    "playlist_label": "Pega el enlace de la lista",
     "playlist_placeholder": "https://www.youtube.com/playlist?list=…",
-    "find": "Buscar",
     "playlist_invalid": "Eso no es un enlace a una lista de YouTube.",
     "playlist_not_found": "Esa lista es privada o no existe.",
     "playlist_failed": "YouTube no respondió. Inténtalo de nuevo.",
     "add_to_shelf": "Añadir al estante",
     "added": "Añadido a tu estante",
-    "add_failed": "No se pudo añadir el curso."
+    "add_failed": "No se pudo añadir el curso.",
+    "finding": "Buscando la lista…",
+    "saved_in_browser": "Guardado solo en este navegador"
   },
   "preview": {
     "back": "Atrás",
     "name": "Nombre",
-    "log_as": "Registrar la práctica como",
+    "log_as": "¿De qué trata?",
     "files_stay": "Los archivos se quedan en tu disco.",
     "found_courses_one": "Se encontró {{count}} curso",
     "found_courses_other": "Se encontraron {{count}} cursos",
@@ -63,7 +68,8 @@
     "issue_partial": "{{name}} aún se está descargando. Aparecerá cuando termine.",
     "issue_external_one": "{{count}} vídeo se abre en el reproductor de tu sistema. El tiempo sigue contando.",
     "issue_external_other": "{{count}} vídeos se abren en el reproductor de tu sistema. El tiempo sigue contando.",
-    "unnamed_module": "Lecciones"
+    "unnamed_module": "Lecciones",
+    "log_as_hint": "Elige todo lo que encaje."
   },
   "course": {
     "progress": "{{done}} de {{total}} lecciones",
@@ -87,7 +93,9 @@
     "offline_body": "Conecta la unidad donde está este curso. Tu progreso se conserva.",
     "missing_title": "Este curso no está en este dispositivo",
     "missing_body": "Los cursos se quedan en el dispositivo donde se añadieron.",
-    "back_to_shelf": "Volver al estante"
+    "back_to_shelf": "Volver al estante",
+    "edit": "Editar curso",
+    "time_left": "quedan ~{{time}}"
   },
   "player": {
     "back": "Volver al curso",
@@ -100,9 +108,8 @@
     "forward5": "Avanzar 5 segundos",
     "speed": "Velocidad",
     "seek": "Posición en la lección",
-    "loop": "Bucle",
-    "loop_set_end": "Marcar el final",
-    "loop_started": "El bucle empieza aquí. Pulsa otra vez al final.",
+    "loop": "Bucle A–B",
+    "loop_set_end": "Marcar B",
     "loop_too_early": "Reproduce un poco más primero.",
     "more": "Más",
     "mirror": "Vídeo en espejo",
@@ -120,7 +127,27 @@
     "external_title": "Este vídeo no se puede reproducir aquí",
     "external_body": "Se abre en el reproductor de tu sistema. El tiempo de la sesión sigue contando.",
     "open_external": "Abrir el vídeo",
-    "load_error": "No se pudo cargar esta lección."
+    "load_error": "No se pudo cargar esta lección.",
+    "loop_hint": "Bucle A–B: pulsa al principio del fragmento y luego al final",
+    "loop_set_here": "Marcar {{point}}",
+    "loop_earlier": "Mover {{point}} antes",
+    "loop_later": "Mover {{point}} después",
+    "loop_clear": "Quitar bucle",
+    "wide": "Vídeo ancho",
+    "fullscreen": "Pantalla completa",
+    "exit_fullscreen": "Salir de pantalla completa",
+    "close_speed": "Cerrar velocidad",
+    "pause_session": "Hacer una pausa",
+    "resume_session": "Seguir",
+    "previous_lesson": "Lección anterior",
+    "next_lesson": "Siguiente lección",
+    "course_done": "Curso terminado",
+    "course_done_body": "Era la última lección.",
+    "up_next": "Siguiente: {{number}}. {{title}}",
+    "watch_again": "Ver otra vez",
+    "loop_gap": "Pausa de 1 s antes de repetir",
+    "key_space": "Espacio",
+    "take_item": "Vídeo: {{title}}"
   },
   "end": {
     "title": "{{time}} de práctica",
@@ -131,7 +158,10 @@
     "save": "Registrar",
     "keep_practicing": "Seguir practicando",
     "logged": "Se registraron {{time}} de práctica.",
-    "failed": "No se pudo registrar la sesión. Inténtalo de nuevo."
+    "failed": "No se pudo registrar la sesión. Inténtalo de nuevo.",
+    "split_between": "Repartido entre lo que cubre el curso. Arrastra para cambiarlo.",
+    "split_label": "Reparto entre {{first}} y {{second}}",
+    "other_category": "+ Otra categoría"
   },
   "idle": {
     "title": "¿Sigues practicando?",
@@ -155,5 +185,23 @@
     "faster": "Más rápido",
     "loop_track": "Repetir la pista",
     "close_track": "Cerrar la pista de acompañamiento"
+  },
+  "edit": {
+    "title": "Editar curso",
+    "body": "Su nombre y de qué trata.",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "saved": "Curso actualizado",
+    "failed": "No se pudo guardar el curso."
+  },
+  "metronome": {
+    "tempo": "Tempo",
+    "slower": "Más lento",
+    "faster": "Más rápido",
+    "tap": "Tap",
+    "beats_one": "{{count}} pulso",
+    "beats_other": "{{count}} pulsos",
+    "beats_label": "Pulsos por compás: {{count}}",
+    "close": "Cerrar metrónomo"
   }
 }

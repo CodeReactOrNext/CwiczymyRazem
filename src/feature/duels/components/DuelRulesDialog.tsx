@@ -7,6 +7,9 @@ import {
 import { cn } from "assets/lib/utils";
 import { formatRatingDelta } from "feature/duels/utils/duelFormat";
 import {
+  DUEL_FAME,
+  DUEL_FAME_DAILY_DUELS,
+  DUEL_MAX_OPEN,
   DUEL_MIN_RATING,
   DUEL_PROVISIONAL_DUELS,
   DUEL_START_RATING,
@@ -18,7 +21,7 @@ import { ChevronDown } from "lucide-react";
 /** The rating the example table is worked out for — a typical player a little past the start. */
 const EXAMPLE_RATING = 1100;
 const STEP_COUNT = 3;
-const MORE_COUNT = 5;
+const MORE_COUNT = 9;
 
 /**
  * What ELO is, in words and in one worked example. The numbers come from the
@@ -144,7 +147,9 @@ export const DuelRulesDialog = ({
                       {t(`rules_short.steps.${i}.title`)}
                     </span>
                     <span className='text-sm text-zinc-400'>
-                      {t(`rules_short.steps.${i}.body`)}
+                      {t(`rules_short.steps.${i}.body`, {
+                        win: DUEL_FAME.won,
+                      })}
                     </span>
                   </span>
                 </li>
@@ -161,7 +166,15 @@ export const DuelRulesDialog = ({
               </summary>
               <ul className='mt-3 flex list-disc flex-col gap-2 pl-5 leading-relaxed'>
                 {Array.from({ length: MORE_COUNT }, (_, i) => (
-                  <li key={i}>{t(`rules_short.more_list.${i}`)}</li>
+                  <li key={i}>
+                    {t(`rules_short.more_list.${i}`, {
+                      max: DUEL_MAX_OPEN,
+                      win: DUEL_FAME.won,
+                      draw: DUEL_FAME.draw,
+                      loss: DUEL_FAME.lost,
+                      count: DUEL_FAME_DAILY_DUELS,
+                    })}
+                  </li>
                 ))}
               </ul>
             </details>

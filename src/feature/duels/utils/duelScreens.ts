@@ -1,4 +1,8 @@
+import type { DuelCategory } from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
+import { normalizeDuelLeague } from "feature/duels/data/duelLeagues";
 import type {
+  DuelInviteView,
   DuelOverview,
   DuelRankingEntry,
   DuelView,
@@ -25,15 +29,24 @@ export const parseDuelsTab = (
 
 export type DuelSlot =
   | { kind: "active"; duel: DuelView }
-  | { kind: "searching"; ticketId: string; expiresAt: number }
+  | {
+      kind: "searching";
+      ticketId: string;
+      expiresAt: number;
+      categories?: DuelCategory[];
+      league: DuelLeague;
+    }
+  | { kind: "invite"; invite: DuelInviteView }
   | { kind: "free" };
 
 /**
  * The player's open places, in a fixed order: running duels (the one ending
- * first leads), then tickets still looking, then whatever is free.
+ * first leads), then tickets still looking, then challenges nobody answered
+ * yet, then whatever is free.
  */
 export const buildDuelSlots = (
-  overview: Pick<DuelOverview, "active" | "tickets">,
+  overview: Pick<DuelOverview, "active" | "tickets"> &
+    Partial<Pick<DuelOverview, "invitesOut">>,
   max: number,
 ): DuelSlot[] => {
   const active: DuelSlot[] = [...overview.active]
@@ -43,14 +56,34 @@ export const buildDuelSlots = (
     kind: "searching",
     ticketId: ticket.id,
     expiresAt: ticket.expiresAt,
+    categories: ticket.categories,
+    league: normalizeDuelLeague(ticket.league),
   }));
-  const taken = [...active, ...searching];
+  const invited: DuelSlot[] = (overview.invitesOut ?? []).map((invite) => ({
+    kind: "invite",
+    invite,
+  }));
+  const taken = [...active, ...searching, ...invited];
   const free: DuelSlot[] = Array.from(
     { length: Math.max(0, max - taken.length) },
     () => ({ kind: "free" }),
   );
   return [...taken, ...free];
 };
+
+/**
+ * A running duel the player hasn't sent a run in yet. While there is one the
+ * server won't start another (see `hasUnplayedDuel`), so the free slots point
+ * at it instead. Past its clock it no longer counts.
+ */
+export const unplayedDuel = (
+  active: readonly DuelView[],
+  now: number,
+): DuelView | null =>
+  active.find(
+    (duel) =>
+      duel.status === "active" && now < duel.endsAt && duel.me.attempts === 0,
+  ) ?? null;
 
 /** Paired this recently and nobody has played yet — the tile says "new". */
 export const DUEL_NEW_FOR_MS = 15 * 60_000;

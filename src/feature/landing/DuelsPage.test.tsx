@@ -12,6 +12,8 @@ vi.mock("next/font/google", () => ({
   }),
 }));
 
+import { DUEL_CATEGORIES } from "feature/duels/data/duelCategories";
+import { DUEL_POOL, duelCategoryOf } from "feature/duels/data/duelPool";
 import { nextRating } from "feature/duels/utils/duelRules";
 import { safeNextPath } from "utils/auth/safeNextPath";
 
@@ -59,5 +61,16 @@ describe("duels landing", () => {
       opponent.ratingAfter,
     );
     expect(props.realDuelExercise.length).toBeGreaterThan(0);
+  });
+
+  it("draws the hero's reel from every group, not just the finger drills", () => {
+    const groups = new Set(
+      props.drawReel.map((title) =>
+        duelCategoryOf(DUEL_POOL.find((e) => e.title === title)!.id),
+      ),
+    );
+    expect(props.drawReel).toHaveLength(7);
+    expect(new Set(props.drawReel).size).toBe(7);
+    expect(groups).toEqual(new Set(DUEL_CATEGORIES));
   });
 });

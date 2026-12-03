@@ -22,11 +22,15 @@
     "resume": "Resume",
     "progress": "{{done}} / {{total}} lessons",
     "offline": "Drive not connected",
-    "source_folder": "Folder on this computer",
-    "source_youtube": "YouTube playlist",
     "empty_title": "No courses yet",
     "empty_desktop": "Add a folder of lessons from your computer or a YouTube playlist. Files stay on your disk.",
-    "empty_web": "Add a YouTube playlist. Courses from a folder work in the desktop app."
+    "empty_web": "Add a YouTube playlist. Courses from a folder work in the desktop app.",
+    "mark_done": "Mark lesson {{number}} as done",
+    "mark_not_done": "Mark lesson {{number}} as not done",
+    "mark_earlier_one": "Mark the one before too",
+    "mark_earlier_other": "Mark the {{count}} before too",
+    "lesson_left": "Lesson {{number}} · {{time}} left",
+    "lesson_number": "Lesson {{number}}"
   },
   "add": {
     "title": "Add a course",
@@ -40,20 +44,21 @@
     "scanning": "Reading the folder…",
     "no_lessons": "There are no video or audio lessons in that folder.",
     "scan_failed": "That folder couldn't be read.",
-    "playlist_label": "Playlist link",
+    "playlist_label": "Paste a playlist link",
     "playlist_placeholder": "https://www.youtube.com/playlist?list=…",
-    "find": "Find",
     "playlist_invalid": "That isn't a YouTube playlist link.",
     "playlist_not_found": "That playlist is private or doesn't exist.",
     "playlist_failed": "YouTube didn't answer. Try again.",
     "add_to_shelf": "Add to shelf",
     "added": "Added to My Shelf",
-    "add_failed": "The course couldn't be added."
+    "add_failed": "The course couldn't be added.",
+    "finding": "Looking up the playlist…",
+    "saved_in_browser": "Saved in this browser only"
   },
   "preview": {
     "back": "Back",
     "name": "Name",
-    "log_as": "Log practice as",
+    "log_as": "What does it cover?",
     "files_stay": "Files stay on your disk.",
     "found_courses_one": "Found {{count}} course",
     "found_courses_other": "Found {{count}} courses",
@@ -63,7 +68,8 @@
     "issue_partial": "{{name}} is still downloading. It will show up when it's finished.",
     "issue_external_one": "{{count}} video opens in your system player. The timer keeps counting.",
     "issue_external_other": "{{count}} videos open in your system player. The timer keeps counting.",
-    "unnamed_module": "Lessons"
+    "unnamed_module": "Lessons",
+    "log_as_hint": "Pick all that fit."
   },
   "course": {
     "progress": "{{done}} of {{total}} lessons",
@@ -87,7 +93,9 @@
     "offline_body": "Connect the drive this course is on. Your progress is kept.",
     "missing_title": "This course isn't on this device",
     "missing_body": "Courses stay on the device they were added on.",
-    "back_to_shelf": "Back to My Shelf"
+    "back_to_shelf": "Back to My Shelf",
+    "edit": "Edit course",
+    "time_left": "~{{time}} left"
   },
   "player": {
     "back": "Back to course",
@@ -100,9 +108,8 @@
     "forward5": "Forward 5 seconds",
     "speed": "Speed",
     "seek": "Position in the lesson",
-    "loop": "Loop",
-    "loop_set_end": "Set end",
-    "loop_started": "The loop starts here. Press again at the end.",
+    "loop": "Loop A–B",
+    "loop_set_end": "Set B",
     "loop_too_early": "Play a bit further first.",
     "more": "More",
     "mirror": "Mirror video",
@@ -120,7 +127,27 @@
     "external_title": "This video can't play here",
     "external_body": "It opens in your system player. The session timer keeps counting.",
     "open_external": "Open video",
-    "load_error": "This lesson couldn't be loaded."
+    "load_error": "This lesson couldn't be loaded.",
+    "loop_hint": "Loop A–B: press at the start of the bit, then at its end",
+    "loop_set_here": "Set {{point}}",
+    "loop_earlier": "Move {{point}} earlier",
+    "loop_later": "Move {{point}} later",
+    "loop_clear": "Clear loop",
+    "wide": "Wide video",
+    "fullscreen": "Full screen",
+    "exit_fullscreen": "Exit full screen",
+    "close_speed": "Close speed",
+    "pause_session": "Take a break",
+    "resume_session": "Back to it",
+    "previous_lesson": "Previous lesson",
+    "next_lesson": "Next lesson",
+    "course_done": "Course done",
+    "course_done_body": "That was the last lesson.",
+    "up_next": "Next: {{number}}. {{title}}",
+    "watch_again": "Watch again",
+    "loop_gap": "1 s pause before repeat",
+    "key_space": "Space",
+    "take_item": "Video: {{title}}"
   },
   "end": {
     "title": "{{time}} of practice",
@@ -131,7 +158,10 @@
     "save": "Log it",
     "keep_practicing": "Keep practicing",
     "logged": "Logged {{time}} of practice.",
-    "failed": "The session couldn't be logged. Try again."
+    "failed": "The session couldn't be logged. Try again.",
+    "split_between": "Split between what this course covers. Drag to change it.",
+    "split_label": "Split between {{first}} and {{second}}",
+    "other_category": "+ Other category"
   },
   "idle": {
     "title": "Still practicing?",
@@ -155,5 +185,23 @@
     "faster": "Faster",
     "loop_track": "Repeat track",
     "close_track": "Close backing track"
+  },
+  "edit": {
+    "title": "Edit course",
+    "body": "Its name and what it covers.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Course updated",
+    "failed": "The course couldn't be saved."
+  },
+  "metronome": {
+    "tempo": "Tempo",
+    "slower": "Slower",
+    "faster": "Faster",
+    "tap": "Tap",
+    "beats_one": "{{count}} beat",
+    "beats_other": "{{count}} beats",
+    "beats_label": "Beats per bar: {{count}}",
+    "close": "Close metronome"
   }
 }

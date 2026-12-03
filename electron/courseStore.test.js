@@ -131,6 +131,24 @@ describe("courseStore", () => {
     expect(updated.category).toBe("theory");
   });
 
+  it("keeps several categories, the first as the main one", () => {
+    const course = addCourse();
+    expect(course.categories).toEqual(["theory"]);
+    const updated = courseStore.updateCourse(course.id, { categories: ["technique", "nope", "theory", "technique"] });
+    expect(updated.categories).toEqual(["technique", "theory"]);
+    expect(updated.category).toBe("technique");
+    expect(courseStore.updateCourse(course.id, { categories: [] }).categories).toEqual(["technique", "theory"]);
+  });
+
+  it("ticks a lesson off without moving Resume when told not to", () => {
+    const course = addCourse();
+    const [first, second] = lessonsOf(course);
+    courseStore.saveProgress(course.id, first.id, { pos: 10 });
+    const updated = courseStore.saveProgress(course.id, second.id, { done: true, touch: false });
+    expect(updated.progress[second.id].done).toBe(true);
+    expect(updated.lastLessonId).toBe(first.id);
+  });
+
   it("resolves only the course's own files", () => {
     const course = addCourse();
     const [lesson] = lessonsOf(course);

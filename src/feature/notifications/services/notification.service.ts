@@ -33,6 +33,8 @@ type NotificationType =
   | "daily_exercise_place"
   | "duel_matched"
   | "duel_reminder"
+  | "duel_opponent_played"
+  | "duel_challenge"
   | "duel_result";
 
 export interface AppNotification {
@@ -81,6 +83,10 @@ export interface AppNotification {
   duelResult?: "won" | "lost" | "draw" | "void";
   ratingDelta?: number;
   opponentName?: string;
+  /** A reminder: hours left on the duel's clock. */
+  hoursLeft?: number;
+  /** A challenge sent to the recipient by name — opens /duels?invite=. */
+  inviteId?: string;
   // A live motivation: whether it completed a Hype, and how many players made it.
   hype?: boolean;
   hypeCount?: number;
@@ -127,8 +133,15 @@ export const notificationHref = (n: AppNotification): string | null => {
   if (n.type === "daily_exercise_win") return "/arsenal";
   // The board it reports on is closed — send them to today's, on the dashboard.
   if (n.type === "daily_exercise_place") return "/dashboard";
-  if (n.type === "duel_matched" || n.type === "duel_reminder" || n.type === "duel_result")
+  if (
+    n.type === "duel_matched" ||
+    n.type === "duel_reminder" ||
+    n.type === "duel_opponent_played" ||
+    n.type === "duel_result"
+  )
     return n.duelId ? `/duels?duel=${n.duelId}` : "/duels";
+  if (n.type === "duel_challenge")
+    return n.inviteId ? `/duels?invite=${n.inviteId}` : "/duels";
   return null;
 };
 
@@ -238,13 +251,23 @@ export const notificationText = (
       };
     case "duel_matched":
       return {
-        title: "Opponent found!",
-        body: `Your duel is on${n.exerciseTitle ? ` — ${n.exerciseTitle}` : ""}. You have 24 hours to set your best run.`,
+        title: n.opponentName ? `${n.opponentName} accepted your challenge!` : "Opponent found!",
+        body: `Your duel is on${n.exerciseTitle ? ` — ${n.exerciseTitle}` : ""}. You have 48 hours to set your best run.`,
       };
     case "duel_reminder":
       return {
         title: "Your duel is ending",
-        body: `You haven't played your duel${n.exerciseTitle ? ` on ${n.exerciseTitle}` : ""} yet — a few hours left.`,
+        body: `You haven't played your duel${n.exerciseTitle ? ` on ${n.exerciseTitle}` : ""} yet — ${n.hoursLeft ? `${n.hoursLeft} h left` : "a few hours left"}.`,
+      };
+    case "duel_opponent_played":
+      return {
+        title: "Your move",
+        body: `${n.opponentName ?? "Your opponent"} has played your duel${n.exerciseTitle ? ` on ${n.exerciseTitle}` : ""}. Now it's your turn.`,
+      };
+    case "duel_challenge":
+      return {
+        title: "You've been challenged!",
+        body: `${sender}challenges you to a duel.`,
       };
     case "duel_result": {
       const delta = n.ratingDelta ? ` (${n.ratingDelta > 0 ? "+" : ""}${n.ratingDelta} ELO)` : "";
@@ -259,7 +282,10 @@ export const notificationText = (
               : "Your duel expired";
       return {
         title,
-        body: n.duelResult === "void" ? "Nobody played it — no rating changed." : `Duel${against}${delta}.`,
+        body:
+          n.duelResult === "void"
+            ? "Nobody played it — no rating changed."
+            : `Duel${against}${delta}${n.fameAwarded ? `, +${n.fameAwarded} Fame` : ""}.`,
       };
     }
     default:

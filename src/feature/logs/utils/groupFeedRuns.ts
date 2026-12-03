@@ -6,8 +6,9 @@ import {
 
 /**
  * What makes two feed entries runs of the same thing: the same exercise (or plan) and nothing
- * else in the session. A session that also levelled up, earned achievements, played songs or
- * fought a boss has more to say than its numbers, so it keeps a row of its own.
+ * else in the session. A session that also levelled up, reached a streak milestone, earned
+ * achievements, played songs or fought a boss has more to say than its numbers, so it keeps a row
+ * of its own.
  */
 export const feedRunKey = (log: AnyFirebaseLog): string | null => {
   const type = getLogActivityType(log);
@@ -17,6 +18,7 @@ export const feedRunKey = (log: AnyFirebaseLog): string | null => {
   if (
     !session.exerciseTitle ||
     session.newLevel?.isNewLevel ||
+    session.streakMilestone ||
     (session.newAchievements?.length ?? 0) > 0 ||
     session.songTitle ||
     (session.songs?.length ?? 0) > 0 ||
