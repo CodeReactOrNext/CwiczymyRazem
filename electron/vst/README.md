@@ -11,9 +11,11 @@ after the rack.
 
 | File | Process | Job |
 | --- | --- | --- |
-| `src/vsthost.cpp` → `bin/<platform>-<arch>/vsthost.node` | audio engine (Windows) / main (macOS) | Node-API addon: plugins in named slots, `process()` runs the whole chain (stereo) on the audio callback, editor windows + state on its UI thread |
+| `src/vsthost.cpp` → `bin/<platform>-<arch>/vsthost.node` | audio engine | Node-API addon: plugins in named slots, `process()` runs the whole chain (stereo) on the audio callback, editor windows + state on its UI thread. On macOS the audio engine uses it only for its end of the audio bridge |
+| `src/vsthost.cpp` (`RQ_HELPER`) → `bin/darwin-arm64/vsthost-helper` | its own (macOS only) | The plugin host process: the same plugins, windows and chain, driven over stdin/stdout |
 | `vstRack.js` | audio engine | The rack: order, bypass, lazy loading, per-slot settings, re-configure per stream; feeds `AmpChain.setInsert()` |
-| `vstRemote.js` | audio engine + main (macOS only) | Stand-in addon for the rack, forwarding to the real one in the main process |
+| `vstRemote.js` | audio engine + main (macOS only) | Stand-in addon for the rack, forwarding to the plugin host through the main process |
+| `vstHelper.js` | main (macOS only) | Starts `vsthost-helper` and speaks its protocol, looking like the addon to `vstRemote` |
 | `vstScanner.js` + `vstScanProcess.js` | main + throwaway utility processes | The library: scans only when the player asks, plus files/folders they add; reads plugins in isolation (unlicensed ones hang / crash / fail DllMain) |
 | `vstStore.js` | both | `userData/vst-plugins.json` (library + the player's sources), `vst-rack.json` (the rack), `vst-states/<slot>.bin` (each slot's settings) |
 
@@ -32,29 +34,51 @@ Settings belong to a rack slot, not a plugin — the same EQ can sit in the rack
 twice with two curves. Amp-sim plugins keep their own preset browser in their
 window; Tone Studio presets are built-in-chain sounds and switch back to it.
 
-## macOS: plugins in the main process
+## macOS: plugins in a host process of their own
 
 AppKit only works on a process's main thread, and JUCE plugins on macOS post
 their messages to the main run loop whatever thread loaded them. In the audio
 process the main thread *is* the JS thread that carries every audio block — a
-plugin window drawing there would crackle. So on macOS:
+plugin window drawing there would crackle. So on macOS, like in a DAW:
 
-- The real addon runs in the **Electron main process** (whose main thread runs
-  NSApplication anyway). Its "UI thread" is that main thread (GCD main queue);
-  plugin windows are ordinary windows of the app.
-- `serveAudio()` starts a real-time thread there that runs the chain, plus a
-  shared-memory block and a named semaphore (`/rq.vst.<pid>`).
-- The audio process loads the same addon only to `connectAudio()` to it:
-  its `process()` copies the block into shared memory, wakes that thread and
+- The plugins run in **`vsthost-helper`**, a plain executable built from the
+  same `vsthost.cpp` with `RQ_HELPER`. Its main thread runs NSApplication (as
+  an accessory app: no Dock icon, but an Edit/Window menu so copy/paste and
+  ⌘W work in plugin windows); that's its "UI thread" (GCD main queue).
+- It started out inside the **Electron main process** instead. That process
+  is a Chromium browser, and UADx plugins (JUCE with an embedded web view,
+  behind PACE copy protection) opened stuck on their splash screen / blurred
+  "not authorised" look there, while working in every DAW. The addon can still
+  host there (`serveAudio()` etc.) — `vstAddon.loadHost()` falls back to it
+  when the helper binary is missing.
+- The helper serves the audio: a real-time thread that runs the chain, plus a
+  shared-memory block and a named semaphore (`/rq.vst.<helper pid>`). An
+  `NSProcessInfo` activity keeps App Nap off it, since often none of its
+  windows are on screen.
+- The audio process loads the addon only to `connectAudio()` to it: its
+  `process()` copies the block into shared memory, wakes that thread and
   spins/naps until it answers (a few µs on top of the plugins' own time). A
   block the chain thread can't take (a load holds the chain) is silence, as
   on Windows.
 - `vstRack.js` doesn't know: `vstAddon.loadForRack()` hands it `vstRemote`'s
   stand-in, whose calls go to the main process over the engine's
-  utilityProcess port (`audioEngineHost.js` serves them).
+  utilityProcess port (`audioEngineHost.js` serves them), and from there to
+  the helper (`vstHelper.js`): one JSON message per line on its
+  stdin/stdout, in `workerRpc.js`'s wire format, settings as base64. Plugins
+  printing to stdout can't break it — the helper moves its own stdout aside
+  and points fd 1 at stderr.
+- The helper exits when its stdin closes (the app quit or crashed). If it
+  crashes itself — a plugin took it down — the rack gets an error, and the
+  next call starts a fresh one; its new bridge name reaches the audio
+  process as a `bridge` event.
 
-Trade-off: a plugin that crashes takes the whole app down on macOS (on
-Windows only the audio engine). Scanning is still isolated on both.
+Signing: electron-builder unpacks the helper next to `app.asar` and re-signs it
+with hardened runtime and `entitlementsInherit` —
+`disable-library-validation` (plugins are signed by other teams) and
+`allow-unsigned-executable-memory` (PACE-protected plugins) are what it needs.
+Its `Info.plist` (bundle id `quest.riff.desktop.plugins`, `LSUIElement`) is
+linked into the executable (`src/helper-Info.plist`). Scanning stays in
+throwaway utility processes, as on Windows.
 
 ## Rebuilding the addon
 
@@ -64,9 +88,14 @@ shared, with the platform parts behind `#ifdef`:
 
 ```
 npm i --no-save node-api-headers@1.9.0
-electron\vst\build.bat        # Windows → bin/win32-x64
-electron/vst/build.sh         # macOS   → bin/darwin-arm64
+electron\vst\build.bat        # Windows → bin/win32-x64/vsthost.node
+electron/vst/build.sh         # macOS   → bin/darwin-arm64/vsthost.node + vsthost-helper
 ```
+
+On macOS, check a rebuilt helper with a free plugin (NeuralAmpModeler.vst3)
+in `npm run electron:dev`: the rack plays, its window opens in front, and
+`ps aux | grep vsthost-helper` shows one helper that goes away when the app
+quits.
 
 Windows needs MSVC (VS 2017+ with the C++ workload) and git; macOS the Xcode
 command line tools and git. Both scripts fetch the Steinberg VST3 SDK (MIT

@@ -1,8 +1,11 @@
 #!/bin/sh
-# Builds electron/vst/bin/darwin-arm64/vsthost.node — the macOS twin of build.bat
-# (Node-API, works in any Electron version without a rebuild). The binary is
-# committed like the Windows one, so release CI never needs a C++ toolchain;
-# rerun this after editing src/.
+# Builds, from the same src/vsthost.cpp, into electron/vst/bin/darwin-arm64/:
+#   vsthost.node    — the macOS twin of build.bat (Node-API, works in any
+#                     Electron version without a rebuild); the audio process
+#                     uses it for its end of the audio bridge
+#   vsthost-helper  — the plugin host process (RQ_HELPER), see vstHelper.js
+# Both are committed like the Windows binary, so release CI never needs a C++
+# toolchain; rerun this after editing src/.
 #
 # Needs: Xcode command line tools (clang), git, and
 # node_modules/node-api-headers (npm i --no-save node-api-headers@1.9.0).
@@ -65,32 +68,48 @@ CPP_SRC="
 
 # Objective-C++ with ARC: the SDK's mac files require it, and vsthost.cpp holds
 # the Cocoa editor windows + main-queue dispatch behind #ifdef __APPLE__.
-OBJC_SRC="
-  $HERE/src/vsthost.cpp
+OBJC_SDK_SRC="
   $SDK/public.sdk/source/common/threadchecker_mac.mm
   $SDK/public.sdk/source/vst/hosting/module_mac.mm"
+OBJC="-std=c++17 -x objective-c++ -fobjc-arc $FLAGS"
 
-OBJS=""
+rm -f "$OBJ"/*.o
+SDK_OBJS=""
 for f in $CPP_SRC; do
   o="$OBJ/$(basename "$f").o"
   clang++ -std=c++17 $FLAGS -w -c "$f" -o "$o" &
-  OBJS="$OBJS $o"
+  SDK_OBJS="$SDK_OBJS $o"
 done
-for f in $OBJC_SRC; do
+for f in $OBJC_SDK_SRC; do
   o="$OBJ/$(basename "$f").o"
-  clang++ -std=c++17 -x objective-c++ -fobjc-arc $FLAGS -c "$f" -o "$o" &
-  OBJS="$OBJS $o"
+  clang++ $OBJC -c "$f" -o "$o" &
+  SDK_OBJS="$SDK_OBJS $o"
 done
+clang++ $OBJC -c "$HERE/src/vsthost.cpp" -o "$OBJ/vsthost.o" &
+clang++ $OBJC -DRQ_HELPER=1 -c "$HERE/src/vsthost.cpp" -o "$OBJ/vsthost-helper.o" &
 wait
-for o in $OBJS; do [ -f "$o" ] || { echo "compile failed: $o"; exit 1; }; done
+for o in $SDK_OBJS "$OBJ/vsthost.o" "$OBJ/vsthost-helper.o"; do
+  [ -f "$o" ] || { echo "compile failed: $o"; exit 1; }
+done
 
 # -undefined dynamic_lookup: the napi_* symbols come from the Electron binary
 # that loads the addon (the standard way Node addons link on macOS).
 clang++ -arch arm64 -mmacosx-version-min=12.0 -bundle -undefined dynamic_lookup \
   -framework Cocoa -framework CoreFoundation \
-  $OBJS -o "$OUT/vsthost.node"
-strip -x "$OUT/vsthost.node"
-# Ad-hoc: Apple Silicon refuses to load an unsigned binary at all.
-# electron-builder re-signs it with the app at packaging time.
+  $SDK_OBJS "$OBJ/vsthost.o" -o "$OUT/vsthost.node"
+
+# A plain executable with an embedded Info.plist (bundle id, LSUIElement).
+clang++ -arch arm64 -mmacosx-version-min=12.0 \
+  -framework Cocoa -framework CoreFoundation \
+  -sectcreate __TEXT __info_plist "$HERE/src/helper-Info.plist" \
+  $SDK_OBJS "$OBJ/vsthost-helper.o" -o "$OUT/vsthost-helper"
+
+strip -x "$OUT/vsthost.node" "$OUT/vsthost-helper"
+# Ad-hoc: Apple Silicon refuses to run or load an unsigned binary at all.
+# electron-builder re-signs both with the app at packaging time (the helper
+# with hardened runtime + entitlementsInherit). Without hardened runtime, as
+# here, macOS doesn't enforce library validation, so a dev build loads any
+# plugin too.
 codesign --force --sign - "$OUT/vsthost.node"
-echo "Built $OUT/vsthost.node"
+codesign --force --sign - "$OUT/vsthost-helper"
+echo "Built $OUT/vsthost.node and $OUT/vsthost-helper"

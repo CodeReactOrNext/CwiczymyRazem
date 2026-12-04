@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Embedded into vsthost-helper's __TEXT,__info_plist section by build.sh: a
+     plain executable has no bundle, and this gives it an identity anyway (a
+     bundle id for whatever a plugin asks NSBundle.mainBundle, Retina drawing,
+     no Dock icon). -->
+<plist version="1.0">
+  <dict>
+    <key>CFBundleIdentifier</key>
+    <string>quest.riff.desktop.plugins</string>
+    <key>CFBundleName</key>
+    <string>riff.quest</string>
+    <key>CFBundleDisplayName</key>
+    <string>riff.quest plugins</string>
+    <key>CFBundleExecutable</key>
+    <string>vsthost-helper</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+  </dict>
+</plist>

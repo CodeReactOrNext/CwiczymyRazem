@@ -55,6 +55,12 @@ files:
 asar: true
 asarUnpack:
   - "**/*.node"
+  # macOS VST plugin host process (electron/vst/vstHelper.js): an executable
+  # can't run from inside app.asar. Re-signed with the app like the addon,
+  # with entitlementsInherit (disable-library-validation lets it load
+  # plugins signed by other teams; allow-unsigned-executable-memory is what
+  # PACE-protected ones need).
+  - "electron/vst/bin/**/vsthost-helper"
 
 # audify needs no rebuild (N-API); skip rebuilding the unrelated web deps.
 npmRebuild: false

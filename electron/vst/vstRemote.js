@@ -1,21 +1,24 @@
-// macOS: the rack's plugins live in the Electron main process, not next to the
-// rack in the audio process. AppKit — and every JUCE plugin's message loop —
-// only runs on a process's main thread, and the audio process's main thread is
-// the JS thread that carries every audio block: a plugin window drawing there
-// would crackle. The main process's main thread runs NSApplication anyway.
+// macOS: the rack's plugins don't live next to the rack in the audio process.
+// AppKit — and every JUCE plugin's message loop — only runs on a process's
+// main thread, and the audio process's main thread is the JS thread that
+// carries every audio block: a plugin window drawing there would crackle.
 //
 // So on macOS ./vstRack (still in the audio process, unchanged) drives a
 // stand-in with the addon's own API (createRemoteAddon): every call goes over
 // the engine's utilityProcess port to createHost() in the main process, which
-// drives the real addon there; process() goes through shared memory to the
-// chain thread the main-process addon runs (see `bridge` in src/vsthost.cpp).
+// hands it to the plugin host — the vsthost-helper process (./vstHelper), or
+// the addon loaded into the main process itself when the helper is missing.
+// process() goes through shared memory to the chain thread the host runs (see
+// `bridge` in src/vsthost.cpp).
 //
 // Wire (on the same port as ./workerRpc's engine protocol, the other way round):
 //   audio process → main: call vstInit / vstLoad / vstUnload / vstSetChain /
 //                         vstConfigure / vstGetState / vstSetState /
 //                         vstOpenEditor / vstCloseEditor / vstShutdown
-//   main → audio process: event "vst-host" { type, payload } — the addon's own
-//                         events, a "restart" carrying the slot's fresh info
+//   main → audio process: event "vst-host" { type, payload } — the host's own
+//                         events, a "restart" carrying the slot's fresh info,
+//                         and "bridge" { bridgeName } when a restarted helper
+//                         serves the audio under a new name
 const { createRpcClient, createRpcServer } = require("../workerRpc");
 
 const EVENT = "vst-host";
@@ -53,6 +56,16 @@ function createRemoteAddon({ call, native }) {
     },
     /** A "vst-host" event from the main process. */
     handleEvent({ type, payload } = {}) {
+      if (type === "bridge") {
+        if (!payload || !payload.bridgeName) return;
+        try {
+          native.connectAudio(payload.bridgeName);
+          connected = true;
+        } catch (err) {
+          emit("error", { message: `VST host unreachable: ${err && err.message}` });
+        }
+        return;
+      }
       if (type === "restart" && payload && payload.info) infos.set(payload.slot, payload.info);
       emit(type, payload);
     },
@@ -113,7 +126,8 @@ function connectAudioProcess(native, port = process.parentPort) {
 
 // ── Main process side ────────────────────────────────────────────────────────
 
-/** Owns the real addon. One per main process: it outlives engine respawns. */
+/** Owns the plugin host (the helper's stand-in, or the real addon). One per
+ *  main process: it outlives engine respawns. */
 function createHost({ loadAddon }) {
   let addon = null;
   let bridgeName = null;
@@ -121,17 +135,21 @@ function createHost({ loadAddon }) {
   const loaded = new Set();
   let resetting = Promise.resolve();
 
-  function start() {
-    if (addon) return;
-    const { addon: a, error } = loadAddon();
-    if (!a) throw new Error(error || "VST plugins are unavailable");
-    a.init((type, payload) => {
-      const slot = payload && payload.slot;
-      const info = type === "restart" && slot ? a.getInfo(slot) : null;
-      emit(EVENT, { type, payload: info ? { ...payload, info } : payload });
-    });
-    bridgeName = a.serveAudio();
-    addon = a;
+  /** serveAudio() may be async (the helper) and is idempotent: the same
+   *  bridge until the host process itself is replaced. */
+  async function start() {
+    if (!addon) {
+      const { addon: a, error } = loadAddon();
+      if (!a) throw new Error(error || "VST plugins are unavailable");
+      a.init((type, payload) => {
+        if (type === "bridge" && payload) bridgeName = payload.bridgeName;
+        const slot = payload && payload.slot;
+        const info = type === "restart" && slot ? a.getInfo(slot) : null;
+        emit(EVENT, { type, payload: info ? { ...payload, info } : payload });
+      });
+      addon = a;
+    }
+    bridgeName = await addon.serveAudio();
   }
 
   function started() {
@@ -157,7 +175,7 @@ function createHost({ loadAddon }) {
   const handlers = {
     /** A (re)started engine's rack: starts from an empty chain. */
     async vstInit() {
-      start();
+      await start();
       await reset();
       return { bridgeName };
     },
@@ -218,7 +236,7 @@ let host = null;
 
 /** Main process: answer the rack of the engine process `proc` (a utilityProcess). */
 function serveEngine(proc) {
-  if (!host) host = createHost({ loadAddon: require("./vstAddon").load });
+  if (!host) host = createHost({ loadAddon: require("./vstAddon").loadHost });
   const server = createRpcServer(proc, host.handlers);
   host.setEmitter(server.emit);
   // The engine died (or quit): its plugins must not linger in open windows.

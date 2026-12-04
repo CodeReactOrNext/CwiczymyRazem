@@ -26,7 +26,7 @@ function load() {
 }
 
 /** What ./vstRack drives. Windows: the addon itself — the rack and its plugins
- *  share the audio process. macOS: a stand-in whose plugins live in the main
+ *  share the audio process. macOS: a stand-in whose plugins live in another
  *  process (see ./vstRemote for why). */
 function loadForRack() {
   const { addon, error } = load();
@@ -35,4 +35,14 @@ function loadForRack() {
   return { addon: require("./vstRemote").connectAudioProcess(addon), error: null };
 }
 
-module.exports = { load, loadForRack };
+/** macOS, main process: what hosts the rack's plugins — the vsthost-helper
+ *  process (see ./vstHelper), or this process itself when the helper binary
+ *  is missing (a checkout whose bin/ predates it). */
+function loadHost() {
+  const helper = require("./vstHelper");
+  if (helper.available()) return { addon: helper.createHelperAddon(), error: null };
+  console.warn("[vst] vsthost-helper not found — hosting plugins in the main process");
+  return load();
+}
+
+module.exports = { load, loadForRack, loadHost };

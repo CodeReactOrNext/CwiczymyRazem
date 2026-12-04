@@ -90,10 +90,9 @@ describe("vstRemote (macOS: rack in the audio process, plugins in main)", () => 
   it("starts the main-process host and connects the audio bridge on init", async () => {
     const { main, native, rack } = setup();
     expect(rack.init().supported).toBe(true);
-    await flush();
+    await vi.waitFor(() => expect(native.connectAudio).toHaveBeenCalledWith("/rq.vst.test"));
     expect(main.init).toHaveBeenCalledTimes(1);
     expect(main.serveAudio).toHaveBeenCalledTimes(1);
-    expect(native.connectAudio).toHaveBeenCalledWith("/rq.vst.test");
   });
 
   it("plays silence until the bridge is up, then processes through it", async () => {
@@ -103,7 +102,7 @@ describe("vstRemote (macOS: rack in the audio process, plugins in main)", () => 
     const right = new Float32Array(2);
     expect(remote.process(left, 2, right)).toBe(false);
     expect(native.process).not.toHaveBeenCalled();
-    await flush();
+    await vi.waitFor(() => expect(native.connectAudio).toHaveBeenCalled());
     expect(remote.process(left, 2, right)).toBe(true);
     expect(Array.from(right)).toEqual([-1, -1]);
   });
@@ -174,6 +173,22 @@ describe("vstRemote (macOS: rack in the audio process, plugins in main)", () => 
     await host.handlers.vstInit();
     expect(main.loaded.size).toBe(0);
     expect(main.init).toHaveBeenCalledTimes(1); // the addon itself starts once
+  });
+
+  it("reconnects the audio process when a restarted host serves a new bridge", async () => {
+    const { main, native, rack } = setup();
+    rack.init();
+    await flush();
+    main.emit("bridge", { bridgeName: "/rq.vst.2" });
+    await flush();
+    expect(native.connectAudio).toHaveBeenLastCalledWith("/rq.vst.2");
+  });
+
+  it("waits for a host whose bridge comes up asynchronously (the macOS helper)", async () => {
+    const { main, native, rack } = setup();
+    main.serveAudio.mockImplementation(() => new Promise((r) => setTimeout(() => r("/rq.vst.helper"), 5)));
+    rack.init();
+    await vi.waitFor(() => expect(native.connectAudio).toHaveBeenCalledWith("/rq.vst.helper"));
   });
 
   it("reports a configure failure after refreshing what did change", async () => {

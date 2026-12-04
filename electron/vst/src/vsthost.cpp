@@ -19,12 +19,17 @@
 // thread (and JUCE plugins post to the main run loop, whatever thread loaded
 // them). In the audio process the main thread IS the JS thread that carries
 // every block, so a plugin window drawing there would crackle. So on macOS the
-// plugins live in the Electron main process instead, where the main thread runs
-// NSApplication: the "UI thread" is that main thread (tasks go through GCD's
-// main queue), and the chain runs on a real-time thread of the addon's own.
-// The audio process loads this same addon only as a client: process() copies
-// each block into shared memory, wakes that thread and waits for the result
-// (see `bridge` below; serveAudio() / connectAudio() set the two ends up).
+// plugins live in a small process of their own: this same file built with
+// RQ_HELPER as a plain executable (vsthost-helper — see the end of the file),
+// whose main thread runs NSApplication. The "UI thread" is that main thread
+// (tasks go through GCD's main queue), and the chain runs on a real-time
+// thread of its own. Not inside Electron's main process (where the addon can
+// still serve, as a fallback when the helper is missing): that process is a
+// Chromium browser, and UADx plugins — JUCE with an embedded web view, behind
+// PACE copy protection — opened stuck on their splash screen there.
+// The audio process loads this addon only as a client: process() copies each
+// block into shared memory, wakes that thread and waits for the result (see
+// `bridge` below; serveAudio() / connectAudio() set the two ends up).
 //
 // Every plugin lives in a named slot (the rack's slot id). Exports:
 //   init(onEvent)                          start the UI thread; onEvent(type, payload)
@@ -48,8 +53,16 @@
 //                                          shared memory; returns its name
 //   connectAudio(name)                     audio process: process() now runs the
 //                                          chain of the process that served `name`
+// Built with RQ_HELPER (macOS): no exports — the same operations as calls
+// over stdin/stdout, see the end of the file.
 
+#if defined(RQ_HELPER) && !defined(__APPLE__)
+#error "vsthost-helper is the macOS plugin host process"
+#endif
+
+#ifndef RQ_HELPER
 #include <node_api.h>
+#endif
 
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
@@ -77,6 +90,7 @@
 #include <mach/thread_policy.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <signal.h>
 #include <strings.h>
 #include <sys/mman.h>
 #include <time.h>
@@ -110,6 +124,7 @@ using namespace Steinberg::Vst;
 
 namespace {
 
+#ifndef RQ_HELPER
 //------------------------------------------------------------------------
 // N-API helpers
 //------------------------------------------------------------------------
@@ -255,7 +270,20 @@ bool getFloats (napi_env env, napi_value v, float*& data, size_t& length)
 	data = static_cast<float*> (raw);
 	return true;
 }
+#endif // RQ_HELPER
 
+/** Plain data the UI thread can fill without touching napi. */
+struct EventArgs
+{
+	std::string type;
+	std::vector<std::pair<std::string, std::string>> strings;
+	std::vector<std::pair<std::string, double>> numbers;
+};
+
+#ifdef RQ_HELPER
+/** To the app over stdout — defined with the rest of the helper at the end. */
+void emitEvent (EventArgs ev);
+#else
 //------------------------------------------------------------------------
 // JS-thread dispatch: anything the UI thread needs to hand back (promise
 // settlements, events) goes through one threadsafe function.
@@ -281,14 +309,6 @@ void toJs (JsTask task)
 		delete heap;
 }
 
-/** Plain data the UI thread can fill without touching napi. */
-struct EventArgs
-{
-	std::string type;
-	std::vector<std::pair<std::string, std::string>> strings;
-	std::vector<std::pair<std::string, double>> numbers;
-};
-
 void emitEvent (EventArgs ev)
 {
 	toJs ([ev] (napi_env env, napi_value onEvent) {
@@ -304,6 +324,7 @@ void emitEvent (EventArgs ev)
 		napi_call_function (env, global, onEvent, 2, args, &result);
 	});
 }
+#endif // RQ_HELPER
 
 //------------------------------------------------------------------------
 // Plugin instance
@@ -753,7 +774,31 @@ bool applyState (Instance& in, std::vector<char>& blob, std::string& err)
 // UI thread
 //------------------------------------------------------------------------
 
+/** The SDK's host context under our own name (its default introduces us to
+ *  every plugin as "My VST3 HostApplication"). */
+class RiffQuestHostApp : public HostApplication
+{
+public:
+	tresult PLUGIN_API getName (String128 name) override
+	{
+		static const char kName[] = "riff.quest";
+		size_t i = 0;
+		for (; kName[i] && i < 127; ++i)
+			name[i] = (char16)kName[i];
+		name[i] = 0;
+		return kResultTrue;
+	}
+};
+
 HostApplication* gHostApp = nullptr;
+
+void ensureHostApp ()
+{
+	if (gHostApp)
+		return;
+	gHostApp = new RiffQuestHostApp ();
+	PluginContextFactory::instance ().setPluginContext (gHostApp);
+}
 
 #ifdef _WIN32
 constexpr UINT WM_RQ_TASK = WM_APP + 1;
@@ -1040,14 +1085,17 @@ void closeEditorOnUi (Instance& in, bool notify)
 		emitEvent ({"editor-closed", {{"slot", in.slot}}, {}});
 }
 
-/** The click that asked for the window landed in the renderer, so the app may
- *  not be the active one (or the window sits behind the main one). */
+/** The click that asked for the window landed in the app's window, i.e. in
+ *  another process. Since macOS 14 activation is cooperative and may be
+ *  refused to a process the user didn't click, so the window is also ordered
+ *  in front regardless — one click on it then activates it. */
 void bringToFront (NSWindow* window)
 {
 	[NSApp activateIgnoringOtherApps:YES];
 	if (window.miniaturized)
 		[window deminiaturize:nil];
 	[window makeKeyAndOrderFront:nil];
+	[window orderFrontRegardless];
 }
 
 bool openEditorOnUi (Instance& in, std::string& err)
@@ -1291,6 +1339,142 @@ void uiThreadMain (HANDLE ready)
 #endif
 
 //------------------------------------------------------------------------
+// Operations — the same for the Node addon's exports and the macOS helper's
+// calls. Everything but opSetChain / opGetInfo runs on the UI thread.
+//------------------------------------------------------------------------
+
+struct InfoData
+{
+	bool loaded = false;
+	std::string slot, name, vendor, uid, path;
+	double latency = 0, sampleRate = 0, maxBlock = 0, inChannels = 0, outChannels = 0;
+	bool editorOpen = false;
+};
+
+InfoData infoOf (const std::shared_ptr<Instance>& in)
+{
+	InfoData d;
+	if (!in)
+		return d;
+	d.loaded = true;
+	d.slot = in->slot;
+	d.name = in->name;
+	d.vendor = in->vendor;
+	d.uid = in->uid;
+	d.path = in->path;
+	d.latency = in->latency;
+	d.sampleRate = in->sampleRate;
+	d.maxBlock = in->maxBlock;
+	d.inChannels = in->mainIn;
+	d.outChannels = in->mainOut;
+	d.editorOpen = editorIsOpen (*in);
+	return d;
+}
+
+/** Replaces whatever the slot held, even when the new plugin fails to load. */
+InfoData opLoad (const std::string& slot, const std::string& path, const std::string& uid, int sampleRate,
+                 int maxBlock, std::vector<char>* state, std::string& err)
+{
+	destroyOnUi (takeInstance (slot));
+	auto in = loadOnUi (slot, path, uid, sampleRate, maxBlock, state, err);
+	if (!in)
+		return InfoData ();
+	{
+		std::lock_guard<std::mutex> lock (gChainMutex);
+		gInstances[slot] = in;
+		rebuildChain ();
+	}
+	return infoOf (in);
+}
+
+/** False when the slot was empty or the plugin wouldn't hand its state over. */
+bool opUnload (const std::string& slot, std::vector<char>& state)
+{
+	auto in = takeInstance (slot);
+	const bool got = in && readState (*in, state);
+	destroyOnUi (in);
+	return got;
+}
+
+/** Any thread: just reorders pointers under the lock. */
+void opSetChain (std::vector<ChainEntry> order)
+{
+	std::lock_guard<std::mutex> lock (gChainMutex);
+	gChainOrder = std::move (order);
+	rebuildChain ();
+}
+
+/** Every slot; `err` names the last one that failed to come back. */
+void opConfigure (int sampleRate, int maxBlock, std::string& err)
+{
+	std::lock_guard<std::mutex> lock (gChainMutex);
+	for (auto& entry : gInstances)
+	{
+		Instance& in = *entry.second;
+		if (in.sampleRate == sampleRate && in.maxBlock >= maxBlock && in.active)
+			continue;
+		deactivate (in);
+		in.sampleRate = sampleRate;
+		in.maxBlock = std::max (in.maxBlock, maxBlock);
+		std::string slotErr;
+		if (!activate (in, slotErr))
+			err = in.name + ": " + slotErr;
+	}
+	rebuildChain ();
+}
+
+bool opGetState (const std::string& slot, std::vector<char>& state)
+{
+	auto in = findInstance (slot);
+	return in && readState (*in, state);
+}
+
+bool opSetState (const std::string& slot, std::vector<char>& blob, std::string& err)
+{
+	auto in = findInstance (slot);
+	if (!in)
+	{
+		err = "no plugin in that slot";
+		return false;
+	}
+	std::lock_guard<std::mutex> lock (gChainMutex);
+	return applyState (*in, blob, err);
+}
+
+bool opOpenEditor (const std::string& slot, std::string& err)
+{
+	auto in = findInstance (slot);
+	if (!in)
+	{
+		err = "no plugin in that slot";
+		return false;
+	}
+	return openEditorOnUi (*in, err);
+}
+
+/** True if a window was open. */
+bool opCloseEditor (const std::string& slot)
+{
+	auto in = findInstance (slot);
+	const bool wasOpen = in && editorIsOpen (*in);
+	if (wasOpen)
+		closeEditorOnUi (*in, true);
+	return wasOpen;
+}
+
+/** Any thread. */
+InfoData opGetInfo (const std::string& slot)
+{
+	std::shared_ptr<Instance> in;
+	{
+		std::lock_guard<std::mutex> lock (gChainMutex);
+		in = findInstance (slot);
+	}
+	return infoOf (in);
+}
+
+#ifndef RQ_HELPER
+//------------------------------------------------------------------------
 // Promise plumbing
 //------------------------------------------------------------------------
 
@@ -1336,34 +1520,6 @@ napi_value runOnUi (napi_env env, std::function<Result (std::string& err)> work,
 		});
 	});
 	return promise;
-}
-
-struct InfoData
-{
-	bool loaded = false;
-	std::string slot, name, vendor, uid, path;
-	double latency = 0, sampleRate = 0, maxBlock = 0, inChannels = 0, outChannels = 0;
-	bool editorOpen = false;
-};
-
-InfoData infoOf (const std::shared_ptr<Instance>& in)
-{
-	InfoData d;
-	if (!in)
-		return d;
-	d.loaded = true;
-	d.slot = in->slot;
-	d.name = in->name;
-	d.vendor = in->vendor;
-	d.uid = in->uid;
-	d.path = in->path;
-	d.latency = in->latency;
-	d.sampleRate = in->sampleRate;
-	d.maxBlock = in->maxBlock;
-	d.inChannels = in->mainIn;
-	d.outChannels = in->mainOut;
-	d.editorOpen = editorIsOpen (*in);
-	return d;
 }
 
 napi_value infoToJs (napi_env env, const InfoData& d)
@@ -1421,11 +1577,7 @@ napi_value Init (napi_env env, napi_callback_info info)
 		return throwError (env, "could not create the event channel");
 	napi_unref_threadsafe_function (env, gTsfn); // never keeps the process alive on its own
 
-	if (!gHostApp)
-	{
-		gHostApp = new HostApplication ();
-		PluginContextFactory::instance ().setPluginContext (gHostApp);
-	}
+	ensureHostApp ();
 
 #ifdef _WIN32
 	HANDLE ready = CreateEventW (nullptr, TRUE, FALSE, nullptr);
@@ -1503,19 +1655,7 @@ napi_value Load (napi_env env, napi_callback_info info)
 		return throwError (env, "load: slot and path are required");
 
 	return runOnUi<InfoData> (
-	    env,
-	    [=] (std::string& err) {
-		    destroyOnUi (takeInstance (slot));
-		    auto in = loadOnUi (slot, path, uid, sampleRate, maxBlock, state.get (), err);
-		    if (!in)
-			    return InfoData ();
-		    {
-			    std::lock_guard<std::mutex> lock (gChainMutex);
-			    gInstances[slot] = in;
-			    rebuildChain ();
-		    }
-		    return infoOf (in);
-	    },
+	    env, [=] (std::string& err) { return opLoad (slot, path, uid, sampleRate, maxBlock, state.get (), err); },
 	    [] (napi_env env, InfoData& d) { return infoToJs (env, d); });
 }
 
@@ -1528,10 +1668,7 @@ napi_value Unload (napi_env env, napi_callback_info info)
 	    env,
 	    [slot, got] (std::string&) {
 		    Bytes state;
-		    auto in = takeInstance (slot);
-		    if (in && readState (*in, state))
-			    *got = true;
-		    destroyOnUi (in);
+		    *got = opUnload (slot, state);
 		    return state;
 	    },
 	    [got] (napi_env env, Bytes& state) { return *got ? makeBuffer (env, state) : makeNull (env); });
@@ -1559,9 +1696,7 @@ napi_value SetChain (napi_env env, napi_callback_info info)
 		if (!e.slot.empty ())
 			order.push_back (e);
 	}
-	std::lock_guard<std::mutex> lock (gChainMutex);
-	gChainOrder = std::move (order);
-	rebuildChain ();
+	opSetChain (std::move (order));
 	return makeUndefined (env);
 }
 
@@ -1580,20 +1715,7 @@ napi_value Configure (napi_env env, napi_callback_info info)
 	return runOnUi<bool> (
 	    env,
 	    [=] (std::string& err) {
-		    std::lock_guard<std::mutex> lock (gChainMutex);
-		    for (auto& entry : gInstances)
-		    {
-			    Instance& in = *entry.second;
-			    if (in.sampleRate == sampleRate && in.maxBlock >= maxBlock && in.active)
-				    continue;
-			    deactivate (in);
-			    in.sampleRate = sampleRate;
-			    in.maxBlock = std::max (in.maxBlock, maxBlock);
-			    std::string slotErr;
-			    if (!activate (in, slotErr))
-				    err = in.name + ": " + slotErr;
-		    }
-		    rebuildChain ();
+		    opConfigure (sampleRate, maxBlock, err);
 		    return true;
 	    },
 	    [] (napi_env env, bool& ok) { return makeBool (env, ok); });
@@ -1608,8 +1730,7 @@ napi_value GetState (napi_env env, napi_callback_info info)
 	    env,
 	    [slot, got] (std::string&) {
 		    Bytes state;
-		    if (auto in = findInstance (slot))
-			    *got = readState (*in, state);
+		    *got = opGetState (slot, state);
 		    return state;
 	    },
 	    [got] (napi_env env, Bytes& state) { return *got ? makeBuffer (env, state) : makeNull (env); });
@@ -1623,17 +1744,7 @@ napi_value SetState (napi_env env, napi_callback_info info)
 	if (!blobValue || !getBytes (env, blobValue, *blob))
 		return throwError (env, "setState(slot, buffer)");
 	return runOnUi<bool> (
-	    env,
-	    [slot, blob] (std::string& err) {
-		    auto in = findInstance (slot);
-		    if (!in)
-		    {
-			    err = "no plugin in that slot";
-			    return false;
-		    }
-		    std::lock_guard<std::mutex> lock (gChainMutex);
-		    return applyState (*in, *blob, err);
-	    },
+	    env, [slot, blob] (std::string& err) { return opSetState (slot, *blob, err); },
 	    [] (napi_env env, bool& ok) { return makeBool (env, ok); });
 }
 
@@ -1641,16 +1752,7 @@ napi_value OpenEditor (napi_env env, napi_callback_info info)
 {
 	const std::string slot = slotArg (env, info);
 	return runOnUi<bool> (
-	    env,
-	    [slot] (std::string& err) {
-		    auto in = findInstance (slot);
-		    if (!in)
-		    {
-			    err = "no plugin in that slot";
-			    return false;
-		    }
-		    return openEditorOnUi (*in, err);
-	    },
+	    env, [slot] (std::string& err) { return opOpenEditor (slot, err); },
 	    [] (napi_env env, bool& ok) { return makeBool (env, ok); });
 }
 
@@ -1658,27 +1760,15 @@ napi_value CloseEditor (napi_env env, napi_callback_info info)
 {
 	const std::string slot = slotArg (env, info);
 	return runOnUi<bool> (
-	    env,
-	    [slot] (std::string&) {
-		    auto in = findInstance (slot);
-		    const bool wasOpen = in && editorIsOpen (*in);
-		    if (wasOpen)
-			    closeEditorOnUi (*in, true);
-		    return wasOpen;
-	    },
+	    env, [slot] (std::string&) { return opCloseEditor (slot); },
 	    [] (napi_env env, bool& ok) { return makeBool (env, ok); });
 }
 
 napi_value GetInfo (napi_env env, napi_callback_info info)
 {
-	const std::string slot = slotArg (env, info);
-	std::shared_ptr<Instance> in;
-	{
-		std::lock_guard<std::mutex> lock (gChainMutex);
-		in = findInstance (slot);
-	}
-	return infoToJs (env, infoOf (in));
+	return infoToJs (env, opGetInfo (slotArg (env, info)));
 }
+#endif // RQ_HELPER
 
 /** The whole chain, in place: mono guitar in `left` (copied to `right` first —
  *  the same on both sides going in), stereo out in left/right. Caller holds
@@ -1962,6 +2052,7 @@ bool process (float* left, float* right, size_t n)
 } // namespace bridge
 #endif
 
+#ifndef RQ_HELPER
 /** process(left, n = left.length, right?) -> boolean. */
 napi_value Process (napi_env env, napi_callback_info info)
 {
@@ -2047,6 +2138,7 @@ napi_value ConnectAudio (napi_env env, napi_callback_info info)
 	return makeUndefined (env);
 }
 #endif
+#endif // RQ_HELPER
 
 /** Unloads every plugin and ends the UI thread. Safe to call more than once. */
 void stopUiThread ()
@@ -2072,6 +2164,7 @@ void stopUiThread ()
 #endif
 }
 
+#ifndef RQ_HELPER
 napi_value Shutdown (napi_env env, napi_callback_info)
 {
 	stopUiThread ();
@@ -2120,6 +2213,349 @@ napi_value ModuleInit (napi_env env, napi_value exports)
 	return exports;
 }
 
+#else // RQ_HELPER
+//------------------------------------------------------------------------
+// vsthost-helper: the macOS plugin host process. The app starts it
+// (electron/vst/vstHelper.js) and talks to it over stdin/stdout, one JSON
+// message per line, in electron/workerRpc.js's wire format:
+//   in:  {type:"call", id, method, args}
+//   out: {type:"reply", id, ok, result | error:{message}}
+//        {type:"event", name:"ready", payload:{bridgeName}}    first, once
+//        {type:"event", name:"failed", payload:{message}}      instead of ready
+//        {type:"event", name:"vst", payload:{type, payload}}   the addon's events
+// Methods are the addon's own (load, unload, setChain, configure, getState,
+// setState, openEditor, closeEditor); settings blobs travel as base64, and
+// configure answers {infos, error}. Audio goes through the shared-memory
+// bridge as before. stdin closing means the app is gone: unload and exit.
+//------------------------------------------------------------------------
+
+int gProtocolOut = -1;
+std::mutex gProtocolMutex;
+id gNoAppNap = nil; // keeps the activity below alive for the process's lifetime
+
+NSString* nsString (const std::string& s)
+{
+	NSString* v = [[NSString alloc] initWithBytes:s.data () length:s.size () encoding:NSUTF8StringEncoding];
+	return v ?: @"";
+}
+
+std::string stringOf (id v)
+{
+	if (![v isKindOfClass:[NSString class]])
+		return {};
+	const char* c = [(NSString*)v UTF8String];
+	return c ? std::string (c) : std::string ();
+}
+
+double numberOf (id v, double fallback)
+{
+	return [v isKindOfClass:[NSNumber class]] ? [(NSNumber*)v doubleValue] : fallback;
+}
+
+/** Any thread: one line on the protocol pipe. */
+void writeMessage (NSDictionary* message)
+{
+	@autoreleasepool
+	{
+		if (![NSJSONSerialization isValidJSONObject:message])
+			return;
+		NSData* json = [NSJSONSerialization dataWithJSONObject:message options:0 error:nil];
+		if (!json)
+			return;
+		std::lock_guard<std::mutex> lock (gProtocolMutex);
+		const char* p = (const char*)json.bytes;
+		size_t left = json.length;
+		while (left > 0)
+		{
+			const ssize_t w = write (gProtocolOut, p, left);
+			if (w < 0 && errno == EINTR)
+				continue;
+			if (w <= 0)
+				return;
+			p += w;
+			left -= (size_t)w;
+		}
+		while (write (gProtocolOut, "\n", 1) < 0 && errno == EINTR)
+		{
+		}
+	}
+}
+
+id infoObject (const InfoData& d)
+{
+	if (!d.loaded)
+		return [NSNull null];
+	return @{
+		@"slot" : nsString (d.slot),
+		@"name" : nsString (d.name),
+		@"vendor" : nsString (d.vendor),
+		@"uid" : nsString (d.uid),
+		@"path" : nsString (d.path),
+		@"latencySamples" : @(d.latency),
+		@"sampleRate" : @(d.sampleRate),
+		@"maxBlock" : @(d.maxBlock),
+		@"inChannels" : @(d.inChannels),
+		@"outChannels" : @(d.outChannels),
+		@"editorOpen" : @(d.editorOpen)
+	};
+}
+
+NSString* base64Of (const std::vector<char>& bytes)
+{
+	return [[NSData dataWithBytes:bytes.data () length:bytes.size ()] base64EncodedStringWithOptions:0];
+}
+
+bool bytesOf (id v, std::vector<char>& out)
+{
+	if (![v isKindOfClass:[NSString class]])
+		return false;
+	NSData* data = [[NSData alloc] initWithBase64EncodedString:(NSString*)v options:0];
+	if (!data)
+		return false;
+	const char* p = (const char*)data.bytes;
+	out.assign (p, p + data.length);
+	return true;
+}
+
+void emitEvent (EventArgs ev)
+{
+	@autoreleasepool
+	{
+		NSMutableDictionary* payload = [NSMutableDictionary dictionary];
+		for (auto& s : ev.strings)
+			payload[nsString (s.first)] = nsString (s.second);
+		for (auto& n : ev.numbers)
+			payload[nsString (n.first)] = @(n.second);
+		// The app's getInfo() is synchronous, so a restart brings the slot's
+		// fresh info along. Restarts are only emitted on the UI thread, which
+		// is the only one that ever changes gInstances.
+		if (ev.type == "restart")
+			for (auto& s : ev.strings)
+				if (s.first == "slot")
+					payload[@"info"] = infoObject (infoOf (findInstance (s.second)));
+		writeMessage (@{
+			@"type" : @"event",
+			@"name" : @"vst",
+			@"payload" : @{@"type" : nsString (ev.type), @"payload" : payload}
+		});
+	}
+}
+
+void replyOk (id callId, id result)
+{
+	writeMessage (@{@"type" : @"reply", @"id" : callId, @"ok" : @YES, @"result" : result ?: [NSNull null]});
+}
+
+void replyError (id callId, const std::string& message)
+{
+	writeMessage (@{@"type" : @"reply", @"id" : callId, @"ok" : @NO, @"error" : @{@"message" : nsString (message)}});
+}
+
+/** Main (= UI) thread: one call from the app. */
+void handleCall (NSDictionary* call)
+{
+	@autoreleasepool
+	{
+		id callId = call[@"id"];
+		id methodValue = call[@"method"];
+		id argsValue = call[@"args"];
+		NSString* method = [methodValue isKindOfClass:[NSString class]] ? (NSString*)methodValue : nil;
+		NSArray* args = [argsValue isKindOfClass:[NSArray class]] ? (NSArray*)argsValue : @[];
+		if (!callId || !method)
+			return;
+		id arg0 = args.count > 0 ? args[0] : nil;
+		id arg1 = args.count > 1 ? args[1] : nil;
+		const std::string slot = stringOf (arg0);
+		std::string err;
+
+		if ([method isEqualToString:@"load"])
+		{
+			NSDictionary* o = [arg0 isKindOfClass:[NSDictionary class]] ? (NSDictionary*)arg0 : @{};
+			const std::string loadSlot = stringOf (o[@"slot"]), path = stringOf (o[@"path"]);
+			if (loadSlot.empty () || path.empty ())
+				return replyError (callId, "load: slot and path are required");
+			std::vector<char> state;
+			bytesOf (o[@"state"], state);
+			const InfoData info = opLoad (loadSlot, path, stringOf (o[@"uid"]), (int)numberOf (o[@"sampleRate"], 48000),
+			                              std::max (32, (int)numberOf (o[@"maxBlock"], 1024)), &state, err);
+			return err.empty () ? replyOk (callId, infoObject (info)) : replyError (callId, err);
+		}
+		if ([method isEqualToString:@"unload"])
+		{
+			std::vector<char> state;
+			return replyOk (callId, opUnload (slot, state) ? base64Of (state) : nil);
+		}
+		if ([method isEqualToString:@"setChain"])
+		{
+			std::vector<ChainEntry> order;
+			if ([arg0 isKindOfClass:[NSArray class]])
+				for (id item in (NSArray*)arg0)
+				{
+					if (![item isKindOfClass:[NSDictionary class]])
+						continue;
+					NSDictionary* entry = item;
+					ChainEntry e;
+					e.slot = stringOf (entry[@"slot"]);
+					e.bypass = numberOf (entry[@"bypass"], 0) != 0;
+					if (!e.slot.empty ())
+						order.push_back (e);
+				}
+			opSetChain (std::move (order));
+			return replyOk (callId, nil);
+		}
+		if ([method isEqualToString:@"configure"])
+		{
+			opConfigure ((int)numberOf (arg0, 48000), std::max (32, (int)numberOf (arg1, 1024)), err);
+			NSMutableDictionary* infos = [NSMutableDictionary dictionary];
+			{
+				std::lock_guard<std::mutex> lock (gChainMutex);
+				for (auto& entry : gInstances)
+					infos[nsString (entry.first)] = infoObject (infoOf (entry.second));
+			}
+			return replyOk (callId, @{@"infos" : infos, @"error" : err.empty () ? (id)[NSNull null] : nsString (err)});
+		}
+		if ([method isEqualToString:@"getState"])
+		{
+			std::vector<char> state;
+			return replyOk (callId, opGetState (slot, state) ? base64Of (state) : nil);
+		}
+		if ([method isEqualToString:@"setState"])
+		{
+			std::vector<char> blob;
+			if (!bytesOf (arg1, blob))
+				return replyError (callId, "setState(slot, state)");
+			const bool ok = opSetState (slot, blob, err);
+			return err.empty () ? replyOk (callId, @(ok)) : replyError (callId, err);
+		}
+		if ([method isEqualToString:@"openEditor"])
+		{
+			const bool ok = opOpenEditor (slot, err);
+			return err.empty () ? replyOk (callId, @(ok)) : replyError (callId, err);
+		}
+		if ([method isEqualToString:@"closeEditor"])
+			return replyOk (callId, @(opCloseEditor (slot)));
+		replyError (callId, "unknown method " + stringOf (method));
+	}
+}
+
+/** Reader thread: hands each call to the main thread, in order. */
+void readCalls (int fd)
+{
+	std::string pending;
+	std::vector<char> chunk (1 << 16);
+	for (;;)
+	{
+		const ssize_t n = read (fd, chunk.data (), chunk.size ());
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			break;
+		pending.append (chunk.data (), (size_t)n);
+		size_t start = 0, nl;
+		while ((nl = pending.find ('\n', start)) != std::string::npos)
+		{
+			@autoreleasepool
+			{
+				NSData* line = [NSData dataWithBytes:pending.data () + start length:nl - start];
+				id message = [NSJSONSerialization JSONObjectWithData:line options:0 error:nil];
+				NSDictionary* call = [message isKindOfClass:[NSDictionary class]] ? (NSDictionary*)message : nil;
+				id type = call[@"type"];
+				if (call && [type isEqual:@"call"])
+				{
+					dispatch_async (dispatch_get_main_queue (), ^{
+					  handleCall (call);
+					});
+				}
+			}
+			start = nl + 1;
+		}
+		pending.erase (0, start);
+	}
+	// The app closed the pipe — it quit or crashed: nobody needs the plugins.
+	dispatch_async (dispatch_get_main_queue (), ^{
+	  stopUiThread ();
+	  exit (0);
+	});
+}
+
+/** Accessory apps show no menu bar, but key equivalents still go through the
+ *  main menu: plugin windows get the copy/paste/close shortcuts they had
+ *  under Electron's menu. */
+void installMenu ()
+{
+	NSMenu* bar = [NSMenu new];
+	const auto submenu = [&] (NSString* title) -> NSMenu* {
+		NSMenuItem* item = [bar addItemWithTitle:title action:nil keyEquivalent:@""];
+		NSMenu* menu = [[NSMenu alloc] initWithTitle:title];
+		item.submenu = menu;
+		return menu;
+	};
+	submenu (@"riff.quest"); // the first menu always stands for the app itself
+	NSMenu* edit = submenu (@"Edit");
+	[edit addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
+	NSMenuItem* redo = [edit addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"z"];
+	redo.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
+	[edit addItem:[NSMenuItem separatorItem]];
+	[edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+	[edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+	[edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+	[edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+	NSMenu* window = submenu (@"Window");
+	[window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+	[window addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+	NSApp.mainMenu = bar;
+}
+#endif // RQ_HELPER
+
 } // namespace
 
+#ifndef RQ_HELPER
 NAPI_MODULE (NODE_GYP_MODULE_NAME, ModuleInit)
+#else
+int main (int, char**)
+{
+	@autoreleasepool
+	{
+		// The protocol keeps the pipes the app gave us; whatever a plugin
+		// prints goes to stderr instead of into it, and it reads /dev/null.
+		const int callsIn = dup (STDIN_FILENO);
+		gProtocolOut = dup (STDOUT_FILENO);
+		dup2 (STDERR_FILENO, STDOUT_FILENO);
+		const int devNull = open ("/dev/null", O_RDONLY);
+		if (devNull >= 0)
+		{
+			dup2 (devNull, STDIN_FILENO);
+			close (devNull);
+		}
+		signal (SIGPIPE, SIG_IGN);
+
+		[NSApplication sharedApplication];
+		// No Dock icon: only the plugin windows show.
+		[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+		installMenu ();
+		// Often no window of ours is on screen while the rack plays: keep App
+		// Nap away from the chain thread.
+		gNoAppNap = [[NSProcessInfo processInfo]
+		    beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical
+		                      reason:@"Live guitar through the plugin rack"];
+		ensureHostApp ();
+		gUiRunning = true;
+
+		std::string err;
+		const std::string bridgeName = bridge::serve (err);
+		if (bridgeName.empty ())
+		{
+			writeMessage (@{
+				@"type" : @"event",
+				@"name" : @"failed",
+				@"payload" : @{@"message" : nsString ("could not start the plugin audio thread: " + err)}
+			});
+			return 1;
+		}
+		writeMessage (@{@"type" : @"event", @"name" : @"ready", @"payload" : @{@"bridgeName" : nsString (bridgeName)}});
+		std::thread (readCalls, callsIn).detach ();
+		[NSApp run];
+	}
+	return 0;
+}
+#endif
