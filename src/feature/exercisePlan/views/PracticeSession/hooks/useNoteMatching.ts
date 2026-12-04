@@ -27,6 +27,12 @@ import { buildTempoMap, createBeatClock } from "./tempoBeatClock";
 import { useGameState } from "./useGameState";
 
 const VOLUME_GATE          = 0.005;
+/**
+ * Marks the key a note of the pass just ended is judged under once the tab has
+ * wrapped (see tailOpenRef). Its own key belongs to the same note of the new
+ * pass by then, and the tab draws that one — this one is never drawn.
+ */
+const TAIL_KEY_SUFFIX = "~tail";
 
 interface UseNoteMatchingOptions {
   isPlaying: boolean;
@@ -142,8 +148,19 @@ export function useNoteMatching({
   /** Every hit and every step of a hold, the moment the loop judges it, for the
    *  tab to draw the fill from (see fillFeed.ts). Read from a frame loop. */
   const fillFeedRef = useRef<FillFeed>(createFillFeed());
+  /**
+   * The last notes of the pass just ended that were still owed a verdict when
+   * the tab wrapped (tail keys, see TAIL_KEY_SUFFIX). On the grid the next pass
+   * starts the moment the last note ends, so its late window runs on into the
+   * new pass: a pitch that comes through late — the low E open string often
+   * reads an octave up first — still lands in it, and a note never played still
+   * has to come out a miss. The wrap used to wipe them: such a note was neither
+   * hit nor missed, and a clean run came out a note short of the board.
+   */
+  const tailOpenRef = useRef<Set<string>>(new Set());
 
   const resetGame = useCallback(() => {
+    tailOpenRef.current = new Set();
     pendingIntonationRef.current.clear();
     chordEvidenceRef.current.clear();
     legatoHoldRef.current.clear();
@@ -154,6 +171,7 @@ export function useNoteMatching({
 
   // A new exercise starts its own run; useGameState resets the rest.
   useEffect(() => {
+    tailOpenRef.current = new Set();
     pendingIntonationRef.current.clear();
     chordEvidenceRef.current.clear();
     legatoHoldRef.current.clear();
@@ -296,6 +314,24 @@ export function useNoteMatching({
     }
     const totalExBeats = pos;
     if (totalExBeats === 0) return;
+    type FlatBeat = (typeof flatBeats)[number];
+    /** Beat `i` as the pass before the current one played it: a whole tab
+     *  earlier, under tail keys. Built the first time a wrap needs it. */
+    const tailEntries = new Map<number, FlatBeat>();
+    const tailEntry = (i: number): FlatBeat => {
+      let entry = tailEntries.get(i);
+      if (!entry) {
+        const { beat, beatStart, beatEnd, notes } = flatBeats[i];
+        entry = {
+          beat, beatStart: beatStart - totalExBeats, beatEnd: beatEnd - totalExBeats,
+          notes: notes.map(({ note, noteKey, alsoKeys }) => ({
+            note, noteKey: noteKey + TAIL_KEY_SUFFIX, alsoKeys: alsoKeys.map((key) => key + TAIL_KEY_SUFFIX),
+          })),
+        };
+        tailEntries.set(i, entry);
+      }
+      return entry;
+    };
 
     const scoredBpm        = rawBpm * speedMultiplier;
     const tempoFactor      = tempoScoreFactor(scoredBpm);
@@ -437,6 +473,23 @@ export function useNoteMatching({
 
       // Detect loop restart — reset note tracking
       if (loopedBeatsElapsed < lastLoopedBeatsRef.current - 0.1) {
+        // The last notes whose late window runs past the wrap, and which the
+        // cursor had reached without a verdict yet, are judged on under tail
+        // keys (see tailOpenRef). Only on the grid: an AlphaTab pass runs past
+        // its end and has judged them by the time the restart takes over. And
+        // only notes the cursor got to — a jump back from mid-pass is no wrap —
+        // and only once this run has a pass behind it: a run started over
+        // reads the last run's position here, and owes its notes nothing.
+        const tailOpen = new Set<string>();
+        if (!passClock && passStartBeat !== null && passStartBeat > 0) {
+          for (let i = flatBeats.length - 1; i >= 0 && flatBeats[i].beatEnd + windowBeats > totalExBeats; i--) {
+            if (lastLoopedBeatsRef.current < flatBeats[i].beatStart - earlyWindowBeats) continue;
+            for (const { noteKey } of flatBeats[i].notes) {
+              if (!processedNotesRef.current.has(noteKey)) tailOpen.add(noteKey + TAIL_KEY_SUFFIX);
+            }
+          }
+        }
+        tailOpenRef.current = tailOpen;
         // The pass is over, so is every bend still waiting for its verdict.
         for (const [noteKey, pending] of pendingIntonation) settleIntonation(noteKey, pending);
         hitNotesRef.current   = {};
@@ -474,6 +527,22 @@ export function useNoteMatching({
         if (flatBeats[mid].beatEnd < searchTarget) { startIdx = mid + 1; low = mid + 1; }
         else high = mid - 1;
       }
+      // The beats to judge this tick: any of the last pass's notes still owed
+      // a verdict (tailOpenRef), then this pass's from the window on.
+      const inView: { entry: FlatBeat; i: number }[] = [];
+      const tailOpen = tailOpenRef.current;
+      if (tailOpen.size > 0 && loopedBeatsElapsed < totalExBeats / 2) {
+        for (let i = flatBeats.length - 1; i >= 0 && flatBeats[i].beatEnd + windowBeats > totalExBeats; i--) {
+          const entry = tailEntry(i);
+          if (entry.notes.some(({ noteKey }) => tailOpen.has(noteKey) && !processedNotesRef.current.has(noteKey))) {
+            inView.unshift({ entry, i });
+          }
+        }
+      }
+      for (let i = startIdx; i < flatBeats.length; i++) {
+        if (flatBeats[i].beatStart > loopedBeatsElapsed + earlyWindowBeats + 1) break;
+        inView.push({ entry: flatBeats[i], i });
+      }
 
       // ── Attack assignment (onset-anchored pitch) ──────────────────────────
       // Pitch reaches us later than the attack that produced it — ~40 ms in the
@@ -492,9 +561,8 @@ export function useNoteMatching({
       if (attacks.length > 0) {
         const expected: ExpectedAttack[] = [];
         const msPerBeat = 1000 / beatsPerSec;
-        for (let i = startIdx; i < flatBeats.length; i++) {
-          const { beat, beatStart, beatEnd, notes } = flatBeats[i];
-          if (beatStart > loopedBeatsElapsed + earlyWindowBeats + 1) break;
+        for (const { entry, i } of inView) {
+          const { beat, beatStart, beatEnd, notes } = entry;
           // Chords are graded on the spectrum, not on a single pitch.
           if (beat.notes.length !== 1) continue;
           if (isCutOff(beatStart)) continue;
@@ -540,17 +608,14 @@ export function useNoteMatching({
         }
       }
 
-      for (let i = startIdx; i < flatBeats.length; i++) {
-        const { beat, beatStart, beatEnd, notes } = flatBeats[i];
-        if (beatStart > loopedBeatsElapsed + earlyWindowBeats + 1) break;
+      for (const { entry, i } of inView) {
+        const { beat, beatStart, beatEnd, notes } = entry;
         if (isCutOff(beatStart)) continue;
 
-        // On the grid the pass after wraps straight on, so the last note's late
-        // window spills into it. An AlphaTab pass runs past its end instead and
-        // has already judged that note by the time the restart takes over.
-        const isWithinWindow =
-          (loopedBeatsElapsed >= beatStart - earlyWindowBeats && loopedBeatsElapsed <= beatEnd + windowBeats) ||
-          (!passClock && loopedBeatsElapsed < earlyWindowBeats && beatEnd + windowBeats >= totalExBeats);
+        // On the grid the pass after wraps straight on, so the last notes' late
+        // window spills into it: those are judged as tail entries, a whole tab
+        // earlier (see tailOpenRef), with the same window as every other note.
+        const isWithinWindow = loopedBeatsElapsed >= beatStart - earlyWindowBeats && loopedBeatsElapsed <= beatEnd + windowBeats;
         const isPassed = loopedBeatsElapsed > beatEnd + windowBeats;
 
         notes.forEach(({ note, noteKey, alsoKeys }) => {
