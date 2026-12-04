@@ -3,16 +3,10 @@ import { CountUp } from "feature/arsenal/components/CaseOpeningModal/CountUp";
 import { useTranslation } from "hooks/useTranslation";
 import { useState } from "react";
 
-import type { OnTimeTone, PlanRun } from "../utils/planRuns";
+import type { PlanRun } from "../utils/planRuns";
 import { onTimeTone } from "../utils/planRuns";
-import { chartRange, deviationColor, IN_BAND, NoteDeviationChart, SCALES } from "./NoteDeviationChart";
-
-/** The on-time figure in its tone, wherever it stands. */
-export const ON_TIME_TEXT: Record<OnTimeTone, string> = {
-  good: "text-emerald-400",
-  close: "text-amber-400",
-  off: "text-orange-400",
-};
+import { NoteDeviationChart } from "./NoteDeviationChart";
+import { ON_TIME_TEXT, PlanRunsTable } from "./PlanRunsTable";
 
 interface RunNumberProps {
   value: number;
@@ -51,7 +45,7 @@ interface RunSummaryProps {
 }
 
 /** What the run came to: the share of notes hit, the share on time, and the timing note by note. */
-const RunSummary = ({ run, layout }: RunSummaryProps) => {
+export const RunSummary = ({ run, layout }: RunSummaryProps) => {
   const { t } = useTranslation("session");
   const size = layout === "side" ? "lg" : "md";
   return (
@@ -117,35 +111,6 @@ export const RunSummaryPanel = ({ run, className }: RunSummaryPanelProps) => (
   </div>
 );
 
-const MINI_W = 132;
-const MINI_H = 26;
-
-/** The timing chart shrunk to a row of the table: a dot a note, the green band across the middle. */
-const MiniTimingDots = ({ run }: { run: PlanRun }) => {
-  const scale = SCALES.timing;
-  const values = run.notes.flatMap((note) => (note.timingMs === null ? [] : [note.timingMs]));
-  const range = chartRange(values, scale);
-  const mid = MINI_H / 2;
-  const reach = mid - 2;
-  const x = (i: number) => 2 + (values.length > 1 ? (i / (values.length - 1)) * (MINI_W - 4) : (MINI_W - 4) / 2);
-  const y = (value: number) => mid - (Math.max(-range, Math.min(range, value)) / range) * reach;
-  const band = (scale.band / range) * reach;
-  return (
-    <svg
-      viewBox={`0 0 ${MINI_W} ${MINI_H}`}
-      className='block h-[26px] w-[132px] overflow-visible shortwide:h-[13px] shortwide:w-16'
-      aria-hidden>
-      <rect x={0} y={mid - band} width={MINI_W} height={band * 2} fill={IN_BAND} fillOpacity={0.1} />
-      {values.map((value, i) => (
-        <circle key={i} cx={x(i)} cy={y(value)} r={1.3} fill={deviationColor(value, scale)} />
-      ))}
-    </svg>
-  );
-};
-
-/** Columns of the halfway table: the exercise, its two figures and its timing. */
-const ROW_GRID = "grid grid-cols-[minmax(0,1fr)_4.5rem_4.75rem_8.25rem] items-center gap-3.5 px-3.5 shortwide:grid-cols-[minmax(0,1fr)_2.75rem_2.875rem_4rem] shortwide:gap-1.5 shortwide:px-2";
-
 interface PlanHalfwayPanelProps {
   /** Every exercise of the plan, by title. */
   titles: string[];
@@ -158,14 +123,14 @@ interface PlanHalfwayPanelProps {
 
 /**
  * Halfway through a plan: every exercise played so far in one table — notes
- * hit, on time, and a small picture of its timing. A row opens its two figures
- * and full chart beside the table. It stands where the run's own summary would,
- * so the halfway mark costs no extra screen and no extra tap.
+ * hit, on time, and a small picture of its timing (PlanRunsTable, the same the
+ * session summary ends on). A row opens its two figures and full chart beside
+ * the table. It stands where the run's own summary would, so the halfway mark
+ * costs no extra screen and no extra tap.
  */
 export const PlanHalfwayPanel = ({ titles, done, runs, className }: PlanHalfwayPanelProps) => {
   const { t } = useTranslation("session");
-  const played = titles.slice(0, done).map((title, index) => ({ title, index, run: runs[index] ?? null }));
-  const lastScored = [...played].reverse().find((row) => row.run)?.index ?? null;
+  const lastScored = titles.slice(0, done).reduce<number | null>((last, _, index) => (runs[index] ? index : last), null);
   const [picked, setPicked] = useState<number | null>(null);
   const selected = picked ?? lastScored;
   const selectedRun = selected !== null ? runs[selected] : null;
@@ -181,56 +146,18 @@ export const PlanHalfwayPanel = ({ titles, done, runs, className }: PlanHalfwayP
             </h2>
             <span className='text-sm text-zinc-400 shortwide:text-[10px]'>{t("run_summary.halfway_detail", { count: left })}</span>
           </div>
-          <div className={cn(ROW_GRID, "mt-1 text-xs font-semibold text-zinc-400 shortwide:mt-0 shortwide:text-[9px]")}>
-            <span>{t("run_summary.col_exercise")}</span>
-            <span className='text-right'>{t("run_summary.col_accuracy")}</span>
-            <span className='text-right'>{t("run_summary.col_on_time")}</span>
-            <span>{t("run_summary.col_timing")}</span>
-          </div>
-          <div className='flex flex-col gap-1 shortwide:gap-0.5'>
-            {played.map(({ title, index, run }) => {
-              const name = `${index + 1}. ${title}`;
-              if (!run) {
-                return (
-                  <div key={index} className={cn(ROW_GRID, "h-14 rounded-lg bg-zinc-800/40 [@media(min-height:601px)_and_(max-height:820px)]:h-11 shortwide:h-8")}>
-                    <span className='truncate text-sm font-bold text-zinc-300 shortwide:text-[11px]'>{name}</span>
-                    <span className='col-span-3 text-right text-xs text-zinc-400 shortwide:text-[9px]'>{t("run_summary.not_scored")}</span>
-                  </div>
-                );
-              }
-              const isSelected = index === selected;
-              return (
-                <button
-                  key={index}
-                  type='button'
-                  aria-pressed={isSelected}
-                  onClick={() => setPicked(index)}
-                  className={cn(
-                    ROW_GRID,
-                    "h-14 w-full rounded-lg [@media(min-height:601px)_and_(max-height:820px)]:h-11 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shortwide:h-8",
-                    isSelected ? "bg-emerald-500/15" : "bg-zinc-800/40 hover:bg-zinc-700/50",
-                  )}>
-                  <span className={cn("flex min-w-0 items-center gap-2 text-sm font-bold shortwide:gap-1.5 shortwide:text-[11px]", isSelected ? "text-emerald-100" : "text-zinc-100")}>
-                    {isSelected && <span aria-hidden className='h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400' />}
-                    <span className='truncate'>{name}</span>
-                  </span>
-                  <span className='pt-[0.12em] text-right font-teko text-3xl [@media(min-height:601px)_and_(max-height:820px)]:text-2xl font-semibold leading-[0.9] tabular-nums text-zinc-100 shortwide:text-xl'>
-                    {run.accuracy}%
-                  </span>
-                  <span className={cn("pt-[0.12em] text-right font-teko text-3xl [@media(min-height:601px)_and_(max-height:820px)]:text-2xl font-semibold leading-[0.9] tabular-nums shortwide:text-xl", ON_TIME_TEXT[onTimeTone(run.onTimePct)])}>
-                    {run.onTimePct}%
-                  </span>
-                  <MiniTimingDots run={run} />
-                </button>
-              );
-            })}
-            {titles.slice(done).map((title, i) => (
-              <div key={done + i} className={cn(ROW_GRID, "h-10 [@media(min-height:601px)_and_(max-height:820px)]:h-8 shortwide:h-6")}>
-                <span className='truncate text-sm font-semibold text-zinc-500 shortwide:text-[11px]'>{`${done + i + 1}. ${title}`}</span>
-                {i === 0 && <span className='col-span-3 text-right text-xs text-zinc-400 shortwide:text-[9px]'>{t("run_summary.next")}</span>}
-              </div>
-            ))}
-          </div>
+          <PlanRunsTable
+            className='mt-1 shortwide:mt-0'
+            rows={titles.slice(0, done).map((title, index) => ({
+              key: String(index),
+              name: `${index + 1}. ${title}`,
+              run: runs[index] ?? null,
+              note: t("run_summary.not_scored"),
+            }))}
+            upcoming={titles.slice(done).map((title, i) => `${done + i + 1}. ${title}`)}
+            selectedKey={selected !== null ? String(selected) : null}
+            onSelect={(key) => setPicked(Number(key))}
+          />
         </div>
         {selectedRun && (
           <div className='min-w-0 self-center'>

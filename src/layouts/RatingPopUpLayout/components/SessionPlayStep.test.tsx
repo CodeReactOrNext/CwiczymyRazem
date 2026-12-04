@@ -84,22 +84,34 @@ describe("hasPlayStep", () => {
 });
 
 describe("SessionPlayStep", () => {
-  it("opens the first exercise with a run, and another from the setlist", () => {
+  it("tables every exercise, opens the first with a run, and another on a click", () => {
     render(<SessionPlayStep played={played} scoredRuns={[scored("spider", "Spider")]} />);
     expect(screen.getByText("2 of 3 exercises scored")).toBeTruthy();
+    // The halfway panel's columns.
+    expect(screen.getByText("Notes hit")).toBeTruthy();
+    expect(screen.getByText("On time")).toBeTruthy();
+    // Played on the clock alone: a row, but nothing to open.
     expect(screen.getByText("Timer only, no score")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Warm-up/ })).toBeNull();
 
-    const chromatic = screen.getByRole("button", { name: /Chromatic/ });
-    const spider = screen.getByRole("button", { name: /Spider/ });
+    const chromatic = screen.getByRole("button", { name: /1\. Chromatic/ });
+    const spider = screen.getByRole("button", { name: /3\. Spider/ });
     expect(chromatic.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("96%", { selector: "div" })).toBeTruthy();
-    // Not on a leaderboard: no standings beside it.
+    expect(chromatic.textContent).toContain("96%");
+    expect(spider.textContent).toContain("84%");
+    // Beside the table: the run's figures, its score and its timing.
+    expect(screen.getByText("31 notes in a row at best")).toBeTruthy();
+    expect(screen.getByText("Score 840")).toBeTruthy();
+    expect(screen.getByText("Timing, note by note")).toBeTruthy();
+    // Not on a leaderboard: no standings under it.
     expect(screen.queryByText(/standings/)).toBeNull();
 
     fireEvent.click(spider);
     expect(spider.getAttribute("aria-pressed")).toBe("true");
+    expect(chromatic.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText(`90 BPM · Score ${(1200).toLocaleString()}`)).toBeTruthy();
     expect(screen.getByText("standings for Spider")).toBeTruthy();
-    expect(screen.getByText("90 BPM")).toBeTruthy();
+    expect(screen.getByText("last runs")).toBeTruthy();
   });
 
   it("opens the second run of an exercise played twice", () => {
@@ -107,15 +119,21 @@ describe("SessionPlayStep", () => {
     render(<SessionPlayStep played={twice} scoredRuns={[]} />);
     const [first, second] = screen.getAllByRole("button");
     expect(second.textContent).toContain("Chromatic (2)");
+    // Only its row says 70% until it is open.
+    expect(screen.getAllByText("70%")).toHaveLength(1);
     fireEvent.click(second);
     expect(second.getAttribute("aria-pressed")).toBe("true");
     expect(first.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByText("70%", { selector: "div" })).toBeTruthy();
+    expect(screen.getAllByText("70%")).toHaveLength(2);
   });
 
-  it("shows a placing without a run by its score, in words", () => {
+  it("shows a placing without a run by its score, and opens its standings", () => {
     render(<SessionPlayStep played={[played[0]]} scoredRuns={[scored("exam", "Exam")]} />);
-    expect(screen.getByRole("button", { name: /Exam/ }).textContent).toBe(`ExamScore ${(1200).toLocaleString()}`);
+    const exam = screen.getByRole("button", { name: /Exam/ });
+    expect(exam.textContent).toBe(`2. ExamScore ${(1200).toLocaleString()}`);
+    expect(screen.queryByText(/standings/)).toBeNull();
+    fireEvent.click(exam);
+    expect(screen.getByText("standings for Exam")).toBeTruthy();
   });
 
   it("names the bar that slipped, with its notes", () => {

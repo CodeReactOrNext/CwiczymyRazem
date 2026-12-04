@@ -1,7 +1,8 @@
 import { cn } from "assets/lib/utils";
 import type { ScoredRun } from "feature/exercisePlan/types/exercise.types";
 import { NoteDeviationChart } from "feature/exercisePlan/views/PracticeSession/components/NoteDeviationChart";
-import { ON_TIME_TEXT } from "feature/exercisePlan/views/PracticeSession/components/RunSummaryPanel";
+import { ON_TIME_TEXT, PlanRunsTable } from "feature/exercisePlan/views/PracticeSession/components/PlanRunsTable";
+import { RunSummary } from "feature/exercisePlan/views/PracticeSession/components/RunSummaryPanel";
 import { leanLine } from "feature/exercisePlan/views/PracticeSession/components/SessionVerdict";
 import { TimingBreakdown } from "feature/exercisePlan/views/PracticeSession/components/TimingBreakdown";
 import type {
@@ -189,6 +190,44 @@ const RunPane = ({ title, run, scored, wide }: RunPaneProps) => {
   );
 };
 
+interface RunDetailProps {
+  run: PlanRun;
+  scored: ScoredRun | null;
+}
+
+/**
+ * The run picked in the table, the way the halfway panel opens one: its two
+ * figures over its timing, then its tempo and score, where it leaned and the
+ * bar that slipped.
+ */
+const RunDetail = ({ run, scored }: RunDetailProps) => {
+  const { t } = useTranslation("session_summary");
+  const weak = weakestMeasure(run.notes);
+  const weakBar = weak !== null ? barHits(run.notes, weak) : null;
+  const score = (scored?.score ?? run.score).toLocaleString();
+  return (
+    <div className='flex min-w-0 flex-col gap-5 shortwide:gap-2'>
+      <RunSummary run={run} layout='top' />
+      <div className='flex flex-col gap-2 shortwide:gap-1'>
+        <p className='text-sm text-zinc-400 shortwide:text-xs'>
+          {scored?.bpm !== undefined && `${t("played.bpm", { bpm: scored.bpm })} · `}
+          {t("played.score_label")} {score}
+        </p>
+        {run.lean && <LeanLine lean={run.lean} />}
+        {weak !== null && weakBar && (
+          <p className='text-sm font-semibold text-orange-300'>
+            {t("played.weak_bar", {
+              bar: weak + 1,
+              hit: weakBar.hits,
+              total: weakBar.total,
+            })}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
+
 interface SessionPlayStepProps {
   /** The session's exercises as played, in order. */
   played: SessionRun[];
@@ -197,9 +236,11 @@ interface SessionPlayStepProps {
 }
 
 /**
- * The summary's second step, "How you played": one exercise at a time — its
- * figures and timing on the left, where it stands and how it has gone lately on
- * the right. The session's other exercises sit above it to switch to.
+ * The summary's second step, "How you played". A session of several exercises
+ * opens on the table the halfway panel shows — every exercise with its figures
+ * and a small picture of its timing — and the row picked opens beside it, with
+ * where it stands and how it has gone lately underneath. A single exercise
+ * needs no table: its figures and timing on the left, the rest on the right.
  */
 export const SessionPlayStep = ({
   played,
@@ -214,123 +255,110 @@ export const SessionPlayStep = ({
   if (!selected) return null;
 
   const scoredRunsOf = selected.scored ? [selected.scored] : [];
+  const heading = (
+    <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'>
+      <h2 className='font-display text-2xl font-extrabold tracking-tight text-zinc-50 shortwide:text-xl sm:text-3xl'>
+        {t("played.title")}
+      </h2>
+      {entries.length > 1 && (
+        <span className='text-sm text-zinc-400'>
+          {t("played.scored", {
+            count: openable.length,
+            total: entries.length,
+          })}
+        </span>
+      )}
+    </div>
+  );
+
+  if (entries.length === 1) {
+    return (
+      <div className='flex w-full flex-col gap-5 shortwide:gap-3'>
+        {heading}
+        {/* Either side can have nothing to show, and the other then takes the row. */}
+        <div className='flex w-full flex-col items-stretch gap-4 duration-slow animate-in fade-in shortwide:flex-row lg:flex-row'>
+          {selected.run && (
+            <div className='min-w-0 shortwide:flex-[1.1] lg:flex-[1.1]'>
+              <RunPane
+                title={selected.title}
+                run={selected.run}
+                scored={selected.scored}
+                wide={scoredRunsOf.length === 0}
+              />
+            </div>
+          )}
+          {scoredRunsOf.length > 0 && (
+            <div className='flex min-w-0 flex-col gap-4 shortwide:flex-1 lg:flex-1'>
+              {/* The pane beside it names the exercise already. */}
+              <SessionLeaderboardCard
+                runs={scoredRunsOf}
+                untitled={!!selected.run}
+              />
+              <RecentRunsCard runs={scoredRunsOf} />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className='flex w-full flex-col gap-5 shortwide:gap-3'>
-      <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'>
-        <h2 className='font-display text-2xl font-extrabold tracking-tight text-zinc-50 shortwide:text-xl sm:text-3xl'>
-          {t("played.title")}
-        </h2>
-        {entries.length > 1 && (
-          <span className='text-sm text-zinc-400'>
-            {t("played.scored", {
-              count: openable.length,
-              total: entries.length,
-            })}
-          </span>
-        )}
+      {heading}
+      <div className='grid w-full items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] shortwide:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] shortwide:gap-3'>
+        <PlanRunsTable
+          rows={entries.map((entry, index) => ({
+            key: entry.key,
+            name: `${index + 1}. ${entry.title}`,
+            run: entry.run,
+            openable: !!entry.scored,
+            note: entry.run ? undefined : entry.scored ? (
+              // Only a placing: its score in words, not a big number beside the percentages.
+              <span className='text-sm font-semibold tabular-nums text-zinc-200 shortwide:text-[11px]'>
+                <span className='font-medium text-zinc-400'>
+                  {t("played.score_label")}{" "}
+                </span>
+                {entry.scored.score.toLocaleString()}
+              </span>
+            ) : (
+              t("played.timer_only")
+            ),
+          }))}
+          selectedKey={selected.key}
+          onSelect={setPickedKey}
+        />
+        <div
+          key={selected.key}
+          className='flex min-w-0 flex-col gap-4 self-center duration-slow animate-in fade-in'>
+          {selected.run ? (
+            <RunDetail run={selected.run} scored={selected.scored} />
+          ) : (
+            // A placing with no run of its own: the standings take its place.
+            <>
+              <SessionLeaderboardCard runs={scoredRunsOf} />
+              <RecentRunsCard runs={scoredRunsOf} />
+            </>
+          )}
+        </div>
       </div>
 
-      {entries.length > 1 && (
-        // A row to scroll on a narrow phone, where columns would leave the
-        // titles three letters each; a grid from there up.
+      {/* Where the run picked stands, under the table; either card can be
+          missing, and the other then takes the row. */}
+      {selected.run && scoredRunsOf.length > 0 && (
         <div
-          className='-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:overflow-visible sm:px-0 sm:pb-0'
-          style={{
-            gridTemplateColumns: `repeat(${Math.min(entries.length, 5)}, minmax(0, 1fr))`,
-          }}>
-          {entries.map((entry) => {
-            if (!isOpenable(entry)) {
-              return (
-                <div
-                  key={entry.key}
-                  className='flex w-[8.5rem] min-w-0 shrink-0 flex-col gap-1 px-3 py-2.5 sm:w-auto'>
-                  <span className='truncate text-xs font-semibold text-zinc-400'>
-                    {entry.title}
-                  </span>
-                  <span className='text-xs text-zinc-400'>
-                    {t("played.timer_only")}
-                  </span>
-                </div>
-              );
-            }
-            const isSelected = entry === selected;
-            return (
-              <button
-                key={entry.key}
-                type='button'
-                aria-pressed={isSelected}
-                onClick={() => setPickedKey(entry.key)}
-                className={cn(
-                  "flex w-[8.5rem] min-w-0 shrink-0 flex-col gap-1 rounded-lg px-3 pb-2 pt-2.5 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:w-auto",
-                  isSelected
-                    ? "bg-emerald-500/15"
-                    : "bg-zinc-800/40 hover:bg-zinc-700/50",
-                )}>
-                <span
-                  className={cn(
-                    "truncate text-xs font-semibold",
-                    isSelected ? "text-emerald-100" : "text-zinc-400",
-                  )}>
-                  {entry.title}
-                </span>
-                {entry.run ? (
-                  <span className='flex items-center gap-2 pt-[0.1em] font-teko text-3xl font-semibold tabular-nums leading-[0.9] text-zinc-100'>
-                    {isSelected && (
-                      <span
-                        aria-hidden
-                        className='h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400'
-                      />
-                    )}
-                    {entry.run.accuracy}%
-                  </span>
-                ) : (
-                  // Only a placing: its score in words, not a big number beside the percentages.
-                  <span className='flex items-center gap-2 pb-0.5 pt-1.5 text-sm font-semibold tabular-nums text-zinc-200'>
-                    {isSelected && (
-                      <span
-                        aria-hidden
-                        className='h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400'
-                      />
-                    )}
-                    <span>
-                      <span className='font-medium text-zinc-400'>
-                        {t("played.score_label")}{" "}
-                      </span>
-                      {(entry.scored?.score ?? 0).toLocaleString()}
-                    </span>
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          key={`${selected.key}-standing`}
+          className='flex w-full flex-col gap-4 duration-slow animate-in fade-in shortwide:flex-row lg:flex-row'>
+          <SessionLeaderboardCard
+            runs={scoredRunsOf}
+            untitled
+            className='min-w-0 shortwide:flex-1 lg:flex-1'
+          />
+          <RecentRunsCard
+            runs={scoredRunsOf}
+            className='min-w-0 shortwide:flex-1 lg:flex-1'
+          />
         </div>
       )}
-
-      {/* Either side can have nothing to show, and the other then takes the row. */}
-      <div
-        key={selected.key}
-        className='flex w-full flex-col items-stretch gap-4 duration-slow animate-in fade-in shortwide:flex-row lg:flex-row'>
-        {selected.run && (
-          <div className='min-w-0 shortwide:flex-[1.1] lg:flex-[1.1]'>
-            <RunPane
-              title={selected.title}
-              run={selected.run}
-              scored={selected.scored}
-              wide={scoredRunsOf.length === 0}
-            />
-          </div>
-        )}
-        {scoredRunsOf.length > 0 && (
-          <div className='flex min-w-0 flex-col gap-4 shortwide:flex-1 lg:flex-1'>
-            {/* The pane beside it names the exercise already. */}
-            <SessionLeaderboardCard
-              runs={scoredRunsOf}
-              untitled={!!selected.run}
-            />
-            <RecentRunsCard runs={scoredRunsOf} />
-          </div>
-        )}
-      </div>
     </div>
   );
 };
