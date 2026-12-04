@@ -628,6 +628,7 @@
     "leak_notice": {
       "title": "Playing through speakers?",
       "body": "The backing track is on and your mic can hear it. Headphones keep it out. If the app counts notes you didn't play, or misses the ones you did, check this first.",
+      "body_short": "Headphones keep the backing out of your mic.",
       "ok": "Got it",
       "off": "Turn the backing off"
     }

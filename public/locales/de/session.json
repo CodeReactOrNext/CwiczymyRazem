@@ -552,6 +552,7 @@
     "leak_notice": {
       "title": "Spielst du über Lautsprecher?",
       "body": "Der Backing Track ist an und dein Mikrofon kann ihn hören. Kopfhörer halten ihn draußen. Wenn die App Töne zählt, die du nicht gespielt hast, oder gespielte verpasst, prüf das zuerst.",
+      "body_short": "Mit Kopfhörern hört dein Mikrofon den Backing Track nicht.",
       "ok": "Verstanden",
       "off": "Backing Track ausschalten"
     }

@@ -632,6 +632,7 @@
     "leak_notice": {
       "title": "Grasz przez głośniki?",
       "body": "Podkład jest włączony i mikrofon może go słyszeć. Słuchawki to rozwiązują. Jeśli aplikacja zalicza nuty, których nie grasz, albo gubi te zagrane, sprawdź najpierw to.",
+      "body_short": "W słuchawkach mikrofon nie słyszy podkładu.",
       "ok": "Rozumiem",
       "off": "Wyłącz podkład"
     }

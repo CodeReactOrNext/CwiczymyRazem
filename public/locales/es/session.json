@@ -552,6 +552,7 @@
     "leak_notice": {
       "title": "¿Tocas con altavoces?",
       "body": "La pista de acompañamiento está activada y tu micrófono puede oírla. Con auriculares no entra. Si la app cuenta notas que no tocaste, o se pierde las que sí, revisa esto primero.",
+      "body_short": "Con auriculares, tu micrófono no oye el acompañamiento.",
       "ok": "Entendido",
       "off": "Apagar el acompañamiento"
     }

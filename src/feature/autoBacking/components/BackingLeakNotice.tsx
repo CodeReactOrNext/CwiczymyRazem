@@ -23,9 +23,11 @@ export function useBackingLeakNotice(micOn: boolean): boolean {
 
 /**
  * Shown on the start gate, before the clock runs — it used to be a toast that
- * popped up over the tab the moment the player started playing. Says what to
- * do (headphones) and what the symptom looks like, so a player whose notes
- * are being misread later knows where to look.
+ * popped up over the tab the moment the player started playing. One low strip
+ * as wide as the mic answers over it: the gate stands in a tab capped at
+ * 360 px, and the old card (big picture, four lines) pushed its own keys off
+ * the bottom. It says what to do (headphones); what the symptom looks like
+ * waits in the title, for a player whose notes are being misread later.
  */
 export const BackingLeakNotice = () => {
   const { t } = useTranslation("session");
@@ -35,32 +37,39 @@ export const BackingLeakNotice = () => {
   return (
     <div
       role='note'
-      className='flex w-full max-w-lg flex-col items-center gap-5 rounded-lg bg-zinc-900 px-6 py-5 text-left sm:flex-row shortwide:flex-row shortwide:gap-4 shortwide:px-4 shortwide:py-3'>
-      <div className='relative h-24 w-36 shrink-0 shortwide:h-16 shortwide:w-24'>
+      title={t("auto_backing.leak_notice.body")}
+      className='flex w-full max-w-xl items-start gap-3 rounded-xl bg-zinc-900 py-3 pl-2.5 pr-3 text-left shortwide:items-center shortwide:py-2 sm:items-center sm:gap-3.5 sm:py-2.5'>
+      <div className='relative h-10 w-14 shrink-0 sm:h-11 sm:w-16'>
         <Image
           src='/images/setup/speaker-into-mic.webp'
           alt=''
           fill
-          sizes='144px'
+          sizes='64px'
           className='select-none object-contain'
           draggable={false}
         />
       </div>
-      <div className='min-w-0 space-y-3'>
-        <div className='space-y-1.5'>
+      <div className='flex min-w-0 flex-1 flex-col gap-2.5 shortwide:flex-row shortwide:items-center sm:flex-row sm:items-center sm:gap-3.5'>
+        <div className='min-w-0 flex-1'>
           <p className='text-sm font-semibold text-zinc-100'>
             {t("auto_backing.leak_notice.title")}
           </p>
-          <p className='text-sm leading-relaxed text-zinc-300'>
-            {t("auto_backing.leak_notice.body")}
+          <p className='text-xs leading-4 text-zinc-400'>
+            {t("auto_backing.leak_notice.body_short")}
           </p>
         </div>
-        <div className='flex flex-wrap gap-2'>
-          <Button size='sm' variant='secondary' onClick={dismiss}>
-            {t("auto_backing.leak_notice.ok")}
-          </Button>
+        <div className='flex shrink-0 flex-wrap gap-2'>
           <Button size='sm' variant='ghost' onClick={() => setEnabled(false)}>
             {t("auto_backing.leak_notice.off")}
+          </Button>
+          {/* A shade lighter than secondary: on the strip's zinc-900 the
+              secondary face sat right on the ghost one beside it. */}
+          <Button
+            size='sm'
+            variant='secondary'
+            onClick={dismiss}
+            className='bg-zinc-700 text-zinc-50 hover:bg-zinc-600'>
+            {t("auto_backing.leak_notice.ok")}
           </Button>
         </div>
       </div>
