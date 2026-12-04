@@ -30,7 +30,7 @@ import type { LivePitch, ScoringFocus } from "../utils/pitchScoring";
 import { summarizeIntonation } from "../utils/pitchScoring";
 import type { NoteTiming, RunNote, TimingCounts } from "../utils/timingGrade";
 import type { TimingPrecision } from "../utils/timingPrecision";
-import { onTimePercent, summarizeTimingOffsets, timingBonus } from "../utils/timingPrecision";
+import { bonusPoints, onTimePercent, summarizeTimingOffsets, timingBonusShare } from "../utils/timingPrecision";
 
 // ── Context value (what subscribing components read) ─────────────────────────
 
@@ -185,6 +185,9 @@ export interface NoteMatchingHandle {
   markPlaybackLeak?: () => void;
   /** The hidden GP player has just started the tab over (see useNoteMatching). */
   markAlphaTabPassStart?: () => void;
+  /** The run's clock ran down (or opened again): the counter ends on the
+   *  score with its evenness bonus in, as the run is saved. */
+  setRunOver?: (over: boolean) => void;
 }
 
 // ── Context ───────────────────────────────────────────────────────────────────
@@ -677,6 +680,11 @@ export function NoteMatchingProvider({
   // A new exercise starts its own run, on whatever time its clock resumes from.
   useEffect(markRunStart, [currentExerciseIndex, markRunStart]);
 
+  // The evenness bonus the counter ends on once the run is over (see
+  // setRunOver), so the last number on it is the one the run is saved with.
+  const [counterBonusShare, setCounterBonusShare] = useState(0);
+  const runOverRef = useRef(false);
+
   const resetGameAndProgress = useCallback(() => {
     resetGame();
     setAccumulatedNotes(new Set());
@@ -685,9 +693,25 @@ export function NoteMatchingProvider({
     markRunStart();
   }, [resetGame, markRunStart]);
 
+  // An even hand adds a little on top (see timingBonusShare). Only where timing
+  // is what the run is scored on, and never shown apart from the score.
+  const runBonusShare = (): number => {
+    if (isHunt || isStrummingExercise || scoringFocus === "pitch") return 0;
+    const counts = timingCountsRef.current;
+    return timingBonusShare(timingOffsetsRef.current, counts[1] + counts[2] + counts[3]);
+  };
+
   // Populate the imperative handle on every render — safe, it's just a ref assignment
   handleRef.current = {
-    resetGame: resetGameAndProgress,
+    resetGame: () => {
+      runOverRef.current = false;
+      setCounterBonusShare(0);
+      resetGameAndProgress();
+    },
+    setRunOver: (over) => {
+      runOverRef.current = over;
+      setCounterBonusShare(over ? runBonusShare() : 0);
+    },
     markAlphaTabPassStart,
     markPlaybackLeak: () => {
       runPlaybackLeakRef.current = true;
@@ -704,16 +728,13 @@ export function NoteMatchingProvider({
       // hold the pass being played.
       const noteLog = isHunt ? null : runLogRef.current.map((note) => ({ ...note }));
       const sessionMs = getSessionTimeRef.current?.();
-      // An even hand adds a little on top (see timingBonus). Only where timing
-      // is what the run is scored on, and never shown apart from the score.
       const baseScore = liveScore ?? latestRef.current.score;
-      const timedCounts = timingCountsRef.current;
-      const bonus = isHunt || isStrummingExercise || scoringFocus === "pitch"
-        ? 0
-        : timingBonus(baseScore, timingOffsetsRef.current, timedCounts[1] + timedCounts[2] + timedCounts[3]);
+      const bonusShare = runBonusShare();
+      // Played on past the clock: the counter catches up with what is saved.
+      if (runOverRef.current) setCounterBonusShare(bonusShare);
       return {
         ...latestRef.current,
-        score: baseScore + bonus,
+        score: baseScore + bonusPoints(baseScore, bonusShare),
         ...(noteLog && { noteTimeline: noteLog.map((note): "hit" | "miss" => (note.hit ? "hit" : "miss")), noteLog }),
         minScoredBpm: isHunt || isStrummingExercise ? null : minScoredBpmRef.current,
         timing: isHunt || isStrummingExercise ? null : { ...timingCountsRef.current },
@@ -753,12 +774,14 @@ export function NoteMatchingProvider({
   const statMisses = sessionStats?.misses ?? null;
   const score = useMemo<NoteScoreContextValue>(
     () => ({
-      gameState,
+      gameState: counterBonusShare > 0
+        ? { ...gameState, score: gameState.score + bonusPoints(gameState.score, counterBonusShare) }
+        : gameState,
       maxPossibleScore: effectiveMaxPossibleScore,
       sessionAccuracy,
       sessionStats: statHits === null || statMisses === null ? null : { hits: statHits, misses: statMisses },
     }),
-    [gameState, effectiveMaxPossibleScore, sessionAccuracy, statHits, statMisses],
+    [gameState, counterBonusShare, effectiveMaxPossibleScore, sessionAccuracy, statHits, statMisses],
   );
 
   const value = useMemo<NoteMatchingContextValue>(

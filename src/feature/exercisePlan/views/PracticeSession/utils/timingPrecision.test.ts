@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  bonusPoints,
   LOOSE_SPREAD_MS,
   MIN_TIMED_NOTES,
   summarizeTimingOffsets,
   TIMING_BONUS_MAX_SHARE,
   timingBonus,
+  timingBonusShare,
   timingSpreadMs,
 } from "./timingPrecision";
 
@@ -79,11 +81,29 @@ describe("timingBonus", () => {
     expect(fullBonus / score).toBeLessThanOrEqual(0.005);
   });
 
+  it("still pays a clean run that timed a little over half its notes", () => {
+    // A real perfect run: 175 hits, 100 of them with a measured attack.
+    expect(timingBonus(132_567, evenRun(100, -10, 30), 175)).toBeGreaterThan(0);
+  });
+
   it("gives nothing when too few hits had their attack measured", () => {
-    expect(timingBonus(score, Array(20).fill(0), 40)).toBe(0);
+    expect(timingBonus(score, Array(10).fill(0), 40)).toBe(0);
   });
 
   it("gives nothing to a run that scored nothing", () => {
     expect(timingBonus(0, Array(40).fill(0), 40)).toBe(0);
+  });
+});
+
+describe("timingBonusShare", () => {
+  it("gives the counter the same points the saved score gets", () => {
+    const offsets = evenRun(40, 5, 25);
+    for (const score of [1, 999, 133_404, 250_017]) {
+      expect(bonusPoints(score, timingBonusShare(offsets, 40))).toBe(timingBonus(score, offsets, 40));
+    }
+  });
+
+  it("never goes over the cap", () => {
+    expect(timingBonusShare(Array(40).fill(0), 40)).toBe(TIMING_BONUS_MAX_SHARE);
   });
 });

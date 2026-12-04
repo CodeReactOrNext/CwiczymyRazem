@@ -74,8 +74,11 @@ export const TIGHT_SPREAD_MS = 15;
 export const LOOSE_SPREAD_MS = 50;
 
 /** Share of a run's hits that must have a measured attack for the bonus to
- *  speak for the run, not for a handful of notes we happened to time. */
-export const MIN_MEASURED_SHARE = 0.7;
+ *  speak for the run, not for a handful of notes we happened to time. Low on
+ *  purpose: a clean real run leaves ~40% of its attacks unmeasured (an attack
+ *  that runs into the note before it, a softly picked open string) — a
+ *  perfect 175-note run timed 100 of them (57%), and 70% here gave it nothing. */
+export const MIN_MEASURED_SHARE = 0.3;
 
 /** Turns a median absolute deviation into the SD of a normal spread. */
 const MAD_TO_SD = 1.4826;
@@ -94,19 +97,23 @@ export const timingSpreadMs = (offsetsMs: readonly number[]): number | null => {
 };
 
 /**
- * The points a run's evenness adds to `score`: the whole bonus at or under
- * TIGHT_SPREAD_MS, nothing at or over LOOSE_SPREAD_MS, linear between. Nothing
- * when too few of the run's `hits` had an attack measured.
+ * The share of its score a run's evenness adds: TIMING_BONUS_MAX_SHARE at or
+ * under TIGHT_SPREAD_MS, nothing at or over LOOSE_SPREAD_MS, linear between.
+ * Nothing when too few of the run's `hits` had an attack measured.
  */
-export const timingBonus = (
-  score: number,
-  offsetsMs: readonly number[],
-  hits: number,
-): number => {
-  if (score <= 0 || hits <= 0) return 0;
-  if (offsetsMs.length / hits < MIN_MEASURED_SHARE) return 0;
+export const timingBonusShare = (offsetsMs: readonly number[], hits: number): number => {
+  if (hits <= 0 || offsetsMs.length / hits < MIN_MEASURED_SHARE) return 0;
   const spread = timingSpreadMs(offsetsMs);
   if (spread === null) return 0;
   const evenness = Math.min(1, Math.max(0, (LOOSE_SPREAD_MS - spread) / (LOOSE_SPREAD_MS - TIGHT_SPREAD_MS)));
-  return Math.round(score * TIMING_BONUS_MAX_SHARE * evenness);
+  return TIMING_BONUS_MAX_SHARE * evenness;
 };
+
+/** The points a bonus of `share` (see timingBonusShare) adds to `score`. One
+ *  rounding for the saved score and the counter, so the two always agree. */
+export const bonusPoints = (score: number, share: number): number =>
+  score > 0 ? Math.round(score * share) : 0;
+
+/** The points a run's evenness adds to `score` (see timingBonusShare). */
+export const timingBonus = (score: number, offsetsMs: readonly number[], hits: number): number =>
+  bonusPoints(score, timingBonusShare(offsetsMs, hits));

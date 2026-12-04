@@ -1204,6 +1204,8 @@ const PracticeSessionInner = ({
     // A clock that reads open again is a restart: a new run, and no bar drill over it.
     if (!isTimeUp) stopBarDrill();
     frozenRunRef.current = null;
+    // The counter ends on the score the run is saved with.
+    noteMatchingHandle.current?.setRunOver?.(isTimeUp);
     setRunSnapshot(isTimeUp ? noteMatchingHandle.current?.snapshot() ?? null : null);
   }, [isTimeUp, currentExerciseIndex, stopBarDrill]);
   useEffect(() => { if (showSuccessView) setSuccessSnapshot(noteMatchingHandle.current?.snapshot() ?? null); }, [showSuccessView]);
