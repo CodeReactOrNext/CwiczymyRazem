@@ -14,13 +14,15 @@ interface StreakWeekProps {
   bonusPct: number;
 }
 
-/** The streak and the week that made it, on one row. */
+/** The streak and the week that made it, on one row when the card is wide enough;
+ *  otherwise the week drops under the streak (the narrow column beside the level),
+ *  each centred, instead of running into the text. */
 export const StreakWeek = ({ streak, week, bonusPct }: StreakWeekProps) => {
   const { t } = useTranslation("session_summary");
   return (
-    <div className='flex w-full flex-col items-center gap-5 rounded-lg bg-zinc-800/40 px-5 py-5 sm:flex-row sm:justify-between sm:gap-8 sm:px-7 shortwide:w-auto shortwide:flex-none shortwide:flex-row shortwide:gap-4 shortwide:px-4 shortwide:py-3'>
+    <div className='flex w-full flex-wrap items-center justify-around gap-x-8 gap-y-5 rounded-lg bg-zinc-800/40 px-5 py-5 sm:px-7 shortwide:w-auto shortwide:flex-none shortwide:gap-4 shortwide:px-4 shortwide:py-3'>
       <div className='flex items-center gap-4 shortwide:gap-2'>
-        <img src='/images/tokens/flame.png' alt='' className='h-14 w-14 object-contain shortwide:h-9 shortwide:w-9' />
+        <img src='/images/tokens/flame.png' alt='' className='h-14 w-14 shrink-0 object-contain shortwide:h-9 shortwide:w-9' />
         <span className='font-teko text-6xl font-semibold leading-[0.85] tabular-nums text-orange-400 shortwide:text-5xl'>{streak}</span>
         <span className='whitespace-nowrap text-left'>
           <span className='block text-sm font-medium text-zinc-300'>{t("days_in_a_row", { count: streak })}</span>
