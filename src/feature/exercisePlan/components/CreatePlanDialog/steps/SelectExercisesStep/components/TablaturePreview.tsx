@@ -9,7 +9,7 @@ interface TablaturePreviewProps {
 
 // Neutrals come from the theme's --c-white / --c-black, so the preview flips to ink
 // on a pale plate in the light theme (and back inside force-dark).
-const STRING_COLORS = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#60a5fa", "#c084fc"] as const;
+export const STRING_COLORS = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#60a5fa", "#c084fc"] as const;
 
 const VIEW_W      = 280;
 const LABEL_W     = 2;

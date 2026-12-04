@@ -23,7 +23,7 @@ export const OWN_MATERIAL_META = {
   metaDescription:
     "Write a tab or upload a Guitar Pro file, turn it into an exercise with tempo and note detection, and play it over a backing band. Share it if you like.",
   publishedAt: "2026-10-29",
-  updatedAt: "2026-10-29",
+  updatedAt: "2026-12-04",
   /** Hand-made WebP (images.unoptimized is on), also the og:image. */
   ogImage: "/images/guitar-tab-editor/og.webp",
 } as const;
@@ -131,9 +131,9 @@ export const OWN_MATERIAL_BACKINGS: BackingSourceCopy[] = [
   },
   {
     id: "recording",
-    tab: "A song from the library",
+    tab: "Your recording",
     title: "The record itself",
-    text: "For a song, line the tab up with the real thing: a YouTube video plays alongside as picture, and in the desktop app your own audio file plays as the backing. Drag a bar line onto the beat, or let auto-sync find it for you.",
+    text: "In the desktop app, any tab can play along with your own recording of the song. The app listens to it and places the bars, you fix the few it missed, and from then on the tab scrolls with the music and slows down with it.",
   },
 ];
 
@@ -145,7 +145,7 @@ export const OWN_MATERIAL_FAQS: faqQuestionInterface[] = [
   },
   {
     title: "Which files can I upload?",
-    message: `${formats}, up to ${maxMb} MB each and ${MAX_USER_GP_FILES} files in total.`,
+    message: `${formats}, up to ${maxMb} MB each and ${MAX_USER_GP_FILES} files in total. The desktop app also opens arrangement XML from Editor on Fire, together with your own recording of the song.`,
   },
   {
     title: "Does the tab editor work on a phone?",
@@ -160,7 +160,7 @@ export const OWN_MATERIAL_FAQS: faqQuestionInterface[] = [
   {
     title: "Can I play along to the original recording?",
     message:
-      "For songs from the library, yes. A YouTube video plays as picture in the browser and the desktop app, and the recording itself plays from your own audio file in the desktop app, synced to the tab.",
+      "Yes, in the desktop app. Add your own audio file of the song to any tab and line the two up once. From then on the recording plays under the tab every time you play it, following your tempo. The file stays on your computer. For songs from the library, a YouTube video can also play alongside as picture.",
   },
   {
     title: "What do I get when someone plays my exercise?",

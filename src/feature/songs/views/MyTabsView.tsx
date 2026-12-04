@@ -39,7 +39,7 @@ import { ensureSongPackRecording } from "feature/songPack/services/songPackBridg
 import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
 import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
 import { SongThumb } from "feature/songs/components/SongRow/SongRow";
-import { TabUploadGuide } from "feature/songs/components/TabUploadGuide/TabUploadGuide";
+import { DESKTOP_APP_PAGE, TabUploadGuide } from "feature/songs/components/TabUploadGuide/TabUploadGuide";
 import {
   GP_EXTENSIONS,
   isGpFile,
@@ -435,25 +435,50 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
     }, 100);
   };
 
+  // The next step a new tab offers: its recording where the app keeps recordings,
+  // otherwise straight into practice.
+  const addRecordingAction = (file: Pick<UserGpFile, "id">) => ({
+    label: t("gp.add_backing_track"),
+    onClick: () => void router.push(`/gp-tabs/sync/${encodeURIComponent(file.id)}`),
+  });
+  const practiceAction = (file: UserGpFile) => ({
+    label: t("gp.toast_practice"),
+    onClick: () => void loadForPractice(file),
+  });
+
   // A song's arrangement XMLs and its recording, dropped together or as their
   // folder, become one tab with its recording, kept on this computer.
   const handleArrangementImport = async (incoming: File[]) => {
     if (!userId) return;
     try {
       const { file, audioMissing } = await importArrangement(incoming, { folderId: currentFolderId });
-      setFiles(await getUserGpFiles(userId));
-      toast.success(t("gp.uploaded_one", { name: file.name }));
-      if (audioMissing) toast.warning(t("songs:import_tab.arrangement_no_audio"));
+      const refreshed = await getUserGpFiles(userId);
+      setFiles(refreshed);
+      const { title } = splitTabName(file.name);
+      const saved = refreshed.find((entry) => entry.id === file.id);
+      if (audioMissing) toast.warning(t("gp.added_no_recording"), { action: addRecordingAction(file) });
+      else toast.success(t("gp.added_with_recording", { name: title }), saved ? { action: practiceAction(saved) } : undefined);
     } catch {
       toast.error(t("songs:import_tab.arrangement_error"));
     }
   };
 
-  const handleFilesSelected = async (incoming: File[]) => {
-    if (!userId || incoming.length === 0) return;
-    if (takesArrangements && hasArrangementXml(incoming)) {
-      await handleArrangementImport(incoming);
+  const handleFilesSelected = async (dropped: File[]) => {
+    if (!userId || dropped.length === 0) return;
+    if (takesArrangements && hasArrangementXml(dropped)) {
+      await handleArrangementImport(dropped);
       return;
+    }
+
+    // A tab with its recording only opens in the desktop app: say so once,
+    // instead of listing its XML and audio files as unsupported.
+    let incoming = dropped;
+    if (hasArrangementXml(dropped)) {
+      toast.error(t("gp.xml_desktop_only"), {
+        action: { label: t("gp.get_app"), onClick: () => void router.push(DESKTOP_APP_PAGE) },
+      });
+      incoming = dropped.filter((file) => isGpFile(file.name));
+      if (incoming.length === 0) return;
     }
 
     const validFiles: File[] = [];
@@ -548,11 +573,14 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
 
     if (uploaded.length > 0) {
       setFiles((prev) => [...uploaded, ...prev]);
-      toast.success(
-        uploaded.length === 1
-          ? t("gp.uploaded_one", { name: uploaded[0].name })
-          : t("gp.uploaded_many", { count: uploaded.length }),
-      );
+      if (uploaded.length === 1) {
+        const [file] = uploaded;
+        toast.success(t("gp.added", { name: splitTabName(file.name).title }), {
+          action: hasRecordings ? addRecordingAction(file) : practiceAction(file),
+        });
+      } else {
+        toast.success(t("gp.uploaded_many", { count: uploaded.length }));
+      }
     }
     if (uploaded.length < toUpload.length) {
       toast.error(t("gp.upload_failed"));
@@ -890,13 +918,26 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
             description={
               atFileCap
                 ? t("gp.limit_short", { max: MAX_USER_GP_FILES })
-                : t("gp.empty_hint")
+                : hasRecordings
+                  ? t("gp.empty_hint_desktop")
+                  : t("gp.empty_hint")
             }
             action={
-              <Button onClick={openFilePicker} disabled={atFileCap}>
-                <Upload />
-                {t("gp.upload_gp")}
-              </Button>
+              <div className='flex flex-col items-center gap-4'>
+                <Button onClick={openFilePicker} disabled={atFileCap}>
+                  <Upload />
+                  {t("gp.upload_gp")}
+                </Button>
+                {/* Playing along with a recording lives in the desktop app: one quiet way there. */}
+                {!hasRecordings && !currentFolder && (
+                  <Link
+                    href={DESKTOP_APP_PAGE}
+                    target='_blank'
+                    className='text-sm text-zinc-400 underline decoration-zinc-600 underline-offset-4 transition-colors hover:text-white'>
+                    {t("gp.empty_desktop_link")}
+                  </Link>
+                )}
+              </div>
             }
           />
         ) : (

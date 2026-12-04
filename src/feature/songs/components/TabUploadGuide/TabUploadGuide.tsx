@@ -1,5 +1,4 @@
 import { Button } from "assets/components/ui/button";
-import { Chip } from "assets/components/ui/chip";
 import {
   Dialog,
   DialogContent,
@@ -7,15 +6,16 @@ import {
   DialogTitle,
 } from "assets/components/ui/dialog";
 import { cn } from "assets/lib/utils";
-import { ARRANGEMENT_AUDIO_EXTENSIONS } from "feature/songPack/services/arrangementImport";
-import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
-import { GP_EXTENSIONS } from "feature/songs/services/gp5Parser.service";
+import { TabPreviewStrip } from "feature/songs/components/TabUploadGuide/TabPreviewStrip";
 import { useTranslation } from "hooks/useTranslation";
-import type { LucideIcon } from "lucide-react";
-import { AudioLines, FileMusic, Loader2, Upload } from "lucide-react";
+import { AudioLines, Download, Loader2, Upload } from "lucide-react";
+import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { useState } from "react";
 import { readDroppedFiles } from "utils/droppedFiles";
+
+/** Where a browser player gets the app that plays a tab with its recording. */
+export const DESKTOP_APP_PAGE = "/features/desktop-guitar-practice-app";
 
 interface TabUploadGuideProps {
   open: boolean;
@@ -30,15 +30,12 @@ interface TabUploadGuideProps {
   limitNote: string;
 }
 
-const extensionLabel = (extension: string) => extension.slice(1).toUpperCase();
-
 /**
  * The sites and programs the guide names. They are spelled the same in every
  * language, so the translated sentence is linked by name.
  */
 const SOURCE_LINKS: Record<string, string> = {
   "Ultimate Guitar": "https://www.ultimate-guitar.com",
-  Songsterr: "https://www.songsterr.com",
   "Guitar Pro": "https://www.guitar-pro.com",
   TuxGuitar: "https://github.com/helge17/tuxguitar",
   "Editor on Fire": "https://github.com/raynebc/editor-on-fire",
@@ -56,7 +53,7 @@ function WithSourceLinks({ text }: { text: string }) {
             href={SOURCE_LINKS[piece]}
             target='_blank'
             rel='noopener noreferrer'
-            className='font-medium text-zinc-200 underline underline-offset-2 transition-colors hover:text-white'>
+            className='text-zinc-300 underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-white'>
             {piece}
           </a>
         ) : (
@@ -67,47 +64,39 @@ function WithSourceLinks({ text }: { text: string }) {
   );
 }
 
-function FormatRow({
-  icon: Icon,
+/** One kind of file: a picture of what it turns into, a name and one sentence. */
+function FileKindCard({
+  preview,
   title,
+  badge,
   text,
-  note,
-  sourceLabel,
   source,
-  extensions,
+  action,
 }: {
-  icon: LucideIcon;
+  preview: ReactNode;
   title: string;
-  text?: string;
-  /** A second, separate thought under the description. */
-  note?: string;
-  /** Where a player gets such files from. */
-  sourceLabel: string;
-  source: string;
-  extensions: readonly string[];
+  /** Where this kind of file opens, when it isn't here. */
+  badge?: string;
+  text: string;
+  /** Where a player gets such files, in small print. */
+  source?: string;
+  action?: ReactNode;
 }) {
   return (
-    <div className='flex gap-4 rounded-lg bg-zinc-800/40 p-4'>
-      <Icon className='mt-0.5 h-5 w-5 shrink-0 text-zinc-400' />
-      <div className='min-w-0 space-y-2'>
-        <p className='text-sm font-semibold text-white'>{title}</p>
-        {text && <p className='text-[13px] leading-relaxed text-zinc-400'>{text}</p>}
-        {note && <p className='text-[13px] leading-relaxed text-zinc-400'>{note}</p>}
-        <p className='text-[13px] leading-relaxed text-zinc-400'>
-          <span className='font-medium text-zinc-200'>{sourceLabel}</span>{" "}
-          <WithSourceLinks text={source} />
+    <div className='flex flex-col gap-4 rounded-lg bg-zinc-800/40 p-3 pb-5'>
+      {preview}
+      <div className='space-y-1.5 px-2'>
+        <p className='flex flex-wrap items-center gap-2 text-base font-semibold text-white'>
+          {title}
+          {badge && <span className='rounded bg-zinc-700 px-2 py-0.5 text-xs font-medium text-zinc-200'>{badge}</span>}
         </p>
-        <div className='flex flex-wrap gap-1.5 pt-1'>
-          {extensions.map((extension) => (
-            <Chip
-              key={extension}
-              size='sm'
-              color='gray'
-              className='bg-zinc-700/50 font-medium hover:bg-zinc-700/50'>
-              {extensionLabel(extension)}
-            </Chip>
-          ))}
-        </div>
+        <p className='text-sm leading-relaxed text-zinc-300'>{text}</p>
+        {source && (
+          <p className='pt-1 text-[13px] leading-relaxed text-zinc-400'>
+            <WithSourceLinks text={source} />
+          </p>
+        )}
+        {action && <div className='pt-2'>{action}</div>}
       </div>
     </div>
   );
@@ -156,11 +145,11 @@ interface TabUploadPanelProps {
   busyLabel?: string;
   /** Why the last file was turned down. */
   error?: string | null;
-  /** Shown between the drop area and the formats, e.g. the tabs already uploaded. */
+  /** Shown between the drop area and the kinds of files, e.g. the tabs already uploaded. */
   children?: ReactNode;
 }
 
-/** The drop area and the formats it takes: the body of every tab upload. */
+/** The drop area and the two kinds of files it takes: the body of every tab upload. */
 export function TabUploadPanel({
   isDragging,
   onChooseFiles,
@@ -176,7 +165,7 @@ export function TabUploadPanel({
     <>
       <div
         className={cn(
-          "flex flex-col items-center gap-4 rounded-lg border-2 border-dashed px-6 py-12 text-center transition-colors",
+          "flex flex-col items-center gap-4 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors",
           isDragging ? "border-emerald-500/60 bg-emerald-500/10" : "border-zinc-700 bg-zinc-800/40",
         )}>
         {busyLabel ? (
@@ -187,49 +176,63 @@ export function TabUploadPanel({
         ) : (
           <>
             <Upload className={cn("h-8 w-8", isDragging ? "text-emerald-400" : "text-zinc-400")} />
-            <p className='text-sm font-semibold text-white'>{t("gp.upload_guide_drag")}</p>
+            <p className='text-base font-semibold text-white'>{t("gp.upload_guide_drag")}</p>
             {error && (
               <p role='alert' className='max-w-md text-[13px] leading-relaxed text-red-300'>
                 {error}
               </p>
             )}
             <Button onClick={onChooseFiles}>{t("gp.upload_guide_choose")}</Button>
-            <p className='text-xs text-zinc-500'>
-              {[
-                ...GP_EXTENSIONS,
-                ...(takesArrangements ? [ARRANGEMENT_XML_EXTENSION, ...ARRANGEMENT_AUDIO_EXTENSIONS] : []),
-              ]
-                .map(extensionLabel)
-                .join(" · ")}
-            </p>
+            <p className='text-[13px] text-zinc-400'>{limitNote}</p>
           </>
         )}
       </div>
 
       {children}
 
-      <div className={cn("grid gap-3", takesArrangements && "sm:grid-cols-2")}>
-        <FormatRow
-          icon={FileMusic}
+      <div className='grid gap-3 sm:grid-cols-2'>
+        <FileKindCard
+          preview={
+            <TabPreviewStrip
+              variant='band'
+              bandParts={[t("gp.upload_guide_part_drums"), t("gp.upload_guide_part_bass"), t("gp.upload_guide_part_rhythm")]}
+            />
+          }
           title={t("gp.upload_guide_gp_title")}
-          sourceLabel={t("gp.upload_guide_source_label")}
+          text={t("gp.upload_guide_gp_text")}
           source={t("gp.upload_guide_gp_source")}
-          extensions={GP_EXTENSIONS}
         />
-        {takesArrangements && (
-          <FormatRow
-            icon={AudioLines}
+        {takesArrangements ? (
+          <FileKindCard
+            preview={<TabPreviewStrip variant='recording' playing />}
             title={t("gp.upload_guide_pack_title")}
             text={t("gp.upload_guide_pack_text")}
-            note={t("gp.upload_guide_pack_later")}
-            sourceLabel={t("gp.upload_guide_source_label")}
             source={t("gp.upload_guide_pack_source")}
-            extensions={[ARRANGEMENT_XML_EXTENSION, ...ARRANGEMENT_AUDIO_EXTENSIONS]}
+          />
+        ) : (
+          <FileKindCard
+            preview={<TabPreviewStrip variant='recording' />}
+            title={t("gp.upload_guide_pack_title")}
+            badge={t("gp.upload_guide_desktop_badge")}
+            text={t("gp.upload_guide_pack_web")}
+            action={
+              <Button asChild variant='secondary'>
+                <Link href={DESKTOP_APP_PAGE} target='_blank'>
+                  <Download />
+                  {t("gp.upload_guide_get_desktop")}
+                </Link>
+              </Button>
+            }
           />
         )}
       </div>
 
-      <p className='text-[13px] leading-relaxed text-zinc-400'>{limitNote}</p>
+      {takesArrangements && (
+        <p className='flex items-center gap-2.5 text-sm text-zinc-300'>
+          <AudioLines className='h-4 w-4 shrink-0 text-emerald-400' />
+          {t("gp.upload_guide_pack_later")}
+        </p>
+      )}
     </>
   );
 }

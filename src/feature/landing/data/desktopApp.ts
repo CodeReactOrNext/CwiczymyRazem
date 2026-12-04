@@ -22,7 +22,7 @@ export const DESKTOP_APP_META = {
   metaDescription:
     "The Riff Quest desktop app reads your audio interface through its driver: lower latency note detection, an amp sim with NAM captures, and your VST plugins.",
   publishedAt: "2026-10-29",
-  updatedAt: "2026-10-29",
+  updatedAt: "2026-12-04",
   /** Hand-made WebP (images.unoptimized is on), also the og:image. */
   ogImage: "/images/desktop-app/og.webp",
 } as const;
@@ -91,8 +91,8 @@ export const DESKTOP_APP_EXTRAS = [
     desc: "Home, My Exercises or the Practice Log, straight from the tray icon, without hunting for the window.",
   },
   {
-    label: "Your own backing tracks",
-    desc: "Load an mp3, wav or flac from your disk as a song's backing track and line it up with the tab.",
+    label: "Play along with the real song",
+    desc: "Add your own recording of a song to any tab and line them up once. The tab scrolls with the music, and both slow down together.",
   },
   {
     label: "Updates itself",
