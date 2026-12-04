@@ -56,3 +56,57 @@ export const summarizeTimingOffsets = (
     measuredNotes: offsetsMs.length,
   };
 };
+
+/**
+ * Most a run's evenness can add to its score, as a share of what its notes
+ * earned. Kept small on purpose: a clean run is already at the ceiling, and
+ * the bonus only orders clean runs between themselves — tens to a few hundred
+ * points, never a jump. It is never shown on its own; it is just in the score.
+ */
+export const TIMING_BONUS_MAX_SHARE = 0.005;
+
+/** Spread (estimated SD, ms) at or under which a run earns the whole bonus.
+ *  A pro's hand sits around 10 ms, and our own measurement adds ~9 ms on
+ *  top — under this the difference is the detector's, not the player's. */
+export const TIGHT_SPREAD_MS = 15;
+
+/** Spread at or over which a run earns none — an untrained hand's figure. */
+export const LOOSE_SPREAD_MS = 50;
+
+/** Share of a run's hits that must have a measured attack for the bonus to
+ *  speak for the run, not for a handful of notes we happened to time. */
+export const MIN_MEASURED_SHARE = 0.7;
+
+/** Turns a median absolute deviation into the SD of a normal spread. */
+const MAD_TO_SD = 1.4826;
+
+/**
+ * How evenly a run's attacks sat around their own center, as an estimated SD
+ * in ms. Measured around the run's median offset, not the beat: a player who
+ * leans steadily ahead (as most people do) or a latency calibration a little
+ * off moves every note alike, and neither is unevenness. Median-based, so the
+ * detector's rare outliers don't decide it. null with too few timed notes.
+ */
+export const timingSpreadMs = (offsetsMs: readonly number[]): number | null => {
+  if (offsetsMs.length < MIN_TIMED_NOTES) return null;
+  const center = median(offsetsMs);
+  return median(offsetsMs.map((offset) => Math.abs(offset - center))) * MAD_TO_SD;
+};
+
+/**
+ * The points a run's evenness adds to `score`: the whole bonus at or under
+ * TIGHT_SPREAD_MS, nothing at or over LOOSE_SPREAD_MS, linear between. Nothing
+ * when too few of the run's `hits` had an attack measured.
+ */
+export const timingBonus = (
+  score: number,
+  offsetsMs: readonly number[],
+  hits: number,
+): number => {
+  if (score <= 0 || hits <= 0) return 0;
+  if (offsetsMs.length / hits < MIN_MEASURED_SHARE) return 0;
+  const spread = timingSpreadMs(offsetsMs);
+  if (spread === null) return 0;
+  const evenness = Math.min(1, Math.max(0, (LOOSE_SPREAD_MS - spread) / (LOOSE_SPREAD_MS - TIGHT_SPREAD_MS)));
+  return Math.round(score * TIMING_BONUS_MAX_SHARE * evenness);
+};

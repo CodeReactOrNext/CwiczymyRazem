@@ -30,7 +30,7 @@ import type { LivePitch, ScoringFocus } from "../utils/pitchScoring";
 import { summarizeIntonation } from "../utils/pitchScoring";
 import type { NoteTiming, RunNote, TimingCounts } from "../utils/timingGrade";
 import type { TimingPrecision } from "../utils/timingPrecision";
-import { onTimePercent, summarizeTimingOffsets } from "../utils/timingPrecision";
+import { onTimePercent, summarizeTimingOffsets, timingBonus } from "../utils/timingPrecision";
 
 // ── Context value (what subscribing components read) ─────────────────────────
 
@@ -704,9 +704,16 @@ export function NoteMatchingProvider({
       // hold the pass being played.
       const noteLog = isHunt ? null : runLogRef.current.map((note) => ({ ...note }));
       const sessionMs = getSessionTimeRef.current?.();
+      // An even hand adds a little on top (see timingBonus). Only where timing
+      // is what the run is scored on, and never shown apart from the score.
+      const baseScore = liveScore ?? latestRef.current.score;
+      const timedCounts = timingCountsRef.current;
+      const bonus = isHunt || isStrummingExercise || scoringFocus === "pitch"
+        ? 0
+        : timingBonus(baseScore, timingOffsetsRef.current, timedCounts[1] + timedCounts[2] + timedCounts[3]);
       return {
         ...latestRef.current,
-        ...(liveScore !== null && { score: liveScore }),
+        score: baseScore + bonus,
         ...(noteLog && { noteTimeline: noteLog.map((note): "hit" | "miss" => (note.hit ? "hit" : "miss")), noteLog }),
         minScoredBpm: isHunt || isStrummingExercise ? null : minScoredBpmRef.current,
         timing: isHunt || isStrummingExercise ? null : { ...timingCountsRef.current },

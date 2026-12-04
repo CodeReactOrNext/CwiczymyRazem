@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { MIN_TIMED_NOTES, summarizeTimingOffsets } from "./timingPrecision";
+import {
+  LOOSE_SPREAD_MS,
+  MIN_TIMED_NOTES,
+  summarizeTimingOffsets,
+  TIMING_BONUS_MAX_SHARE,
+  timingBonus,
+  timingSpreadMs,
+} from "./timingPrecision";
 
 describe("summarizeTimingOffsets", () => {
   it("reads the typical distance and the lean off the offsets", () => {
@@ -27,5 +34,56 @@ describe("summarizeTimingOffsets", () => {
     expect(
       summarizeTimingOffsets(Array(MIN_TIMED_NOTES - 1).fill(5)),
     ).toBeNull();
+  });
+});
+
+/** `n` offsets spread evenly around `center`, ±`half` ms. */
+const evenRun = (n: number, center: number, half: number) =>
+  Array.from({ length: n }, (_, i) => center - half + (2 * half * i) / (n - 1));
+
+describe("timingSpreadMs", () => {
+  it("doesn't count a steady lean as unevenness", () => {
+    expect(timingSpreadMs(evenRun(21, 0, 20))).toBeCloseTo(timingSpreadMs(evenRun(21, -40, 20))!);
+  });
+
+  it("isn't moved by a single wild attack", () => {
+    const tight = evenRun(20, 0, 10);
+    expect(timingSpreadMs([...tight, 400])! - timingSpreadMs(tight)!).toBeLessThan(2);
+  });
+
+  it("says nothing about a run with too few timed notes", () => {
+    expect(timingSpreadMs(Array(MIN_TIMED_NOTES - 1).fill(0))).toBeNull();
+  });
+});
+
+describe("timingBonus", () => {
+  const score = 133_404;
+  const fullBonus = Math.round(score * TIMING_BONUS_MAX_SHARE);
+
+  it("gives a dead-even run the whole bonus, and no more", () => {
+    expect(timingBonus(score, Array(40).fill(-12), 40)).toBe(fullBonus);
+  });
+
+  it("gives a loose run nothing", () => {
+    expect(timingBonus(score, evenRun(40, 0, LOOSE_SPREAD_MS * 3), 40)).toBe(0);
+  });
+
+  it("orders clean runs by how even they were", () => {
+    const tight = timingBonus(score, evenRun(40, 0, 20), 40);
+    const looser = timingBonus(score, evenRun(40, 0, 40), 40);
+    expect(tight).toBeGreaterThan(looser);
+    expect(looser).toBeGreaterThan(0);
+  });
+
+  it("stays subtle", () => {
+    expect(fullBonus / score).toBeLessThanOrEqual(0.005);
+  });
+
+  it("gives nothing when too few hits had their attack measured", () => {
+    expect(timingBonus(score, Array(20).fill(0), 40)).toBe(0);
+  });
+
+  it("gives nothing to a run that scored nothing", () => {
+    expect(timingBonus(0, Array(40).fill(0), 40)).toBe(0);
   });
 });
