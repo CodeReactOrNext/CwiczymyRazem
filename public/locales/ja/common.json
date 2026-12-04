@@ -66,7 +66,8 @@
     "hearing": "耳コピ",
     "creativity": "クリエイティブ",
     "backDate": "過去の日付の記録",
-    "hasTitle": "タイトル付きの記録"
+    "hasTitle": "タイトル付きの記録",
+    "more": "ほか{{count}}件"
   },
   "sort": {
     "sort_by": "並び替え：",

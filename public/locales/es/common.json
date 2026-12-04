@@ -89,7 +89,8 @@
     "hearing": "Oído",
     "creativity": "Creatividad",
     "backDate": "Registro con fecha anterior",
-    "hasTitle": "Registro con título"
+    "hasTitle": "Registro con título",
+    "more": "+{{count}} más"
   },
   "sort": {
     "sort_by": "Ordenar por:",

@@ -89,7 +89,8 @@
     "hearing": "Słuch",
     "creativity": "Kreatywność",
     "backDate": "Raport z datą wsteczną",
-    "hasTitle": "Raport z tytułem"
+    "hasTitle": "Raport z tytułem",
+    "more": "+{{count}} więcej"
   },
   "sort": {
     "sort_by": "Sortuj według:",

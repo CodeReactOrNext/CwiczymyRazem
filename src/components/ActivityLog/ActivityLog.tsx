@@ -160,7 +160,7 @@ export const ActivityLogView = ({
       {hoveredItem?.report &&
         createPortal(
           <div
-            className='pointer-events-none fixed z-50 hidden rounded-lg bg-white p-3 text-black sm:block'
+            className='pointer-events-none fixed z-50 hidden rounded-lg bg-white p-4 text-black sm:block'
             style={{
               left: tooltipPosition.x,
               top: tooltipPosition.y - 16,

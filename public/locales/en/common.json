@@ -93,7 +93,8 @@
     "hearing": "Hearing",
     "creativity": "Creativity",
     "backDate": "Backdated report",
-    "hasTitle": "Report with title"
+    "hasTitle": "Report with title",
+    "more": "+{{count}} more"
   },
   "sort": {
     "sort_by": "Sort by:",
