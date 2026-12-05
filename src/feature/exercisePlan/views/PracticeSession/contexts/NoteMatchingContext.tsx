@@ -148,6 +148,9 @@ export interface NoteMatchingSnapshot {
   /** Rounds answered in full this run — interval-click hunts only, which pass
    *  an exam on it (see intervalClickExamAccuracy). */
   solvedRounds?: number | null;
+  /** The plain click drill's note on the board and how many of its cells are
+   *  found — what the fail screen names when an exam round runs out on it. */
+  clickRound?: { note: string; found: number; total: number } | null;
   /** Slowest tempo a tab note was scored at this run; null for hunts,
    *  strumming, or a run with nothing scored yet. */
   minScoredBpm?: number | null;
@@ -660,6 +663,9 @@ export function NoteMatchingProvider({
   latestRef.current = {
     score: gameState.score, accuracy: sessionAccuracy, maxCombo: effectiveMaxCombo, maxPossibleScore: effectiveMaxPossibleScore, noteTimeline,
     solvedRounds: isIntervalClickHunt ? intervalClickHunt.solvedRounds : null,
+    clickRound: isClickHunt
+      ? { note: customGoal ?? "", found: clickHunt.foundKeys.length, total: clickHunt.targetPositions.length }
+      : null,
   };
 
   // Where the exercise clock stood when the score last went to zero. The clock

@@ -930,6 +930,7 @@
   },
   "exam_click_failed": "{{limit}} clics erróneos: examen suspendido.",
   "exam_click_time_up": "Una ronda se agotó sin respuesta: examen suspendido.",
+  "exam_click_time_up_found": "Se acabó el tiempo para {{note}}: encontraste {{found}} de {{total}}. Examen suspendido.",
   "exam_click_rounds_short": "Has resuelto {{solved}} rondas; el examen pide {{min}}.",
   "verdict": {
     "time": "{{minutes}} min hechos",

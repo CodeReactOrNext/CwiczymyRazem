@@ -8,6 +8,10 @@ import { EXAM_STAR_ACCURACY } from "feature/journey/utils/examStars";
  */
 export const EXAM_CLICK_ROTATE_SECONDS = 10;
 
+/** How long a click round left to run out shows its missed cells before the
+ *  exam's fail screen comes up over the board. */
+export const CLICK_EXAM_MISS_REVEAL_MS = 2000;
+
 /** An interval-click round asks for two clicks (the root, then the interval
  *  above it), so its exam round gets more time than a single "find the note". */
 export const EXAM_INTERVAL_CLICK_ROTATE_SECONDS = 15;

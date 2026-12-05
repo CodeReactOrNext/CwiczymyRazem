@@ -1010,6 +1010,7 @@
   },
   "exam_click_failed": "{{limit}}回のミスクリック — 試験不合格。",
   "exam_click_time_up": "時間内に答えられなかったラウンドがありました — 試験不合格。",
+  "exam_click_time_up_found": "{{note}}の時間切れ — {{total}}個中{{found}}個を発見。試験不合格。",
   "exam_click_rounds_short": "解いたラウンドは{{solved}} — 試験には{{min}}ラウンド必要です。",
   "verdict": {
     "time": "{{minutes}}分 完了",

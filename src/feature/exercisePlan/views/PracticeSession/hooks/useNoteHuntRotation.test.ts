@@ -89,6 +89,29 @@ describe("useNoteHuntRotation — timer pacing", () => {
     });
     expect(result.current.rotation.target!.goal).toBe(first);
   });
+
+  it("leaves a solved click target's clock alone while its panel moves on", () => {
+    const { result } = renderRotation(makeExercise({ rotateSeconds: 20, mode: "click" }));
+
+    act(() => {
+      result.current.solvedRef.current = true;
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.rotation.secondsLeft).toBe(19);
+  });
+
+  // Reported on Discord as "the timer starts at two seconds randomly": the
+  // solved flag is still the last note's for a beat after the change, and a tick
+  // read in that beat cut the new note down to 2 s.
+  it("gives a fresh target its full clock while solvedRef is still stale", () => {
+    const { result } = renderRotation(makeExercise({ rotateSeconds: 20 }));
+
+    act(() => {
+      result.current.solvedRef.current = true;
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.rotation.secondsLeft).toBe(19);
+  });
 });
 
 describe("useNoteHuntRotation — rounds that end on a verdict", () => {
@@ -184,6 +207,26 @@ describe("useNoteHuntRotation — rounds that end on a verdict", () => {
     });
     act(() => void vi.advanceTimersByTime(10_000));
     expect(result.current.roundEnd).toBeNull();
+  });
+
+  it("gives the next click exam round its full 10 s right after a solved one", () => {
+    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
+    const { result } = renderHook(() => {
+      const solvedRef = useRef(false);
+      return { rotation: useNoteHuntRotation(exercise, true, solvedRef, true), solvedRef };
+    });
+    act(() => void vi.advanceTimersByTime(3000));
+    // The panel moves on once the note is solved; the flag clears a beat later.
+    act(() => {
+      result.current.solvedRef.current = true;
+      result.current.rotation.advance();
+    });
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(result.current.rotation.secondsLeft).toBe(9);
+
+    result.current.solvedRef.current = false;
+    act(() => void vi.advanceTimersByTime(8000));
+    expect(result.current.rotation.roundEnd).toBeNull();
   });
 
   it("gives no plain click verdict once the exam's own clock is down", () => {
