@@ -3,7 +3,7 @@ import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
 import Avatar from "components/UI/Avatar";
 import { UserTooltip } from "components/UserTooltip/UserTooltip";
-import { format } from "date-fns";
+import { format, isSameDay, isSameYear } from "date-fns";
 import {
   AVATAR_COLUMN,
   AVATAR_GAP,
@@ -24,6 +24,7 @@ import {
   isJoinRow,
 } from "feature/chat/components/ChatSystemRow";
 import { useChat } from "feature/chat/hooks/useChat";
+import { useChatReadMark } from "feature/chat/hooks/useChatReadMark";
 import { typingLabel, useChatTyping } from "feature/chat/hooks/useChatTyping";
 import { useLongPress } from "feature/chat/hooks/useLongPress";
 import { GLOBAL_CHAT_PATH } from "feature/chat/services/chatService";
@@ -36,9 +37,10 @@ import { foldGreetings } from "feature/chat/utils/chatGreetings";
 import { splitByMentions } from "feature/chat/utils/chatMentions";
 import {
   firstUnreadId,
-  markChatRead,
-  readChatLastRead,
+  newestSentAt,
+  sentAtMs,
   unreadReachesPastLoaded,
+  unreadSince,
 } from "feature/chat/utils/chatReadMark";
 import {
   buildChatTimeline,
@@ -60,18 +62,46 @@ import {
 } from "layouts/LogsBoxLayout/components/Logs/ActivityStartModal";
 import { useDateFnsLocale } from "lib/i18n/dateLocale";
 import { transitions } from "lib/motion/motion";
-import { ArrowDown, Ellipsis } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Ellipsis } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { TOUCH_TARGET } from "utils/touchTarget";
 
 /** Within this many pixels of the bottom still counts as "at the bottom". */
 const BOTTOM_SLACK_PX = 80;
 
-/** Room left above the "New" line when the room opens on it. */
-const UNREAD_TOP_GAP_PX = 24;
+/**
+ * Where the "New" line sits when the room opens on it: a quarter of the way down, so the last
+ * thing read is still in view above it (LordApoth, 2026-12-05).
+ */
+const UNREAD_TOP_SHARE = 0.25;
 
-/** `lastSeenId` for "nothing loaded has been seen yet" — every message counts as new. */
-const SEEN_NOTHING = "";
+/**
+ * How long the room holds the line in place while recordings and cards load in above it — or
+ * until the player scrolls, whichever comes first.
+ */
+const PIN_MS = 3_000;
+
+/** The player is looking at the room: the tab is in front and the window has focus. */
+const isWatching = () =>
+  document.visibilityState === "visible" &&
+  (typeof document.hasFocus !== "function" || document.hasFocus());
+
+/** Where the "New" line is inside the scroller, in its own scroll coordinates. */
+const markerTop = (scroller: HTMLElement, marker: HTMLElement) =>
+  marker.getBoundingClientRect().top -
+  scroller.getBoundingClientRect().top +
+  scroller.scrollTop;
+
+/** "14:02" today, "Tue 14:02" this year, the full date before that. */
+const sinceFormat = (time: number, now: Date) =>
+  isSameDay(time, now) ? "p" : isSameYear(time, now) ? "EEE p" : "d MMM yyyy p";
 
 /**
  * Keeps iOS from selecting a held message's text and raising its callout over
@@ -443,46 +473,65 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
   const [isComposing, setIsComposing] = useState(false);
   const viewport = useVisualViewport(isPhone && isComposing);
   const keyboardOpen = isKeyboardOpen(viewport);
-  // The newest message the player has had on screen — whatever came after it is "new".
-  const [lastSeenId, setLastSeenId] = useState<string | null>(null);
+  // Far enough up the history that the newest messages are a screen or more away.
+  const [isFarFromBottom, setIsFarFromBottom] = useState(false);
 
-  // When the player last read this room, taken as they walk in — the room marks itself read
-  // right after, so this is the one moment the old time is still there to draw the line at.
+  const {
+    mark: readUpTo,
+    ready: readReady,
+    markRead,
+  } = useChatReadMark(chatPath, currentUserId);
+
+  // What comes in after the room was opened is the conversation, not "new" — see firstUnreadId.
+  const [enteredAt] = useState(() => Date.now());
+  // Where the player had read up to as they walked in. The line is drawn there for the whole
+  // visit, as on Discord, even once they catch up. Taken once the profile's marks are in, so a
+  // room opened here draws its line where the phone or the drawer left off.
   const readMarkKey = `${chatPath}|${currentUserId}`;
-  const takeReadMark = () => ({
-    key: readMarkKey,
-    lastReadAt: readChatLastRead(chatPath, currentUserId),
-    enteredAt: Date.now(),
-  });
-  const [readMark, setReadMark] = useState(takeReadMark);
-  if (readMark.key !== readMarkKey) setReadMark(takeReadMark());
-
-  // Being in the room is reading it: on the way in, as messages land, and on the way out.
-  useEffect(() => {
-    markChatRead(chatPath, currentUserId);
-    return () => markChatRead(chatPath, currentUserId);
-  }, [chatPath, currentUserId]);
+  const [visitMark, setVisitMark] = useState<{
+    key: string;
+    lastReadAt: number | null;
+    enteredAt: number;
+  } | null>(null);
+  if (readReady && visitMark?.key !== readMarkKey) {
+    setVisitMark({ key: readMarkKey, lastReadAt: readUpTo, enteredAt });
+  }
+  const visit = visitMark?.key === readMarkKey ? visitMark : null;
+  // The line after the room opened: moved onto a message that came while the player wasn't
+  // looking, or taken away once they answer. Until then it stays where entry drew it.
+  const [movedLine, setMovedLine] = useState<{
+    key: string;
+    id: string | null;
+  } | null>(null);
 
   const { visible: visibleMessages, greetersById } = useMemo(
     () => foldGreetings(messages),
     [messages],
   );
 
-  const unreadFromId = useMemo(
-    () =>
-      firstUnreadId(
-        visibleMessages,
-        readMark.lastReadAt,
-        readMark.enteredAt,
-        currentUserId,
-      ),
-    [visibleMessages, readMark, currentUserId],
-  );
+  const unreadFromId = useMemo(() => {
+    if (movedLine?.key === readMarkKey) return movedLine.id;
+    if (!visit) return null;
+    return firstUnreadId(
+      visibleMessages,
+      visit.lastReadAt,
+      visit.enteredAt,
+      currentUserId,
+    );
+  }, [movedLine, readMarkKey, visit, visibleMessages, currentUserId]);
 
   const timeline = useMemo(
     () => buildChatTimeline(visibleMessages, undefined, unreadFromId),
     [visibleMessages, unreadFromId],
   );
+
+  // What still waits, live: the drawer or another device reading moves it too.
+  const unread = useMemo(
+    () => unreadSince(visibleMessages, readUpTo, currentUserId),
+    [visibleMessages, readUpTo, currentUserId],
+  );
+  const unreadPastLoaded =
+    hasOlder && unreadReachesPastLoaded(messages, readUpTo);
 
   const lastMessage =
     messages.length > 0 ? messages[messages.length - 1] : null;
@@ -491,62 +540,132 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
   // (as far as "Show older" could) before it settles on a spot.
   const lookingForUnread =
     !isLoading &&
+    !!visit &&
     hasOlder &&
-    unreadReachesPastLoaded(messages, readMark.lastReadAt);
+    unreadReachesPastLoaded(messages, visit.lastReadAt);
 
   useEffect(() => {
     if (lookingForUnread && !isLoadingOlder) loadOlder();
   }, [lookingForUnread, isLoadingOlder, loadOlder]);
 
-  // Where the room opens: at the "New" line when what waits below it is taller than the room,
-  // otherwise at the bottom. Then it follows the conversation only when there is something new
-  // at the bottom, and only when the player was already there (or wrote it). A like or an edit
-  // changes `messages` too, and someone reading further up shouldn't be yanked down by either.
+  // Caught up: the room is read to its newest message — here, in every other view of it and on
+  // the player's other devices. Only ever called from the bottom of the room, from sending, or
+  // from "Mark as read": opening the room is not reading it.
+  const catchUp = useCallback(() => {
+    const newest = newestSentAt(messages);
+    if (newest !== null) markRead(newest);
+  }, [messages, markRead]);
+
   const positionedRef = useRef(false);
+  const pinnedUntilRef = useRef(0);
+
+  const syncScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = gap < BOTTOM_SLACK_PX;
+    atBottomRef.current = atBottom;
+    setIsAtBottom(atBottom);
+    setIsFarFromBottom(gap > el.clientHeight);
+    if (atBottom && positionedRef.current && isWatching()) catchUp();
+  }, [catchUp]);
+
+  // The line a quarter of the way down, or the bottom when everything after it fits on screen.
+  const placeAtLine = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const marker = el.querySelector<HTMLElement>("[data-unread-marker]");
+    if (!marker) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+    const top = markerTop(el, marker);
+    el.scrollTop =
+      el.scrollHeight - top <= el.clientHeight
+        ? el.scrollHeight
+        : top - el.clientHeight * UNREAD_TOP_SHARE;
+  }, []);
+
+  // Where the room opens: on the "New" line, held there while it settles. Then it follows the
+  // conversation only when there is something new at the bottom, and only when the player was
+  // already there (or wrote it). A like or an edit changes `messages` too, and someone reading
+  // further up shouldn't be yanked down by either.
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || isLoading) return;
+    if (!el || isLoading || !visit) return;
 
     if (!positionedRef.current) {
       if (lookingForUnread || isLoadingOlder) return;
       positionedRef.current = true;
       lastMessageIdRef.current = lastMessage?.id ?? null;
-      el.scrollTop = el.scrollHeight;
-
-      const marker = el.querySelector<HTMLElement>("[data-unread-marker]");
-      if (!marker || !unreadFromId) return;
-      const offset =
-        marker.getBoundingClientRect().top - el.getBoundingClientRect().top;
-      if (offset >= UNREAD_TOP_GAP_PX) return;
-      el.scrollTop += offset - UNREAD_TOP_GAP_PX;
-      // What waits below the line is what the "↓ N new" key counts.
-      const unreadIndex = messages.findIndex(
-        (message) => message.id === unreadFromId,
-      );
-      setLastSeenId(messages[unreadIndex - 1]?.id ?? SEEN_NOTHING);
+      pinnedUntilRef.current = Date.now() + PIN_MS;
+      placeAtLine();
+      syncScroll();
       return;
     }
 
     const lastId = lastMessage?.id ?? null;
-    if (!lastId || lastId === lastMessageIdRef.current) return;
+    if (!lastMessage || !lastId || lastId === lastMessageIdRef.current) return;
     lastMessageIdRef.current = lastId;
 
-    if (document.visibilityState === "visible") {
-      markChatRead(chatPath, currentUserId);
+    const mine = lastMessage.userId === currentUserId;
+    const following = atBottomRef.current || mine;
+    if (following) el.scrollTop = el.scrollHeight;
+    if (following && isWatching()) {
+      catchUp();
+      return;
     }
-    if (atBottomRef.current || lastMessage?.userId === currentUserId) {
-      el.scrollTop = el.scrollHeight;
+    if (mine) return;
+
+    // It came while the player wasn't looking. The line goes above it — unless they are still
+    // working through older unread messages, which keep theirs.
+    const lineMessage = unreadFromId
+      ? messages.find((message) => message.id === unreadFromId)
+      : undefined;
+    const lineAt = lineMessage ? sentAtMs(lineMessage) : null;
+    const lineIsRead =
+      lineAt !== null && readUpTo !== null && lineAt <= readUpTo;
+    if (!unreadFromId || lineIsRead) {
+      // Decided by where the player is scrolled and whether the window has focus at the moment
+      // the message lands — neither lives in React state, so this can't be derived in render.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMovedLine({ key: readMarkKey, id: lastId });
     }
   }, [
     lastMessage,
     currentUserId,
-    chatPath,
     isLoading,
+    visit,
     lookingForUnread,
     isLoadingOlder,
     unreadFromId,
     messages,
+    readUpTo,
+    readMarkKey,
+    placeAtLine,
+    syncScroll,
+    catchUp,
   ]);
+
+  // Back to the window with the newest messages on screen: that is reading them.
+  useEffect(() => {
+    const onReturn = () => {
+      if (positionedRef.current && atBottomRef.current && isWatching()) {
+        catchUp();
+      }
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [catchUp]);
+
+  // The player took over the scrolling: stop holding the line in place.
+  const releasePin = () => {
+    pinnedUntilRef.current = 0;
+  };
 
   // "Show older" adds messages above the ones being read: keep those where they are on screen.
   const olderAnchorRef = useRef<{ height: number; top: number } | null>(null);
@@ -565,17 +684,22 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
     if (!isLoadingOlder) olderAnchorRef.current = null;
   }, [messages, isLoadingOlder]);
 
-  // The room shrinks when the keyboard opens (and grows when it closes): whoever was reading the
-  // newest messages keeps them, instead of the bottom of the room ending up under the composer.
+  // The room changes size when the keyboard opens or the panel animates in, and its content
+  // grows as recordings and cards load. While the line is held, it goes back to its spot;
+  // otherwise whoever was reading the newest messages keeps them in view.
+  const showsList = isLoading || messages.length > 0;
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(() => {
-      if (atBottomRef.current) el.scrollTop = el.scrollHeight;
+      if (!positionedRef.current) return;
+      if (Date.now() < pinnedUntilRef.current) placeAtLine();
+      else if (atBottomRef.current) el.scrollTop = el.scrollHeight;
     });
     observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
-  }, []);
+  }, [placeAtLine, showsList]);
 
   // Once the room has shrunk to fit above the keyboard, bring the field back into view if the
   // browser had panned the page away from it.
@@ -583,25 +707,9 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
     if (keyboardOpen) inputRef.current?.scrollIntoView({ block: "nearest" });
   }, [keyboardOpen]);
 
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const atBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_SLACK_PX;
-    atBottomRef.current = atBottom;
-    setIsAtBottom(atBottom);
-    if (atBottom && lastMessage?.id) setLastSeenId(lastMessage.id);
-  };
-
-  const unseenCount = useMemo(() => {
-    if (isAtBottom || lastSeenId === null) return 0;
-    const seenIndex = messages.findIndex(
-      (message) => message.id === lastSeenId,
-    );
-    return messages
-      .slice(seenIndex + 1)
-      .filter((message) => message.userId !== currentUserId).length;
-  }, [isAtBottom, lastSeenId, messages, currentUserId]);
+  const showUnreadBar =
+    !isAtBottom && unread.count > 0 && unread.firstAt !== null;
+  const showJumpBar = isFarFromBottom && !showUnreadBar;
 
   const jumpToLatest = () => {
     const el = scrollRef.current;
@@ -665,7 +773,8 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
   const handleSubmit = (event: React.FormEvent) => {
     stopTyping();
     // Answering is catching up: the line has done its job, as on Discord.
-    if (unreadFromId) setReadMark((mark) => ({ ...mark, lastReadAt: null }));
+    if (unreadFromId) setMovedLine({ key: readMarkKey, id: null });
+    catchUp();
     return sendMessage(event);
   };
 
@@ -721,11 +830,26 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
       onBlur={(event) => {
         if ((event.target as EventTarget) === inputRef.current)
           setIsComposing(false);
+      }}
+      // Esc marks the room read, as on Discord — unless something inside used it first (the @
+      // list closing). Menus and dialogs render in portals, so their Esc never counts.
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          catchUp();
+        }
       }}>
       <div className='relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
-          onScroll={handleScroll}
+          onScroll={syncScroll}
+          onWheel={releasePin}
+          onTouchStart={releasePin}
+          onPointerDown={releasePin}
+          onKeyDown={releasePin}
           // overflow-x-hidden: a vertical scroller scrolls sideways too unless told not to, and
           // the hover actions over a bubble (invisible until hovered, but laid out) reach past
           // a phone-width column — which gave the room a second, sideways scrollbar.
@@ -858,8 +982,41 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
           )}
         </div>
 
+        {showUnreadBar && unread.firstAt !== null && (
+          <div
+            aria-live='polite'
+            className='absolute inset-x-0 top-0 z-10 flex items-center gap-3 bg-red-950/90 py-1.5 pl-4 pr-2 text-sm text-red-100 backdrop-blur-sm sm:pl-6'>
+            <span className='min-w-0 flex-1 truncate'>
+              {unreadPastLoaded
+                ? t("unread_bar_more", {
+                    n: unread.count,
+                    time: format(
+                      unread.firstAt,
+                      sinceFormat(unread.firstAt, new Date()),
+                      {
+                        locale: dateLocale,
+                      },
+                    ),
+                  })
+                : t("unread_bar", {
+                    count: unread.count,
+                    time: format(
+                      unread.firstAt,
+                      sinceFormat(unread.firstAt, new Date()),
+                      {
+                        locale: dateLocale,
+                      },
+                    ),
+                  })}
+            </span>
+            <Button type='button' size='sm' variant='subtle' onClick={catchUp}>
+              {t("mark_read")}
+            </Button>
+          </div>
+        )}
+
         {/* On a phone "typing…" floats here rather than taking a line under the composer. */}
-        {typingNames.length > 0 && unseenCount === 0 && (
+        {typingNames.length > 0 && !showJumpBar && (
           <p
             aria-live='polite'
             className='pointer-events-none absolute bottom-2 left-2 max-w-[70%] truncate rounded-full bg-zinc-900 px-3 py-1 text-xs text-zinc-400 sm:hidden'>
@@ -867,15 +1024,13 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
           </p>
         )}
 
-        {unseenCount > 0 && (
-          <Button
-            type='button'
-            size='lg'
-            onClick={jumpToLatest}
-            className='absolute bottom-3 left-1/2 -translate-x-1/2'>
-            <ArrowDown />
-            <span>{t("new_below", { count: unseenCount })}</span>
-          </Button>
+        {showJumpBar && (
+          <div className='absolute inset-x-3 bottom-3 z-10 flex items-center gap-3 rounded-xl bg-zinc-800 py-1.5 pl-4 pr-1.5 text-sm text-zinc-300'>
+            <span className='min-w-0 flex-1 truncate'>{t("older_view")}</span>
+            <Button type='button' size='sm' onClick={jumpToLatest}>
+              {t("jump_present")}
+            </Button>
+          </div>
         )}
       </div>
 

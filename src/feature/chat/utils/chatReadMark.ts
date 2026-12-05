@@ -1,14 +1,16 @@
 import type { ChatMessageType } from "feature/chat/types/chat.types";
 
 /**
- * When a player last read a room, kept per browser in localStorage. The badge
- * counts what came after it; the room draws its "New" line at it.
+ * How far a player has read a room: the server time of the newest message they
+ * have reached the bottom past. Kept in their profile so every view of the room
+ * and every device agrees; this browser keeps a copy so the room can open on it
+ * before the profile answers.
  */
 export const chatLastReadKey = (chatPath: string, userId: string) =>
   `${chatPath}_lastRead_${userId}`;
 
-/** The event every unread badge listens to, so one room read clears them all. */
-export const CHAT_MARK_READ_EVENT = "unreadMessagesMarkAsRead";
+/** The room's key in the profile's map — `guilds/g1/chat` reads better as `guilds:g1:chat`. */
+export const chatReadKey = (chatPath: string) => chatPath.replace(/\//g, ":");
 
 export const readChatLastRead = (
   chatPath: string,
@@ -24,26 +26,20 @@ export const readChatLastRead = (
   }
 };
 
-export const markChatRead = (
+export const writeChatLastRead = (
   chatPath: string,
-  userId: string | null,
-  time: number = Date.now(),
+  userId: string,
+  time: number,
 ) => {
-  if (!userId) return;
   try {
     localStorage.setItem(chatLastReadKey(chatPath, userId), time.toString());
   } catch {
-    // Storage off (private window): the badge still clears for this page.
+    // Storage off (private window): the profile still has it.
   }
-  window.dispatchEvent(
-    new CustomEvent(CHAT_MARK_READ_EVENT, {
-      detail: { collectionName: chatPath, userId, time },
-    }),
-  );
 };
 
 /** The server time of a message, or null while it is still on its way up. */
-const sentAtMs = (message: ChatMessageType): number | null => {
+export const sentAtMs = (message: ChatMessageType): number | null => {
   const timestamp = message.timestamp as unknown;
   if (timestamp instanceof Date) return timestamp.getTime();
   if (
@@ -51,6 +47,15 @@ const sentAtMs = (message: ChatMessageType): number | null => {
     typeof (timestamp as { toDate?: unknown }).toDate === "function"
   ) {
     return (timestamp as { toDate: () => Date }).toDate().getTime();
+  }
+  return null;
+};
+
+/** The newest server time in the room — what "read to the bottom" marks. */
+export const newestSentAt = (messages: ChatMessageType[]): number | null => {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const sentAt = sentAtMs(messages[index]);
+    if (sentAt !== null) return sentAt;
   }
   return null;
 };
@@ -76,6 +81,28 @@ export const firstUnreadId = (
     return message.id ?? null;
   }
   return null;
+};
+
+/**
+ * What still waits since the read mark, live: how many messages from others and
+ * when the first of them came. Feeds the "N new messages since…" bar.
+ */
+export const unreadSince = (
+  messages: ChatMessageType[],
+  lastReadAt: number | null,
+  viewerId: string | null,
+): { count: number; firstAt: number | null } => {
+  if (lastReadAt === null) return { count: 0, firstAt: null };
+  let count = 0;
+  let firstAt: number | null = null;
+  for (const message of messages) {
+    const sentAt = sentAtMs(message);
+    if (sentAt === null || sentAt <= lastReadAt) continue;
+    if (message.userId === viewerId) continue;
+    count += 1;
+    if (firstAt === null) firstAt = sentAt;
+  }
+  return { count, firstAt };
 };
 
 /** The oldest message loaded came after the last read: the first unread one may be further up. */

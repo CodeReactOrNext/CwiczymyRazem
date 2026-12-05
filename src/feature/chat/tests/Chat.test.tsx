@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "assets/components/ui/tooltip";
 import { useChat } from "feature/chat/hooks/useChat";
+import { stopChatReads } from "feature/chat/hooks/useChatReadMark";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Chat from "../Chat";
@@ -48,6 +49,14 @@ vi.mock("layouts/LogsBoxLayout/components/Logs/ActivityStartModal", () => ({
 vi.mock("feature/chat/services/chatService", () => ({
   GLOBAL_CHAT_PATH: "chats",
 }));
+// The profile answers at once, with nothing read yet — the browser's copy decides.
+vi.mock("feature/chat/services/chatReadService", () => ({
+  subscribeChatReads: (_uid: string, onMarks: (marks: object) => void) => {
+    onMarks({});
+    return () => {};
+  },
+  saveChatReads: () => Promise.resolve(),
+}));
 
 const mockSendMessage = vi.fn((e) => {
   e?.preventDefault();
@@ -89,7 +98,10 @@ describe("Chat Component", () => {
     (useChat as any).mockReturnValue(chatState());
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    stopChatReads();
+  });
 
   it("should render messages", () => {
     renderChat();
@@ -283,48 +295,67 @@ describe("Chat Component", () => {
     expect(screen.queryByRole("button", { name: /Say hi/ })).toBeNull();
   });
 
-  it("draws the New line where the player left off and marks the room read", () => {
+  const missedRoom = (now: number) =>
+    chatState({
+      messages: [
+        {
+          id: "old",
+          userId: "ann",
+          username: "Ann",
+          message: "Read already",
+          timestamp: new Date(now - 120_000),
+          likes: [],
+        },
+        {
+          id: "new",
+          userId: "bob",
+          username: "Bob",
+          message: "Missed this",
+          timestamp: new Date(now - 30_000),
+          likes: [],
+        },
+      ],
+    });
+
+  it("draws the New line where the player left off, and reads the room once it is all on screen", () => {
     const now = Date.now();
     localStorage.setItem("chats_lastRead_user1", String(now - 60_000));
-    (useChat as any).mockReturnValue(
-      chatState({
-        messages: [
-          {
-            id: "old",
-            userId: "ann",
-            username: "Ann",
-            message: "Read already",
-            timestamp: new Date(now - 120_000),
-            likes: [],
-          },
-          {
-            id: "new",
-            userId: "bob",
-            username: "Bob",
-            message: "Missed this",
-            timestamp: new Date(now - 30_000),
-            likes: [],
-          },
-        ],
-      }),
-    );
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    (useChat as any).mockReturnValue(missedRoom(now));
 
     renderChat();
 
     expect(screen.getByText("New")).toBeDefined();
-    expect(
-      Number(localStorage.getItem("chats_lastRead_user1")),
-    ).toBeGreaterThanOrEqual(now);
+    // jsdom lays nothing out, so the whole room counts as on screen: read up to Bob's message,
+    // not up to "now".
+    expect(Number(localStorage.getItem("chats_lastRead_user1"))).toBe(
+      now - 30_000,
+    );
+    focus.mockRestore();
+    localStorage.clear();
+  });
+
+  it("leaves the room unread while the window is in the background", () => {
+    const now = Date.now();
+    localStorage.setItem("chats_lastRead_user1", String(now - 60_000));
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    (useChat as any).mockReturnValue(missedRoom(now));
+
+    renderChat();
+
+    expect(screen.getByText("New")).toBeDefined();
+    expect(Number(localStorage.getItem("chats_lastRead_user1"))).toBe(
+      now - 60_000,
+    );
+    focus.mockRestore();
     localStorage.clear();
   });
 
   it("has no New line on a first visit, and loads older messages on request", () => {
-    // The previous test's room marks itself read as it unmounts — this one has never been read.
+    stopChatReads();
     localStorage.clear();
     const loadOlder = vi.fn();
-    (useChat as any).mockReturnValue(
-      chatState({ hasOlder: true, loadOlder }),
-    );
+    (useChat as any).mockReturnValue(chatState({ hasOlder: true, loadOlder }));
 
     renderChat();
 

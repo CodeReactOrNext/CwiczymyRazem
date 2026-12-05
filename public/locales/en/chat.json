@@ -6,7 +6,12 @@
   "error": "Error sending message",
   "unread_marker": "New",
   "load_older": "Show older messages",
-  "new_below": "{{count}} new",
+  "unread_bar_one": "{{count}} new message since {{time}}",
+  "unread_bar_other": "{{count}} new messages since {{time}}",
+  "unread_bar_more": "{{n}}+ new messages since {{time}}",
+  "mark_read": "Mark as read",
+  "older_view": "You're viewing older messages",
+  "jump_present": "Jump to present",
   "empty_room": {
     "title": "Nobody has said anything yet",
     "guild": "Be the first — say hi to your guild.",

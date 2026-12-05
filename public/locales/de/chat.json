@@ -6,7 +6,12 @@
   "error": "Nachricht konnte nicht gesendet werden",
   "unread_marker": "Neu",
   "load_older": "Ältere Nachrichten anzeigen",
-  "new_below": "{{count}} neu",
+  "unread_bar_one": "1 neue Nachricht seit {{time}}",
+  "unread_bar_other": "{{count}} neue Nachrichten seit {{time}}",
+  "unread_bar_more": "Über {{n}} neue Nachrichten seit {{time}}",
+  "mark_read": "Als gelesen markieren",
+  "older_view": "Du siehst ältere Nachrichten",
+  "jump_present": "Zu den neuesten",
   "empty_room": {
     "title": "Noch hat niemand etwas gesagt",
     "guild": "Sei der Erste — sag deiner Gilde hallo.",

@@ -6,7 +6,11 @@
   "error": "メッセージを送信できませんでした",
   "unread_marker": "新着",
   "load_older": "以前のメッセージを表示",
-  "new_below": "新着 {{count}}件",
+  "unread_bar_other": "{{time}} 以降の新着メッセージ {{count}}件",
+  "unread_bar_more": "{{time}} 以降の新着メッセージ {{n}}件以上",
+  "mark_read": "既読にする",
+  "older_view": "過去のメッセージを表示中",
+  "jump_present": "最新へ移動",
   "empty_room": {
     "title": "まだ誰も話していません",
     "guild": "最初の1人になろう — ギルドにあいさつしてみて。",

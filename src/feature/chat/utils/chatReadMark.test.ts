@@ -2,14 +2,16 @@
 
 import type { ChatMessageType } from "feature/chat/types/chat.types";
 import {
-  CHAT_MARK_READ_EVENT,
   chatLastReadKey,
+  chatReadKey,
   firstUnreadId,
-  markChatRead,
+  newestSentAt,
   readChatLastRead,
   unreadReachesPastLoaded,
+  unreadSince,
+  writeChatLastRead,
 } from "feature/chat/utils/chatReadMark";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const msg = (
   id: string,
@@ -56,25 +58,48 @@ describe("unreadReachesPastLoaded", () => {
   });
 });
 
-describe("markChatRead / readChatLastRead", () => {
+describe("unreadSince", () => {
+  const room = [
+    msg("a", "ann", 100),
+    msg("b", "me", 200),
+    msg("c", "bob", 300),
+    msg("d", "ann", 400),
+    msg("p", "ann", null),
+  ];
+
+  it("counts what others sent after the mark and says when it started", () => {
+    expect(unreadSince(room, 150, "me")).toEqual({ count: 2, firstAt: 300 });
+    expect(unreadSince(room, 400, "me")).toEqual({ count: 0, firstAt: null });
+  });
+
+  it("counts nothing on a first visit", () => {
+    expect(unreadSince(room, null, "me")).toEqual({ count: 0, firstAt: null });
+  });
+});
+
+describe("newestSentAt", () => {
+  it("skips writes still on their way up", () => {
+    expect(newestSentAt([msg("a", "ann", 100), msg("p", "me", null)])).toBe(
+      100,
+    );
+    expect(newestSentAt([])).toBeNull();
+  });
+});
+
+describe("browser copy of the mark", () => {
   afterEach(() => localStorage.clear());
 
-  it("stores the time per room and tells the badges", () => {
-    const listener = vi.fn();
-    window.addEventListener(CHAT_MARK_READ_EVENT, listener);
-
-    markChatRead("chats", "me", 1234);
+  it("stores the time per room and player", () => {
+    writeChatLastRead("chats", "me", 1234);
 
     expect(localStorage.getItem(chatLastReadKey("chats", "me"))).toBe("1234");
     expect(readChatLastRead("chats", "me")).toBe(1234);
     expect(readChatLastRead("guilds/g1/chat", "me")).toBeNull();
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({
-      collectionName: "chats",
-      userId: "me",
-      time: 1234,
-    });
+    expect(readChatLastRead("chats", null)).toBeNull();
+  });
 
-    window.removeEventListener(CHAT_MARK_READ_EVENT, listener);
+  it("keys guild rooms flat in the profile", () => {
+    expect(chatReadKey("guilds/g1/chat")).toBe("guilds:g1:chat");
+    expect(chatReadKey("chats")).toBe("chats");
   });
 });
