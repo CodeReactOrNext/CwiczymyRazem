@@ -181,6 +181,8 @@ export default async function handler(
               userData?.emailNotifications?.seasonUpdates !== false,
             productUpdates:
               userData?.emailNotifications?.productUpdates !== false,
+            duelChallenges:
+              userData?.emailNotifications?.duelChallenges !== false,
           },
           emailConsent: userData?.emailConsent
             ? {

@@ -1,5 +1,11 @@
+import type { DuelCategory } from "feature/duels/data/duelCategories";
+import type { DuelLeague } from "feature/duels/data/duelLeagues";
+
 import { EMAIL_FROM, getResend } from "./client";
 import { formatSeasonName } from "./seasonName";
+import DuelChallengeEmail, {
+  duelChallengeSubject,
+} from "./templates/DuelChallengeEmail";
 import SeasonEndingSoonEmail, {
   seasonEndingSubject,
 } from "./templates/SeasonEndingSoonEmail";
@@ -256,6 +262,60 @@ export async function sendSeasonResultsEmail({
 
   if (error) {
     console.error("[email] season results send failed", { to, error });
+    throw error;
+  }
+
+  return data;
+}
+
+// --- Duel emails ---
+
+interface SendDuelChallengeArgs {
+  to: string;
+  /** Signs the one-click unsubscribe link; without it only the footer link is offered. */
+  uid?: string;
+  userName?: string | null;
+  fromName: string;
+  categories: DuelCategory[];
+  league: DuelLeague;
+  hoursLeft: number;
+  /** Opens the challenge screen on /duels. */
+  inviteUrl: string;
+}
+
+export async function sendDuelChallengeEmail({
+  to,
+  uid,
+  userName,
+  fromName,
+  categories,
+  league,
+  hoursLeft,
+  inviteUrl,
+}: SendDuelChallengeArgs) {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://riff.quest";
+  const logoUrl =
+    process.env.EMAIL_LOGO_URL ?? "https://riff.quest/images/longlightlogo.png";
+
+  const { data, error } = await getResend().emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: duelChallengeSubject(fromName),
+    headers: unsubscribeHeaders(uid, "duelChallenges", baseUrl),
+    react: DuelChallengeEmail({
+      userName: userName ?? "",
+      fromName,
+      categories,
+      league,
+      hoursLeft,
+      inviteUrl,
+      logoUrl,
+      preferencesUrl: preferencesUrlFor(baseUrl),
+    }),
+  });
+
+  if (error) {
+    console.error("[email] duel challenge send failed", { to, error });
     throw error;
   }
 

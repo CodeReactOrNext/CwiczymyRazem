@@ -90,7 +90,8 @@ const content: CSSProperties = {
 interface EmailLayoutProps {
   preview: string;
   logoUrl: string;
-  art: EmailArt;
+  /** The illustration under the logo; an email without one goes straight to its text. */
+  art?: EmailArt;
   /** Why this reader got the email, as one sentence. */
   reason: ReactNode;
   preferencesUrl: string;
@@ -123,14 +124,17 @@ export default function EmailLayout({
               style={{ display: "block", border: 0 }}
             />
           </Section>
-          <Img
-            src={emailArtUrl(artName)}
-            alt=''
-            width='600'
-            height='300'
-            style={art}
-          />
-          <Section style={content}>
+          {artName ? (
+            <Img
+              src={emailArtUrl(artName)}
+              alt=''
+              width='600'
+              height='300'
+              style={art}
+            />
+          ) : null}
+          <Section
+            style={artName ? content : { ...content, paddingTop: "36px" }}>
             {children}
             <EmailFooter preferencesUrl={preferencesUrl}>{reason}</EmailFooter>
           </Section>

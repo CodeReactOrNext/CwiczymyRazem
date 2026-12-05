@@ -69,6 +69,10 @@
         "title": "Season updates",
         "description": "Emails about new seasons starting, seasons ending soon and your final results."
       },
+      "duelChallenges": {
+        "title": "Duel challenges",
+        "description": "An email when another player challenges you to a duel. At most one a day."
+      },
       "productUpdates": {
         "title": "What's new at Riff Quest",
         "description": "Once in a while, a short roundup of what's new in the app."

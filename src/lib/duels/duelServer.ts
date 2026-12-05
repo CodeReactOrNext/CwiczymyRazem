@@ -59,6 +59,7 @@ import type {
   Transaction,
 } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
+import { emailDuelChallenge } from "lib/duels/duelChallengeEmail";
 import { buildDuelResultLog, duelResultLogId } from "lib/duels/duelResultLog";
 import {
   buildDuelWaitingLog,
@@ -447,8 +448,8 @@ export async function createDuelInvite(
     ? (firestore.collection("users").doc(toUserId) as DocumentReference)
     : null;
 
-  return firestore.runTransaction(
-    async (tx: Transaction): Promise<DuelInviteResult> => {
+  const sent = await firestore.runTransaction(
+    async (tx: Transaction): Promise<DuelInvite> => {
       const profileSnap = await tx.get(profileRef);
       const stored = readProfile(profileSnap);
       const profile: DuelProfile = {
@@ -516,9 +517,14 @@ export async function createDuelInvite(
           senderAvatarUrl: identity.avatar || null,
         });
       }
-      return { inviteId: invite.id };
+      return invite;
     },
   );
+
+  // After the commit, so a retried transaction cannot send it twice. Awaited:
+  // a serverless function may be frozen once the response is out.
+  if (sent.toUserId) await emailDuelChallenge(sent, now);
+  return { inviteId: sent.id };
 }
 
 /**

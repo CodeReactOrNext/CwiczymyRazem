@@ -8,7 +8,7 @@ import {
 import { cn } from "assets/lib/utils";
 import { useTranslation } from "hooks/useTranslation";
 import { Interpolate } from "lib/i18n/Interpolate";
-import { Flame, Mail, Sparkles, Trophy } from "lucide-react";
+import { Flame, Mail, Sparkles, Swords, Trophy } from "lucide-react";
 import Link from "next/link";
 
 interface EmailConsentModalProps {
@@ -31,6 +31,11 @@ const EMAILS = [
     key: "seasonUpdates",
     icon: Trophy,
     iconClass: "bg-cyan-500/10 text-cyan-500",
+  },
+  {
+    key: "duelChallenges",
+    icon: Swords,
+    iconClass: "bg-purple-500/10 text-purple-500",
   },
   {
     key: "productUpdates",

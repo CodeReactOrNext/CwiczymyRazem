@@ -1,6 +1,7 @@
 import { render } from "@react-email/components";
 import { describe, expect, it } from "vitest";
 
+import DuelChallengeEmail, { duelChallengeSubject } from "./DuelChallengeEmail";
 import { emailArtUrl } from "./EmailLayout";
 import SeasonEndingSoonEmail, {
   seasonEndingSubject,
@@ -176,5 +177,37 @@ describe("email templates", () => {
     );
     expect(out).not.toContain("Olek");
     expect(out.match(/You\b/g)?.length).toBeGreaterThan(0);
+  });
+
+  it("names the challenger, the league and the groups", async () => {
+    const html = await render(
+      <DuelChallengeEmail
+        userName='Kuba'
+        fromName='Ala'
+        categories={["fingers", "ear"]}
+        league='hard'
+        hoursLeft={24}
+        inviteUrl='https://riff.quest/duels?invite=x1'
+        {...common}
+      />,
+    );
+    expect(html).toContain("https://riff.quest/duels?invite=x1");
+    expect(html).not.toContain("/images/email/");
+    const out = await text(
+      <DuelChallengeEmail
+        userName='Kuba'
+        fromName='Ala'
+        categories={["fingers", "ear"]}
+        league='hard'
+        hoursLeft={24}
+        inviteUrl='/d'
+        {...common}
+      />,
+    );
+    expect(out).toContain("Ala challenged you to a duel");
+    expect(out).toContain("Hard league");
+    expect(out).toContain("Finger drills, Ear");
+    expect(out).toContain("24 hours");
+    expect(duelChallengeSubject("Ala")).toBe("Ala challenged you to a duel");
   });
 });

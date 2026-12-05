@@ -47,6 +47,7 @@ describe("effectiveEmailPreferences", () => {
       streakReminders: false,
       seasonUpdates: false,
       productUpdates: false,
+      duelChallenges: false,
     });
   });
 
@@ -60,6 +61,7 @@ describe("effectiveEmailPreferences", () => {
       streakReminders: false,
       seasonUpdates: true,
       productUpdates: true,
+      duelChallenges: true,
     });
   });
 });
@@ -71,6 +73,7 @@ describe("isAnyEmailEnabled", () => {
         streakReminders: false,
         seasonUpdates: false,
         productUpdates: true,
+        duelChallenges: false,
       }),
     ).toBe(true);
     expect(
@@ -78,6 +81,7 @@ describe("isAnyEmailEnabled", () => {
         streakReminders: false,
         seasonUpdates: false,
         productUpdates: false,
+        duelChallenges: false,
       }),
     ).toBe(false);
   });

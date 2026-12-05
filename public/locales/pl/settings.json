@@ -69,6 +69,10 @@
         "title": "Informacje o sezonach",
         "description": "E-maile o starcie nowych sezonów, zbliżającym się końcu sezonu i twoich wynikach."
       },
+      "duelChallenges": {
+        "title": "Wyzwania na duel",
+        "description": "Mail, gdy inny gracz wyzwie cię na duel. Najwyżej jeden dziennie."
+      },
       "productUpdates": {
         "title": "Co nowego w Riff Quest",
         "description": "Raz na jakiś czas krótkie podsumowanie tego, co nowego w aplikacji."

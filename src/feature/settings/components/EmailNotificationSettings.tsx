@@ -10,7 +10,7 @@ import {
   effectiveEmailPreferences,
   EMAIL_CATEGORIES,
 } from "lib/email/consent";
-import { Check, Flame, Sparkles, Trophy } from "lucide-react";
+import { Check, Flame, Sparkles, Swords, Trophy } from "lucide-react";
 import { useState } from "react";
 import { useAppDispatch, useAppSelector } from "store/hooks";
 import type { EmailNotificationPreferences } from "types/api.types";
@@ -41,6 +41,14 @@ const OPTIONS: {
     iconClass: "bg-cyan-500/10 text-cyan-500",
   },
   {
+    key: "duelChallenges",
+    title: "Duel challenges",
+    description:
+      "An email when another player challenges you to a duel. At most one a day.",
+    icon: Swords,
+    iconClass: "bg-purple-500/10 text-purple-500",
+  },
+  {
     key: "productUpdates",
     title: "What's new at Riff Quest",
     description: "Once in a while, a short roundup of what's new in the app.",
@@ -68,10 +76,7 @@ const EmailNotificationSettings = () => {
     setPrefs(saved);
   }
 
-  const isChanged =
-    prefs.streakReminders !== saved.streakReminders ||
-    prefs.seasonUpdates !== saved.seasonUpdates ||
-    prefs.productUpdates !== saved.productUpdates;
+  const isChanged = EMAIL_CATEGORIES.some((key) => prefs[key] !== saved[key]);
 
   const handleSave = () => {
     dispatch(updateEmailNotifications(prefs));

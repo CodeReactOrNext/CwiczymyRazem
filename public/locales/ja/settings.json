@@ -69,6 +69,10 @@
         "title": "シーズンのお知らせ",
         "description": "新しいシーズンの開始、まもなく終わるシーズン、最終結果についてのメール。"
       },
+      "duelChallenges": {
+        "title": "デュエルの挑戦",
+        "description": "ほかのプレイヤーからデュエルを挑まれたときのメール。1日に最大1通。"
+      },
       "productUpdates": {
         "title": "Riff Questの新着情報",
         "description": "ときどき、アプリの新機能を短くまとめてお届けします。"

@@ -123,6 +123,8 @@ export interface EmailNotificationPreferences {
   seasonUpdates: boolean;
   /** An occasional roundup of what's new at Riff Quest */
   productUpdates: boolean;
+  /** Another player challenged you to a duel (at most one a day) */
+  duelChallenges: boolean;
 }
 
 /** Where the player answered: the sign-up checkbox, the one-time prompt, or Settings. */

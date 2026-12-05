@@ -10,6 +10,7 @@ export const EMAIL_CATEGORIES: EmailCategory[] = [
   "streakReminders",
   "seasonUpdates",
   "productUpdates",
+  "duelChallenges",
 ];
 
 /** The two fields of a user document (or the client's copy of it) this reads. */
@@ -38,6 +39,7 @@ export const effectiveEmailPreferences = (
   streakReminders: canSendEmail(user, "streakReminders"),
   seasonUpdates: canSendEmail(user, "seasonUpdates"),
   productUpdates: canSendEmail(user, "productUpdates"),
+  duelChallenges: canSendEmail(user, "duelChallenges"),
 });
 
 /** Saving the toggles answers the question too: any one left on is a yes. */

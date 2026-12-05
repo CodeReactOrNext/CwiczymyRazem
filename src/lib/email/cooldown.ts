@@ -7,7 +7,8 @@ export type EmailCooldownType =
   | "streak_d3"
   | "season_start"
   | "season_ending_soon"
-  | "season_results";
+  | "season_results"
+  | "duel_challenge";
 
 export type EmailCooldownData = Partial<Record<EmailCooldownType, string>>;
 
