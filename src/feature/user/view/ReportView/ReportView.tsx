@@ -112,7 +112,7 @@ import type { ReportFormikInterface } from "./ReportView.types";
 import SessionSkillPicker from "./SessionSkillPicker";
 import SessionSongPicker, { SongCover } from "./SessionSongPicker";
 import SessionSummary, { type SessionSummaryLine } from "./SessionSummary";
-import SessionTagPicker, { tagKey } from "./SessionTagPicker";
+import SessionTagPicker from "./SessionTagPicker";
 import { MinutesStepper, TimeBlock } from "./TimeBlock";
 
 type SessionMode = "free" | "songs";
@@ -135,7 +135,6 @@ const ReportView = () => {
   const [acceptLongTime, setAcceptLongTime] = useState(false);
   const [submittedValues, setSubmittedValues] = useState<ReportFormikInterface | null>(null);
   const [savedTimeApplied, setSavedTimeApplied] = useState(false);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   // The session is either free practice — own time boxes, own title and tags —
   // or a run over songs, where each song brings its own time. Picking the mode
   // is the first thing step 1 asks, because it decides what the rest looks like.
@@ -401,17 +400,6 @@ const ReportView = () => {
     applySkillTimes({}, setFieldValue);
   };
 
-  const toggleTag = (label: string, setFieldValue: SetFieldValue) => {
-    const nextTags = selectedTags.includes(label)
-      ? selectedTags.filter((tag) => tag !== label)
-      : [...selectedTags, label];
-    setSelectedTags(nextTags);
-    setFieldValue(
-      "reportTitle",
-      nextTags.map((tag) => t(`tags.${tagKey(tag)}`, tag)).join(" + ")
-    );
-  };
-
   const toggleCategory = (
     key: CategoryKey,
     isActive: boolean,
@@ -434,8 +422,6 @@ const ReportView = () => {
     if (mode === "songs") {
       setFreeInput("categories");
       setSkillMinutes({});
-      // Tags and songs both write `reportTitle`; keep only one of them alive.
-      setSelectedTags([]);
       applySongTimes(pickedSongs, setFieldValue);
       return;
     }
@@ -672,7 +658,6 @@ const ReportView = () => {
     setSubmittedValues(null);
     setLogNonce((nonce) => nonce + 1);
     setIsDetailOpen(false);
-    setSelectedTags([]);
     setStep(
       (sessionMode === "songs"
         ? pickedSongs.length
@@ -1089,12 +1074,7 @@ const ReportView = () => {
                       <SessionTagPicker
                         title={values.reportTitle}
                         titleError={errors.reportTitle}
-                        selectedTags={selectedTags}
-                        onTitleChange={(title) => {
-                          setSelectedTags([]);
-                          setFieldValue("reportTitle", title);
-                        }}
-                        onToggleTag={(label) => toggleTag(label, setFieldValue)}
+                        onTitleChange={(title) => setFieldValue("reportTitle", title)}
                       />
                     </FormSection>
                   )}
@@ -1535,12 +1515,7 @@ const ReportView = () => {
                       <SessionTagPicker
                         title={values.reportTitle}
                         titleError={errors.reportTitle}
-                        selectedTags={selectedTags}
-                        onTitleChange={(title) => {
-                          setSelectedTags([]);
-                          setFieldValue("reportTitle", title);
-                        }}
-                        onToggleTag={(label) => toggleTag(label, setFieldValue)}
+                        onTitleChange={(title) => setFieldValue("reportTitle", title)}
                       />
                     )}
 

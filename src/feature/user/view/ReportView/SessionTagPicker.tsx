@@ -2,6 +2,8 @@ import { Input } from "assets/components/ui/input";
 import { cn } from "assets/lib/utils";
 import { useTranslation } from "hooks/useTranslation";
 
+import { hasTitleTag, toggleTitleTag } from "./sessionTitleTags";
+
 /** Tag labels double as ids; this is the key their translation lives under. */
 export const tagKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
@@ -55,22 +57,18 @@ const TAG_GROUPS = [
 interface SessionTagPickerProps {
   title: string;
   titleError?: string;
-  selectedTags: string[];
-  /** Typing a title of your own; the tags stop writing it. */
   onTitleChange: (title: string) => void;
-  onToggleTag: (label: string) => void;
 }
 
 /**
  * The session's title, typed or built from tags: every tag ticked joins the
- * title, so a few taps describe the session without writing anything.
+ * end of the title and leaves it again when unticked, so typed words and tags
+ * live side by side. Which tags are on is read back from the title itself.
  */
 const SessionTagPicker = ({
   title,
   titleError,
-  selectedTags,
   onTitleChange,
-  onToggleTag,
 }: SessionTagPickerProps) => {
   const { t } = useTranslation("report");
 
@@ -103,13 +101,14 @@ const SessionTagPicker = ({
           </p>
           <div className='flex flex-wrap gap-2'>
             {group.tags.map((tag) => {
-              const isActive = selectedTags.includes(tag.label);
+              const label = t(`tags.${tagKey(tag.label)}`, tag.label);
+              const isActive = hasTitleTag(title, label);
               return (
                 <button
                   key={tag.label}
                   type='button'
                   aria-pressed={isActive}
-                  onClick={() => onToggleTag(tag.label)}
+                  onClick={() => onTitleChange(toggleTitleTag(title, label))}
                   className={cn(
                     "flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
@@ -117,7 +116,7 @@ const SessionTagPicker = ({
                       : "bg-zinc-800/60 text-zinc-300 hover:bg-zinc-800 hover:text-white"
                   )}>
                   <span aria-hidden>{tag.icon}</span>
-                  {t(`tags.${tagKey(tag.label)}`, tag.label)}
+                  {label}
                 </button>
               );
             })}
