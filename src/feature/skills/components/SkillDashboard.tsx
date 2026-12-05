@@ -559,7 +559,8 @@ export const SkillDashboard = ({
                                     onClick={(e) => { e.stopPropagation(); setLeaderboardExercise({ id: challenge.id, title: challenge.title as string }); }}
                                   >
                                     <Trophy />
-                                    <span className={cn(hasBeenAttempted ? "" : "opacity-0 invisible w-0")}>Leaderboard</span>
+                                    {/* Always spelled out: a bare trophy read as decoration, and the board went unnoticed. */}
+                                    <span>Leaderboard</span>
                                   </Button>
                                 </div>
                               )}

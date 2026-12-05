@@ -147,7 +147,15 @@
     "empty": "Brak wyników",
     "empty_hint": "Bądź pierwszy i ustanów rekord!",
     "show_more": "Pokaż więcej",
-    "top_only": "Pokazujemy top {{count}}"
+    "top_only": "Pokazujemy top {{count}}",
+    "column_player": "Gracz",
+    "column_tempo": "Tempo",
+    "column_played": "Zagrane",
+    "column_score": "Wynik",
+    "you": "Ty",
+    "to_place": "{{points}} pkt do #{{place}}",
+    "see_all": "Pokaż wszystkich",
+    "your_place": "Ranking · jesteś #{{place}}"
   },
   "my": {
     "published": "Plan opublikowany dla społeczności",

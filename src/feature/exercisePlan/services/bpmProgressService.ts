@@ -9,6 +9,7 @@ import {
   type QueryDocumentSnapshot,
   startAfter,
   Timestamp,
+  where,
 } from "firebase/firestore";
 import { db } from "utils/firebase/client/firebase.utils";
 import {
@@ -461,6 +462,36 @@ export const getLeaderboardEntryScore = async (
   } catch (error) {
     logger.error(error, { context: "getLeaderboardEntryScore" });
     return 0;
+  }
+};
+
+export interface ExerciseStanding {
+  score: number;
+  bpm?: number;
+  /** 1-based place; players tied on the score share it. */
+  rank: number;
+}
+
+/**
+ * Where the player stands on an exercise's board: their entry plus one count
+ * of the players above it — two reads, however deep the place.
+ * Null when they hold no score there (or the read failed).
+ */
+export const getExerciseStanding = async (
+  userId: string,
+  exerciseId: string
+): Promise<ExerciseStanding | null> => {
+  try {
+    const colRef = collection(db, "exerciseLeaderboards", exerciseId, "entries");
+    const snapshot = await trackedGetDoc(doc(colRef, userId));
+    if (!snapshot.exists()) return null;
+    const { score, bpm } = snapshot.data() as LeaderboardEntry;
+    if (!score) return null;
+    const above = (await getCountFromServer(query(colRef, where("score", ">", score)))).data().count;
+    return { score, rank: above + 1, ...(bpm != null ? { bpm } : {}) };
+  } catch (error) {
+    logger.error(error, { context: "getExerciseStanding" });
+    return null;
   }
 };
 

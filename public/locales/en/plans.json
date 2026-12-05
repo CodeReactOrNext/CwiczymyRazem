@@ -147,7 +147,15 @@
     "empty": "No scores yet",
     "empty_hint": "Be the first to set a record!",
     "show_more": "Show more",
-    "top_only": "Showing the top {{count}}"
+    "top_only": "Showing the top {{count}}",
+    "column_player": "Player",
+    "column_tempo": "Tempo",
+    "column_played": "Played",
+    "column_score": "Score",
+    "you": "You",
+    "to_place": "{{points}} pts to #{{place}}",
+    "see_all": "See all",
+    "your_place": "Leaderboard · you're #{{place}}"
   },
   "my": {
     "published": "Plan published to community",

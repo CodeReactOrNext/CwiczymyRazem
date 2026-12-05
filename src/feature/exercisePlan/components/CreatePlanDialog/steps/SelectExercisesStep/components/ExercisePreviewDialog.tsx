@@ -6,9 +6,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "assets/components/ui/dialog";
+import { ExerciseLeaderboardPreview } from "feature/exercisePlan/components/ExerciseLeaderboardPreview";
 import { getCategoryChipColor } from "feature/exercisePlan/constants/categoryChip";
 import { useLocalizeExercise } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import { showsLeaderboard } from "feature/exercisePlan/utils/hasLeaderboard";
 import { useTablatureStyle } from "feature/exercisePlan/views/PracticeSession/components/tablatureSettings";
 import { tuningGutterStrings } from "feature/exercisePlan/views/PracticeSession/components/tablatureStringRows";
 import { TablatureViewer } from "feature/exercisePlan/views/PracticeSession/components/TablatureViewer";
@@ -133,6 +135,15 @@ export function ExercisePreviewDialog({
                   />
                 </div>
               </div>
+            )}
+
+            {/* The board is in sight before the exercise is ever played. Not while
+                picking exercises for a plan, where every preview would read it. */}
+            {!hidePlanActions && showsLeaderboard(exercise) && (
+              <ExerciseLeaderboardPreview
+                exerciseId={exercise.id}
+                exerciseTitle={localizeExercise(exercise).title}
+              />
             )}
 
             {exercise.instructions && exercise.instructions.length > 0 && (

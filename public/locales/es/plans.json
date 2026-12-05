@@ -147,7 +147,15 @@
     "empty": "Aún no hay puntuaciones",
     "empty_hint": "¡Sé el primero en marcar un récord!",
     "show_more": "Mostrar más",
-    "top_only": "Se muestra el top {{count}}"
+    "top_only": "Se muestra el top {{count}}",
+    "column_player": "Jugador",
+    "column_tempo": "Tempo",
+    "column_played": "Jugado",
+    "column_score": "Puntos",
+    "you": "Tú",
+    "to_place": "{{points}} pts para el #{{place}}",
+    "see_all": "Ver todos",
+    "your_place": "Clasificación · eres el #{{place}}"
   },
   "my": {
     "published": "Plan publicado en la comunidad",

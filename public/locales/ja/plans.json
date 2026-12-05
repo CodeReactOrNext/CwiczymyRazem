@@ -147,7 +147,15 @@
     "empty": "まだスコアはありません",
     "empty_hint": "最初の記録を作ろう！",
     "show_more": "もっと見る",
-    "top_only": "上位{{count}}人を表示中"
+    "top_only": "上位{{count}}人を表示中",
+    "column_player": "プレイヤー",
+    "column_tempo": "テンポ",
+    "column_played": "プレイ日",
+    "column_score": "スコア",
+    "you": "あなた",
+    "to_place": "#{{place}}まであと{{points}}点",
+    "see_all": "すべて見る",
+    "your_place": "ランキング · あなたは#{{place}}"
   },
   "my": {
     "published": "プランをコミュニティに公開しました",

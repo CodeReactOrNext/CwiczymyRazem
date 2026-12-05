@@ -147,7 +147,15 @@
     "empty": "Noch keine Scores",
     "empty_hint": "Stell als Erster einen Rekord auf!",
     "show_more": "Mehr anzeigen",
-    "top_only": "Angezeigt werden die Top {{count}}"
+    "top_only": "Angezeigt werden die Top {{count}}",
+    "column_player": "Spieler",
+    "column_tempo": "Tempo",
+    "column_played": "Gespielt",
+    "column_score": "Punkte",
+    "you": "Du",
+    "to_place": "{{points}} Pkt. bis #{{place}}",
+    "see_all": "Alle anzeigen",
+    "your_place": "Rangliste · du bist #{{place}}"
   },
   "my": {
     "published": "Plan für die Community veröffentlicht",

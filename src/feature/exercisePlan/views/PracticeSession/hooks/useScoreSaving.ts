@@ -1,3 +1,4 @@
+import { QueryClientContext } from "@tanstack/react-query";
 import { submitDailyExerciseScore } from "feature/dailyExercise/services/dailyExercise.service";
 import { findDailyDayKeyFor } from "feature/dailyExercise/utils/dailyExercise";
 import { duelScoreKind } from "feature/duels/data/duelPool";
@@ -11,7 +12,7 @@ import { selectUserAuth, selectUserAvatar, selectUserName } from "feature/user/s
 import { updateQuestProgress } from "feature/user/store/userSlice.questActions";
 import { useTranslation } from "hooks/useTranslation";
 import type { RefObject } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "store/hooks";
 
@@ -97,6 +98,8 @@ export function useScoreSaving({
   videoDurationSeconds = null, duelId = null, recording = null, songId = null, learnModeRef,
 }: UseScoreSavingOptions) {
   const dispatch = useAppDispatch();
+  // Read straight off the context: the hook also runs without a provider (tests, previews).
+  const queryClient = useContext(QueryClientContext);
   const userAuth   = useAppSelector(selectUserAuth);
   const userName   = useAppSelector(selectUserName);
   const userAvatar = useAppSelector(selectUserAvatar);
@@ -188,7 +191,14 @@ export function useScoreSaving({
     const placeOnLeaderboard = async (uid: string, score: number, previousBest: number): Promise<RunStanding> => {
       // An overtime run still reports the tempo it was played at, just no place.
       if (!isRanked) return hasLeaderboard(activeExercise) && runBpm ? { bpm: runBpm } : {};
-      saveLeaderboardEntry(uid, exId, score, userName || "Anonymous", userAvatar || "", runBpm);
+      // Once the score is on the board, the trophy key, the preview and the
+      // board itself read it again instead of showing the place from before.
+      void Promise.resolve(saveLeaderboardEntry(uid, exId, score, userName || "Anonymous", userAvatar || "", runBpm))
+        .then(() => {
+          for (const key of ["exerciseStanding", "exerciseLeaderboard", "exerciseLeaderboardCount", "exerciseLeaderboardTop"]) {
+            void queryClient?.invalidateQueries({ queryKey: [key, exId] });
+          }
+        });
       const rank = await getExerciseUserRank(exId, Math.max(score, previousBest));
       return { ...(runBpm ? { bpm: runBpm } : {}), ...(rank ? { rank } : {}) };
     };

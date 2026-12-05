@@ -171,6 +171,7 @@ export const SessionDialogs = ({
         onClose={closeLeaderboard}
         exerciseId={exerciseId}
         exerciseTitle={exerciseTitle}
+        aboveSession
       />
     </>
   );

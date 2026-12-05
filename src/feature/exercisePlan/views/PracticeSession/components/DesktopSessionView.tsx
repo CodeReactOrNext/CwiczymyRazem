@@ -21,6 +21,7 @@ import { ExerciseHeroHeader } from "./ExerciseHeroHeader";
 import { ExerciseProgress } from "./ExerciseProgress";
 import { ExerciseQuickActionsBar } from "./ExerciseQuickActionsBar";
 import { GpTrackSelector } from "./GpTrackSelector";
+import { LeaderboardButton } from "./LeaderboardButton";
 import { LearnModeButton } from "./LearnModeButton";
 import { MediaControlsToolbar } from "./MediaControlsToolbar";
 import { SessionBottomBar } from "./SessionBottomBar";
@@ -263,6 +264,8 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
               />
             )}
             <SpeedsMasteredButton exercise={p.currentExercise} examMode={p.isExamMode} />
+            {/* The exercise's board, with the player's place once they hold a score. */}
+            <LeaderboardButton exercise={p.currentExercise} examMode={p.isExamMode} />
           </>
         }
       />

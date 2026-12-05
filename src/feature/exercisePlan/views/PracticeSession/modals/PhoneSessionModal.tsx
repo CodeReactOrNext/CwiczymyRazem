@@ -16,6 +16,7 @@ import type { ExercisePlan } from "../../../types/exercise.types";
 import { ExerciseProgress } from "../components/ExerciseProgress";
 import { ExerciseQuickActionsBar } from "../components/ExerciseQuickActionsBar";
 import { FavoriteExerciseButton } from "../components/FavoriteExerciseButton";
+import { LeaderboardButton } from "../components/LeaderboardButton";
 import { MediaControlsToolbar } from "../components/MediaControlsToolbar";
 import { MobileExerciseContent } from "../components/MobileExerciseContent";
 import { MobileInstructionsCard } from "../components/MobileInstructionsCard";
@@ -343,6 +344,7 @@ export function PhoneSessionModal({
               examMode={examMode}
               compact
             />
+            <LeaderboardButton exercise={currentExercise} examMode={examMode} wide />
             <MobileInstructionsCard exercise={currentExercise} />
 
             {/* In the drawer, where every arrangement can reach them — the screen itself has no

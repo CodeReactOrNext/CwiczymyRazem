@@ -33,6 +33,9 @@ interface RankRowProps {
   scoreLabel?: ReactNode;
   /** One quiet line under the name: level, record, effort. */
   meta?: ReactNode;
+  /** Extra columns between the name and the score on a wide board (tempo,
+   *  when it was played). Hidden on phones, where the row has no room. */
+  details?: ReactNode;
   guildBadge?: GuildBadge | null;
   density?: RankRowDensity;
   /** Medal keys and podium light for places 1–3. Off where a board drops them. */
@@ -55,6 +58,7 @@ export const RankRow = ({
   score,
   scoreLabel,
   meta,
+  details,
   guildBadge,
   density = "default",
   podium = true,
@@ -71,7 +75,8 @@ export const RankRow = ({
   );
 
   return (
-    <li className={cn("w-full", className)}>
+    // Marked so a board can find the player's own row (scroll to it, watch it leave view).
+    <li className={cn("w-full", className)} data-current-user={isCurrentUser || undefined}>
       <div className={rankCardClass(place, isCurrentUser, podium, surface)}>
         <div className={rankRowLineClass(density)}>
           <span
@@ -111,6 +116,12 @@ export const RankRow = ({
               </div>
             )}
           </div>
+
+          {details && (
+            <div className='hidden flex-shrink-0 items-center gap-6 text-sm tabular-nums text-zinc-400 sm:flex'>
+              {details}
+            </div>
+          )}
 
           <div className='flex flex-shrink-0 flex-col items-end gap-0.5'>
             <span
