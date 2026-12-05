@@ -506,7 +506,11 @@
     "find_short": "Szukaj na YouTube",
     "searching": "Szukanie na YouTube...",
     "search_again": "Szukaj ponownie",
-    "change": "Zmień podkład"
+    "change": "Zmień podkład",
+    "yours": "Twoje podkłady",
+    "find_hint_own": "Zagraj do jednego ze swoich podkładów z Jam Room albo znajdź coś na YouTube",
+    "play": "Włącz zespół",
+    "stop": "Zatrzymaj zespół"
   },
   "ear": {
     "listen_play_back": "Posłuchaj i zagraj to samo",

@@ -63,7 +63,6 @@
   "boss_hint": "Kliknij, aby przejść do walk z bossami",
   "boss_phase_cleared": "{{boss}} · zaliczona faza {{phase}}",
   "ranking_hint": "Kliknij, aby zobaczyć ranking tego ćwiczenia",
-  "new_since_last_visit": "Nowe od Twojej ostatniej wizyty",
   "show_more": "Pokaż więcej",
   "show_more_count": "Pokaż jeszcze {{count}}",
   "practiced_item": "ćwiczył {{item}}",
@@ -152,7 +151,6 @@
   },
   "community": {
     "label": "Aktywność i czat",
-    "new_in_feed": "nowe w aktywności: {{count}}",
     "unread_messages": "nieprzeczytane wiadomości",
     "title": "Aktywność i czat",
     "online": "online: {{count}}",

@@ -8,7 +8,6 @@ import { tabNavListClass } from "components/PageTabs/tabNav";
 import Chat from "feature/chat/Chat";
 import { useUnreadMessages as useUnreadChatMessages } from "feature/chat/hooks/useUnreadMessages";
 import { guildChatPath } from "feature/chat/services/chatService";
-import { useUnreadMessages } from "feature/logs/hooks/useUnreadMessages";
 import type { AnyFirebaseLog } from "feature/logs/utils/groupConsecutiveLogs";
 import {
   type CommunityTab,
@@ -73,12 +72,6 @@ const LogsBoxLayout = ({
   const activeCategory =
     showedCategory === "guild" && !guildPath ? "logs" : showedCategory;
 
-  const {
-    unreadCount: unreadLogs,
-    hasNewMessages: hasNewLogs,
-    markAsRead: markLogsAsRead,
-  } = useUnreadMessages();
-
   // A chat room marks itself read while it is open (see Chat), so on the way in it still knows
   // where the player left off and can draw its "New" line there.
   const { unreadCount: unreadChats, hasNewMessages: hasNewChats } =
@@ -101,9 +94,7 @@ const LogsBoxLayout = ({
   const showsChangelog = !contained && !className.includes("border-none");
 
   const handleCategoryChange = (category: Category) => {
-    if (category === "logs") {
-      markLogsAsRead();
-    } else if (category === "changelog") {
+    if (category === "changelog") {
       // Zapis "przeczytane" robi sam <Changelog/> po zamontowaniu — dzięki temu
       // przy tym otwarciu wpisy są jeszcze podświetlone, a znikną od następnego.
       setChangelogDotHidden(true);
@@ -118,8 +109,6 @@ const LogsBoxLayout = ({
         active={activeCategory === "logs"}
         onClick={() => handleCategoryChange("logs")}
         Icon={LogsIcon}
-        notificationCount={unreadLogs}
-        hasNewMessages={hasNewLogs}
       />
       <LogsBoxButton
         title={t("chat")}
@@ -188,17 +177,14 @@ const LogsBoxLayout = ({
             transition={{ duration: 0.18, ease: "easeOut" }}
             className={cn("mb-2", scrollClass)}>
             {logs && (
-              <div onClick={markLogsAsRead}>
-                <Logs
-                  logs={logs}
-                  marksLogsAsRead={markLogsAsRead}
-                  currentUserId={currentUserId}
-                  hasOlderLogs={hasOlderLogs}
-                  hasMoreLogs={hasMoreLogs}
-                  onLoadMoreLogs={onLoadMoreLogs}
-                  showHighlights={!contained}
-                />
-              </div>
+              <Logs
+                logs={logs}
+                currentUserId={currentUserId}
+                hasOlderLogs={hasOlderLogs}
+                hasMoreLogs={hasMoreLogs}
+                onLoadMoreLogs={onLoadMoreLogs}
+                showHighlights={!contained}
+              />
             )}
           </m.div>
         )}

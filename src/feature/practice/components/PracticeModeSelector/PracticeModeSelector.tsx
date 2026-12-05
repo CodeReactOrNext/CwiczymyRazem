@@ -6,6 +6,7 @@ import { Ripple } from "components/Ripple/Ripple";
 import { useRipple } from "hooks/useRipple";
 import { useTranslation } from "hooks/useTranslation";
 import {
+  AudioLines,
   Brain,
   CalendarDays,
   CassetteTape,
@@ -126,6 +127,7 @@ const MODE_GROUPS: { id: string; modes: Mode[] }[] = [
     modes: [
       { id: "songs", Icon: CassetteTape, href: "/songs?view=board" },
       { id: "gp", Icon: Library, href: "/shelf" },
+      { id: "jam", Icon: AudioLines, href: "/jam" },
     ],
   },
   {

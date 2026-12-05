@@ -1,0 +1,374 @@
+{
+  "page": {
+    "title": "Jam Room",
+    "subtitle": "Your backing tracks, each with a 31-step path to work through.",
+    "how_it_works": "How it works",
+    "add": "Add backing track",
+    "head_title": "Jam Room"
+  },
+  "list": {
+    "title": "My backing tracks",
+    "full": "You have {{max}} backing tracks. Remove one to add another.",
+    "empty_title": "No backing tracks yet",
+    "empty_description": "Add one: our band can play any chords you like, in your style and tempo, or use a YouTube video.",
+    "progress": "{{done}}/{{total}}",
+    "count_one": "{{count}} backing track",
+    "count_other": "{{count}} backing tracks"
+  },
+  "source": {
+    "generate": "Generated",
+    "youtube": "YouTube",
+    "file": "Audio file"
+  },
+  "track": {
+    "play": "Play over it",
+    "stop": "Stop",
+    "bars_one": "{{count}} bar",
+    "bars_other": "{{count}} bars",
+    "bpm": "{{bpm}} BPM",
+    "options": "Track options",
+    "edit": "Edit",
+    "delete": "Delete",
+    "next": "Next: {{step}}",
+    "all_done": "All steps done",
+    "file_missing": "This file is not on this computer. Edit the track to pick it again.",
+    "file_desktop_only": "Audio file tracks play only in the desktop app, where the file is kept."
+  },
+  "unit": {
+    "kicker": "Unit {{n}} · easiest first",
+    "trophy_left_one": "{{count}} step to the trophy",
+    "trophy_left_other": "{{count}} steps to the trophy",
+    "trophy_done": "Unit {{n}} complete",
+    "celebrate_title": "{{unit}}: done",
+    "celebrate_next": "Next up: {{unit}}. Same backing track, something new to listen for.",
+    "celebrate_last": "That was the last unit. This backing track is yours.",
+    "keep_going": "Keep going"
+  },
+  "step": {
+    "start": "Next",
+    "number": "Step {{n}} of {{total}}",
+    "level": {
+      "1": "Easy",
+      "2": "Medium",
+      "3": "Hard"
+    },
+    "done_when": "Done when",
+    "source": "Source",
+    "mark_done": "Mark as done",
+    "undo": "Undo",
+    "done": "Done"
+  },
+  "lesson": {
+    "open": "Read the lesson",
+    "idea": "What it's about",
+    "how_to": "How to practise it",
+    "listen_for": "What you should hear",
+    "traps": "Common traps",
+    "close": "Close",
+    "loading": "Loading the lesson"
+  },
+  "dialog": {
+    "add_title": "New backing track",
+    "edit_title": "Edit backing track",
+    "description": "Pick where it comes from. You can change everything later.",
+    "from": "Where is it from?",
+    "generate_hint": "Our band plays your chords",
+    "youtube_hint": "Any backing video",
+    "file_hint": "A file on this computer",
+    "name": "Name",
+    "name_placeholder": "Slow blues in A",
+    "style": "Band style",
+    "tempo": "Tempo",
+    "tempo_value": "{{bpm}} BPM",
+    "slower": "Slower",
+    "faster": "Faster",
+    "chords": "Chords",
+    "chords_hint": "Tap a bar to change its chord. A bar can hold one chord or two.",
+    "start_from": "Start from",
+    "key": "Key",
+    "add_bar": "Add a bar",
+    "bar": "Bar {{n}}",
+    "youtube_link": "YouTube link",
+    "youtube_placeholder": "youtube.com/watch?v=…",
+    "youtube_invalid": "That doesn't look like a YouTube video link.",
+    "file_pick": "Choose an audio file",
+    "file_change": "Choose another file",
+    "file_keep": "The file stays on this computer. Nothing is uploaded.",
+    "file_kept": "Keeping the file you picked before.",
+    "save": "Save",
+    "add": "Add backing track",
+    "cancel": "Cancel",
+    "error_name": "Give it a name.",
+    "error_chords": "Every bar needs a chord.",
+    "error_file": "Pick an audio file.",
+    "error_save": "Couldn't save. Try again.",
+    "file_desktop": "Desktop app"
+  },
+  "chord": {
+    "title": "Bar {{n}}",
+    "root": "Root",
+    "type": "Type",
+    "first": "First half",
+    "second": "Second half",
+    "split": "Two chords in this bar",
+    "remove_bar": "Remove this bar",
+    "done": "Done"
+  },
+  "presets": {
+    "blues": "12-bar blues",
+    "minor_blues": "Minor blues",
+    "two_five_one": "ii–V–I",
+    "minor_two_five_one": "Minor ii–V–i",
+    "pop": "I–V–vi–IV",
+    "dorian_vamp": "Dorian vamp",
+    "circle": "Circle of fourths"
+  },
+  "styles": {
+    "juke": "Blues",
+    "loft": "Jazz",
+    "strut": "Funk",
+    "garage": "Rock",
+    "forge": "Metal",
+    "porch": "Folk",
+    "yard": "Reggae",
+    "tide": "Surf",
+    "lofi": "Lo-fi",
+    "ambient": "Ambient",
+    "synthwave": "Synthwave",
+    "house": "House",
+    "neon": "Synth-pop",
+    "dark": "Dark"
+  },
+  "player": {
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Position in the track"
+  },
+  "guide": {
+    "title": "How the Jam Room works",
+    "next": "Next",
+    "back": "Back",
+    "done": "Got it",
+    "page": "{{n}} of {{total}}",
+    "pages": {
+      "level": {
+        "title": "A backing track is a level",
+        "body": "Add any backing track: our band playing the chords you choose, in any style and tempo, or a YouTube video. In the desktop app also an audio file from your computer."
+      },
+      "play": {
+        "title": "Play over it, right here",
+        "body": "Press Play and improvise. The track plays on this page, over its path, so you can open a step and tick it while the band goes round."
+      },
+      "ears": {
+        "title": "No chord chart while it plays",
+        "body": "We don't show which chord is on, how many bars have gone by or which notes the band plays. It would look cool, but you would be reading instead of listening, and that teaches you nothing. Hearing where you are in the track is the skill."
+      },
+      "path": {
+        "title": "31 steps, easiest first",
+        "body": "Under every track there is a path in six units. Each unit starts with its easiest step and ends with the hardest. You can go in any order."
+      },
+      "step": {
+        "title": "Open a step",
+        "body": "Tap a circle to see what the step is about, when it counts as done, and which teacher or book it comes from."
+      },
+      "tick": {
+        "title": "You decide when it's done",
+        "body": "Nothing listens and nothing is graded. When you can do what \"Done when\" says, tick it. Finish a unit and you get its trophy."
+      }
+    },
+    "unsaid": {
+      "chord": "Chord ?",
+      "bar": "Bar ?",
+      "notes": "Notes ?"
+    }
+  },
+  "toast": {
+    "added": "Backing track added",
+    "removed": "Backing track removed",
+    "undo": "Undo",
+    "error": "Something went wrong. Try again."
+  },
+  "units": {
+    "form": {
+      "title": "Hear the form",
+      "about": "Know where you are in the track before you play anything clever."
+    },
+    "chord_tones": {
+      "title": "Chord tones",
+      "about": "Land on the notes each chord is made of, so the changes can be heard in your line."
+    },
+    "rhythm": {
+      "title": "Rhythm",
+      "about": "Same notes, more music: change where you start and how much you play."
+    },
+    "phrasing": {
+      "title": "Phrasing",
+      "about": "Make it sound intended: leave space, use fewer notes, chase one idea."
+    },
+    "lines": {
+      "title": "Lines",
+      "about": "Lines that move through the changes: pentatonics, patterns, chromatic notes."
+    },
+    "own_it": {
+      "title": "Own the track",
+      "about": "Know the track inside out: comp its chords, then play its melody from memory."
+    }
+  },
+  "steps": {
+    "1": {
+      "title": "Know the form",
+      "about": "Before you solo, learn how long the form is and where every chord changes.",
+      "done_when": "You get through the whole form without losing your place."
+    },
+    "2": {
+      "title": "Roots like a bass player",
+      "about": "Play only the root of each chord, the way a bass player holds the band together.",
+      "done_when": "The root of every chord on beat 1, through the whole form, without a chart."
+    },
+    "3": {
+      "title": "Sing it, then play it",
+      "about": "Hear a short idea in your head first, sing it, then find the same notes on the neck.",
+      "done_when": "A short pattern sung and then played exactly the same."
+    },
+    "4": {
+      "title": "Learn 8 bars by ear",
+      "about": "Copy a solo over this kind of track by ear: imitate it first, make it yours later.",
+      "done_when": "8 bars of a solo played together with the recording."
+    },
+    "5": {
+      "title": "Stay in the scale",
+      "about": "Improvise using only the scale that fits the track.",
+      "done_when": "At least 9 in 10 of your notes in the scale, through the whole form."
+    },
+    "6": {
+      "title": "Arpeggios through the changes",
+      "about": "Play only the notes of each chord and switch the moment the chord changes.",
+      "done_when": "Steady quarter notes, then eighths, using chord notes only."
+    },
+    "7": {
+      "title": "Guide tones",
+      "about": "Connect the 3rds and 7ths of the chords. These two notes carry the harmony.",
+      "done_when": "A line of 3rds and 7ths that moves to the nearest note of each next chord."
+    },
+    "8": {
+      "title": "Nearest note of the next chord",
+      "about": "At each change, step to the closest note of the new chord instead of jumping.",
+      "done_when": "On every change you move at most 2 frets to a note of the new chord."
+    },
+    "9": {
+      "title": "End phrases on a chord tone",
+      "about": "Your phrase can wander, but it lands on a note of the chord on a strong beat.",
+      "done_when": "Every phrase ends on a chord tone on beat 1 or beat 3."
+    },
+    "10": {
+      "title": "Chord tones on the beat",
+      "about": "In running eighths, the chord notes fall on the beat and everything else in between.",
+      "done_when": "Eighth notes where the 1, 3, 5 and 7 of the chord land on the beat."
+    },
+    "11": {
+      "title": "Blues: the 3rd on the change",
+      "about": "The 3rd of each new chord is the note that makes the change audible.",
+      "done_when": "The 3rd of the new chord on every change for 12 bars."
+    },
+    "12": {
+      "title": "Blues: 7th down to the 3rd",
+      "about": "The 7th of the I chord slides a half step down into the 3rd of the IV. In A: G over A7 becomes F# over D7.",
+      "done_when": "The 7th of I falls a half step to the 3rd of IV, every time."
+    },
+    "13": {
+      "title": "Scales through the changes",
+      "about": "Non-stop eighths where the scale changes exactly with the chord.",
+      "done_when": "Unbroken eighths, the scale switching right on each change."
+    },
+    "14": {
+      "title": "Chromatic approach",
+      "about": "Reach a chord tone from a half step below, or circle it from both sides.",
+      "done_when": "Chord tones approached from a half step below, or enclosed."
+    },
+    "15": {
+      "title": "Outline a ii–V–I",
+      "about": "A line skeleton that spells out a ii–V–I and works in any key.",
+      "done_when": "Outlines through a ii–V–I in several keys."
+    },
+    "16": {
+      "title": "Pattern 1-2-3-5",
+      "about": "A four-note cell from the root of each chord. A classic jazz drill.",
+      "done_when": "From the root of every chord, in time, through the whole form."
+    },
+    "17": {
+      "title": "A pentatonic for each chord",
+      "about": "Switch to a pentatonic that fits each chord as it comes.",
+      "done_when": "The pentatonic changes on every chord change."
+    },
+    "18": {
+      "title": "Minor question, major answer",
+      "about": "Ask with the minor pentatonic, answer with the major one. The oldest trick in the blues.",
+      "done_when": "A phrase from the minor pentatonic, answered from the major."
+    },
+    "19": {
+      "title": "Three subdivisions",
+      "about": "Play the same idea in quarter notes, then eighths, then triplets.",
+      "done_when": "The same ideas in quarters, eighths and triplets."
+    },
+    "20": {
+      "title": "Start in different places",
+      "about": "Most players start on beat 1. Move your entry around the bar.",
+      "done_when": "Phrases that start on beat 2, on beat 3 and on an off-beat."
+    },
+    "21": {
+      "title": "Sparse to busy",
+      "about": "Control how many notes you play and change it on purpose.",
+      "done_when": "In one chorus you go from sparse to busy and back, on purpose."
+    },
+    "22": {
+      "title": "Phrase length",
+      "about": "Decide how long a phrase is before you play it.",
+      "done_when": "Phrases of a set length, for example exactly 2 bars."
+    },
+    "23": {
+      "title": "Leave space",
+      "about": "Silence is part of the solo. It lets the band and the listener breathe.",
+      "done_when": "2 bars of playing, 1 bar of rest, through the whole form."
+    },
+    "24": {
+      "title": "Few notes",
+      "about": "Fewer notes make you think about the rhythm, tone and timing of each one.",
+      "done_when": "A whole chorus on one note, then on three."
+    },
+    "25": {
+      "title": "Develop a motif",
+      "about": "Take one short rhythm and carry it through the changes.",
+      "done_when": "One rhythmic motif moved across the next chords."
+    },
+    "26": {
+      "title": "One element per chorus",
+      "about": "Pick one thing (dynamics, articulation or tone) and build a whole chorus around it.",
+      "done_when": "A chorus that is only about dynamics, articulation or tone."
+    },
+    "27": {
+      "title": "Play relaxed",
+      "about": "Improvise without forcing it and let the mistakes go by.",
+      "done_when": "A free solo where you stay loose the whole time. Only you can judge this one."
+    },
+    "28": {
+      "title": "Trade fours",
+      "about": "Take turns with the band, four bars each, like a conversation.",
+      "done_when": "4 bars you, 4 bars the band, without losing the form."
+    },
+    "29": {
+      "title": "One string",
+      "about": "Solo on a single string to see the neck as a line instead of boxes.",
+      "done_when": "A whole chorus on one string."
+    },
+    "30": {
+      "title": "Melody from memory",
+      "about": "Know the tune before you solo over it.",
+      "done_when": "The melody in time, without notation."
+    },
+    "31": {
+      "title": "Comp the changes",
+      "about": "Play the chords yourself, in rhythm, with just the root, 3rd and 7th.",
+      "done_when": "Root, 3rd and 7th chords in rhythm through the whole form."
+    }
+  }
+}

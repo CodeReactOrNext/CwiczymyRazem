@@ -7,12 +7,12 @@ import type { GuitarSkillId } from "feature/skills/skills.types";
  *
  * A tier is a milestone on the trunk (Foundations, Technique, …); a branch is
  * one chain of exercises hanging off it. Branches are fed by a skill — the
- * first `relatedSkills` entry, or "general" for the play-alongs with none —
- * and a skill with many exercises is split into several branches with `match`
+ * first `relatedSkills` entry, or "general" for the few with none — and a skill with many exercises is split into several branches with `match`
  * so a 54-exercise skill does not become a single 54-dot snake. Whatever an
  * exercise's skill has no matching branch for falls to the skill's catch-all
  * branch (the one without `match`); the test guards that every exercise lands
- * exactly once.
+ * exactly once. Play-alongs stay off the map: they live with the songs, not
+ * on a technique path.
  */
 
 export type RoadmapSkillId = GuitarSkillId | "general";
@@ -48,7 +48,9 @@ export const SKILL_ROADMAP_TIERS: RoadmapTierConfig[] = [
         label: "Getting Started",
         skillId: "general",
         match: (e) =>
-          e.id === "first_melody" || e.id.startsWith("musician_fitness"),
+          e.id === "first_melody" ||
+          e.id === "first_riff_open_strings" ||
+          e.id.startsWith("musician_fitness"),
       },
       {
         id: "clean_tone",
@@ -56,7 +58,6 @@ export const SKILL_ROADMAP_TIERS: RoadmapTierConfig[] = [
         skillId: "articulation",
       },
       { id: "first_scales", label: "First Scales", skillId: "scales" },
-      { id: "play_alongs", label: "Play-alongs", skillId: "general" },
     ],
   },
   {
@@ -213,6 +214,9 @@ export interface RoadmapTier {
 export const exerciseRoadmapSkill = (exercise: Exercise): RoadmapSkillId =>
   exercise.relatedSkills?.[0] ?? "general";
 
+/** Play-alongs are not drawn on the map at all. */
+const isOnMap = (exercise: Exercise) => !exercise.isPlayalong;
+
 const findBranchFor = (exercise: Exercise): RoadmapBranchConfig | undefined => {
   const skillId = exerciseRoadmapSkill(exercise);
   const candidates = SKILL_ROADMAP_TIERS.flatMap((tier) =>
@@ -227,7 +231,7 @@ const findBranchFor = (exercise: Exercise): RoadmapBranchConfig | undefined => {
 /** Places every exercise on its branch and drops the branches nothing landed on. */
 export const buildSkillRoadmap = (exercises: Exercise[]): RoadmapTier[] => {
   const byBranch = new Map<string, Exercise[]>();
-  exercises.forEach((exercise) => {
+  exercises.filter(isOnMap).forEach((exercise) => {
     const branch = findBranchFor(exercise);
     if (!branch) return;
     const list = byBranch.get(branch.id) ?? [];
@@ -255,4 +259,4 @@ export const buildSkillRoadmap = (exercises: Exercise[]): RoadmapTier[] => {
 
 /** Which exercises would fall off the map — empty when every one has a branch. */
 export const findUnplacedExercises = (exercises: Exercise[]): Exercise[] =>
-  exercises.filter((exercise) => !findBranchFor(exercise));
+  exercises.filter(isOnMap).filter((exercise) => !findBranchFor(exercise));

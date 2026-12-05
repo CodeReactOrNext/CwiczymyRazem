@@ -929,26 +929,19 @@ const PracticeSessionInner = ({
   const learnModeRef = useRef(false);
   useEffect(() => { learnModeRef.current = learnEnabled; }, [learnEnabled]);
 
-  // Learn mode needs no Play: it listens as soon as it is on, and a note heard
-  // while the clock is stopped starts it — unless the exercise's time is up.
-  const handleLearnNotePlayed = useCallback(() => {
-    const durationMs = exerciseDurationSeconds * 1000;
-    if (!freeMode && durationMs > 0 && timer.getTime() >= durationMs) return;
-    startTimer();
-  }, [exerciseDurationSeconds, freeMode, timer, startTimer]);
-
+  // Learn mode listens as soon as it is on, but the practice clock is the
+  // player's: a note heard never starts it — only Play (or Space) does, and
+  // Play here runs the clock alone, without the metronome.
   const learnProgress = useLearnModeMatcher({
     steps: learnSteps,
     active: learnEnabled && isListening && sessionPhase === "ready"
       && !showSuccessView && !reportResult,
     audioRefs, getAdjustedTargetFreq, tuningOffsets: guitarTuning.tuning.offsets,
     resetKey: tabResetKey + tabRestartKey,
-    onNotePlayed: handleLearnNotePlayed,
   });
 
   // Learn mode and the metronome are two ways of keeping the exercise moving, so
-  // switching between them stops everything: learn mode restarts the clock on
-  // the first note heard, the metronome waits for Play.
+  // switching between them stops everything; both wait for Play to run the clock.
   const handleSetLearnEnabled = useCallback((next: boolean) => {
     stopTimer();
     metronome.stopMetronome();

@@ -61,7 +61,6 @@
   "boss_hint": "Klicken, um zu den Bosskämpfen zu gehen",
   "boss_phase_cleared": "{{boss}} · Phase {{phase}} geschafft",
   "ranking_hint": "Klicken, um die Rangliste dieser Übung zu sehen",
-  "new_since_last_visit": "Neu seit deinem letzten Besuch",
   "show_more": "Mehr anzeigen",
   "show_more_count": "{{count}} weitere anzeigen",
   "practiced_item": "hat {{item}} geübt",
@@ -150,7 +149,6 @@
   },
   "community": {
     "label": "Aktivität und Chat",
-    "new_in_feed": "{{count}} neu im Feed",
     "unread_messages": "ungelesene Nachrichten",
     "title": "Aktivität & Chat",
     "online": "{{count}} online",

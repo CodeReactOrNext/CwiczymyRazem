@@ -41,6 +41,10 @@
       "title": "My Shelf",
       "description": "Your tabs and courses"
     },
+    "jam": {
+      "title": "Jam Room",
+      "description": "Backing tracks with a checklist"
+    },
     "learning_path": {
       "title": "Learning Path",
       "description": "From the basics, lesson by lesson"

@@ -167,12 +167,13 @@ const ROADMAP_STEPS: RoadmapStep[] = [
   },
   {
     id: "jam-room",
+    inProgress: true,
     cost: 45,
     icon: AudioLines,
     label: "Jam Room",
     kind: "feature",
     description:
-      "Generate your own backing tracks to improvise over: pick a key, a scale and a feel, then play.",
+      "Your own backing tracks to improvise over: any chords, style and tempo, or a YouTube video. Each one comes with a 31-step checklist from jazz teaching, easiest steps first.",
   },
   {
     id: "gear-2",

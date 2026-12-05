@@ -187,7 +187,8 @@ export const SkillDashboard = ({
 
   const localizedExercises = useLocalizedExercises(exercisesAgregat);
   const exercisesByCategory = useMemo(() => {
-    return localizedExercises.reduce((acc, exercise) => {
+    // Play-alongs live with the songs, not on the skills page.
+    return localizedExercises.filter((exercise) => !exercise.isPlayalong).reduce((acc, exercise) => {
       const skillId = exercise.relatedSkills[0] || 'general';
       const skillData = guitarSkills.find(s => s.id === skillId);
       const category = skillData?.category || (exercise.category !== 'mixed' ? exercise.category : 'technique');

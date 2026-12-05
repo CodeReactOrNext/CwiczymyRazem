@@ -1,8 +1,6 @@
 import { Button } from "assets/components/ui/button";
-import { CountBadge } from "components/CountBadge/CountBadge";
 import { useUnreadMessages as useUnreadChatMessages } from "feature/chat/hooks/useUnreadMessages";
 import { guildChatPath } from "feature/chat/services/chatService";
-import { useUnreadMessages } from "feature/logs/hooks/useUnreadMessages";
 import { useCommunityDrawer } from "feature/logsBox/hooks/useCommunityDrawer";
 import { selectUserGuildBadge } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
@@ -16,14 +14,13 @@ interface CommunityIconButtonProps {
 
 /**
  * Opens the activity feed and chats from the sidebar, next to the notifications bell and built the
- * same way: a square with its signals pinned to the corners, so the pair fits beside the logo.
- * The cyan count is new feed entries; the red dot is an unread message in the global or guild
- * chat — kept apart because a person writing to you asks for more than another logged session.
+ * same way: a square with its signal pinned to the corner, so the pair fits beside the logo.
+ * The red dot is an unread message in the global or guild chat. New feed entries get no signal —
+ * a person writing to you asks for attention, another logged session doesn't.
  */
 export const CommunityIconButton = ({ onOpen }: CommunityIconButtonProps) => {
   const { t } = useTranslation("feed");
   const setOpen = useCommunityDrawer((state) => state.setOpen);
-  const { unreadCount } = useUnreadMessages();
 
   const guildBadge = useAppSelector(selectUserGuildBadge);
   const { hasNewMessages: hasNewChat } = useUnreadChatMessages("chats");
@@ -34,7 +31,6 @@ export const CommunityIconButton = ({ onOpen }: CommunityIconButtonProps) => {
 
   const label = [
     t("community.label"),
-    unreadCount > 0 && t("community.new_in_feed", { count: unreadCount }),
     hasUnreadMessage && t("community.unread_messages"),
   ]
     .filter(Boolean)
@@ -53,7 +49,6 @@ export const CommunityIconButton = ({ onOpen }: CommunityIconButtonProps) => {
       aria-label={label}
       className='group'>
       <MessagesSquare className='text-zinc-400 transition-colors group-hover:text-white' />
-      {unreadCount > 0 && <CountBadge count={unreadCount} tone='info' />}
       {hasUnreadMessage && (
         <span className='absolute left-1 top-1 h-2 w-2 rounded-full bg-red-500' />
       )}

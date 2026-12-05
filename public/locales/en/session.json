@@ -502,7 +502,11 @@
     "find_short": "Find on YouTube",
     "searching": "Searching YouTube...",
     "search_again": "Search again",
-    "change": "Change backing track"
+    "change": "Change backing track",
+    "yours": "Your backing tracks",
+    "find_hint_own": "Play one of your Jam Room tracks, or find one on YouTube",
+    "play": "Play the band",
+    "stop": "Stop the band"
   },
   "ear": {
     "listen_play_back": "Listen, then play it back",

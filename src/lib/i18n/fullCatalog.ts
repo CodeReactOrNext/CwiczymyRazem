@@ -27,6 +27,7 @@ import feedback from "../../../public/locales/en/feedback.json";
 import goals from "../../../public/locales/en/goals.json";
 import guilds from "../../../public/locales/en/guilds.json";
 import improv from "../../../public/locales/en/improv.json";
+import jam from "../../../public/locales/en/jam.json";
 import journey from "../../../public/locales/en/journey.json";
 import leadboard from "../../../public/locales/en/leadboard.json";
 import level_gate from "../../../public/locales/en/level_gate.json";
@@ -79,6 +80,7 @@ export const EN_APP_CATALOG: LocaleCatalog = {
   goals,
   guilds,
   improv,
+  jam,
   journey,
   leadboard,
   level_gate,

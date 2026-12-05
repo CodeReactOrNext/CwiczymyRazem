@@ -61,7 +61,6 @@
   "boss_hint": "Haz clic para ir a los combates contra jefes",
   "boss_phase_cleared": "{{boss}} · fase {{phase}} superada",
   "ranking_hint": "Haz clic para ver la clasificación de este ejercicio",
-  "new_since_last_visit": "Nuevo desde tu última visita",
   "show_more": "Mostrar más",
   "show_more_count": "Mostrar {{count}} más",
   "practiced_item": "practicó {{item}}",
@@ -150,7 +149,6 @@
   },
   "community": {
     "label": "Actividad y chat",
-    "new_in_feed": "{{count}} nuevas en el feed",
     "unread_messages": "mensajes sin leer",
     "title": "Actividad y chat",
     "online": "{{count}} en línea",

@@ -19,7 +19,7 @@ import { GiMetronome } from "react-icons/gi";
  */
 export function useStartGate(isPlaying: boolean) {
   const [dismissed, setDismissed] = useState(false);
-  // Started from anywhere (Space, the bar, a note in learn mode) — the gate is done.
+  // Started from anywhere (Space, the bar) — the gate is done.
   if (isPlaying && !dismissed) setDismissed(true);
   const dismiss = useCallback(() => setDismissed(true), []);
   return { open: !dismissed && !isPlaying, dismiss };

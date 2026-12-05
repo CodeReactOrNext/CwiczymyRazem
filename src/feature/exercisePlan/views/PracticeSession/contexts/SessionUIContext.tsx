@@ -6,6 +6,9 @@ interface SessionUIContextType {
   closeLeaderboard: () => void;
   backingVideoId: string | null;
   setBackingVideoId: (id: string | null) => void;
+  /** One of the player's own Jam Room tracks (band or file) playing instead of a video. */
+  backingJamTrackId: string | null;
+  setBackingJamTrackId: (id: string | null) => void;
   isTimingCalibrationOpen: boolean;
   openTimingCalibration: () => void;
   closeTimingCalibration: () => void;
@@ -30,6 +33,7 @@ export const SessionUIProvider: React.FC<{
 }) => {
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [backingVideoId, setBackingVideoId] = useState<string | null>(null);
+  const [backingJamTrackId, setBackingJamTrackId] = useState<string | null>(null);
   const [isTimingCalibrationOpen, setIsTimingCalibrationOpen] = useState(false);
 
   const openLeaderboard = useCallback(() => setIsLeaderboardOpen(true), []);
@@ -40,6 +44,7 @@ export const SessionUIProvider: React.FC<{
   return (
     <SessionUIContext.Provider value={{
       isLeaderboardOpen, openLeaderboard, closeLeaderboard, backingVideoId, setBackingVideoId,
+      backingJamTrackId, setBackingJamTrackId,
       isTimingCalibrationOpen, openTimingCalibration, closeTimingCalibration,
       openMicSetup: onOpenMicSetup, onQuizContinue,
     }}>

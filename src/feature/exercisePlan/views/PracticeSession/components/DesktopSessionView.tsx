@@ -150,8 +150,8 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
   // inside Electron; the web build has no titlebar and needs none of this.
   const { isElectron } = useElectronWindowControls();
 
-  // Learn mode starts the clock on the first note, and a boss fight has its
-  // own arena — neither asks for Start, so neither gets the gate.
+  // Learn mode keeps the tab in view (its clock runs from the bar's key), and a
+  // boss fight has its own arena — neither gets the gate.
   const { learn } = useNoteMatchingContext();
   const startGate = useStartGate(p.isPlaying);
   const gateIntro = useGateIntro(p.currentExercise);

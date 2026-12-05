@@ -39,6 +39,7 @@ export type NavPagesTypes =
   | "challenges"
   | "duels"
   | "improv"
+  | "jam"
   | "bosses"
   | "supporter"
   | "guilds"

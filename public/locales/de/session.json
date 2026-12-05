@@ -426,7 +426,11 @@
     "find_short": "Auf YouTube suchen",
     "searching": "YouTube wird durchsucht...",
     "search_again": "Erneut suchen",
-    "change": "Backing Track ändern"
+    "change": "Backing Track ändern",
+    "yours": "Deine Backing Tracks",
+    "find_hint_own": "Spiel einen deiner Jam-Room-Tracks oder such einen auf YouTube",
+    "play": "Band starten",
+    "stop": "Band stoppen"
   },
   "ear": {
     "listen_play_back": "Hör zu und spiel es nach",

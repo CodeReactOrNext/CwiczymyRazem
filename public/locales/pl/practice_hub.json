@@ -41,6 +41,10 @@
       "title": "Moja półka",
       "description": "Twoje taby i kursy"
     },
+    "jam": {
+      "title": "Jam Room",
+      "description": "Podkłady z listą zaliczeń"
+    },
     "learning_path": {
       "title": "Ścieżka nauki",
       "description": "Od podstaw, lekcja po lekcji"

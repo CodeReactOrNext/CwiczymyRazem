@@ -70,7 +70,6 @@ import {
   markMotivateHintDone,
   useMotivateHint,
 } from "feature/logs/hooks/useMotivateHint";
-import { useUnreadMessages } from "feature/logs/hooks/useUnreadMessages";
 import type {
   FirebaseLogsCaseOpenInterface,
   FirebaseLogsDiscordPromoInterface,
@@ -151,7 +150,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo } from "react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useResponsiveStore } from "store/useResponsiveStore";
@@ -462,7 +461,6 @@ export const ItemPill = ({
 
 interface LogsBoxLayoutProps {
   logs: AnyFirebaseLog[];
-  marksLogsAsRead: () => void;
   currentUserId: string;
   /** More logs exist below the window — separate from whether "Show more" is still on offer. */
   hasOlderLogs?: boolean;
@@ -627,17 +625,13 @@ const SeasonHeader = ({
 
 const NoTopPlayersData = ({
   date,
-  isNew,
   t,
 }: {
   date: Date;
-  isNew: boolean;
   t: (key: string) => string;
 }) => (
   <div
-    className={`my-3 flex flex-col flex-nowrap items-start rounded-lg px-4 py-5 transition-all duration-base sm:px-6 lg:flex-row lg:items-center ${
-      isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-    }`}>
+    className={`my-3 flex flex-col flex-nowrap items-start rounded-lg px-4 py-5 transition-all duration-base sm:px-6 lg:flex-row lg:items-center bg-zinc-900/60`}>
     <TimeStamp date={date} />
     <div className='flex w-full flex-col gap-2 sm:w-[80%]'>
       <h3 className='flex items-center gap-2 text-sm font-bold text-zinc-200'>
@@ -651,11 +645,9 @@ const NoTopPlayersData = ({
 
 const FirebaseLogsTopPlayersItem = ({
   log,
-  isNew,
   currentUserId,
 }: {
   log: FirebaseLogsTopPlayersInterface;
-  isNew: boolean;
   currentUserId: string;
 }) => {
   const { t } = useTranslation(["common", "feed"]);
@@ -669,14 +661,12 @@ const FirebaseLogsTopPlayersItem = ({
 
   // Handle case where topPlayers might not be available
   if (!topPlayers || !Array.isArray(topPlayers) || topPlayers.length === 0) {
-    return <NoTopPlayersData date={date} isNew={isNew} t={t} />;
+    return <NoTopPlayersData date={date} t={t} />;
   }
 
   return (
     <div
-      className={`my-3 flex flex-col gap-4 rounded-lg px-3 py-4 transition-all duration-base sm:px-5 ${
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-      }`}>
+      className={`my-3 flex flex-col gap-4 rounded-lg px-3 py-4 transition-all duration-base sm:px-5 bg-zinc-900/60`}>
       <SeasonHeader
         seasonName={seasonName}
         daysLeftInSeason={daysLeftInSeason}
@@ -705,10 +695,8 @@ const FirebaseLogsTopPlayersItem = ({
 };
 const FirebaseLogsGuildLevelItem = ({
   log,
-  isNew,
 }: {
   log: FirebaseLogsGuildLevelInterface;
-  isNew: boolean;
 }) => {
   const { t } = useTranslation("feed");
   const date = new Date(log.data);
@@ -717,9 +705,7 @@ const FirebaseLogsGuildLevelItem = ({
 
   return (
     <div
-      className={`my-3 flex flex-col gap-3 rounded-lg px-3 py-3 transition-all duration-base sm:px-5 sm:py-4 ${
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-      }`}>
+      className={`my-3 flex flex-col gap-3 rounded-lg px-3 py-3 transition-all duration-base sm:px-5 sm:py-4 bg-zinc-900/60`}>
       <div className='flex flex-wrap items-center gap-3'>
         <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10'>
           <Shield size={16} className='text-amber-400' />
@@ -995,11 +981,9 @@ const DuelName = ({
  */
 const FirebaseLogsDuelResultItem = ({
   log,
-  isNew,
   currentUserId,
 }: {
   log: FirebaseLogsDuelResultInterface;
-  isNew: boolean;
   currentUserId: string;
 }) => {
   const { t } = useTranslation(["feed", "duels"]);
@@ -1013,9 +997,7 @@ const FirebaseLogsDuelResultItem = ({
 
   return (
     <div
-      className={`my-3 flex flex-col gap-3 rounded-lg px-4 py-4 transition-all duration-base sm:px-5 ${
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-      }`}>
+      className={`my-3 flex flex-col gap-3 rounded-lg px-4 py-4 transition-all duration-base sm:px-5 bg-zinc-900/60`}>
       {/* Same shape as a player's card: who on top, one row underneath. */}
       <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
         <span className='flex shrink-0 -space-x-2' aria-hidden='true'>
@@ -1107,10 +1089,8 @@ const FirebaseLogsDuelResultItem = ({
  */
 const FirebaseLogsDuelWaitingItem = ({
   log,
-  isNew,
 }: {
   log: FirebaseLogsDuelWaitingInterface;
-  isNew: boolean;
 }) => {
   const { t } = useTranslation(["feed", "duels"]);
   const date = new Date(log.data);
@@ -1123,9 +1103,7 @@ const FirebaseLogsDuelWaitingItem = ({
 
   return (
     <div
-      className={`my-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg px-4 py-4 transition-all duration-base sm:px-5 ${
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-      }`}>
+      className={`my-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg px-4 py-4 transition-all duration-base sm:px-5 bg-zinc-900/60`}>
       <span className='flex w-8 shrink-0 justify-center'>
         <SearchingDots />
       </span>
@@ -1160,10 +1138,8 @@ const FirebaseLogsDuelWaitingItem = ({
 
 const FirebaseLogsSupportAskItem = ({
   log,
-  isNew,
 }: {
   log: FirebaseLogsSupportAskInterface;
-  isNew: boolean;
 }) => {
   const { t } = useTranslation("feed");
   const date = new Date(log.data);
@@ -1184,9 +1160,7 @@ const FirebaseLogsSupportAskItem = ({
 
   return (
     <div
-      className={`force-dark support-warm relative my-3 flex flex-col overflow-hidden rounded-lg transition-all duration-base ${
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-      }`}>
+      className={`force-dark support-warm relative my-3 flex flex-col overflow-hidden rounded-lg transition-all duration-base bg-zinc-900/60`}>
       {/* Same tiled icon pattern and warm glow as the "Help build Riff Quest" banner
           (feature/dashboard/components/SupportBanner.tsx), so the funding story looks
           the same wherever it shows up. */}
@@ -1290,12 +1264,10 @@ const DonationLine = ({ log }: { log: FirebaseLogsDonationInterface }) => {
  */
 const FirebaseLogsDonationItem = ({
   logs,
-  isNew,
   currentUserId,
   showMotivateHint,
 }: {
   logs: FirebaseLogsDonationInterface[];
-  isNew: boolean;
   currentUserId: string;
   showMotivateHint: boolean;
 }) => {
@@ -1311,9 +1283,7 @@ const FirebaseLogsDonationItem = ({
 
   return (
     <div
-      className={`force-dark support-warm relative my-3 flex flex-col overflow-hidden rounded-lg transition-all duration-base ${
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60"
-      }`}>
+      className={`force-dark support-warm relative my-3 flex flex-col overflow-hidden rounded-lg transition-all duration-base bg-zinc-900/60`}>
       <HeroPattern
         className='light-hide opacity-[0.1]'
         maskImage='linear-gradient(to right, black 0%, transparent 60%)'
@@ -2208,7 +2178,6 @@ const GroupedLogLine = ({
 
 const GroupedLogItem = ({
   group,
-  isNew,
   currentUserId,
   songTiers,
   showMotivateHint,
@@ -2217,7 +2186,6 @@ const GroupedLogItem = ({
   onOpenLeaderboard,
 }: {
   group: LogGroup;
-  isNew: boolean;
   currentUserId: string;
   songTiers: Record<string, SongTierInfo>;
   showMotivateHint: boolean;
@@ -2270,12 +2238,6 @@ const GroupedLogItem = ({
             />
           </span>
           <span className='flex shrink-0 items-center gap-1.5 text-xs text-zinc-400'>
-            {isNew && (
-              <span
-                aria-label={t("new_since_last_visit")}
-                className='h-1.5 w-1.5 rounded-full bg-cyan-400'
-              />
-            )}
             <span className='hidden sm:inline'>
               {formatLogTime(date, new Date(), {
                 locale: dateLocale,
@@ -2334,7 +2296,6 @@ const GroupedLogItem = ({
 
 const Logs = ({
   logs,
-  marksLogsAsRead,
   currentUserId,
   hasOlderLogs,
   hasMoreLogs,
@@ -2342,7 +2303,6 @@ const Logs = ({
   showHighlights = false,
 }: LogsBoxLayoutProps) => {
   const { t } = useTranslation("feed");
-  const { isNewMessage } = useUnreadMessages();
   const isMobile = useResponsiveStore((state) => state.isMobile);
   const [activeRecordingId, setActiveRecordingId] = useState<string | null>(
     null,
@@ -2356,33 +2316,6 @@ const Logs = ({
     id: string;
     title: string;
   } | null>(null);
-  const spanRef = useRef<HTMLDivElement | null>(null);
-  const observerRef = useRef<IntersectionObserver | null>(null);
-
-  useEffect(() => {
-    if (!spanRef.current) return;
-
-    if (observerRef.current) {
-      observerRef.current.disconnect();
-    }
-
-    observerRef.current = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          marksLogsAsRead();
-        }
-      },
-      { threshold: 1, rootMargin: "-400px" },
-    );
-
-    observerRef.current.observe(spanRef.current);
-
-    return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-      }
-    };
-  }, []); // Empty dependency array since we handle cleanup manually
 
   // Donations from the last 24 hours are lifted to the front before grouping, so they open the
   // feed instead of sinking under the evening's practice reports. Everything else keeps the order
@@ -2473,7 +2406,6 @@ const Logs = ({
           />
         )}
       </div>
-      <div ref={spanRef} className='h-1' />
       {groups.map((group, groupIndex) => {
         const representative = group.logs[0];
         const key =
@@ -2482,9 +2414,6 @@ const Logs = ({
             (representative as any).uid +
             (representative as any).userName ||
           "topPlayers";
-        const isNew = isNewMessage(
-          (representative as any).data || (representative as any).timestamp,
-        );
 
         return (
           <div key={key} className='mr-2'>
@@ -2496,46 +2425,38 @@ const Logs = ({
             {group.type === "topPlayers" ? (
               <FirebaseLogsTopPlayersItem
                 log={representative as FirebaseLogsTopPlayersInterface}
-                isNew={isNew}
                 currentUserId={currentUserId}
               />
             ) : group.type === "guildLevel" ? (
               <FirebaseLogsGuildLevelItem
                 log={representative as FirebaseLogsGuildLevelInterface}
-                isNew={isNew}
               />
             ) : group.type === "duelResult" ? (
               <FirebaseLogsDuelResultItem
                 log={representative as FirebaseLogsDuelResultInterface}
-                isNew={isNew}
                 currentUserId={currentUserId}
               />
             ) : group.type === "duelWaiting" ? (
               <FirebaseLogsDuelWaitingItem
                 log={representative as FirebaseLogsDuelWaitingInterface}
-                isNew={isNew}
               />
             ) : group.type === "supportAsk" ? (
               <FirebaseLogsSupportAskItem
                 log={representative as FirebaseLogsSupportAskInterface}
-                isNew={isNew}
               />
             ) : group.type === "discordPromo" ? (
               <DiscordPromoCard
                 log={representative as FirebaseLogsDiscordPromoInterface}
-                isNew={isNew}
               />
             ) : group.type === "donationReceived" ? (
               <FirebaseLogsDonationItem
                 logs={group.logs as FirebaseLogsDonationInterface[]}
-                isNew={isNew}
                 currentUserId={currentUserId}
                 showMotivateHint={groupIndex === hintGroupIndex}
               />
             ) : (
               <GroupedLogItem
                 group={group}
-                isNew={isNew}
                 currentUserId={currentUserId}
                 songTiers={songTiers}
                 showMotivateHint={groupIndex === hintGroupIndex}

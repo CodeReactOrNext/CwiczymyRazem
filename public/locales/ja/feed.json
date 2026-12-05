@@ -59,7 +59,6 @@
   "boss_hint": "クリックしてボス戦へ",
   "boss_phase_cleared": "{{boss}} · フェーズ{{phase}}クリア",
   "ranking_hint": "クリックしてこのエクササイズのランキングを見る",
-  "new_since_last_visit": "前回の訪問以降の新着",
   "show_more": "もっと見る",
   "show_more_count": "あと{{count}}件を表示",
   "practiced_item": "{{item}}を練習しました",
@@ -146,7 +145,6 @@
   },
   "community": {
     "label": "アクティビティとチャット",
-    "new_in_feed": "フィードに{{count}}件の新着",
     "unread_messages": "未読メッセージ",
     "title": "アクティビティとチャット",
     "online": "{{count}}人がオンライン",

@@ -5,7 +5,7 @@ import React from "react";
 import { isOpenExercise } from "../../../utils/isOpenExercise";
 import { useSessionUI } from "../contexts/SessionUIContext";
 import type { RiddleProgress } from "../hooks/useRiddleSequenceMatcher";
-import { BackingTrackPicker, BackingVideoPlayer } from "./BackingTrackPicker";
+import { SessionBacking } from "./BackingTrackPicker";
 import { ChordHuntPanel } from "./ChordHuntPanel";
 import { ClickHuntPanel } from "./ClickHuntPanel";
 import { EarQuizPanel } from "./EarQuiz/EarQuizPanel";
@@ -95,7 +95,7 @@ export function MobileExerciseContent({
   onTabFullscreenChange,
 }: MobileExerciseContentProps) {
   const { t } = useTranslation("session");
-  const { openLeaderboard, backingVideoId, setBackingVideoId, onQuizContinue } = useSessionUI();
+  const { openLeaderboard, onQuizContinue } = useSessionUI();
 
   // Listening quizzes are the whole player slot — they carry no tab, video or
   // image to fall through to.
@@ -242,9 +242,7 @@ export function MobileExerciseContent({
         // Improv over a backing track — without this branch these exercises
         // (no tab, video or image of their own) left the phone screen empty.
         <div className="w-full overflow-hidden rounded-lg bg-zinc-900/60">
-          {backingVideoId
-            ? <BackingVideoPlayer videoId={backingVideoId} onChangeClick={() => setBackingVideoId(null)} />
-            : <BackingTrackPicker key={currentExercise.id} exerciseTitle={currentExercise.title} searchQueries={currentExercise.backingTrackSearchQueries} compact />}
+          <SessionBacking exercise={currentExercise} compact />
         </div>
       ) : currentExercise.strummingPatterns && currentExercise.strummingPatterns.length > 0 ? (
         <div className="w-full overflow-hidden rounded-2xl border border-white/5 shadow-lg">

@@ -71,11 +71,11 @@ describe("SkillRoadmapMobile", () => {
     renderRoadmap();
 
     fireEvent.click(screen.getByRole("button", { name: /Getting Started/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Play-alongs/ }));
+    fireEvent.click(screen.getByRole("button", { name: /First Scales/ }));
 
     const open = screen.getAllByRole("button", { expanded: true });
     expect(open).toHaveLength(1);
-    expect(open[0].textContent).toContain("Play-alongs");
+    expect(open[0].textContent).toContain("First Scales");
   });
 
   it("gives every tier a jump target and a heading", () => {

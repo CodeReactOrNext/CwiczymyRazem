@@ -41,6 +41,10 @@
       "title": "Mi estante",
       "description": "Tus tablaturas y cursos"
     },
+    "jam": {
+      "title": "Jam Room",
+      "description": "Pistas de acompañamiento con lista"
+    },
     "learning_path": {
       "title": "Ruta de aprendizaje",
       "description": "Desde lo básico, lección a lección"

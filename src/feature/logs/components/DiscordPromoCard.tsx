@@ -15,10 +15,8 @@ import { addZeroToTime } from "utils/converter";
  */
 export const DiscordPromoCard = ({
   log,
-  isNew,
 }: {
   log: FirebaseLogsDiscordPromoInterface;
-  isNew: boolean;
 }) => {
   const { t } = useTranslation("feed");
   const copy = getDiscordPromoCopy(log.variant, t);
@@ -28,7 +26,7 @@ export const DiscordPromoCard = ({
     <div
       className={cn(
         "relative my-3 overflow-hidden rounded-xl transition-colors duration-base",
-        isNew ? "bg-zinc-800/70" : "bg-zinc-900/60",
+        "bg-zinc-900/60",
       )}>
       <HeroPattern
         variant='community'

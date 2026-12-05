@@ -1,0 +1,380 @@
+{
+  "page": {
+    "title": "Jam Room",
+    "subtitle": "Twoje podkłady, każdy ze ścieżką 31 kroków do przejścia.",
+    "how_it_works": "Jak to działa",
+    "add": "Dodaj podkład",
+    "head_title": "Jam Room"
+  },
+  "list": {
+    "title": "Moje podkłady",
+    "full": "Masz już {{max}} podkładów. Usuń jeden, żeby dodać kolejny.",
+    "empty_title": "Nie masz jeszcze podkładów",
+    "empty_description": "Dodaj pierwszy: nasz zespół zagra dowolne akordy w twoim stylu i tempie, możesz też użyć filmu z YouTube.",
+    "progress": "{{done}}/{{total}}",
+    "count_one": "{{count}} podkład",
+    "count_few": "{{count}} podkłady",
+    "count_many": "{{count}} podkładów",
+    "count_other": "{{count}} podkładu"
+  },
+  "source": {
+    "generate": "Wygenerowany",
+    "youtube": "YouTube",
+    "file": "Plik audio"
+  },
+  "track": {
+    "play": "Graj do niego",
+    "stop": "Stop",
+    "bars_one": "{{count}} takt",
+    "bars_few": "{{count}} takty",
+    "bars_many": "{{count}} taktów",
+    "bars_other": "{{count}} taktu",
+    "bpm": "{{bpm}} BPM",
+    "options": "Opcje podkładu",
+    "edit": "Edytuj",
+    "delete": "Usuń",
+    "next": "Dalej: {{step}}",
+    "all_done": "Wszystkie kroki zaliczone",
+    "file_missing": "Tego pliku nie ma na tym komputerze. Edytuj podkład i wybierz go ponownie.",
+    "file_desktop_only": "Podkłady z pliku grają tylko w aplikacji na komputer, bo tam jest zapisany plik."
+  },
+  "unit": {
+    "kicker": "Dział {{n}} · od najłatwiejszego",
+    "trophy_left_one": "{{count}} krok do pucharu",
+    "trophy_left_few": "{{count}} kroki do pucharu",
+    "trophy_left_many": "{{count}} kroków do pucharu",
+    "trophy_left_other": "{{count}} kroku do pucharu",
+    "trophy_done": "Dział {{n}} zaliczony",
+    "celebrate_title": "{{unit}}: zaliczone",
+    "celebrate_next": "Następny dział: {{unit}}. Ten sam podkład, coś nowego do usłyszenia.",
+    "celebrate_last": "To był ostatni dział. Ten podkład jest twój.",
+    "keep_going": "Graj dalej"
+  },
+  "step": {
+    "start": "Dalej",
+    "number": "Krok {{n}} z {{total}}",
+    "level": {
+      "1": "Łatwy",
+      "2": "Średni",
+      "3": "Trudny"
+    },
+    "done_when": "Zaliczone, gdy",
+    "source": "Źródło",
+    "mark_done": "Zalicz",
+    "undo": "Cofnij",
+    "done": "Zaliczone"
+  },
+  "lesson": {
+    "open": "Przeczytaj lekcję",
+    "idea": "O co w tym chodzi",
+    "how_to": "Jak to ćwiczyć",
+    "listen_for": "Co masz usłyszeć",
+    "traps": "Typowe pułapki",
+    "close": "Zamknij",
+    "loading": "Ładuję lekcję"
+  },
+  "dialog": {
+    "add_title": "Nowy podkład",
+    "edit_title": "Edytuj podkład",
+    "description": "Wybierz, skąd jest. Wszystko możesz potem zmienić.",
+    "from": "Skąd jest?",
+    "generate_hint": "Nasz zespół gra twoje akordy",
+    "youtube_hint": "Dowolny film z podkładem",
+    "file_hint": "Plik z tego komputera",
+    "name": "Nazwa",
+    "name_placeholder": "Wolny blues w A",
+    "style": "Styl zespołu",
+    "tempo": "Tempo",
+    "tempo_value": "{{bpm}} BPM",
+    "slower": "Wolniej",
+    "faster": "Szybciej",
+    "chords": "Akordy",
+    "chords_hint": "Kliknij takt, żeby zmienić akord. W takcie mogą być jeden albo dwa akordy.",
+    "start_from": "Zacznij od",
+    "key": "Tonacja",
+    "add_bar": "Dodaj takt",
+    "bar": "Takt {{n}}",
+    "youtube_link": "Link do YouTube",
+    "youtube_placeholder": "youtube.com/watch?v=…",
+    "youtube_invalid": "To nie wygląda na link do filmu na YouTube.",
+    "file_pick": "Wybierz plik audio",
+    "file_change": "Wybierz inny plik",
+    "file_keep": "Plik zostaje na tym komputerze. Nic nie jest wysyłane.",
+    "file_kept": "Zostaje plik wybrany wcześniej.",
+    "save": "Zapisz",
+    "add": "Dodaj podkład",
+    "cancel": "Anuluj",
+    "error_name": "Nadaj mu nazwę.",
+    "error_chords": "Każdy takt potrzebuje akordu.",
+    "error_file": "Wybierz plik audio.",
+    "error_save": "Nie udało się zapisać. Spróbuj ponownie.",
+    "file_desktop": "Aplikacja na komputer"
+  },
+  "chord": {
+    "title": "Takt {{n}}",
+    "root": "Prima",
+    "type": "Rodzaj",
+    "first": "Pierwsza połowa",
+    "second": "Druga połowa",
+    "split": "Dwa akordy w tym takcie",
+    "remove_bar": "Usuń ten takt",
+    "done": "Gotowe"
+  },
+  "presets": {
+    "blues": "Blues 12-taktowy",
+    "minor_blues": "Blues molowy",
+    "two_five_one": "ii–V–I",
+    "minor_two_five_one": "Molowe ii–V–i",
+    "pop": "I–V–vi–IV",
+    "dorian_vamp": "Vamp dorycki",
+    "circle": "Koło kwartowe"
+  },
+  "styles": {
+    "juke": "Blues",
+    "loft": "Jazz",
+    "strut": "Funk",
+    "garage": "Rock",
+    "forge": "Metal",
+    "porch": "Folk",
+    "yard": "Reggae",
+    "tide": "Surf",
+    "lofi": "Lo-fi",
+    "ambient": "Ambient",
+    "synthwave": "Synthwave",
+    "house": "House",
+    "neon": "Synth-pop",
+    "dark": "Mroczny"
+  },
+  "player": {
+    "play": "Graj",
+    "pause": "Pauza",
+    "seek": "Miejsce w utworze"
+  },
+  "guide": {
+    "title": "Jak działa Jam Room",
+    "next": "Dalej",
+    "back": "Wstecz",
+    "done": "Rozumiem",
+    "page": "{{n}} z {{total}}",
+    "pages": {
+      "level": {
+        "title": "Podkład to poziom",
+        "body": "Dodaj dowolny podkład: nasz zespół zagra wybrane przez ciebie akordy w dowolnym stylu i tempie, możesz też wkleić film z YouTube. W aplikacji na komputer także plik audio z dysku."
+      },
+      "play": {
+        "title": "Graj do niego, tutaj",
+        "body": "Kliknij Graj i improwizuj. Podkład gra na tej stronie, nad swoją drogą, więc możesz otworzyć krok i go odhaczyć, kiedy zespół gra dalej."
+      },
+      "ears": {
+        "title": "Bez rozpiski akordów w trakcie grania",
+        "body": "Nie pokazujemy, który akord właśnie gra, ile taktów minęło ani jakie dźwięki gra zespół. Wyglądałoby to fajnie, ale czytałbyś zamiast słuchać, a to niczego nie uczy. Usłyszeć, gdzie jesteś w podkładzie, to właśnie ta umiejętność."
+      },
+      "path": {
+        "title": "31 kroków, od najłatwiejszego",
+        "body": "Pod każdym podkładem jest ścieżka w sześciu działach. Każdy dział zaczyna się od najłatwiejszego kroku, a kończy na najtrudniejszym. Kolejność możesz zmieniać."
+      },
+      "step": {
+        "title": "Otwórz krok",
+        "body": "Kliknij kółko: zobaczysz, o co w nim chodzi, kiedy jest zaliczony i od jakiego nauczyciela albo z jakiej książki pochodzi."
+      },
+      "tick": {
+        "title": "Ty decydujesz, kiedy zaliczone",
+        "body": "Nic nie słucha i nic nie ocenia. Kiedy umiesz to, co mówi „Zaliczone, gdy”, odhacz krok. Za zaliczony dział dostajesz puchar."
+      }
+    },
+    "unsaid": {
+      "chord": "Akord ?",
+      "bar": "Takt ?",
+      "notes": "Dźwięki ?"
+    }
+  },
+  "toast": {
+    "added": "Podkład dodany",
+    "removed": "Podkład usunięty",
+    "undo": "Cofnij",
+    "error": "Coś poszło nie tak. Spróbuj ponownie."
+  },
+  "units": {
+    "form": {
+      "title": "Usłysz formę",
+      "about": "Wiedz, gdzie jesteś w utworze, zanim zagrasz coś sprytnego."
+    },
+    "chord_tones": {
+      "title": "Dźwięki akordu",
+      "about": "Ląduj na dźwiękach, z których zbudowany jest akord, żeby zmiany było słychać w twojej linii."
+    },
+    "rhythm": {
+      "title": "Rytm",
+      "about": "Te same dźwięki, więcej muzyki: zmieniaj, gdzie zaczynasz i ile grasz."
+    },
+    "phrasing": {
+      "title": "Frazowanie",
+      "about": "Niech brzmi celowo: zostaw miejsce, graj mniej dźwięków, goń jeden pomysł."
+    },
+    "lines": {
+      "title": "Linie",
+      "about": "Linie, które idą przez zmiany: pentatoniki, wzory, dźwięki chromatyczne."
+    },
+    "own_it": {
+      "title": "Opanuj podkład",
+      "about": "Poznaj podkład na wylot: zagraj jego akordy, a potem melodię z pamięci."
+    }
+  },
+  "steps": {
+    "1": {
+      "title": "Poznaj formę",
+      "about": "Zanim zaczniesz solówkę, sprawdź, ile taktów ma forma i gdzie zmienia się każdy akord.",
+      "done_when": "Przechodzisz całą formę i nie gubisz się."
+    },
+    "2": {
+      "title": "Pryma jak u basisty",
+      "about": "Graj tylko prymę każdego akordu, tak jak basista trzyma zespół w kupie.",
+      "done_when": "Pryma każdego akordu na „raz”, przez całą formę, bez kartki."
+    },
+    "3": {
+      "title": "Zaśpiewaj, potem zagraj",
+      "about": "Najpierw usłysz krótki pomysł w głowie, zaśpiewaj go, potem znajdź te same dźwięki na gryfie.",
+      "done_when": "Krótki wzór zaśpiewany i zagrany dokładnie tak samo."
+    },
+    "4": {
+      "title": "8 taktów ze słuchu",
+      "about": "Zdejmij ze słuchu solówkę do takiego podkładu: najpierw naśladuj, swoje dodasz później.",
+      "done_when": "8 taktów solówki zagranych razem z nagraniem."
+    },
+    "5": {
+      "title": "Zostań w skali",
+      "about": "Improwizuj tylko dźwiękami skali, która pasuje do podkładu.",
+      "done_when": "Co najmniej 9 na 10 dźwięków w skali, przez całą formę."
+    },
+    "6": {
+      "title": "Arpeggia przez zmiany",
+      "about": "Graj tylko dźwięki danego akordu i przeskakuj w chwili, gdy akord się zmienia.",
+      "done_when": "Równe ćwierćnuty, potem ósemki, wyłącznie dźwiękami akordu."
+    },
+    "7": {
+      "title": "Guide tones",
+      "about": "Łącz tercje i septymy akordów. Te dwa dźwięki niosą harmonię.",
+      "done_when": "Linia tercji i septym, która przechodzi do najbliższego dźwięku każdego kolejnego akordu."
+    },
+    "8": {
+      "title": "Najbliższy dźwięk następnego akordu",
+      "about": "Na każdej zmianie przejdź do najbliższego dźwięku nowego akordu, zamiast skakać.",
+      "done_when": "Na każdej zmianie przesuwasz się najwyżej o 2 progi do dźwięku nowego akordu."
+    },
+    "9": {
+      "title": "Kończ frazy na dźwięku akordu",
+      "about": "Fraza może błądzić, ale ląduje na dźwięku akordu na mocnej części taktu.",
+      "done_when": "Każda fraza kończy się dźwiękiem akordu na „raz” albo na „trzy”."
+    },
+    "10": {
+      "title": "Dźwięki akordu na mierze",
+      "about": "W ciągłych ósemkach dźwięki akordu wypadają na miarę, a wszystko inne pomiędzy.",
+      "done_when": "Ósemki, w których 1, 3, 5 i 7 akordu trafiają na miarę."
+    },
+    "11": {
+      "title": "Blues: tercja na zmianie",
+      "about": "Tercja każdego nowego akordu to dźwięk, dzięki któremu zmianę słychać.",
+      "done_when": "Tercja nowego akordu na każdej zmianie przez 12 taktów."
+    },
+    "12": {
+      "title": "Blues: septyma do tercji",
+      "about": "Septyma akordu I schodzi półtonem do tercji IV. W A: G na A7 przechodzi w F# na D7.",
+      "done_when": "Septyma I schodzi półtonem do tercji IV, za każdym razem."
+    },
+    "13": {
+      "title": "Skale przez zmiany",
+      "about": "Nieprzerwane ósemki, w których skala zmienia się dokładnie razem z akordem.",
+      "done_when": "Ciągłe ósemki, skala zmienia się równo na każdej zmianie."
+    },
+    "14": {
+      "title": "Podejście chromatyczne",
+      "about": "Dojdź do dźwięku akordu półtonem od dołu albo obiegnij go z obu stron.",
+      "done_when": "Dźwięki akordu poprzedzone półtonem od dołu albo obiegnięte."
+    },
+    "15": {
+      "title": "Szkielet ii–V–I",
+      "about": "Szkielet linii, który wyraźnie rysuje ii–V–I i działa w każdej tonacji.",
+      "done_when": "Szkielety linii przez ii–V–I w kilku tonacjach."
+    },
+    "16": {
+      "title": "Wzór 1-2-3-5",
+      "about": "Czterodźwiękowa komórka od prymy każdego akordu. Klasyczny jazzowy dryl.",
+      "done_when": "Od prymy każdego akordu, w tempie, przez całą formę."
+    },
+    "17": {
+      "title": "Pentatonika na każdy akord",
+      "about": "Zmieniaj pentatonikę na taką, która pasuje do każdego kolejnego akordu.",
+      "done_when": "Pentatonika zmienia się na każdej zmianie akordu."
+    },
+    "18": {
+      "title": "Pytanie molowe, odpowiedź durowa",
+      "about": "Zapytaj molową pentatoniką, odpowiedz durową. Najstarszy trik w bluesie.",
+      "done_when": "Fraza z molowej pentatoniki, a po niej odpowiedź z durowej."
+    },
+    "19": {
+      "title": "Trzy podziały",
+      "about": "Zagraj ten sam pomysł ćwierćnutami, potem ósemkami, potem triolami.",
+      "done_when": "Te same pomysły ćwierćnutami, ósemkami i triolami."
+    },
+    "20": {
+      "title": "Zaczynaj w różnych miejscach",
+      "about": "Większość gra od „raz”. Przesuwaj swoje wejście po takcie.",
+      "done_when": "Frazy zaczynane na „dwa”, na „trzy” i na „i”."
+    },
+    "21": {
+      "title": "Od rzadko do gęsto",
+      "about": "Panuj nad tym, ile dźwięków grasz, i zmieniaj to celowo.",
+      "done_when": "W jednym chorusie świadomie przechodzisz od rzadkiej gry do gęstej i z powrotem."
+    },
+    "22": {
+      "title": "Długość frazy",
+      "about": "Zdecyduj, jak długa będzie fraza, zanim ją zagrasz.",
+      "done_when": "Frazy o zadanej długości, na przykład dokładnie 2 takty."
+    },
+    "23": {
+      "title": "Zostaw miejsce",
+      "about": "Cisza jest częścią solówki. Daje oddech zespołowi i słuchaczowi.",
+      "done_when": "2 takty gry, 1 takt pauzy, przez całą formę."
+    },
+    "24": {
+      "title": "Mało dźwięków",
+      "about": "Mniej dźwięków zmusza do myślenia o rytmie, brzmieniu i momencie każdego z nich.",
+      "done_when": "Cały chorus na jednym dźwięku, potem na trzech."
+    },
+    "25": {
+      "title": "Rozwiń motyw",
+      "about": "Weź jeden krótki rytm i przenieś go przez kolejne zmiany.",
+      "done_when": "Jeden motyw rytmiczny przeniesiony na kolejne akordy."
+    },
+    "26": {
+      "title": "Jeden element na chorus",
+      "about": "Wybierz jedną rzecz (dynamikę, artykulację albo brzmienie) i zbuduj wokół niej cały chorus.",
+      "done_when": "Chorus wyłącznie o dynamice, artykulacji albo brzmieniu."
+    },
+    "27": {
+      "title": "Graj na luzie",
+      "about": "Improwizuj bez spinania się i puszczaj błędy mimo uszu.",
+      "done_when": "Swobodna solówka, w której cały czas jesteś rozluźniony. Ten krok ocenisz tylko ty."
+    },
+    "28": {
+      "title": "Wymiana czwórek",
+      "about": "Graj na zmianę z zespołem, po cztery takty, jak w rozmowie.",
+      "done_when": "4 takty ty, 4 takty zespół, bez zgubienia formy."
+    },
+    "29": {
+      "title": "Jedna struna",
+      "about": "Graj solówkę na jednej strunie, żeby widzieć gryf jako linię, a nie pudełka.",
+      "done_when": "Cały chorus na jednej strunie."
+    },
+    "30": {
+      "title": "Temat z pamięci",
+      "about": "Znaj melodię utworu, zanim zaczniesz nad nim improwizować.",
+      "done_when": "Melodia w tempie, bez nut."
+    },
+    "31": {
+      "title": "Akompaniuj",
+      "about": "Zagraj akordy sam, w rytmie, samą prymą, tercją i septymą.",
+      "done_when": "Akordy z prymy, tercji i septymy w rytmie przez całą formę."
+    }
+  }
+}

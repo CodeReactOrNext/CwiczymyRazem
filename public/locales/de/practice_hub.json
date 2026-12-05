@@ -41,6 +41,10 @@
       "title": "Mein Regal",
       "description": "Deine Tabs und Kurse"
     },
+    "jam": {
+      "title": "Jam Room",
+      "description": "Backing Tracks mit Checkliste"
+    },
     "learning_path": {
       "title": "Lernpfad",
       "description": "Von den Grundlagen, Lektion für Lektion"

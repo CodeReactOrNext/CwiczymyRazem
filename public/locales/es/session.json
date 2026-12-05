@@ -426,7 +426,11 @@
     "find_short": "Buscar en YouTube",
     "searching": "Buscando en YouTube...",
     "search_again": "Buscar otra vez",
-    "change": "Cambiar pista de acompañamiento"
+    "change": "Cambiar pista de acompañamiento",
+    "yours": "Tus pistas",
+    "find_hint_own": "Toca una de tus pistas del Jam Room o busca una en YouTube",
+    "play": "Poner la banda",
+    "stop": "Parar la banda"
   },
   "ear": {
     "listen_play_back": "Escucha y tócalo",

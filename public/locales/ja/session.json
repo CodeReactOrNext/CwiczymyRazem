@@ -500,7 +500,11 @@
     "find_short": "YouTubeで探す",
     "searching": "YouTubeを検索中...",
     "search_again": "もう一度検索",
-    "change": "バッキングトラックを変更"
+    "change": "バッキングトラックを変更",
+    "yours": "自分のバッキングトラック",
+    "find_hint_own": "Jam Room の自分のトラックで弾くか、YouTube で探しましょう",
+    "play": "バンドを再生",
+    "stop": "バンドを停止"
   },
   "ear": {
     "listen_play_back": "聴いて、弾き返そう",

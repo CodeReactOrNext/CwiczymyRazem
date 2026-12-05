@@ -38,6 +38,7 @@ export const TRANSLATION_NAMESPACES = [
   "goals",
   "guilds",
   "improv",
+  "jam",
   "journey",
   "leadboard",
   "level_gate",

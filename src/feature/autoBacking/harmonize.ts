@@ -259,12 +259,16 @@ export function parseChordSymbol(symbol: string): Chord | null {
   const suffix = match[3].trim();
   let quality: ChordQuality = "maj";
   if (/^(maj7|M7|Δ)/.test(suffix)) quality = "maj7";
+  else if (/^(m7b5|m7-5|min7b5|ø)/.test(suffix)) quality = "m7b5";
+  else if (/^(m9|min9|-9)/.test(suffix)) quality = "min9";
   else if (/^(m7|min7|-7)/.test(suffix)) quality = "min7";
   else if (/^(aug|\+)/.test(suffix)) quality = "aug";
   else if (/^(dim7|°7)/.test(suffix)) quality = "dim7";
   else if (/^(dim|°)/.test(suffix)) quality = "dim";
   else if (/^(m|min|-)(?!aj)/.test(suffix)) quality = "min";
   else if (/^7/.test(suffix)) quality = "7";
+  else if (/^9/.test(suffix)) quality = "9";
+  else if (/^6/.test(suffix)) quality = "6";
   else if (/^5/.test(suffix)) quality = "5";
   else if (/^sus2/.test(suffix)) quality = "sus2";
   else if (/^sus/.test(suffix)) quality = "sus4";

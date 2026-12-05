@@ -9,6 +9,8 @@ import {
 } from "./skillRoadmap.data";
 import { computeRoadmapProgress } from "./skillRoadmapStates";
 
+const mapExercises = exercisesAgregat.filter((e) => !e.isPlayalong);
+
 describe("buildSkillRoadmap", () => {
   it("puts every library exercise on exactly one branch", () => {
     const unplaced = findUnplacedExercises(exercisesAgregat);
@@ -17,8 +19,19 @@ describe("buildSkillRoadmap", () => {
     const ids = buildSkillRoadmap(exercisesAgregat)
       .flatMap((tier) => tier.branches)
       .flatMap((branch) => branch.exercises.map((e) => e.id));
-    expect(ids).toHaveLength(exercisesAgregat.length);
-    expect(new Set(ids).size).toBe(exercisesAgregat.length);
+    expect(ids).toHaveLength(mapExercises.length);
+    expect(new Set(ids).size).toBe(mapExercises.length);
+  });
+
+  it("leaves play-alongs off the map", () => {
+    const playalongs = exercisesAgregat.filter((e) => e.isPlayalong);
+    expect(playalongs.length).toBeGreaterThan(0);
+    const ids = new Set(
+      buildSkillRoadmap(exercisesAgregat)
+        .flatMap((tier) => tier.branches)
+        .flatMap((branch) => branch.exercises.map((e) => e.id)),
+    );
+    playalongs.forEach((e) => expect(ids.has(e.id)).toBe(false));
   });
 
   it("uses unique branch ids across tiers", () => {
@@ -65,7 +78,7 @@ describe("computeRoadmapProgress", () => {
       () => false,
     );
     expect(completed).toBe(0);
-    expect(total).toBe(exercisesAgregat.length);
+    expect(total).toBe(mapExercises.length);
     expect(states.get(firstExercise.id)).toBe("current");
     expect([...states.values()].filter((s) => s === "current")).toHaveLength(1);
   });

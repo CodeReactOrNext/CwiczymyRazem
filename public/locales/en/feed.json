@@ -61,7 +61,6 @@
   "boss_hint": "Click to go to the boss fights",
   "boss_phase_cleared": "{{boss}} · phase {{phase}} cleared",
   "ranking_hint": "Click to view the ranking for this exercise",
-  "new_since_last_visit": "New since your last visit",
   "show_more": "Show more",
   "show_more_count": "Show {{count}} more",
   "practiced_item": "practiced {{item}}",
@@ -150,7 +149,6 @@
   },
   "community": {
     "label": "Activity and chat",
-    "new_in_feed": "{{count}} new in the feed",
     "unread_messages": "unread messages",
     "title": "Activity & Chat",
     "online": "{{count}} online",

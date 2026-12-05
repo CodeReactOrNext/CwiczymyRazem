@@ -159,6 +159,11 @@ describe("parseChordSymbol", () => {
     ["Asus4", { root: 9, quality: "sus4" }],
     ["Gsus", { root: 7, quality: "sus4" }],
     ["Cadd9", { root: 0, quality: "add9" }],
+    ["Bm7b5", { root: 11, quality: "m7b5" }],
+    ["F#ø", { root: 6, quality: "m7b5" }],
+    ["Am9", { root: 9, quality: "min9" }],
+    ["G9", { root: 7, quality: "9" }],
+    ["D6", { root: 2, quality: "6" }],
   ] as const)("%s", (symbol, chord) => {
     expect(parseChordSymbol(symbol)).toEqual(chord);
   });

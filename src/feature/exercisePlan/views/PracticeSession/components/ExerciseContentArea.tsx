@@ -8,7 +8,7 @@ import { useSessionUI } from "../contexts/SessionUIContext";
 import { useTabOverlay } from "../contexts/TabOverlayContext";
 import { strumSynthVolume } from "../helpers/strumSynthVolume";
 import type { RiddleProgress } from "../hooks/useRiddleSequenceMatcher";
-import { BackingTrackPicker, BackingVideoPlayer } from "./BackingTrackPicker";
+import { SessionBacking } from "./BackingTrackPicker";
 import { ChordHuntPanel } from "./ChordHuntPanel";
 import { ClickHuntPanel } from "./ClickHuntPanel";
 import { EarQuizPanel } from "./EarQuiz/EarQuizPanel";
@@ -175,12 +175,13 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   startGate,
   runPanel,
 }: ExerciseContentAreaProps) {
-  const { backingVideoId, setBackingVideoId, onQuizContinue } = useSessionUI();
+  const { setBackingVideoId, setBackingJamTrackId, onQuizContinue } = useSessionUI();
   const { gameMode } = useTabOverlay();
 
   useEffect(() => {
     setBackingVideoId(null);
-  }, [currentExercise.id, setBackingVideoId]);
+    setBackingJamTrackId(null);
+  }, [currentExercise.id, setBackingVideoId, setBackingJamTrackId]);
 
   const hasTablature =
     activeTablature &&
@@ -360,10 +361,8 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
           onVideoEnd={onVideoEnd}
         />
       ) : currentExercise.requiresBackingTrack ? (
-        // The phone view shares backingVideoId — a hidden copy here would autoplay it twice.
-        suppressVideo ? null : backingVideoId
-          ? <BackingVideoPlayer videoId={backingVideoId} onChangeClick={() => setBackingVideoId(null)} />
-          : <BackingTrackPicker key={currentExercise.id} exerciseTitle={currentExercise.title} searchQueries={currentExercise.backingTrackSearchQueries} />
+        // The phone view shares the picked backing — a hidden copy here would play it twice.
+        suppressVideo ? null : <SessionBacking exercise={currentExercise} />
       ) : currentExercise.strummingPatterns && currentExercise.strummingPatterns.length > 0 ? (
         <StrummingSection
           patterns={currentExercise.strummingPatterns}

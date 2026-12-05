@@ -41,6 +41,10 @@
       "title": "マイシェルフ",
       "description": "TAB譜とコース"
     },
+    "jam": {
+      "title": "Jam Room",
+      "description": "チェックリスト付きの伴奏トラック"
+    },
     "learning_path": {
       "title": "ラーニングパス",
       "description": "基本から1レッスンずつ"
