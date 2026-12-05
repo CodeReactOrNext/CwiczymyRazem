@@ -46,7 +46,6 @@ import {
   withCheckAttempt,
 } from "../../utils/phaseCheck";
 import type { CoverStepState } from "../../utils/roadmapCover";
-import { estimateRoadmapWeeks } from "../../utils/roadmapEstimate";
 import type { RoadmapStepRef } from "../../utils/roadmapSteps";
 import {
   findRoadmapStep,
@@ -1375,7 +1374,6 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
       ? nextCheckpoint
       : null;
   const totalSteps = steps.length;
-  const estimatedWeeks = estimateRoadmapWeeks(phases);
   const hasStarted = doneCount > 0 || inProgressCount > 0;
   const anyRefineBusy = Object.values(refineBusyIds).some(isRefineBusy);
 
@@ -1439,12 +1437,6 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
                 <span>{t("n_steps", { count: totalSteps })}</span>
                 <span className='text-zinc-600'>·</span>
                 <span>{t("n_phases", { count: phases.length })}</span>
-                {estimatedWeeks > 0 && (
-                  <>
-                    <span className='text-zinc-600'>·</span>
-                    <span>{t("about_weeks", { count: estimatedWeeks })}</span>
-                  </>
-                )}
                 {createdLabel && (
                   <>
                     <span className='text-zinc-600'>·</span>
@@ -1504,12 +1496,6 @@ const RoadmapView: React.FC<RoadmapViewProps> = ({
                     <Chip color='gray' size='sm'>
                       {t(`levels.${roadmap.level}`, roadmap.level)}
                     </Chip>
-                  </>
-                )}
-                {estimatedWeeks > 0 && (
-                  <>
-                    <span className='text-zinc-700'>·</span>
-                    <span>{t("about_weeks", { count: estimatedWeeks })}</span>
                   </>
                 )}
                 {createdLabel && (

@@ -104,7 +104,7 @@ describe.skipIf(!enabled)("roadmap pipeline probe", () => {
         await import("../src/lib/roadmaps/generation/qualityGate");
       const { UsageLedger, estimateCostUsd } =
         await import("../src/lib/roadmaps/generation/usage");
-      const { OVERUSED_EXERCISE_IDS, SESSIONS_PER_WEEK } =
+      const { OVERUSED_EXERCISE_IDS } =
         await import("../src/lib/roadmaps/generation/limits");
       const { DESCRIPTION_LENGTH, wordCount } =
         await import("../src/lib/roadmaps/generation/lengths");
@@ -250,7 +250,6 @@ describe.skipIf(!enabled)("roadmap pipeline probe", () => {
             phases: described.length,
             steps: steps.length,
             sessions,
-            weeks: Math.ceil(sessions / SESSIONS_PER_WEEK),
           },
           exercises: {
             stepsWithExercisePct: pct(withExercise.length, steps.length),

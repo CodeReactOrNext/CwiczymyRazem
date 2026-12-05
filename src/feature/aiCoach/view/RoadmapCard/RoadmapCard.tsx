@@ -6,6 +6,7 @@ import {
 import { getStepStatus } from "feature/aiCoach/utils/stepStatus";
 import { shortRoadmapTitle } from "feature/practice/utils/modeProgress";
 import { useTranslation } from "hooks/useTranslation";
+import Image from "next/image";
 
 import { RoadmapSummaryCard, type RoadStepState } from "./RoadmapSummaryCard";
 
@@ -63,6 +64,18 @@ const RoadmapCard = ({
         )
       }
       title={shortTitle}
+      author={{
+        name: "riff.quest",
+        picture: (
+          <Image
+            src='/images/logolight.svg'
+            alt=''
+            width={14}
+            height={16}
+            className='h-4 w-auto'
+          />
+        ),
+      }}
       level={roadmap.level}
       levelLabel={t(`levels.${roadmap.level}`, roadmap.level)}
       coverSeed={roadmap.id}

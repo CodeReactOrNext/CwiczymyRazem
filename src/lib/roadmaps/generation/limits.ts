@@ -32,6 +32,3 @@ export const OVERUSED_EXERCISE_IDS = [
   "tone_matching_challenge",
   "rhythmic_pocket_mastery",
 ] as const;
-
-/** Sessions a week the time estimate assumes — a number the player can relate to. */
-export const SESSIONS_PER_WEEK = 4;

@@ -88,8 +88,6 @@
   "n_steps_one": "1ステップ",
   "n_phases": "{{count}}フェーズ",
   "n_phases_one": "1フェーズ",
-  "about_weeks": "約{{count}}週間",
-  "about_weeks_one": "約1週間",
   "created_on": "{{date}}作成",
   "in_progress_count": "{{count}}件進行中",
   "steps_of": "{{done}}/{{total}}ステップ",

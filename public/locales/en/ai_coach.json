@@ -89,8 +89,6 @@
   "n_steps_one": "1 step",
   "n_phases": "{{count}} phases",
   "n_phases_one": "1 phase",
-  "about_weeks": "about {{count}} weeks",
-  "about_weeks_one": "about 1 week",
   "created_on": "created {{date}}",
   "in_progress_count": "{{count}} in progress",
   "steps_of": "{{done}}/{{total}} steps",

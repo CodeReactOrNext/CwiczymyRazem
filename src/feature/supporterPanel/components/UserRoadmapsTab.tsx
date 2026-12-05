@@ -6,6 +6,7 @@ import { BackLink } from "components/BackLink/BackLink";
 import { EmptyState } from "components/EmptyState/EmptyState";
 import { SearchInput } from "components/SearchInput/SearchInput";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
+import Avatar from "components/UI/Avatar/Avatar";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
 import { firebaseUpdateRoadmap } from "feature/aiCoach/services/roadmap.service";
 import { setRoadmapVisibility } from "feature/aiCoach/services/roadmapVisibility.service";
@@ -449,11 +450,11 @@ const evenSizes = (total: number, phases: number): number[] => {
 };
 
 /**
- * One player's roadmap on the same card the curated ones use: whose it is,
- * the name and level, and the road in miniature.
+ * One player's roadmap on the same card the curated ones use: the name, its
+ * author and level, and the road in miniature.
  *
- * The author is only named when that says something: on the viewer's own
- * roadmaps it would be their own name on every card.
+ * The author is only named on somebody else's roadmap: on the viewer's own
+ * cards it would be their own name on every one, and "Built for you" says it.
  *
  * The numbers are only ever the viewer's own run: their roadmap, or one they
  * follow. On anybody else's roadmap the owner's progress is not shown at all —
@@ -473,7 +474,6 @@ const PlayerRoadmapCard = ({
   const { t } = useTranslation(["supporter", "ai_coach"]);
   const isOwn = viewerUid != null && viewerUid === summary.userId;
   const run = viewerRun(summary, viewerUid);
-  const following = summary.viewerProgress != null;
   const started = !!run && run.sessionsCompleted > 0;
   const done = run?.completedSteps ?? 0;
   const complete = !!run && summary.stepCount > 0 && done >= summary.stepCount;
@@ -500,14 +500,24 @@ const PlayerRoadmapCard = ({
               />
             )}
           </>
-        ) : following ? (
-          t("panel.by", { name })
-        ) : (
-          name
-        )
+        ) : undefined
       }
       coverSeed={summary.id}
       title={displayTitle(summary)}
+      author={
+        isOwn
+          ? undefined
+          : {
+              name,
+              picture: (
+                <Avatar
+                  size='2xs'
+                  name={name}
+                  avatarURL={summary.avatar ?? undefined}
+                />
+              ),
+            }
+      }
       level={summary.level || undefined}
       levelLabel={
         summary.level

@@ -7,7 +7,6 @@ import type {
   RoadmapStep,
 } from "feature/aiCoach/types/roadmap.types";
 import { PHASE_CHECK_QUESTIONS } from "feature/aiCoach/utils/phaseCheck";
-import { estimateRoadmapWeeks } from "feature/aiCoach/utils/roadmapEstimate";
 import {
   communityDocId,
   communityExerciseId,
@@ -773,9 +772,6 @@ export function registerRoadmapTools(server: McpServer, context: McpContext) {
             saved,
             await currentCheckpoints(saved),
           ),
-          ...(missing.length === 0 && {
-            estimatedWeeks: estimateRoadmapWeeks(saved.phases),
-          }),
           url: roadmapUrl(roadmapId),
         });
       }),

@@ -130,6 +130,8 @@ interface RoadmapSummaryCardProps {
   /** The small line over the title: what kind of roadmap, or whose. */
   eyebrow?: ReactNode;
   title: string;
+  /** Who made it, with their picture (an avatar, or the app's mark on a curated one). */
+  author?: { name: string; picture: ReactNode };
   level?: string;
   /** The level in the player's language. */
   levelLabel?: string;
@@ -163,14 +165,15 @@ interface RoadmapSummaryCardProps {
 
 /**
  * One roadmap as a row, the same for a curated roadmap, the player's own and
- * another player's: a square cover (or what stands in for one), the name and
- * level, the road winding through its phases, how many steps are done, and
+ * another player's: a square cover (or what stands in for one), the name, its
+ * author and level, the road winding through its phases, how many steps are done, and
  * one key. The whole row is the button. On a narrow screen it stacks: cover,
  * name, road, then the counter and the key.
  */
 export const RoadmapSummaryCard = ({
   eyebrow,
   title,
+  author,
   level,
   levelLabel,
   image,
@@ -235,8 +238,14 @@ export const RoadmapSummaryCard = ({
           )}>
           {title}
         </span>
-        {(level || !!players) && (
+        {(author || level || !!players) && (
           <span className='mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm'>
+            {author && (
+              <span className='inline-flex min-w-0 items-center gap-2 text-zinc-300'>
+                {author.picture}
+                <span className='truncate'>{author.name}</span>
+              </span>
+            )}
             {level && (
               <span
                 className={cn(
