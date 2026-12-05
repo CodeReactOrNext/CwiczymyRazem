@@ -81,8 +81,8 @@ const BAR_POLL_MS = 60;
  *
  * Only ticks while the session is playing (pausing freezes the timer). When
  * `solvedRef.current` goes true on a hunt answered on the guitar, the next
- * target comes up within half a second; the ~3s clamp on the countdown is the
- * fallback for the click-answered ones.
+ * target comes up within half a second, with the ~3s clamp on the countdown as
+ * the fallback. Click-answered hunts are moved on by their own panel.
  *
  * `noteHuntConfig.advanceOn: "solved"` swaps the countdown for the opposite
  * pacing: the target holds until it is answered and only then moves on, with no
@@ -192,8 +192,14 @@ export function useNoteHuntRotation(
         endRound("timeUp", rotateSeconds);
         return;
       }
-      // Goal complete → hurry to the next target.
-      if (!endsOnVerdict && solvedRef?.current && secondsRef.current > SOLVED_FASTFORWARD_SECONDS) {
+      // Goal complete → hurry to the next target. Click-answered hunts are moved
+      // on by their own panel. And right after a change `solvedRef` can still be
+      // the last target's: read then, it cut the fresh target down to 2 s — an
+      // exam round with it ran out before the player had a chance.
+      if (
+        !endsOnVerdict && !isClickAnswered && solvedRef?.current
+        && Date.now() >= settleUntilRef.current && secondsRef.current > SOLVED_FASTFORWARD_SECONDS
+      ) {
         secondsRef.current = SOLVED_FASTFORWARD_SECONDS;
       }
       if (secondsRef.current <= 1) {
@@ -205,7 +211,7 @@ export function useNoteHuntRotation(
       setSecondsLeft(secondsRef.current);
     }, 1000);
     return () => clearInterval(id);
-  }, [countsDown, isPlaying, isRoundOver, endsOnVerdict, failsUnanswered, endRound, rotateSeconds, solvedRef]);
+  }, [countsDown, isPlaying, isRoundOver, endsOnVerdict, failsUnanswered, isClickAnswered, endRound, rotateSeconds, solvedRef]);
 
   // Bar-locked pacing: the change lands on the bar line, and the countdown shows
   // the time left in the current group of bars.

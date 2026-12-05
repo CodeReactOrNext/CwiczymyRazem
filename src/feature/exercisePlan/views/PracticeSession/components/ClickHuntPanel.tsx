@@ -13,6 +13,7 @@ import {
   pickReferenceMidi,
   saveClickHuntNoteSoundPreference,
 } from "../helpers/clickHuntNoteSound";
+import { clickTargetKey } from "../helpers/clickTargets";
 import { ClickableFretboard, useShowFullNeck } from "./ClickableFretboard";
 import { HuntStage, HuntStats, HuntTargetCard, HuntViewMenu } from "./HuntStage";
 
@@ -49,8 +50,11 @@ type HintLevel = 0 | 1 | 2;
  */
 export function ClickHuntPanel({ targetNote: targetNoteProp, description, startFret, endFret, strings, isPlaying, onStart, isExamMode, onDevPassExam }: ClickHuntPanelProps) {
   const { t } = useTranslation("session");
-  const { clickHunt, huntTarget, noteHuntSecondsLeft, noteHuntSecondsTotal, advanceHunt, registerFretClick } = useNoteMatchingContext();
+  const { clickHunt, huntTarget, noteHuntSecondsLeft, noteHuntSecondsTotal, noteHuntRoundEnd, advanceHunt, registerFretClick } = useNoteMatchingContext();
   const mistakeCount = clickHunt?.mistakeCount ?? 0;
+  // Only an exam round ends this way: it ran out, the exam is failing, and the
+  // board shows what was missed until the fail screen comes up.
+  const isRoundMissed = noteHuntRoundEnd?.kind === "timeUp";
 
   const targetNote = huntTarget ?? targetNoteProp;
   // Memoized so the note-audio hooks below don't see a fresh array every render.
@@ -76,18 +80,30 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
   const [hint, setHint] = useState<{ key: string; level: HintLevel }>({ key: "", level: 0 });
   const hintLevel: HintLevel = hint.key === hintKey ? hint.level : 0;
   useEffect(() => {
-    if (!isPlaying || complete || totalTargets === 0) return undefined;
+    if (!isPlaying || complete || isRoundMissed || totalTargets === 0) return undefined;
     const [first, second] = isExamMode ? EXAM_HINT_MS : PRACTICE_HINT_MS;
     const timers = [
       setTimeout(() => setHint({ key: hintKey, level: 1 }), first),
       setTimeout(() => setHint({ key: hintKey, level: 2 }), second),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [hintKey, isPlaying, complete, totalTargets, isExamMode]);
+  }, [hintKey, isPlaying, complete, isRoundMissed, totalTargets, isExamMode]);
 
   const twinStrings = useMemo(() => unfoundTwinEStrings(targetPositions, foundKeys), [targetPositions, foundKeys]);
-  const pointsAtString = hintLevel === 2 && twinStrings.length > 0;
-  const hintText = hintLevel === 0 ? null : pointsAtString ? t("click_hunt.hint_same_e") : t("click_hunt.hint_scan");
+  const pointsAtString = !isRoundMissed && hintLevel === 2 && twinStrings.length > 0;
+  const scanHint = t("click_hunt.hint_scan");
+  const sameEHint = t("click_hunt.hint_same_e");
+  const hintText = hintLevel === 0 || isRoundMissed ? null : pointsAtString ? sameEHint : scanHint;
+
+  // The cells nobody found, drawn on the neck with the note's name.
+  const missedKeys = useMemo(
+    () => (isRoundMissed ? targetPositions.map(clickTargetKey).filter((key) => !foundKeys.includes(key)) : undefined),
+    [isRoundMissed, targetPositions, foundKeys],
+  );
+  const missedLabels = useMemo(
+    () => (missedKeys ? Object.fromEntries(missedKeys.map((key) => [key, targetNote])) : undefined),
+    [missedKeys, targetNote],
+  );
 
   // Once every position is found, move on to the next note by ourselves after
   // a short beat — instead of waiting on the shared rotation timer's slower
@@ -137,15 +153,15 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
   const handleCellClick = useCallback(
     (string: number, fret: number) => {
       // The gate covers the board while stopped; this keeps a stray click from
-      // scoring in the frame it fades in or out.
-      if (!isPlaying) return;
+      // scoring in the frame it fades in or out. A round that ran out takes none.
+      if (!isPlaying || isRoundMissed) return;
       if (noteSound && targetPositions.some((p) => p.string === string && p.fret === fret)) {
         const midi = midiForPosition(string, fret);
         if (midi >= 0) playGuitarNotePreview(midi);
       }
       registerFretClick(string, fret);
     },
-    [isPlaying, noteSound, targetPositions, registerFretClick],
+    [isPlaying, isRoundMissed, noteSound, targetPositions, registerFretClick],
   );
 
   // With more than one position, the count leads the instruction: "Click every
@@ -157,8 +173,9 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
         ? t("click_hunt.find_both_on_fret", { note: targetNote, fret: startFret })
         : t("click_hunt.find_all_on_fret", { note: targetNote, fret: startFret, count: totalTargets })
       : stripFretRange(description);
-  const progressLine =
-    totalTargets < 2
+  const progressLine = isRoundMissed
+    ? t("note_hunt.round_missed", { found: foundCount, total: totalTargets })
+    : totalTargets < 2
       ? null
       : complete
         ? t("click_hunt.all_found")
@@ -167,6 +184,9 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
           : singleFret
             ? null
             : t("click_hunt.to_find", { count: totalTargets });
+  // A note with several cells keeps the progress line's room from the start, so
+  // the first find writing "1 left" there doesn't push the neck down.
+  const holdsProgressLine = totalTargets > 1 || isRoundMissed;
 
   return (
     <HuntStage
@@ -231,18 +251,34 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
           <HuntTargetCard value={targetNote} complete={complete} foundCount={foundCount} animationKey={targetNote} total={totalTargets} />
           <div className="flex flex-col items-center gap-2 text-center shortwide:max-w-[14rem] shortwide:items-start shortwide:text-left">
             {instruction && <p className="text-sm font-bold text-zinc-200 shortwide:text-xs">{instruction}</p>}
-            {progressLine && (
-              <p className={cn("text-sm font-semibold tabular-nums shortwide:text-xs", complete ? "text-emerald-400" : "text-zinc-400")}>
-                {progressLine}
+            {holdsProgressLine && (
+              <p
+                className={cn(
+                  "text-sm font-semibold tabular-nums shortwide:text-xs",
+                  complete ? "text-emerald-400" : isRoundMissed ? "text-zinc-200" : "text-zinc-400",
+                  !progressLine && "invisible",
+                )}>
+                {progressLine ?? <>&nbsp;</>}
               </p>
             )}
-            <p aria-live="polite" className={cn(!hintText && "sr-only")}>
-              {hintText && (
-                <span className="inline-block max-w-[16rem] rounded-lg bg-white px-3 py-2 text-sm font-bold leading-snug text-black shortwide:text-xs">
-                  {hintText}
-                </span>
-              )}
+            <p aria-live="polite" className="sr-only">
+              {hintText}
             </p>
+            {/* Both hints are laid out from the start, unseen, in one grid cell:
+                the slot is as tall as the longer one before either shows, so a
+                hint coming up never moves the neck while the player is aiming. */}
+            <div aria-hidden className="grid max-w-[16rem]">
+              {[scanHint, sameEHint].map((text) => (
+                <span
+                  key={text}
+                  className={cn(
+                    "rounded-lg bg-white px-3 py-2 text-sm font-bold leading-snug text-black col-start-1 row-start-1 shortwide:text-xs",
+                    text !== hintText && "invisible",
+                  )}>
+                  {text}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       }
@@ -254,7 +290,9 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
           foundKeys={foundKeys}
           totalTargets={totalTargets}
           lastClick={lastClick}
-          onCellClick={handleCellClick}
+          onCellClick={isRoundMissed ? undefined : handleCellClick}
+          revealKeys={missedKeys}
+          cellLabels={missedLabels}
           showFullNeck={showFullNeck}
           pointedStrings={pointsAtString ? twinStrings : undefined}
         />

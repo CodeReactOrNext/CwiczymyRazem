@@ -1037,6 +1037,7 @@
   },
   "exam_click_failed": "{{limit}} błędnych kliknięć — egzamin niezaliczony.",
   "exam_click_time_up": "Runda minęła bez odpowiedzi — egzamin niezaliczony.",
+  "exam_click_time_up_found": "Czas na {{note}} minął — znalezione {{found}} z {{total}}. Egzamin niezaliczony.",
   "exam_click_rounds_short": "Rozwiązane rundy: {{solved}} — egzamin wymaga {{min}}.",
   "verdict": {
     "time": "{{minutes}} min za Tobą",

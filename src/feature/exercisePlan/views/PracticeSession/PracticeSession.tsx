@@ -70,7 +70,7 @@ import { SessionUIProvider } from "./contexts/SessionUIContext";
 import { TabOverlayProvider } from "./contexts/TabOverlayContext";
 import { TimerProvider, useTimerContext } from "./contexts/TimerContext";
 import { withBackingTempo } from "./helpers/backingTempoOverlay";
-import { intervalClickExamAccuracy, intervalClickExamMinRounds } from "./helpers/clickExamGrade";
+import { CLICK_EXAM_MISS_REVEAL_MS, intervalClickExamAccuracy, intervalClickExamMinRounds } from "./helpers/clickExamGrade";
 import { earQuizExamAccuracy, earQuizExamMinAnswers, useEarQuizRunStore } from "./helpers/earQuizRunStore";
 import { useEarQuizVerdictStore } from "./helpers/earQuizVerdictStore";
 import { loadGuitarPlaybackPreference } from "./helpers/guitarPlaybackPreference";
@@ -1153,10 +1153,14 @@ const PracticeSessionInner = ({
   // A round's verdict holds the session's clock. To the player the session is
   // still running: Pause stays Pause, and pressing it lets the next note come
   // up with the clock stopped. Click-answered rounds don't hold it: their score
-  // goes on a leaderboard, and held time would buy extra rounds.
+  // goes on a leaderboard, and held time would buy extra rounds. The exception
+  // is an exam click round left to run out: it ends the exam, and the clock
+  // stops while the board shows what was missed (see failExamEarly's effect).
   const huntMode = currentExercise.noteHuntConfig?.mode;
   const isClickHunt = isClickAnsweredMode(huntMode);
-  const isHuntHeld = huntRoundEnd !== null && !isClickHunt;
+  const isClickHuntExam = isExamMode && isClickHunt;
+  const isClickExamRoundMissed = isClickHuntExam && huntRoundEnd?.kind === "timeUp";
+  const isHuntHeld = huntRoundEnd !== null && (!isClickHunt || isClickExamRoundMissed);
   const isQuizVerdictShown = useEarQuizVerdictStore((state) => state.isShown);
   // A listening round's explanation is there to be read, so it doesn't cost
   // practice time either. Exams, duels and takes are against the clock.
@@ -1384,12 +1388,12 @@ const PracticeSessionInner = ({
   // forced into its failed state — score saving, report submission, and
   // navigation only happen once the player acknowledges the modal, instead of
   // silently redirecting away before they see why they failed.
-  const failExamEarly = useCallback((reason: "mistakes" | "timeUp") => {
+  const failExamEarly = useCallback((reason: "mistakes" | "timeUp", snapshot?: NoteMatchingSnapshot | null) => {
     if (examAutoFinishedRef.current) return;
     examAutoFinishedRef.current = true;
     metronome.stopMetronome();
     stopTimer();
-    setSuccessSnapshot(noteMatchingHandle.current?.snapshot() ?? null);
+    setSuccessSnapshot(snapshot ?? noteMatchingHandle.current?.snapshot() ?? null);
     setExamFailReason(reason);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1398,10 +1402,24 @@ const PracticeSessionInner = ({
   // useNoteHuntRotation's verdictAllowed), so only a round the player let run
   // out reads as "timeUp" here. Covers both click drills: the interval one and
   // the plain "find the note" one.
-  const isClickHuntExam = isExamMode && isClickHunt;
+  //
+  // The fail screen waits a moment, so the board can show the cells that were
+  // missed first; the round's hold has stopped the clock meanwhile. Once the
+  // wait has started it runs out whatever happens to the round, or Pause
+  // (which moves the round on) would forgive it — and the run is read now, so
+  // the screen names the note that ran out and not one rolled since.
+  const missedRoundFailRef = useRef<number | null>(null);
   useEffect(() => {
-    if (isClickHuntExam && huntRoundEnd?.kind === "timeUp") failExamEarly("timeUp");
-  }, [isClickHuntExam, huntRoundEnd, failExamEarly]);
+    if (!isClickExamRoundMissed || missedRoundFailRef.current !== null) return;
+    const snapshot = noteMatchingHandle.current?.snapshot() ?? null;
+    missedRoundFailRef.current = window.setTimeout(() => {
+      missedRoundFailRef.current = null;
+      failExamEarly("timeUp", snapshot);
+    }, CLICK_EXAM_MISS_REVEAL_MS);
+  }, [isClickExamRoundMissed, failExamEarly]);
+  useEffect(() => () => {
+    if (missedRoundFailRef.current !== null) clearTimeout(missedRoundFailRef.current);
+  }, []);
 
   // ── Controls & handlers ───────────────────────────────────────────────────
 
@@ -1688,9 +1706,11 @@ const PracticeSessionInner = ({
     }, RIDDLE_AUTO_ADVANCE_MS);
   }, [recordVerifiedEarPoint, handleEarTrainingGuessed, cancelRiddleAutoAdvance, handleNextRiddleClick]);
 
-  // The interval drill shows its round verdict at the top of its own panel
-  // (IntervalClickPanel); every other hunt keeps it over the session bar.
-  const roundVerdict = huntRoundEnd && !showsVerdict && huntMode !== "intervalClick"
+  // The click drills answer a round on their own board (IntervalClickPanel's
+  // verdict, ClickHuntPanel's missed cells); every other hunt keeps it over the
+  // session bar. That strip counts octaves heard by the mic, which a click
+  // round has none of.
+  const roundVerdict = huntRoundEnd && !showsVerdict && !isClickHunt
     ? {
         tone: ROUND_VERDICT_TONE[huntRoundEnd.kind],
         strip: <HuntRoundStrip roundEnd={huntRoundEnd} onContinue={continueHunt} />,
@@ -1866,7 +1886,9 @@ const PracticeSessionInner = ({
           noteLog={hasTrackedPerformance && !isEarTrainingRiddle && !examMistakeFailed ? successSnapshot.noteLog : null}
           failMessage={
             examFailReason === "timeUp"
-              ? (t("exam_click_time_up") as string)
+              ? (successSnapshot.clickRound
+                  ? t("exam_click_time_up_found", { ...successSnapshot.clickRound })
+                  : t("exam_click_time_up")) as string
               : examFailReason === "mistakes"
                 ? (t("exam_click_failed", { limit: CLICK_EXAM_MISTAKE_LIMIT }) as string)
                 : isIntervalClickExam && (successSnapshot.solvedRounds ?? 0) < intervalClickMinRounds

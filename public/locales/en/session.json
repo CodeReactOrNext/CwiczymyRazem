@@ -1019,6 +1019,7 @@
   },
   "exam_click_failed": "{{limit}} wrong clicks — exam failed.",
   "exam_click_time_up": "A round ran out unanswered — exam failed.",
+  "exam_click_time_up_found": "Time ran out on {{note}} — you found {{found}} of {{total}}. Exam failed.",
   "exam_click_rounds_short": "You solved {{solved}} rounds — the exam needs {{min}}.",
   "verdict": {
     "time": "{{minutes}} min done",

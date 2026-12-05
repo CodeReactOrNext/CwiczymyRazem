@@ -930,6 +930,7 @@
   },
   "exam_click_failed": "{{limit}} falsche Klicks – Prüfung nicht bestanden.",
   "exam_click_time_up": "Eine Runde lief ohne Antwort ab – Prüfung nicht bestanden.",
+  "exam_click_time_up_found": "Die Zeit für {{note}} ist abgelaufen – {{found}} von {{total}} gefunden. Prüfung nicht bestanden.",
   "exam_click_rounds_short": "{{solved}} Runden gelöst – die Prüfung verlangt {{min}}.",
   "verdict": {
     "time": "{{minutes}} Min. geschafft",
