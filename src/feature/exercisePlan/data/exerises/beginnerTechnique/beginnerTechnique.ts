@@ -298,7 +298,7 @@ export const articulationShortAndLongExercise: Exercise = {
     "The same notes played two ways: held for the whole beat, then cut short — and finally mixed in one bar.",
   whyItMatters:
     "How long a note lasts changes its character as much as which note it is. Choosing the length on purpose, instead of letting notes end wherever they happen to, is the first step from playing notes to playing music.",
-  difficulty: "beginner",
+  difficulty: "medium",
   category: "technique",
   timeInMinutes: 1.5,
   instructions: [
