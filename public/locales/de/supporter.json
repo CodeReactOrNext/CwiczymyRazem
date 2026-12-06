@@ -133,10 +133,6 @@
         "title": "Dein Name auf der Wand",
         "body": "Ein bernsteinfarbener Ring um deinen Avatar und ein Platz unter den Spielern, die Riff Quest finanzieren."
       },
-      "roadmap": {
-        "title": "Bestimme mit, was gebaut wird",
-        "body": "Poste, was gebaut werden soll, und unterstütze die Ideen anderer Supporter."
-      },
       "coach": {
         "title": "Eine Roadmap für dein Ziel",
         "body": "Beschreib, was du spielen willst, und der Coach legt Phasen, Übungen, Lektionen und Songs an, die dich dorthin bringen."
@@ -254,7 +250,6 @@
     "subtitle": "Wähl, was als Nächstes gebaut wird, und bestimm die Woche, die die ganze App spielt.",
     "eyebrow": "Supporter",
     "tabs": {
-      "roadmap": "Roadmap",
       "gear": "Equipment",
       "shop": "Skin-Shop",
       "guild": "Gilde gründen",
@@ -277,10 +272,6 @@
     "try_again": "Erneut versuchen",
     "info": {
       "surfaces": {
-        "roadmap": {
-          "title": "Roadmap",
-          "body": "Stell ein, was der App fehlt, und schieb die Ideen an, die du gebaut sehen willst. Was das Board am stärksten trägt, wird als Nächstes angepackt."
-        },
         "gear": {
           "title": "Equipment",
           "body": "Schlag eine Gitarre, einen Amp oder ein Pedal fürs Arsenal vor und schieb die an, die du gezeichnet sehen willst. Was hier aufsteigt, wird gemacht."
@@ -340,49 +331,6 @@
       "closed_short": "Beendet",
       "maxed": "Maximum",
       "back": "Unterstützen"
-    },
-    "board": {
-      "empty_title": "Noch nichts auf dem Board",
-      "empty_body": "Was hier zuerst landet, gibt die Richtung vor. Stell das ein, was dir in der App immer wieder fehlt.",
-      "post": "Idee einstellen",
-      "intro": "Die am stärksten unterstützten Ideen werden zuerst gebaut. Ausgegebene Tokens kommen nicht zurück.",
-      "groups": {
-        "open": "Offen",
-        "shipped": "Erschienen",
-        "declined": "Wird nicht gemacht"
-      },
-      "status": {
-        "open": "Offen",
-        "planned": "Geplant",
-        "in_progress": "In Arbeit",
-        "shipped": "Erschienen",
-        "declined": "Wird nicht gemacht"
-      },
-      "status_label": "Status der Idee"
-    },
-    "icons": {
-      "idea": "Allgemeine Idee",
-      "guitar": "Gitarre & Griffbrett",
-      "song": "Songs & Tabs",
-      "practice": "Üben & Timer",
-      "tone": "Sound & Audio",
-      "recording": "Aufnahme",
-      "gear": "Arsenal & Equipment",
-      "ranking": "Ranglisten & Saisons",
-      "stats": "Statistiken & Fortschritt",
-      "mobile": "Mobile & Desktop-App",
-      "bug": "Etwas ist kaputt",
-      "polish": "Feinschliff & kleine Fixes"
-    },
-    "new_idea": {
-      "title": "Eine Idee auf die Roadmap setzen",
-      "description": "Sie landet direkt auf dem Board, damit jeder Supporter sie unterstützen kann. Kostet {{cost}} — du hast noch {{left}}.",
-      "idea": "Idee",
-      "idea_placeholder": "Metronom, das der Tempo-Map der Tab folgt",
-      "icon": "Icon",
-      "why": "Warum es wichtig ist",
-      "why_placeholder": "Was du heute versuchst und wo die App dir im Weg steht.",
-      "post_for": "Einstellen für"
     },
     "stepper": {
       "blocks": {
@@ -855,7 +803,6 @@
     }
   },
   "toast": {
-    "idea_posted": "Idee veröffentlicht",
     "proposal_filed": "Vorschlag eingereicht"
   }
 }

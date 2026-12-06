@@ -4,7 +4,7 @@ import { TokenExchange } from "feature/supporterPanel/components/TokenExchange";
 import { useAccountEmail } from "feature/supporterPanel/hooks/useAccountEmail";
 import { useTranslation } from "hooks/useTranslation";
 import { Interpolate } from "lib/i18n/Interpolate";
-import { AtSign, Guitar, Map, Shield, Store } from "lucide-react";
+import { AtSign, Guitar, Shield, Store } from "lucide-react";
 import { FaDiscord } from "react-icons/fa6";
 
 /**
@@ -17,8 +17,7 @@ import { FaDiscord } from "react-icons/fa6";
  */
 
 /** One card per tab that spends tokens, in the order the panel shows them; copy in `supporter:panel.info.surfaces`. */
-const SURFACES: { id: string; icon: typeof Map }[] = [
-  { id: "roadmap", icon: Map },
+const SURFACES: { id: string; icon: typeof Guitar }[] = [
   { id: "gear", icon: Guitar },
   { id: "shop", icon: Store },
   { id: "guild", icon: Shield },

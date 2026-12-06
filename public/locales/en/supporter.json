@@ -133,10 +133,6 @@
         "title": "Your name on the wall",
         "body": "An amber ring around your avatar and a place among the players funding Riff Quest."
       },
-      "roadmap": {
-        "title": "Decide what gets built",
-        "body": "Post what you want built and back the ideas other supporters posted."
-      },
       "coach": {
         "title": "Get a roadmap for your goal",
         "body": "Describe what you want to play and the coach lays out the phases, exercises, lessons and songs to get you there."
@@ -239,7 +235,6 @@
     "subtitle": "Pick what gets built next, and set the week the whole app plays.",
     "eyebrow": "Supporters",
     "tabs": {
-      "roadmap": "Roadmap",
       "gear": "Gear",
       "shop": "Skin shop",
       "guild": "Found a Guild",
@@ -254,10 +249,6 @@
     "show_more": "Show more",
     "info": {
       "surfaces": {
-        "roadmap": {
-          "title": "Roadmap",
-          "body": "Put up what the app is missing and push the ideas you want built. What the board carries most is what gets picked up next."
-        },
         "gear": {
           "title": "Gear",
           "body": "Put a guitar, an amp or a pedal up for the Arsenal and push the ones you want drawn. What rises here is what gets made."
@@ -324,49 +315,6 @@
     "cancel": "Cancel",
     "not_enough": "Not enough tokens",
     "not_enough_left": "Not enough tokens left",
-    "board": {
-      "empty_title": "Nothing on the board yet",
-      "empty_body": "Whatever lands here first sets the agenda. Post the thing you keep wishing the app did.",
-      "post": "Post an idea",
-      "intro": "The most-backed ideas get built first. Spent tokens don't come back.",
-      "groups": {
-        "open": "Open",
-        "shipped": "Shipped",
-        "declined": "Not doing"
-      },
-      "status": {
-        "open": "Open",
-        "planned": "Planned",
-        "in_progress": "In progress",
-        "shipped": "Shipped",
-        "declined": "Not doing"
-      },
-      "status_label": "Idea status"
-    },
-    "icons": {
-      "idea": "General idea",
-      "guitar": "Guitar & fretboard",
-      "song": "Songs & tabs",
-      "practice": "Practice & timer",
-      "tone": "Tone & audio",
-      "recording": "Recording",
-      "gear": "Arsenal & gear",
-      "ranking": "Rankings & seasons",
-      "stats": "Stats & progress",
-      "mobile": "Mobile & desktop app",
-      "bug": "Something broken",
-      "polish": "Polish & small fixes"
-    },
-    "new_idea": {
-      "title": "Put an idea on the roadmap",
-      "description": "It goes straight onto the board for every supporter to back. Costs {{cost}} — you have {{left}} left.",
-      "idea": "Idea",
-      "idea_placeholder": "Metronome that follows the tab tempo map",
-      "icon": "Icon",
-      "why": "Why it matters",
-      "why_placeholder": "What you are trying to do today, and where the app gets in the way.",
-      "post_for": "Post for"
-    },
     "stepper": {
       "blocks": {
         "draft": {
@@ -855,7 +803,6 @@
     }
   },
   "toast": {
-    "idea_posted": "Idea posted",
     "proposal_filed": "Proposal filed"
   }
 }

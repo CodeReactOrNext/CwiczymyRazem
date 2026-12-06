@@ -133,10 +133,6 @@
         "title": "Tu nombre en el muro",
         "body": "Un anillo ámbar alrededor de tu avatar y un lugar entre los jugadores que financian Riff Quest."
       },
-      "roadmap": {
-        "title": "Decide qué se construye",
-        "body": "Publica lo que quieres que se construya y apoya las ideas de otros supporters."
-      },
       "coach": {
         "title": "Una hoja de ruta para tu meta",
         "body": "Describe lo que quieres tocar y el coach traza las fases, ejercicios, lecciones y canciones para llegar."
@@ -254,7 +250,6 @@
     "subtitle": "Elige lo que se construye después y decide la semana que juega toda la app.",
     "eyebrow": "Supporters",
     "tabs": {
-      "roadmap": "Hoja de ruta",
       "gear": "Equipo",
       "shop": "Tienda de skins",
       "guild": "Fundar un gremio",
@@ -277,10 +272,6 @@
     "try_again": "Reintentar",
     "info": {
       "surfaces": {
-        "roadmap": {
-          "title": "Hoja de ruta",
-          "body": "Propón lo que le falta a la app e impulsa las ideas que quieres ver construidas. Lo que más apoya el tablero es lo siguiente que se hace."
-        },
         "gear": {
           "title": "Equipo",
           "body": "Propón una guitarra, un ampli o un pedal para el Arsenal e impulsa los que quieres ver dibujados. Lo que sube aquí es lo que se hace."
@@ -340,49 +331,6 @@
       "closed_short": "Cerrada",
       "maxed": "Al máximo",
       "back": "Apoyar"
-    },
-    "board": {
-      "empty_title": "Todavía no hay nada en el tablero",
-      "empty_body": "Lo primero que llegue aquí marca el rumbo. Publica eso que siempre echas en falta en la app.",
-      "post": "Publicar una idea",
-      "intro": "Las ideas más apoyadas se construyen primero. Los tokens gastados no vuelven.",
-      "groups": {
-        "open": "Abiertas",
-        "shipped": "Lanzadas",
-        "declined": "No se hará"
-      },
-      "status": {
-        "open": "Abierta",
-        "planned": "Planeada",
-        "in_progress": "En curso",
-        "shipped": "Lanzada",
-        "declined": "No se hará"
-      },
-      "status_label": "Estado de la idea"
-    },
-    "icons": {
-      "idea": "Idea general",
-      "guitar": "Guitarra y diapasón",
-      "song": "Canciones y tabs",
-      "practice": "Práctica y temporizador",
-      "tone": "Sonido y audio",
-      "recording": "Grabación",
-      "gear": "Arsenal y equipo",
-      "ranking": "Clasificaciones y temporadas",
-      "stats": "Estadísticas y progreso",
-      "mobile": "App móvil y de escritorio",
-      "bug": "Algo no funciona",
-      "polish": "Pulido y arreglos pequeños"
-    },
-    "new_idea": {
-      "title": "Pon una idea en la hoja de ruta",
-      "description": "Va directa al tablero para que cualquier supporter la apoye. Cuesta {{cost}} — te quedan {{left}}.",
-      "idea": "Idea",
-      "idea_placeholder": "Un metrónomo que siga el mapa de tempo del tab",
-      "icon": "Icono",
-      "why": "Por qué importa",
-      "why_placeholder": "Qué intentas hacer hoy y dónde se te interpone la app.",
-      "post_for": "Publicar por"
     },
     "stepper": {
       "blocks": {
@@ -855,7 +803,6 @@
     }
   },
   "toast": {
-    "idea_posted": "Idea publicada",
     "proposal_filed": "Propuesta enviada"
   }
 }

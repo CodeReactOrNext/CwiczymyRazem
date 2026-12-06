@@ -57,6 +57,10 @@
     "duel_opponent_played": "Your opponent has played your duel — your move",
     "duel_opponent_played_named": "{{name}} has played your duel — your move",
     "duel_challenge": "challenges you to a duel",
-    "open_challenge": "Open challenge"
+    "open_challenge": "Open challenge",
+    "feedback_reply": "replied in your thread #{{number}}",
+    "feedback_closed_completed": "closed your thread #{{number}} as completed",
+    "feedback_closed_not_planned": "closed your thread #{{number}} as not planned",
+    "feedback_closed_duplicate": "closed your thread #{{number}} as a duplicate"
   }
 }

@@ -42,6 +42,7 @@ export type NavPagesTypes =
   | "jam"
   | "bosses"
   | "supporter"
+  | "feedback"
   | "guilds"
   | "wiki"
   | null;

@@ -33,6 +33,24 @@ const notification = (
 });
 
 describe("notificationHref", () => {
+  it("opens the feedback thread a reply or a close happened in", () => {
+    expect(
+      notificationHref(
+        notification({ type: "feedback_reply", feedbackNumber: 12 }),
+      ),
+    ).toBe("/feedback/12");
+    expect(
+      notificationHref(
+        notification({
+          type: "feedback_closed",
+          feedbackNumber: 3,
+          closeReason: "completed",
+        }),
+      ),
+    ).toBe("/feedback/3");
+    expect(notificationHref(notification({ type: "feedback_reply" }))).toBeNull();
+  });
+
   it("opens the recording a like or comment landed on", () => {
     expect(
       notificationHref(notification({ type: "like", recordingId: "rec1" })),

@@ -59,6 +59,10 @@
     "duel_opponent_played": "Rywal zagrał już wasz duel — twój ruch",
     "duel_opponent_played_named": "{{name}} zagrał już wasz duel — twój ruch",
     "duel_challenge": "wyzywa cię na duel",
-    "open_challenge": "Otwórz wyzwanie"
+    "open_challenge": "Otwórz wyzwanie",
+    "feedback_reply": "odpowiada w twoim wątku #{{number}}",
+    "feedback_closed_completed": "zamyka twój wątek #{{number}} jako zrobiony",
+    "feedback_closed_not_planned": "zamyka twój wątek #{{number}} jako niezaplanowany",
+    "feedback_closed_duplicate": "zamyka twój wątek #{{number}} jako duplikat"
   }
 }

@@ -8,8 +8,8 @@
  * money is what pays, not the calendar.
  *
  * The rate is what makes the prices under it legible: at 10 tokens a dollar a
- * token is worth about ten cents, so backing an idea costs a dime, a gear
- * proposal costs eighty of them and founding a guild costs ten dollars.
+ * token is worth about ten cents, so backing a gear proposal costs a dime,
+ * proposing one costs eighty of them and founding a guild costs ten dollars.
  * Re-pricing the whole economy is this one number.
  */
 
@@ -17,29 +17,16 @@
 export const TOKENS_PER_DOLLAR = 10;
 
 /**
- * What the badge itself is worth, once — enough to put an idea up and back a
- * few, which is the whole of what the badge alone buys. Founding a guild is
+ * What the badge itself is worth, once — enough to put gear up for a vote, or
+ * back a few proposals and refine a roadmap. Founding a guild is
  * deliberately out of its reach: a permanent claim on a name is not something
  * the welcome grant should hand out. It covers hand-marked thank-yous, who have
  * donated nothing the webhook ever saw.
  */
 export const SUPPORTER_WELCOME_TOKENS = 10;
 
-/** Posting an idea onto the roadmap board. */
-export const IDEA_COST = 5;
-
-/** Backing someone's idea, per point of weight. */
-export const IDEA_BACK_COST = 1;
-
 /**
- * Ceiling on how much weight one person may put on a single idea. Without it a
- * large wallet could carry a row on its own, and the board would rank by money
- * rather than by how many people want the thing.
- */
-export const MAX_BACKING_PER_IDEA = 3;
-
-/**
- * Proposing gear costs more than an idea: it is a spec somebody has to draw,
+ * Proposing gear is priced well above a vote: it is a spec somebody has to draw,
  * balance and fit into the drop tables, and the price is what keeps the board a
  * shortlist of things people actually want rather than a wishlist.
  */
@@ -117,9 +104,6 @@ export const GUILD_STASH_ROW_COST_STEP = 2;
  * gear goes to be forgotten rather than used.
  */
 export const GUILD_MAX_STASH_UPGRADES = 8;
-
-export const IDEA_TITLE_MAX = 90;
-export const IDEA_DESCRIPTION_MAX = 600;
 
 /**
  * Generating an AI roadmap for yourself. Priced above a gear proposal because

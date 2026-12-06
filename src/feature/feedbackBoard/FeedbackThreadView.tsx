@@ -1,0 +1,443 @@
+import { Button } from "assets/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "assets/components/ui/dropdown-menu";
+import { Skeleton } from "assets/components/ui/skeleton";
+import { Textarea } from "assets/components/ui/textarea";
+import { cn } from "assets/lib/utils";
+import { BackLink } from "components/BackLink/BackLink";
+import { ConfirmDialog } from "components/ConfirmDialog/ConfirmDialog";
+import { EmptyState } from "components/EmptyState/EmptyState";
+import { LoadingSwap } from "components/LoadingSwap/LoadingSwap";
+import { PAGE_CONTENT } from "components/PageShell/PageShell";
+import Avatar from "components/UI/Avatar";
+import {
+  KIND_ICON,
+  KindChip,
+  StatusBadge,
+  useTimeAgo,
+} from "feature/feedbackBoard/components/FeedbackBits";
+import {
+  FeedbackEntryCard,
+  FeedbackEventRow,
+} from "feature/feedbackBoard/components/FeedbackEntryCard";
+import { FEEDBACK_COMMENT_MAX } from "feature/feedbackBoard/constants/feedbackBoard.constants";
+import {
+  useFeedbackThread,
+  useFeedbackThreadActions,
+  useFeedbackVote,
+} from "feature/feedbackBoard/hooks/useFeedbackBoard";
+import { feedbackErrorCode } from "feature/feedbackBoard/services/feedbackBoard.service";
+import type {
+  FeedbackAuthor,
+  FeedbackCloseReason,
+  FeedbackThread,
+} from "feature/feedbackBoard/types/feedbackBoard.types";
+import {
+  FEEDBACK_CLOSE_REASONS,
+  FEEDBACK_KINDS,
+} from "feature/feedbackBoard/types/feedbackBoard.types";
+import { selectUserAuth } from "feature/user/store/userSlice";
+import { useTranslation } from "hooks/useTranslation";
+import {
+  ChevronDown,
+  CircleCheck,
+  Monitor,
+  RotateCcw,
+  ThumbsUp,
+  Trash2,
+} from "lucide-react";
+import { useRouter } from "next/router";
+import { useState } from "react";
+import { FaDiscord } from "react-icons/fa6";
+import { useAppSelector } from "store/hooks";
+
+const ThreadSkeleton = () => (
+  <div className='flex flex-col gap-8' aria-busy='true'>
+    <div className='space-y-3'>
+      <Skeleton className='h-8 w-2/3' />
+      <Skeleton className='h-5 w-1/2' />
+    </div>
+    <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]'>
+      <div className='flex flex-col gap-4'>
+        <Skeleton variant='block' className='h-48' />
+        <Skeleton variant='block' className='h-28' />
+      </div>
+      <Skeleton variant='block' className='h-56' />
+    </div>
+  </div>
+);
+
+/** Everybody who has written in the thread, once each, the author first. */
+const participantsOf = (thread: FeedbackThread): FeedbackAuthor[] => {
+  const seen = new Set<string>();
+  return [thread.author, ...thread.entries.map((entry) => entry.author)].filter(
+    (author) => {
+      const key = author.uid ?? `discord:${author.name}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    },
+  );
+};
+
+const SidebarSection = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) => (
+  <section>
+    <h2 className='text-xs font-semibold text-zinc-400'>{title}</h2>
+    <div className='mt-2.5'>{children}</div>
+  </section>
+);
+
+/** The box under the timeline: write a reply, and close or reopen from the same place. */
+const Composer = ({ thread }: { thread: FeedbackThread }) => {
+  const { t } = useTranslation("feedback");
+  const [body, setBody] = useState("");
+  const { comment, setStatus } = useFeedbackThreadActions(thread.number);
+  const busy = comment.isPending || setStatus.isPending;
+  const hasText = body.trim().length > 0;
+
+  const send = async () => {
+    if (!hasText) return;
+    await comment.mutateAsync(body);
+    setBody("");
+  };
+
+  // GitHub's "close with comment": what is in the box goes in first.
+  const changeStatus = async (
+    status: "open" | "closed",
+    reason?: FeedbackCloseReason,
+  ) => {
+    if (hasText) await send();
+    await setStatus.mutateAsync({ status, reason });
+  };
+
+  const closeLabel = hasText
+    ? t("board.thread.close_with_comment")
+    : t("board.thread.close");
+
+  return (
+    <section className='rounded-lg bg-zinc-900/40 p-4 sm:p-5'>
+      <Textarea
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        placeholder={t("board.thread.comment_placeholder")}
+        aria-label={t("board.thread.comment_placeholder")}
+        maxLength={FEEDBACK_COMMENT_MAX}
+        rows={4}
+        className='resize-y px-4 py-3'
+      />
+      <div className='mt-3 flex flex-wrap items-center justify-end gap-2'>
+        {thread.canClose && thread.status === "closed" && (
+          <Button
+            variant='ghost'
+            disabled={busy}
+            onClick={() => void changeStatus("open").catch(() => undefined)}>
+            <RotateCcw />
+            {t("board.thread.reopen")}
+          </Button>
+        )}
+
+        {thread.canClose &&
+          thread.status === "open" &&
+          (thread.canModerate ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant='ghost' disabled={busy}>
+                  <CircleCheck className='text-purple-400' />
+                  {closeLabel}
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                {FEEDBACK_CLOSE_REASONS.map((reason) => (
+                  <DropdownMenuItem
+                    key={reason}
+                    onSelect={() =>
+                      void changeStatus("closed", reason).catch(() => undefined)
+                    }>
+                    {t(`board.thread.close_as.${reason}`)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              variant='ghost'
+              disabled={busy}
+              onClick={() =>
+                void changeStatus("closed", "completed").catch(() => undefined)
+              }>
+              <CircleCheck className='text-purple-400' />
+              {closeLabel}
+            </Button>
+          ))}
+
+        <Button
+          disabled={!hasText || busy}
+          loading={comment.isPending}
+          onClick={() => void send().catch(() => undefined)}>
+          {t("board.thread.comment")}
+        </Button>
+      </div>
+      {thread.discordUrl && (
+        <p className='mt-3 text-xs text-zinc-400'>
+          {t("board.thread.comment_discord_note")}
+        </p>
+      )}
+    </section>
+  );
+};
+
+const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
+  const { t } = useTranslation("feedback");
+  const router = useRouter();
+  const userAuth = useAppSelector(selectUserAuth);
+  const timeAgo = useTimeAgo();
+  const vote = useFeedbackVote();
+  const { relabel, removeComment, removeThread } = useFeedbackThreadActions(
+    thread.number,
+  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+
+  const participants = participantsOf(thread);
+  const KindIcon = KIND_ICON[thread.kind];
+
+  return (
+    <div className='flex flex-col gap-8'>
+      <header>
+        <h1 className='break-words text-2xl font-semibold leading-tight text-zinc-100 sm:text-3xl'>
+          {thread.title}{" "}
+          <span className='font-normal text-zinc-500'>#{thread.number}</span>
+        </h1>
+        <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-zinc-400'>
+          <StatusBadge
+            status={thread.status}
+            closeReason={thread.closeReason}
+          />
+          <span>
+            {t("board.thread.opened_by", {
+              name: thread.author.name,
+              time: timeAgo(thread.createdAt),
+            })}
+            {" · "}
+            {t("board.thread.comment_count", { count: thread.commentCount })}
+          </span>
+        </div>
+      </header>
+
+      <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]'>
+        <div className='flex min-w-0 flex-col gap-4'>
+          <FeedbackEntryCard
+            author={thread.author}
+            body={thread.body}
+            createdAt={thread.createdAt}
+            source='site'
+            isThreadAuthor
+            footer={
+              <>
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  aria-pressed={thread.hasMyVote}
+                  aria-label={t("board.thread.vote")}
+                  loading={vote.isPending}
+                  onClick={() => vote.mutate(thread.number)}
+                  className={cn(
+                    "tabular-nums",
+                    thread.hasMyVote &&
+                      "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20",
+                  )}>
+                  {!vote.isPending && <ThumbsUp />}
+                  {thread.voteCount > 0
+                    ? thread.voteCount
+                    : t("board.thread.vote")}
+                </Button>
+                {thread.client && (
+                  <span className='flex items-center gap-1.5 text-xs text-zinc-400'>
+                    <Monitor className='h-3.5 w-3.5' aria-hidden />
+                    {thread.client}
+                  </span>
+                )}
+              </>
+            }
+          />
+
+          {thread.entries.map((entry) =>
+            entry.type === "comment" ? (
+              <FeedbackEntryCard
+                key={entry.id}
+                author={entry.author}
+                body={entry.body}
+                createdAt={entry.createdAt}
+                source={entry.source}
+                isThreadAuthor={
+                  !!entry.author.uid && entry.author.uid === thread.author.uid
+                }
+                onDelete={
+                  thread.canModerate ||
+                  (!!userAuth && entry.author.uid === userAuth)
+                    ? () => setCommentToDelete(entry.id)
+                    : undefined
+                }
+              />
+            ) : (
+              <FeedbackEventRow key={entry.id} entry={entry} />
+            ),
+          )}
+
+          <Composer thread={thread} />
+        </div>
+
+        <aside className='flex flex-col gap-7 rounded-lg bg-zinc-900/40 p-5 lg:sticky lg:top-6'>
+          <SidebarSection title={t("board.thread.label")}>
+            {thread.canModerate ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    disabled={relabel.isPending}
+                    aria-label={t("board.thread.change_label")}>
+                    <KindIcon />
+                    {t(`board.kinds.${thread.kind}.label`)}
+                    <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='start'>
+                  {FEEDBACK_KINDS.map((kind) => (
+                    <DropdownMenuItem
+                      key={kind}
+                      onSelect={() => relabel.mutate(kind)}>
+                      <KindChip kind={kind} />
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <KindChip kind={thread.kind} />
+            )}
+          </SidebarSection>
+
+          <SidebarSection
+            title={t("board.thread.participants", {
+              count: participants.length,
+            })}>
+            <div className='flex flex-wrap gap-1.5'>
+              {participants.slice(0, 12).map((author) => (
+                <span key={author.uid ?? author.name} title={author.name}>
+                  <Avatar
+                    size='xs'
+                    name={author.name}
+                    avatarURL={author.avatar ?? undefined}
+                  />
+                </span>
+              ))}
+            </div>
+          </SidebarSection>
+
+          {thread.discordUrl && (
+            <SidebarSection title={t("board.thread.discord")}>
+              <p className='text-sm leading-relaxed text-zinc-400'>
+                {t("board.thread.discord_body")}
+              </p>
+              <Button asChild variant='secondary' size='sm' className='mt-3'>
+                <a href={thread.discordUrl} target='_blank' rel='noreferrer'>
+                  <FaDiscord size='1em' />
+                  {t("board.thread.open_discord")}
+                </a>
+              </Button>
+            </SidebarSection>
+          )}
+
+          {thread.canModerate && (
+            <Button
+              variant='ghost'
+              size='sm'
+              className='w-fit text-red-400 hover:text-red-300'
+              onClick={() => setConfirmDelete(true)}>
+              <Trash2 />
+              {t("board.thread.delete_thread")}
+            </Button>
+          )}
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t("board.thread.delete_thread_title", { number: thread.number })}
+        description={t("board.thread.delete_thread_body")}
+        confirmLabel={t("board.thread.delete_thread")}
+        cancelLabel={t("cancel")}
+        destructive
+        loading={removeThread.isPending}
+        onConfirm={async () => {
+          await removeThread.mutateAsync();
+          setConfirmDelete(false);
+          void router.push("/feedback");
+        }}
+      />
+
+      <ConfirmDialog
+        open={commentToDelete !== null}
+        onOpenChange={(open) => !open && setCommentToDelete(null)}
+        title={t("board.thread.delete_comment_title")}
+        confirmLabel={t("board.thread.delete_comment")}
+        cancelLabel={t("cancel")}
+        destructive
+        loading={removeComment.isPending}
+        onConfirm={async () => {
+          if (!commentToDelete) return;
+          await removeComment.mutateAsync(commentToDelete);
+          setCommentToDelete(null);
+        }}
+      />
+    </div>
+  );
+};
+
+/** /feedback/[number] — one thread: the report, the conversation, and its state. */
+export const FeedbackThreadView = ({ number }: { number: number }) => {
+  const { t } = useTranslation("feedback");
+  const userAuth = useAppSelector(selectUserAuth);
+  const {
+    data: thread,
+    isLoading,
+    error,
+  } = useFeedbackThread(number, !!userAuth);
+  const notFound = feedbackErrorCode(error) === "NOT_FOUND" || number < 1;
+
+  return (
+    <div className={cn("flex w-full flex-col gap-6", PAGE_CONTENT)}>
+      <BackLink label={t("board.all_threads")} href='/feedback' />
+
+      {notFound ? (
+        <EmptyState
+          title={t("board.errors.not_found")}
+          description={t("board.thread.gone_body")}
+        />
+      ) : error && !thread ? (
+        <EmptyState
+          title={t("error")}
+          description={t("board.thread.load_failed")}
+        />
+      ) : (
+        <LoadingSwap
+          isLoading={isLoading || !thread}
+          skeleton={<ThreadSkeleton />}>
+          {() => thread && <ThreadBody thread={thread} />}
+        </LoadingSwap>
+      )}
+    </div>
+  );
+};

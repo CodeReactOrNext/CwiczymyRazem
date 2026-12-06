@@ -2,7 +2,7 @@ import { cn } from "assets/lib/utils";
 import { type KostekMood, KostekStill } from "components/Mascot/Kostek";
 import type { ReactNode } from "react";
 
-export type PerkArtKind = "badge" | "roadmap" | "coach" | "shop" | "guild";
+export type PerkArtKind = "badge" | "coach" | "shop" | "guild";
 
 // Supporter amber, the colour of the badge and the avatar ring. Each shape
 // carries the hex and the matching palette class: the class is what shows in
@@ -71,25 +71,6 @@ const Badge = () => (
     <Sparkle x={34} y={50} s={1.1} />
     <Sparkle x={208} y={38} s={0.8} />
     <Sparkle x={214} y={104} s={1.3} />
-  </>
-);
-
-/** Deciding what gets built: a board of pinned ideas, Kostek pointing at the one it backs. */
-const Board = () => (
-  <>
-    <rect x={14} y={30} width={112} height={112} rx={12} {...PLATE} />
-    {[
-      { x: 26, y: 42, tone: PAPER },
-      { x: 74, y: 42, tone: PAPER_LIGHT },
-      { x: 26, y: 90, tone: PAPER_LIGHT },
-      { x: 74, y: 90, tone: AMBER },
-    ].map(({ x, y, tone }) => (
-      <g key={`${x}-${y}`}>
-        <rect x={x} y={y} width={40} height={40} rx={6} {...tone} />
-        <circle cx={x + 20} cy={y + 2} r={4} {...(tone === AMBER ? AMBER_DEEP : PLATE_LIGHT)} />
-      </g>
-    ))}
-    <KostekAt x={128} y={44} h={104} mood='nudge' lookAt='left' />
   </>
 );
 
@@ -166,7 +147,6 @@ const Guild = () => (
 
 const ART: Record<PerkArtKind, () => ReactNode> = {
   badge: Badge,
-  roadmap: Board,
   coach: RouteMap,
   shop: DressUp,
   guild: Guild,

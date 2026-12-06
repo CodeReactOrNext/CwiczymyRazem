@@ -37,5 +37,128 @@
     "placeholder": "Napisz, co myślisz...",
     "maybe_later": "Może później",
     "share": "Podziel się opinią"
+  },
+  "board": {
+    "eyebrow": "Błędy, pytania, pomysły",
+    "title": "Zgłoszenia",
+    "subtitle": "Coś nie działa, utknąłeś albo masz pomysł? Załóż wątek. Każdy może go przeczytać i się dopisać, a trafia też na naszego Discorda.",
+    "new_thread": "Nowy wątek",
+    "all_threads": "Wszystkie wątki",
+    "search": "Szukaj wątków",
+    "clear_search": "Wyczyść wyszukiwanie",
+    "filters": {
+      "status": "Stan wątku",
+      "kind": "Etykieta",
+      "all": "Wszystkie"
+    },
+    "status": {
+      "open": "Otwarte",
+      "closed": "Zamknięte"
+    },
+    "sort": {
+      "label": "Sortuj wątki",
+      "newest": "Najnowsze",
+      "votes": "Najwięcej +1",
+      "active": "Ostatnio aktywne"
+    },
+    "kinds": {
+      "bug": {
+        "label": "Błąd",
+        "plural": "Błędy",
+        "description": "Coś jest zepsute albo działa inaczej, niż powinno.",
+        "title_placeholder": "Metronom rozjeżdża się po pauzie w sesji",
+        "body_placeholder": "Co się stało?\n\nCo powinno się stać?\n\nJak do tego dojść (krok po kroku):\n1.\n2.\n3."
+      },
+      "question": {
+        "label": "Pytanie",
+        "plural": "Pytania",
+        "description": "Nie wiesz, jak coś działa? Zapytaj, a odpowiedź zostanie tu dla następnej osoby.",
+        "title_placeholder": "Jak liczone są punkty za sesję?",
+        "body_placeholder": "Co próbujesz zrobić i w którym miejscu utknąłeś?"
+      },
+      "feedback": {
+        "label": "Feedback",
+        "plural": "Feedback",
+        "description": "Pomysł, życzenie albo coś, co cię w aplikacji irytuje.",
+        "title_placeholder": "Pozwólcie zapętlić jeden fragment utworu",
+        "body_placeholder": "Czego potrzebujesz i w czym by ci to pomogło?"
+      }
+    },
+    "row": {
+      "opened": "#{{number}} otwarty {{time}} przez {{name}}",
+      "closed": "#{{number}} od {{name}} zamknięty {{time}}",
+      "votes": "+1 od {{count}} osób",
+      "votes_one": "+1 od 1 osoby",
+      "comments": "Komentarze: {{count}}",
+      "comments_one": "1 komentarz"
+    },
+    "empty": {
+      "open_title": "Brak otwartych wątków",
+      "open_body": "Na razie nic nie czeka. Jeśli coś cię uwiera, napisz o tym pierwszy.",
+      "closed_title": "Nic jeszcze nie zamknięto",
+      "closed_body": "Tu trafiają wątki naprawione, z odpowiedzią albo odrzucone.",
+      "filtered_title": "Żaden wątek nie pasuje",
+      "filtered_body": "Spróbuj innej etykiety albo innego wyszukiwania."
+    },
+    "errors": {
+      "limit": "Na dziś to limit. Spróbuj jutro.",
+      "forbidden": "Nie możesz tego zrobić w tym wątku.",
+      "not_found": "Ten wątek nie istnieje"
+    },
+    "badges": {
+      "developer": "Twórca",
+      "author": "Autor",
+      "via_discord": "z Discorda"
+    },
+    "events": {
+      "reopened": "otwiera ponownie",
+      "relabeled": "zmienia etykietę na",
+      "closed_completed": "zamyka jako zrobione",
+      "closed_not_planned": "zamyka jako niezaplanowane",
+      "closed_duplicate": "zamyka jako duplikat"
+    },
+    "thread": {
+      "opened_by": "Otwarty {{time}} przez {{name}}",
+      "comment_count": "Komentarze: {{count}}",
+      "comment_count_one": "1 komentarz",
+      "vote": "+1",
+      "more": "Więcej",
+      "comment": "Skomentuj",
+      "comment_placeholder": "Napisz komentarz",
+      "comment_discord_note": "Komentarze pojawiają się też w poście tego wątku na Discordzie.",
+      "close": "Zamknij wątek",
+      "close_with_comment": "Zamknij z komentarzem",
+      "close_as": {
+        "completed": "Zamknij jako zrobione",
+        "not_planned": "Zamknij jako niezaplanowane",
+        "duplicate": "Zamknij jako duplikat"
+      },
+      "reopen": "Otwórz ponownie",
+      "label": "Etykieta",
+      "change_label": "Zmień etykietę",
+      "participants": "Uczestnicy: {{count}}",
+      "participants_one": "1 uczestnik",
+      "discord": "Discord",
+      "discord_body": "Ten wątek ma swój post na naszym Discordzie. Odpowiedzi napisane tam pojawiają się tutaj.",
+      "open_discord": "Otwórz na Discordzie",
+      "delete_comment": "Usuń komentarz",
+      "delete_comment_title": "Usunąć ten komentarz?",
+      "delete_thread": "Usuń wątek",
+      "delete_thread_title": "Usunąć wątek #{{number}}?",
+      "delete_thread_body": "Wątek, jego komentarze i post na Discordzie znikną na zawsze.",
+      "gone_body": "Mógł zostać usunięty albo link jest błędny.",
+      "load_failed": "Wątek się nie wczytał. Spróbuj za chwilę."
+    },
+    "new": {
+      "title": "Nowy wątek",
+      "subtitle": "Każdy może go przeczytać i odpowiedzieć, a trafia też na naszego Discorda.",
+      "kind": "Co to jest?",
+      "title_label": "Tytuł",
+      "body_label": "Szczegóły",
+      "similar": "Może to już tu jest:",
+      "client_note": "Dodamy, gdzie korzystasz z aplikacji: {{client}}",
+      "public_note": "Piszesz jako {{name}}. Wątek jest publiczny, a jego kopia trafia na nasz serwer Discord.",
+      "submit": "Utwórz wątek"
+    }
   }
 }

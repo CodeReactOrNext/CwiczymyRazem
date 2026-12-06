@@ -1,5 +1,5 @@
 import {
-  IDEA_COST,
+  GEAR_PROPOSAL_COST,
   SUPPORTER_WELCOME_TOKENS,
   TOKENS_PER_DOLLAR,
 } from "feature/supporterPanel/constants/supporterPanel.constants";
@@ -60,7 +60,7 @@ describe("the pile does not refill", () => {
 
 describe("canSpend", () => {
   it("allows what the wallet covers", () => {
-    expect(canSpend(1, EMPTY_WALLET, IDEA_COST, true)).toBe(true);
+    expect(canSpend(1, EMPTY_WALLET, GEAR_PROPOSAL_COST, true)).toBe(true);
   });
 
   it("refuses once the wallet is spent out", () => {

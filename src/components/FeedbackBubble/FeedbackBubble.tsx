@@ -95,7 +95,7 @@ export const FeedbackModal = ({ isOpen, onClose, onSent, variant = "default" }: 
                     text={t("prompt.anytime")}
                     values={{
                       button: (
-                        <span className="text-zinc-400 font-medium">{t("send_feedback")}</span>
+                        <span className="text-zinc-400 font-medium">{t("board.title")}</span>
                       ),
                     }}
                   />

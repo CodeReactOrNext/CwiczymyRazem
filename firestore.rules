@@ -313,6 +313,28 @@ service cloud.firestore {
       allow read, write: if false; // Admin SDK only
     }
 
+    // ─── Feedback board (/feedback) ───────────────────────────────────────────
+    // Bug reports, questions and ideas from any player, mirrored to Discord.
+    // Thread numbers come from a counter and the daily posting limits sit in
+    // feedbackLimits, so every read and write goes through /api/feedback-board/*
+    // (Admin SDK). A client that could write here could skip the limits, post
+    // under somebody else's name or close anybody's thread.
+    match /feedbackThreads/{threadId} {
+      allow read, write: if false; // Admin SDK only
+
+      match /entries/{entryId} {
+        allow read, write: if false; // Admin SDK only
+      }
+    }
+
+    match /feedbackMeta/{docId} {
+      allow read, write: if false; // Admin SDK only
+    }
+
+    match /feedbackLimits/{userId} {
+      allow read, write: if false; // Admin SDK only
+    }
+
     // ─── Weekly community goal ────────────────────────────────────────────────
     // The goal itself, and the supporter ballot that picks next week's. Progress
     // is never stored — it is aggregated from practice reports on read — so the

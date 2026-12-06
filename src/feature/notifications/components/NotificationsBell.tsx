@@ -30,6 +30,7 @@ import {
   AtSign,
   Bell,
   CheckCheck,
+  CircleCheck,
   Dumbbell,
   Gem,
   Heart,
@@ -399,6 +400,43 @@ const typeConfig = {
           <>
             {": "}
             <span className='font-semibold text-zinc-100'>{n.roadmapGoal}</span>
+          </>
+        ) : null}
+      </span>
+    ),
+  },
+  feedback_reply: {
+    icon: <MessageSquare className='fill-current' />,
+    tone: "cyan",
+    label: (n: any, t: Translate) => (
+      <span>
+        {t("bell.feedback_reply", { number: n.feedbackNumber ?? "" })}
+        {n.feedbackTitle ? (
+          <>
+            {": "}
+            <span className='font-semibold text-zinc-100'>{n.feedbackTitle}</span>
+          </>
+        ) : null}
+        {n.messageSnippet && (
+          <span className='mt-1 block truncate text-xs italic text-zinc-500'>
+            &ldquo;{n.messageSnippet}&rdquo;
+          </span>
+        )}
+      </span>
+    ),
+  },
+  feedback_closed: {
+    icon: <CircleCheck />,
+    tone: "emerald",
+    label: (n: any, t: Translate) => (
+      <span>
+        {t(`bell.feedback_closed_${n.closeReason ?? "completed"}`, {
+          number: n.feedbackNumber ?? "",
+        })}
+        {n.feedbackTitle ? (
+          <>
+            {": "}
+            <span className='font-semibold text-zinc-100'>{n.feedbackTitle}</span>
           </>
         ) : null}
       </span>

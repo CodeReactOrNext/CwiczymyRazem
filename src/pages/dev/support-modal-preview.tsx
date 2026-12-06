@@ -25,8 +25,6 @@ const VARIANTS: { variant: SupportModalVariant; label: string }[] = [
 ];
 
 const FIXTURE_BOARD: RoadmapBoard = {
-  ideas: [],
-  myBacking: {},
   myUid: "preview",
   isOwner: false,
   wallet: {

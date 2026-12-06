@@ -133,10 +133,6 @@
         "title": "Twoje imię na ścianie",
         "body": "Bursztynowa obwódka wokół avatara i miejsce wśród graczy, którzy finansują Riff Quest."
       },
-      "roadmap": {
-        "title": "Decyduj, co powstanie",
-        "body": "Zgłaszaj, co chcesz, żeby powstało, i popieraj pomysły innych supporterów."
-      },
       "coach": {
         "title": "Roadmapa pod twój cel",
         "body": "Opisz, co chcesz grać, a coach rozpisze etapy, ćwiczenia, lekcje i utwory, które cię tam doprowadzą."
@@ -262,7 +258,6 @@
     "subtitle": "Wybierz, co powstanie jako następne, i ustal tydzień, w który gra cała aplikacja.",
     "eyebrow": "Wspierający",
     "tabs": {
-      "roadmap": "Plan rozwoju",
       "gear": "Sprzęt",
       "shop": "Sklep ze skinami",
       "guild": "Załóż gildię",
@@ -287,10 +282,6 @@
     "try_again": "Spróbuj ponownie",
     "info": {
       "surfaces": {
-        "roadmap": {
-          "title": "Plan rozwoju",
-          "body": "Zgłoś, czego brakuje w aplikacji, i popchnij pomysły, które chcesz zobaczyć. To, co tablica wspiera najmocniej, trafia do budowy jako następne."
-        },
         "gear": {
           "title": "Sprzęt",
           "body": "Zgłoś gitarę, wzmacniacz albo efekt do Arsenału i popchnij te, które chcesz zobaczyć narysowane. To, co tu urośnie, powstaje."
@@ -352,49 +343,6 @@
       "closed_short": "Zamknięte",
       "maxed": "Maksimum",
       "back": "Wesprzyj"
-    },
-    "board": {
-      "empty_title": "Na tablicy jeszcze nic nie ma",
-      "empty_body": "Co trafi tu pierwsze, ustawi kierunek. Zgłoś to, czego wciąż brakuje ci w aplikacji.",
-      "post": "Zgłoś pomysł",
-      "intro": "Najmocniej wspierane pomysły powstają jako pierwsze. Wydane tokeny nie wracają.",
-      "groups": {
-        "open": "Otwarte",
-        "shipped": "Wydane",
-        "declined": "Nie będzie"
-      },
-      "status": {
-        "open": "Otwarte",
-        "planned": "Zaplanowane",
-        "in_progress": "W trakcie",
-        "shipped": "Wydane",
-        "declined": "Nie będzie"
-      },
-      "status_label": "Status pomysłu"
-    },
-    "icons": {
-      "idea": "Ogólny pomysł",
-      "guitar": "Gitara i gryf",
-      "song": "Utwory i tabulatury",
-      "practice": "Ćwiczenia i timer",
-      "tone": "Brzmienie i audio",
-      "recording": "Nagrywanie",
-      "gear": "Arsenał i sprzęt",
-      "ranking": "Rankingi i sezony",
-      "stats": "Statystyki i postęp",
-      "mobile": "Aplikacja mobilna i desktopowa",
-      "bug": "Coś nie działa",
-      "polish": "Szlify i drobne poprawki"
-    },
-    "new_idea": {
-      "title": "Dodaj pomysł do planu rozwoju",
-      "description": "Trafia prosto na tablicę, żeby każdy wspierający mógł go poprzeć. Koszt: {{cost}} — zostało ci {{left}}.",
-      "idea": "Pomysł",
-      "idea_placeholder": "Metronom, który podąża za mapą tempa tabulatury",
-      "icon": "Ikona",
-      "why": "Dlaczego to ważne",
-      "why_placeholder": "Co próbujesz dziś zrobić i w którym miejscu aplikacja ci przeszkadza.",
-      "post_for": "Zgłoś za"
     },
     "stepper": {
       "blocks": {
@@ -871,7 +819,6 @@
     }
   },
   "toast": {
-    "idea_posted": "Pomysł dodany",
     "proposal_filed": "Propozycja zgłoszona"
   }
 }

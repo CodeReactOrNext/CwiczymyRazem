@@ -55,6 +55,7 @@ import {
   Lock,
   LogOut,
   Map as MapIcon,
+  MessagesSquare,
   Mic2,
   Music2,
   Route,
@@ -428,6 +429,7 @@ const RockSidebar = ({ pageId }: RockSidebarProps) => {
     if (pathname.startsWith("/roadmap")) return "roadmap";
     if (pathname.startsWith("/supporter")) return "supporter";
     if (pathname.startsWith("/wiki")) return "wiki";
+    if (pathname.startsWith("/feedback")) return "feedback";
     return null;
   };
 
@@ -573,6 +575,14 @@ const RockSidebar = ({ pageId }: RockSidebarProps) => {
       icon: <BookOpen size={18} />,
       muted: true,
       tooltip: t("knowledge_base_tooltip"),
+    },
+    {
+      id: "feedback",
+      name: t("feedback"),
+      href: "/feedback",
+      icon: <MessagesSquare size={18} />,
+      muted: true,
+      tooltip: t("feedback_tooltip"),
     },
     {
       id: "settings",

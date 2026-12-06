@@ -33,9 +33,132 @@
     "got_idea": "Got an idea?",
     "found_bug": "Found a bug?",
     "annoys": "Something annoys you?",
-    "anytime": "You can also share feedback anytime via the {{button}} button in the sidebar.",
+    "anytime": "You can also post on the {{button}} board in the sidebar any time.",
     "placeholder": "Tell us what's on your mind...",
     "maybe_later": "Maybe later",
     "share": "Share feedback"
+  },
+  "board": {
+    "eyebrow": "Bugs, questions, ideas",
+    "title": "Feedback",
+    "subtitle": "Found a bug, stuck on something, or have an idea? Open a thread. Everyone can see it and chip in, and it lands on our Discord too.",
+    "new_thread": "New thread",
+    "all_threads": "All threads",
+    "search": "Search threads",
+    "clear_search": "Clear search",
+    "filters": {
+      "status": "Thread state",
+      "kind": "Label",
+      "all": "All"
+    },
+    "status": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "sort": {
+      "label": "Sort threads",
+      "newest": "Newest",
+      "votes": "Most +1s",
+      "active": "Recently active"
+    },
+    "kinds": {
+      "bug": {
+        "label": "Bug",
+        "plural": "Bugs",
+        "description": "Something is broken or doesn't work the way it should.",
+        "title_placeholder": "The metronome drifts after pausing a session",
+        "body_placeholder": "What happened?\n\nWhat did you expect to happen?\n\nHow to get there (step by step):\n1.\n2.\n3."
+      },
+      "question": {
+        "label": "Question",
+        "plural": "Questions",
+        "description": "Not sure how something works? Ask, and the answer stays here for the next person.",
+        "title_placeholder": "How are points for a session counted?",
+        "body_placeholder": "What are you trying to do, and where did you get stuck?"
+      },
+      "feedback": {
+        "label": "Feedback",
+        "plural": "Feedback",
+        "description": "An idea, a wish, or something that bugs you about the app.",
+        "title_placeholder": "Let me loop one section of a song",
+        "body_placeholder": "What would you like, and what would it help you do?"
+      }
+    },
+    "row": {
+      "opened": "#{{number}} opened {{time}} by {{name}}",
+      "closed": "#{{number}} by {{name}} was closed {{time}}",
+      "votes": "{{count}} people said +1",
+      "votes_one": "1 person said +1",
+      "comments": "{{count}} comments",
+      "comments_one": "1 comment"
+    },
+    "empty": {
+      "open_title": "No open threads",
+      "open_body": "Nothing waiting right now. If something bugs you, be the first to say it.",
+      "closed_title": "Nothing closed yet",
+      "closed_body": "Threads that are fixed, answered or turned down end up here.",
+      "filtered_title": "No threads match",
+      "filtered_body": "Try another label or a different search."
+    },
+    "errors": {
+      "limit": "That's the limit for today. Try again tomorrow.",
+      "forbidden": "You can't do that in this thread.",
+      "not_found": "This thread doesn't exist"
+    },
+    "badges": {
+      "developer": "Developer",
+      "author": "Author",
+      "via_discord": "via Discord"
+    },
+    "events": {
+      "reopened": "reopened this",
+      "relabeled": "changed the label to",
+      "closed_completed": "closed this as completed",
+      "closed_not_planned": "closed this as not planned",
+      "closed_duplicate": "closed this as a duplicate"
+    },
+    "thread": {
+      "opened_by": "{{name}} opened this {{time}}",
+      "comment_count": "{{count}} comments",
+      "comment_count_one": "1 comment",
+      "vote": "+1",
+      "more": "More",
+      "comment": "Comment",
+      "comment_placeholder": "Leave a comment",
+      "comment_discord_note": "Comments show up in this thread's Discord post as well.",
+      "close": "Close thread",
+      "close_with_comment": "Close with comment",
+      "close_as": {
+        "completed": "Close as completed",
+        "not_planned": "Close as not planned",
+        "duplicate": "Close as duplicate"
+      },
+      "reopen": "Reopen",
+      "label": "Label",
+      "change_label": "Change label",
+      "participants": "{{count}} participants",
+      "participants_one": "1 participant",
+      "discord": "Discord",
+      "discord_body": "This thread has its own post on our Discord. Replies written there show up here.",
+      "open_discord": "Open on Discord",
+      "delete_comment": "Delete comment",
+      "delete_comment_title": "Delete this comment?",
+      "delete_thread": "Delete thread",
+      "delete_thread_title": "Delete thread #{{number}}?",
+      "delete_thread_body": "The thread, its comments and its Discord post are removed for good.",
+      "gone_body": "It may have been deleted, or the link is wrong.",
+      "load_failed": "The thread didn't load. Try again in a moment."
+    },
+    "new": {
+      "title": "New thread",
+      "subtitle": "Everyone can read it and reply, and it's posted to our Discord too.",
+      "kind": "What is it?",
+      "title_label": "Title",
+      "body_label": "Details",
+      "similar": "Maybe it's already here:",
+      "client_note": "We'll add where you're using the app: {{client}}",
+      "public_note": "Posting as {{name}}. The thread is public, and a copy goes to our Discord server.",
+      "submit": "Create thread"
+    }
   }
 }

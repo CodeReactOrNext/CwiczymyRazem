@@ -10,6 +10,7 @@ import {
   HandHeart,
   Home,
   Medal,
+  MessagesSquare,
   Music2,
   Repeat,
   ScrollText,
@@ -75,7 +76,8 @@ const EXTRA_PAGES: SearchPage[] = [
   { id: "seasons", label: "Seasons", href: "/seasons", icon: CalendarRange, group: "community" },
   { id: "gear-leaderboard", label: "Gear Leaderboard", href: "/leaderboard/gear", icon: Guitar, group: "community" },
   { id: "scoring", label: "How scoring works", href: "/scoring", icon: Calculator, group: "other", keywords: "points" },
-  { id: "supporter", label: "Supporter", titleKey: "nav:supporter", href: "/supporter", icon: HandHeart, group: "other", keywords: "premium support ideas" },
+  { id: "supporter", label: "Supporter", titleKey: "nav:supporter", href: "/supporter", icon: HandHeart, group: "other", keywords: "premium support" },
+  { id: "feedback", label: "Feedback", titleKey: "nav:feedback", href: "/feedback", icon: MessagesSquare, group: "other", keywords: "bug report question idea suggestion issue help contact discord" },
 ];
 
 export const SEARCH_PAGES: readonly SearchPage[] = [

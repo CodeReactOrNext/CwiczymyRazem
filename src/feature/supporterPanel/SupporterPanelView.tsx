@@ -6,7 +6,6 @@ import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
 import { GearBoardTab } from "feature/gearProposals/components/GearBoardTab";
 import { GuildFoundingPanel } from "feature/guilds/components/GuildFoundingPanel";
 import { RoadmapPerks } from "feature/roadmap/components/RoadmapPerks";
-import { RoadmapBoardTab } from "feature/supporterPanel/components/RoadmapBoardTab";
 import { ShopWindowBank } from "feature/supporterPanel/components/ShopWindowBank";
 import { SkinShopTab } from "feature/supporterPanel/components/SkinShopTab";
 import { SupporterInfo } from "feature/supporterPanel/components/SupporterInfo";
@@ -17,25 +16,24 @@ import { SupporterWall } from "feature/supportTeam/components/SupporterWall";
 import { useSupportTeam } from "feature/supportTeam/hooks/useSupportTeam";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
-import { Guitar, Heart, Info, Map, Shield, Store } from "lucide-react";
+import { Guitar, Heart, Info, Shield, Store } from "lucide-react";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { useAppSelector } from "store/hooks";
 
-type SupporterTab = "roadmap" | "gear" | "shop" | "guild" | "wall" | "info";
+type SupporterTab = "gear" | "shop" | "guild" | "wall" | "info";
 
-/** Labels are keys in `supporter:panel.tabs`. */
-const TABS: { id: SupporterTab; icon: typeof Map }[] = [
-  { id: "roadmap", icon: Map },
-  { id: "gear", icon: Guitar },
+/** Labels are keys in `supporter:panel.tabs`. The shop opens first (owner's call, 2026-12-06). */
+const TABS: { id: SupporterTab; icon: typeof Heart }[] = [
   { id: "shop", icon: Store },
+  { id: "gear", icon: Guitar },
   { id: "guild", icon: Shield },
   { id: "wall", icon: Heart },
   { id: "info", icon: Info },
 ];
 
 /** What somebody without the badge can open: the ask, and the shop window. */
-const VISITOR_TABS: { id: "support" | "shop"; icon: typeof Map }[] = [
+const VISITOR_TABS: { id: "support" | "shop"; icon: typeof Heart }[] = [
   { id: "support", icon: Heart },
   { id: "shop", icon: Store },
 ];
@@ -55,27 +53,34 @@ export const SupporterPanelView = () => {
   const { t } = useTranslation("supporter");
   const router = useRouter();
   const [tab, setTab] = useState<SupporterTab>(() =>
-    isSupporterTab(router.query.tab) ? router.query.tab : "roadmap",
+    isSupporterTab(router.query.tab) ? router.query.tab : "shop",
   );
 
   /**
    * The open tab lives in the URL as well as in state, so a page of its own —
-   * writing a gear proposal — can send somebody back to the board they left
-   * rather than to the roadmap.
+   * writing a gear proposal — can send somebody back to the board they left.
    */
-  // Player Roadmaps are a tab of the Roadmaps page now; an old link to the
-  // tab that used to hold them here lands there instead of on the roadmap tab.
-  const movedToRoadmaps = router.query.tab === "players";
+  // Player Roadmaps are a tab of the Roadmaps page now, and the roadmap board
+  // of ideas became the feedback board (2026-12-06): old links to either tab
+  // land on the page that holds it now.
+  const movedTo =
+    router.query.tab === "players"
+      ? "/ai-coach"
+      : router.query.tab === "roadmap"
+        ? "/feedback?kind=feedback"
+        : null;
   useEffect(() => {
-    if (movedToRoadmaps) void router.replace("/ai-coach");
-  }, [movedToRoadmaps, router]);
+    if (movedTo) void router.replace(movedTo);
+  }, [movedTo, router]);
 
-  // A visitor sees two tabs; a link to the shop lands on the window, anything else on the ask.
-  const visitorTab = tab === "shop" ? "shop" : "support";
+  // A visitor sees two tabs; a link to the shop lands on the window, anything
+  // else on the ask. Read from the URL, not the state: the state defaults to
+  // the supporter's first tab, the shop, and a visitor's first is the ask.
+  const visitorTab = router.query.tab === "shop" ? "shop" : "support";
 
-  /** "support" is a visitor's tab; in state it falls back to the roadmap, a supporter's first tab. */
+  /** "support" is a visitor's tab; in state it falls back to the shop, a supporter's first tab. */
   const openTab = (next: SupporterTab | "support") => {
-    setTab(next === "support" ? "roadmap" : next);
+    setTab(next === "support" ? "shop" : next);
     void router.replace(
       { pathname: router.pathname, query: { ...router.query, tab: next } },
       undefined,
@@ -87,7 +92,7 @@ export const SupporterPanelView = () => {
   const { isSupport, isLoading: isRosterLoading } = useSupportTeam();
   const isSupporter = isSupport(userAuth);
 
-  const { data: board, isLoading } = useSupporterRoadmap(isSupporter);
+  const { data: board } = useSupporterRoadmap(isSupporter);
 
   return (
     <div className='flex w-full flex-col'>
@@ -165,10 +170,6 @@ export const SupporterPanelView = () => {
                 </button>
               ))}
             </div>
-
-            {tab === "roadmap" && (
-              <RoadmapBoardTab board={board} isLoading={isLoading} />
-            )}
 
             {tab === "gear" && <GearBoardTab enabled={isSupporter} />}
 

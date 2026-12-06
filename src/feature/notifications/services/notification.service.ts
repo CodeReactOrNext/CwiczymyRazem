@@ -35,7 +35,9 @@ type NotificationType =
   | "duel_reminder"
   | "duel_opponent_played"
   | "duel_challenge"
-  | "duel_result";
+  | "duel_result"
+  | "feedback_reply"
+  | "feedback_closed";
 
 export interface AppNotification {
   id: string;
@@ -87,6 +89,11 @@ export interface AppNotification {
   hoursLeft?: number;
   /** A challenge sent to the recipient by name — opens /duels?invite=. */
   inviteId?: string;
+  // A feedback-board thread: a reply in it (the snippet rides in
+  // `messageSnippet`), or it was closed, and why.
+  feedbackNumber?: number;
+  feedbackTitle?: string;
+  closeReason?: "completed" | "not_planned" | "duplicate";
   // A live motivation: whether it completed a Hype, and how many players made it.
   hype?: boolean;
   hypeCount?: number;
@@ -140,6 +147,11 @@ export const notificationHref = (n: AppNotification): string | null => {
     n.type === "duel_result"
   )
     return n.duelId ? `/duels?duel=${n.duelId}` : "/duels";
+  if (
+    (n.type === "feedback_reply" || n.type === "feedback_closed") &&
+    n.feedbackNumber
+  )
+    return `/feedback/${n.feedbackNumber}`;
   if (n.type === "duel_challenge")
     return n.inviteId ? `/duels?invite=${n.inviteId}` : "/duels";
   return null;
@@ -228,6 +240,16 @@ export const notificationText = (
       return {
         title: "Your roadmap is ready",
         body: `The coach finished writing${n.roadmapGoal ? ` "${n.roadmapGoal}"` : " your roadmap"} — open it to start.`,
+      };
+    case "feedback_reply":
+      return {
+        title: `New reply in #${n.feedbackNumber ?? ""}`,
+        body: `${sender}replied${n.feedbackTitle ? ` in "${n.feedbackTitle}"` : " in your thread"}${n.messageSnippet ? `: "${n.messageSnippet}"` : ""}`,
+      };
+    case "feedback_closed":
+      return {
+        title: `Thread #${n.feedbackNumber ?? ""} closed`,
+        body: `${sender}closed${n.feedbackTitle ? ` "${n.feedbackTitle}"` : " your thread"}${n.closeReason === "completed" ? " as completed" : n.closeReason === "duplicate" ? " as a duplicate" : n.closeReason === "not_planned" ? " as not planned" : ""}.`,
       };
     case "chat_mention":
       return {

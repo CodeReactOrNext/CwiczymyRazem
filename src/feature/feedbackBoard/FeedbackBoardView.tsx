@@ -1,0 +1,260 @@
+import { Button } from "assets/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "assets/components/ui/select";
+import { Skeleton } from "assets/components/ui/skeleton";
+import { cn } from "assets/lib/utils";
+import { EmptyState } from "components/EmptyState/EmptyState";
+import { LoadingSwap } from "components/LoadingSwap/LoadingSwap";
+import { PAGE_CONTENT } from "components/PageShell/PageShell";
+import { SearchInput } from "components/SearchInput/SearchInput";
+import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
+import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
+import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
+import { FeedbackThreadRow } from "feature/feedbackBoard/components/FeedbackThreadRow";
+import { useFeedbackBoard } from "feature/feedbackBoard/hooks/useFeedbackBoard";
+import type {
+  FeedbackKind,
+  FeedbackStatus,
+  FeedbackThreadSummary,
+} from "feature/feedbackBoard/types/feedbackBoard.types";
+import { FEEDBACK_KINDS } from "feature/feedbackBoard/types/feedbackBoard.types";
+import { selectUserAuth } from "feature/user/store/userSlice";
+import { useTranslation } from "hooks/useTranslation";
+import { ArrowUpDown, CircleCheck, CircleDot, Plus } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useMemo, useState } from "react";
+import { useAppSelector } from "store/hooks";
+
+type KindFilter = "all" | FeedbackKind;
+type BoardSort = "newest" | "votes" | "active";
+
+const SORTS: BoardSort[] = ["newest", "votes", "active"];
+
+const SORTERS: Record<
+  BoardSort,
+  (a: FeedbackThreadSummary, b: FeedbackThreadSummary) => number
+> = {
+  newest: (a, b) => b.number - a.number,
+  votes: (a, b) => b.voteCount - a.voteCount || b.number - a.number,
+  active: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+};
+
+const isKind = (value: unknown): value is FeedbackKind =>
+  FEEDBACK_KINDS.includes(value as FeedbackKind);
+
+const ListSkeleton = () => (
+  <div className='flex flex-col gap-2' aria-busy='true'>
+    {Array.from({ length: 6 }, (_, index) => (
+      <Skeleton key={index} variant='block' className='h-[76px]' />
+    ))}
+  </div>
+);
+
+/**
+ * /feedback — the board: every bug report, question and idea, open or closed,
+ * filed by players and answered in the open. GitHub Issues is the model: two
+ * states, a label each, a thumbs-up to say "me too".
+ */
+export const FeedbackBoardView = () => {
+  const { t } = useTranslation("feedback");
+  const router = useRouter();
+  const userAuth = useAppSelector(selectUserAuth);
+
+  // State and label live in the URL, so coming back from a thread lands on the same slice.
+  const status: FeedbackStatus =
+    router.query.status === "closed" ? "closed" : "open";
+  const kind: KindFilter = isKind(router.query.kind)
+    ? router.query.kind
+    : "all";
+  const [sort, setSort] = useState<BoardSort>("newest");
+  const [search, setSearch] = useState("");
+
+  const {
+    data: board,
+    isLoading,
+    isFetching,
+  } = useFeedbackBoard(status, !!userAuth);
+
+  const setQuery = (next: { status?: FeedbackStatus; kind?: KindFilter }) => {
+    const query: Record<string, string> = {};
+    const nextStatus = next.status ?? status;
+    const nextKind = next.kind ?? kind;
+    if (nextStatus === "closed") query.status = "closed";
+    if (nextKind !== "all") query.kind = nextKind;
+    void router.replace({ pathname: router.pathname, query }, undefined, {
+      shallow: true,
+    });
+  };
+
+  const kindCounts = useMemo(() => {
+    const counts: Record<KindFilter, number> = {
+      all: 0,
+      bug: 0,
+      question: 0,
+      feedback: 0,
+    };
+    for (const thread of board?.threads ?? []) {
+      counts.all += 1;
+      counts[thread.kind] += 1;
+    }
+    return counts;
+  }, [board]);
+
+  const threads = useMemo(() => {
+    const term = search.trim().toLowerCase().replace(/^#/, "");
+    return (board?.threads ?? [])
+      .filter((thread) => kind === "all" || thread.kind === kind)
+      .filter(
+        (thread) =>
+          !term ||
+          thread.title.toLowerCase().includes(term) ||
+          String(thread.number) === term,
+      )
+      .sort(SORTERS[sort]);
+  }, [board, kind, search, sort]);
+
+  const newHref =
+    kind === "all" ? "/feedback/new" : `/feedback/new?kind=${kind}`;
+
+  return (
+    <div className='flex w-full flex-col'>
+      <HeroBanner
+        eyebrow={t("board.eyebrow")}
+        eyebrowClassName='text-cyan-400/80'
+        title={t("board.title")}
+        subtitle={t("board.subtitle")}
+        backgroundContent={<HeroPattern variant='community' />}
+        rightContent={
+          <Button asChild size='lg'>
+            <Link href={newHref}>
+              <Plus />
+              {t("board.new_thread")}
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className={cn("flex w-full flex-col gap-6", PAGE_CONTENT)}>
+        <div className='flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between'>
+          <div className='flex flex-wrap items-center gap-3'>
+            <SegmentedControl
+              label={t("board.filters.status")}
+              selected={[status]}
+              onSelect={(next) => setQuery({ status: next })}
+              isLoading={isFetching && !isLoading}
+              options={[
+                {
+                  value: "open",
+                  label: t("board.status.open"),
+                  icon: <CircleDot className='h-3.5 w-3.5' aria-hidden />,
+                  count: board?.counts.open,
+                },
+                {
+                  value: "closed",
+                  label: t("board.status.closed"),
+                  icon: <CircleCheck className='h-3.5 w-3.5' aria-hidden />,
+                  count: board?.counts.closed,
+                },
+              ]}
+            />
+            <SegmentedControl
+              label={t("board.filters.kind")}
+              selected={[kind]}
+              onSelect={(next) => setQuery({ kind: next })}
+              options={[
+                {
+                  value: "all" as KindFilter,
+                  label: t("board.filters.all"),
+                  count: board ? kindCounts.all : undefined,
+                },
+                ...FEEDBACK_KINDS.map((value) => {
+                  const Icon = KIND_ICON[value];
+                  return {
+                    value: value as KindFilter,
+                    label: t(`board.kinds.${value}.plural`),
+                    icon: <Icon className='h-3.5 w-3.5' aria-hidden />,
+                    count: board ? kindCounts[value] : undefined,
+                  };
+                }),
+              ]}
+            />
+          </div>
+
+          <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
+            <SearchInput
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onClear={() => setSearch("")}
+              clearLabel={t("board.clear_search")}
+              placeholder={t("board.search")}
+              aria-label={t("board.search")}
+              containerClassName='sm:w-64'
+            />
+            <Select
+              value={sort}
+              onValueChange={(next) =>
+                SORTS.includes(next as BoardSort) && setSort(next as BoardSort)
+              }>
+              <SelectTrigger
+                aria-label={t("board.sort.label")}
+                className='h-10 w-full gap-2 px-3 text-sm font-semibold text-zinc-200 sm:w-48'>
+                <span className='flex items-center text-zinc-500'>
+                  <ArrowUpDown size={14} aria-hidden />
+                </span>
+                <SelectValue>{t(`board.sort.${sort}`)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {SORTS.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {t(`board.sort.${option}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <LoadingSwap
+          isLoading={isLoading || !board}
+          skeleton={<ListSkeleton />}>
+          {threads.length === 0 ? (
+            <EmptyState
+              title={
+                search || kind !== "all"
+                  ? t("board.empty.filtered_title")
+                  : t(`board.empty.${status}_title`)
+              }
+              description={
+                search || kind !== "all"
+                  ? t("board.empty.filtered_body")
+                  : t(`board.empty.${status}_body`)
+              }
+              action={
+                status === "open" ? (
+                  <Button asChild>
+                    <Link href={newHref}>
+                      <Plus />
+                      {t("board.new_thread")}
+                    </Link>
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className='flex flex-col gap-2'>
+              {threads.map((thread) => (
+                <FeedbackThreadRow key={thread.number} thread={thread} />
+              ))}
+            </div>
+          )}
+        </LoadingSwap>
+      </div>
+    </div>
+  );
+};

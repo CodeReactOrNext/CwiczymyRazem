@@ -31,7 +31,7 @@ export const isDiscordBotConfigured = (): boolean =>
 
 /** One REST call. Null when the bot isn't configured or Discord says no (logged). */
 export const discordCall = async <T>(
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<T | null> => {

@@ -29,7 +29,6 @@ interface SpendPerk {
  * in it (PerkArt), drawn in the mascot's own flat style.
  */
 const SPEND_PERKS: SpendPerk[] = [
-  { id: "roadmap" },
   { id: "coach" },
   { id: "shop" },
   { id: "guild" },
@@ -82,7 +81,10 @@ const SpendCard = ({ perk }: { perk: SpendPerk }) => {
   const { id } = perk;
   return (
     <li className='flex min-w-0 items-start gap-5 sm:flex-col sm:gap-0'>
-      <PerkArt kind={id} className='aspect-[4/3] w-24 shrink-0 sm:w-full sm:max-w-[240px]' />
+      <PerkArt
+        kind={id}
+        className='aspect-[4/3] w-24 shrink-0 sm:w-full sm:max-w-[240px]'
+      />
       <div className='min-w-0 sm:mt-4'>
         <p className='text-base font-semibold text-zinc-100'>
           {t(`perks.items.${id}.title`)}
@@ -166,7 +168,7 @@ export const RoadmapPerks = ({ showPanelLink = true }: RoadmapPerksProps) => {
         <p className='mt-12 text-base font-semibold text-zinc-100'>
           {t("perks.spend_title")}
         </p>
-        <ul className='mt-6 grid gap-x-10 gap-y-9 sm:grid-cols-2 xl:grid-cols-4'>
+        <ul className='mt-6 grid gap-x-10 gap-y-9 sm:grid-cols-2 xl:grid-cols-3'>
           {SPEND_PERKS.map((perk) => (
             <SpendCard key={perk.id} perk={perk} />
           ))}
