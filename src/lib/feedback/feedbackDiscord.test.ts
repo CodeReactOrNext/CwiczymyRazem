@@ -1,11 +1,89 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   escapeMaskedLinks,
+  feedbackChannelId,
+  isFeedbackDiscordConfigured,
   isNewerSnowflake,
   matchFeedbackTag,
+  nextStatusTags,
   toFeedbackReplies,
 } from "./feedbackDiscord";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("feedbackChannelId", () => {
+  it("sends each label to its own forum", () => {
+    vi.stubEnv("DISCORD_BOT_TOKEN", "token");
+
+    expect(feedbackChannelId("bug")).toBe("1510298339470741615");
+    expect(feedbackChannelId("question")).toBe("1518320809100316782");
+    expect(feedbackChannelId("feedback")).toBe("1523265954799419547");
+    expect(isFeedbackDiscordConfigured()).toBe(true);
+  });
+
+  it("is off while the bot is", () => {
+    vi.stubEnv("DISCORD_BOT_TOKEN", "");
+
+    expect(feedbackChannelId("bug")).toBeNull();
+    expect(isFeedbackDiscordConfigured()).toBe(false);
+  });
+});
+
+describe("nextStatusTags", () => {
+  // The tags riff.quest's own #feedback forum has.
+  const forum = [
+    { id: "wip", name: "🛠 in-progress" },
+    { id: "done", name: "✅ resolved" },
+    { id: "no", name: "❌ rejected" },
+    { id: "road", name: "On Roadmap" },
+  ];
+
+  it("swaps in-progress for the tag the reason stands for", () => {
+    expect(
+      nextStatusTags(forum, ["wip", "road"], {
+        status: "closed",
+        reason: "completed",
+      }),
+    ).toEqual(["road", "done"]);
+    expect(
+      nextStatusTags(forum, [], { status: "closed", reason: "not_planned" }),
+    ).toEqual(["no"]);
+  });
+
+  it("only clears status tags when the forum has none for the reason", () => {
+    expect(
+      nextStatusTags(forum, ["wip", "road"], {
+        status: "closed",
+        reason: "duplicate",
+      }),
+    ).toEqual(["road"]);
+    expect(
+      nextStatusTags([{ id: "d", name: "Done" }], ["x"], {
+        status: "closed",
+        reason: "not_planned",
+      }),
+    ).toEqual(["x"]);
+  });
+
+  it("takes the closed-state tag off on reopen and keeps work in progress", () => {
+    expect(
+      nextStatusTags(forum, ["done", "wip", "road"], { status: "open" }),
+    ).toEqual(["wip", "road"]);
+  });
+
+  it("keeps within Discord's five tags", () => {
+    const many = ["a", "b", "c", "d", "e"];
+    const result = nextStatusTags(forum, many, {
+      status: "closed",
+      reason: "completed",
+    });
+    expect(result).toHaveLength(5);
+    expect(result.at(-1)).toBe("done");
+  });
+});
 
 describe("escapeMaskedLinks", () => {
   it("stops a player's text from hiding a link behind other words", () => {
@@ -58,6 +136,12 @@ describe("matchFeedbackTag", () => {
     expect(matchFeedbackTag(tags, "bug")).toBe("t1");
     expect(matchFeedbackTag(tags, "feedback")).toBe("t2");
     expect(matchFeedbackTag(tags, "question")).toBe("t3");
+  });
+
+  it("reads past emoji and dashes in a tag's name", () => {
+    expect(matchFeedbackTag([{ id: "e", name: "🐛 Bug-Report" }], "bug")).toBe(
+      "e",
+    );
   });
 
   it("answers null when the forum has no such tag", () => {

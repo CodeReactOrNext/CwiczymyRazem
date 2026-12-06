@@ -16,10 +16,12 @@ import {
  * post per thread, a message in it for every comment and status change, and
  * the replies people write on Discord read back onto the site.
  *
- * Needs DISCORD_BOT_TOKEN and DISCORD_FEEDBACK_CHANNEL_ID — best a forum
- * channel (one post per thread; tags named Bug / Question / Feedback get
- * applied), a text channel works too (a thread started from the bot's message).
- * Without them every function here answers null and the board runs on its own.
+ * Needs only DISCORD_BOT_TOKEN: each label posts to its own channel on the
+ * Riff Quest server (FEEDBACK_CHANNELS below). Best forum channels: one post
+ * per thread, closing applies the forum's status tag (Done, Resolved,
+ * Rejected…), and tags named Bug / Question / Feedback mark the label. A text
+ * channel works too (a thread started from the bot's message). Without the
+ * token every function here answers null and the board runs on its own.
  *
  * The bot needs: View Channel, Send Messages, Send Messages in Threads, Create
  * Public Threads, Embed Links, Read Message History, Manage Threads (archive and
@@ -43,11 +45,22 @@ const KIND_LABEL: Record<FeedbackKind, string> = {
   feedback: "Feedback",
 };
 
-/** The names a forum tag may go by for each label, lower case. */
+/** The names a forum tag may go by for each label, as tagKey() spells them. */
 const TAG_NAMES: Record<FeedbackKind, string[]> = {
   bug: ["bug", "bugs", "bug report"],
   question: ["question", "questions", "pytanie", "help"],
   feedback: ["feedback", "idea", "ideas", "suggestion", "suggestions"],
+};
+
+/**
+ * Status tags a forum may have, as tagKey() spells them. "active" is the
+ * in-progress kind: it comes off when a thread closes, and stays on reopen.
+ */
+const STATUS_TAG_NAMES: Record<FeedbackCloseReason | "active", string[]> = {
+  completed: ["done", "resolved", "fixed", "completed", "solved"],
+  not_planned: ["rejected", "not planned", "wont fix", "wontfix", "declined"],
+  duplicate: ["duplicate"],
+  active: ["in progress", "work in progress", "wip"],
 };
 
 const KIND_COLOR: Record<FeedbackKind, number> = {
@@ -62,13 +75,22 @@ const CLOSE_TEXT: Record<FeedbackCloseReason, string> = {
   duplicate: "closed this as a duplicate",
 };
 
-const feedbackChannelId = (): string | null =>
-  isDiscordBotConfigured()
-    ? (process.env.DISCORD_FEEDBACK_CHANNEL_ID ?? null)
-    : null;
+/**
+ * The Riff Quest server's forum for each label. Channel ids aren't secret, so
+ * they live here rather than in the environment (owner's call, 2026-12-06).
+ */
+const FEEDBACK_CHANNELS: Record<FeedbackKind, string> = {
+  bug: "1510298339470741615", // #bugs-problems
+  question: "1518320809100316782", // #feedback
+  feedback: "1523265954799419547", // #feature-ideas
+};
+
+/** The channel a label's threads are posted in; null while the bot is off. */
+export const feedbackChannelId = (kind: FeedbackKind): string | null =>
+  isDiscordBotConfigured() ? FEEDBACK_CHANNELS[kind] : null;
 
 export const isFeedbackDiscordConfigured = (): boolean =>
-  feedbackChannelId() !== null;
+  isDiscordBotConfigured();
 
 export interface FeedbackDiscordThread {
   threadId: string;
@@ -144,9 +166,17 @@ const starterMessage = (input: FeedbackPostInput) => ({
   allowed_mentions: { parse: [] },
 });
 
+interface ForumTag {
+  id: string;
+  name: string;
+}
+
 interface ChannelInfo {
   type: number;
-  available_tags?: Array<{ id: string; name: string }>;
+  available_tags?: ForumTag[];
+  /** Threads: the forum or channel the thread lives in, and its tags. */
+  parent_id?: string | null;
+  applied_tags?: string[];
 }
 
 const readChannel = (channelId: string) =>
@@ -155,13 +185,89 @@ const readChannel = (channelId: string) =>
 const isForum = (channel: ChannelInfo): boolean =>
   channel.type === CHANNEL_TYPE_FORUM || channel.type === CHANNEL_TYPE_MEDIA;
 
+/** A tag's name without emoji, punctuation or case: "🛠 In-Progress" → "in progress". */
+const tagKey = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/[\s-]+/g, " ")
+    .trim();
+
+const findTag = (tags: ForumTag[], names: string[]): string | null =>
+  tags.find((tag) => names.includes(tagKey(tag.name)))?.id ?? null;
+
+const tagsNamed = (tags: ForumTag[], names: string[]): Set<string> =>
+  new Set(
+    tags.filter((tag) => names.includes(tagKey(tag.name))).map((tag) => tag.id),
+  );
+
 /** The forum tag that stands for a label, when the forum has one by a name we know. */
 export const matchFeedbackTag = (
-  tags: Array<{ id: string; name: string }>,
+  tags: ForumTag[],
   kind: FeedbackKind,
-): string | null =>
-  tags.find((tag) => TAG_NAMES[kind].includes(tag.name.trim().toLowerCase()))
-    ?.id ?? null;
+): string | null => findTag(tags, TAG_NAMES[kind]);
+
+/** Discord takes at most five tags on a post. */
+const MAX_APPLIED_TAGS = 5;
+
+/**
+ * The post's tags after a close or a reopen. Closing swaps any status or
+ * in-progress tag for the one matching the reason, when the forum has it;
+ * reopening takes the closed-state tags off. Tags the board doesn't know
+ * (On Roadmap, a moderator's own) stay as they are.
+ */
+export const nextStatusTags = (
+  available: ForumTag[],
+  applied: string[],
+  change:
+    | { status: "closed"; reason: FeedbackCloseReason }
+    | { status: "open" },
+): string[] => {
+  const closedNames = [
+    ...STATUS_TAG_NAMES.completed,
+    ...STATUS_TAG_NAMES.not_planned,
+    ...STATUS_TAG_NAMES.duplicate,
+  ];
+  const managed = tagsNamed(
+    available,
+    change.status === "closed"
+      ? [...closedNames, ...STATUS_TAG_NAMES.active]
+      : closedNames,
+  );
+  const kept = applied.filter((id) => !managed.has(id));
+  if (change.status === "open") return kept;
+
+  const reasonTag = findTag(available, STATUS_TAG_NAMES[change.reason]);
+  return reasonTag ? [...kept.slice(0, MAX_APPLIED_TAGS - 1), reasonTag] : kept;
+};
+
+/** The post's own tags and the tags its forum offers. Null outside a forum. */
+const readPostTags = async (
+  threadId: string,
+): Promise<{ applied: string[]; available: ForumTag[] } | null> => {
+  const thread = await readChannel(threadId);
+  if (!thread?.parent_id) return null;
+  const forum = await readChannel(thread.parent_id);
+  if (!forum || !isForum(forum)) return null;
+  return {
+    applied: thread.applied_tags ?? [],
+    available: forum.available_tags ?? [],
+  };
+};
+
+const sameTags = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/** The status tags for a change, as a PATCH field — empty when nothing moves. */
+const statusTagPatch = async (
+  threadId: string,
+  change: Parameters<typeof nextStatusTags>[2],
+): Promise<{ applied_tags?: string[] }> => {
+  const tags = await readPostTags(threadId);
+  if (!tags) return {};
+  const next = nextStatusTags(tags.available, tags.applied, change);
+  return sameTags(next, tags.applied) ? {} : { applied_tags: next };
+};
 
 type ThreadResponse = { id: string; guild_id: string };
 
@@ -174,7 +280,7 @@ const toThread = (
 export const openFeedbackPost = async (
   input: FeedbackPostInput,
 ): Promise<FeedbackDiscordThread | null> => {
-  const channelId = feedbackChannelId();
+  const channelId = feedbackChannelId(input.kind);
   if (!channelId) return null;
 
   const channel = await readChannel(channelId);
@@ -239,7 +345,8 @@ export const postFeedbackComment = async (
 
 /**
  * Tells the post the thread was closed or reopened, and archives or wakes it
- * to match: a closed thread drops out of the forum's active list.
+ * to match: a closed thread drops out of the forum's active list. On a forum
+ * the status tag follows too (Done / Resolved / Rejected, whichever it has).
  */
 export const postFeedbackStatus = async (
   discord: FeedbackDiscordThread,
@@ -250,8 +357,15 @@ export const postFeedbackStatus = async (
   if (!isFeedbackDiscordConfigured()) return;
   const path = `/channels/${discord.threadId}`;
 
+  const tags = await statusTagPatch(
+    discord.threadId,
+    change.status === "open"
+      ? { status: "open" }
+      : { status: "closed", reason: change.reason },
+  );
+
   if (change.status === "open") {
-    await discordCall("PATCH", path, { archived: false });
+    await discordCall("PATCH", path, { archived: false, ...tags });
     await discordCall("POST", `${path}/messages`, {
       content: `🟢 **${change.actor}** reopened this on riff.quest.`,
       allowed_mentions: { parse: [] },
@@ -263,25 +377,29 @@ export const postFeedbackStatus = async (
     content: `🟣 **${change.actor}** ${CLOSE_TEXT[change.reason]} on riff.quest.`,
     allowed_mentions: { parse: [] },
   });
-  await discordCall("PATCH", path, { archived: true });
+  // The message above woke the post if it had gone quiet; now it can close.
+  await discordCall("PATCH", path, { archived: true, ...tags });
 };
 
-/** Moves a forum post to the new label's tag, when the forum has one. */
+/**
+ * Swaps a forum post's label tag for the new label's, when its forum has
+ * label tags; status tags stay. A post can't move between channels, so a
+ * relabel never moves it to the new label's forum.
+ */
 export const retagFeedbackPost = async (
   discord: FeedbackDiscordThread,
   kind: FeedbackKind,
 ): Promise<void> => {
-  const channelId = feedbackChannelId();
-  if (!channelId) return;
-  const channel = await readChannel(channelId);
-  if (!channel || !isForum(channel)) return;
+  if (!isFeedbackDiscordConfigured()) return;
+  const tags = await readPostTags(discord.threadId);
+  const tag = tags && matchFeedbackTag(tags.available, kind);
+  if (!tags || !tag) return;
 
-  const tag = matchFeedbackTag(channel.available_tags ?? [], kind);
-  if (tag) {
-    await discordCall("PATCH", `/channels/${discord.threadId}`, {
-      applied_tags: [tag],
-    });
-  }
+  const labelTags = tagsNamed(tags.available, Object.values(TAG_NAMES).flat());
+  const kept = tags.applied.filter((id) => !labelTags.has(id));
+  await discordCall("PATCH", `/channels/${discord.threadId}`, {
+    applied_tags: [tag, ...kept.slice(0, MAX_APPLIED_TAGS - 1)],
+  });
 };
 
 export const deleteFeedbackPost = async (
