@@ -36,6 +36,9 @@ export interface NativeAudioStartOpts {
   channel?: number;
   sampleRate?: number;
   frameSize?: number;
+  /** Not for capture: the output pair the app sound bridge plays on when it
+   *  opens the stream without the amp. Shells without the bridge ignore it. */
+  outputChannel?: number;
   /** Ask the shell to run the note detection itself. It does only when it
    *  ships the detectors with this hash (GUITAR_DSP_ENGINE_HASH). */
   dsp?: { hash: string; gain: number; bass: boolean; strum: boolean };
@@ -79,6 +82,24 @@ export interface NativeAudioApi {
   onConnectionIssue: (cb: (info: ConnectionIssueInfo) => void) => () => void;
   /** Subscribe to native device-list changes (hot-plug). Returns an unsubscribe fn. */
   onDevicesChanged: (cb: () => void) => () => void;
+  /** App sound bridge (electron/appAudioMixer.js): the page's own sound played
+   *  through the native ASIO stream. Absent in older shells. */
+  setAppAudioMode?: (mode: AppAudioMode) => Promise<AppAudioStatus>;
+  getAppAudioStatus?: () => Promise<AppAudioStatus>;
+  onAppAudioStatus?: (cb: (status: AppAudioStatus) => void) => () => void;
+}
+
+/** "auto": on for drivers known to hold the outputs (ASIO4ALL). */
+export type AppAudioMode = "off" | "auto" | "on";
+
+export interface AppAudioStatus {
+  mode: AppAudioMode;
+  /** The stream is open with outputs: the page's sound should go through it now. */
+  active: boolean;
+  /** How late the page's sound reaches the interface while active. */
+  latencyMs: number;
+  deviceName?: string;
+  sources: number;
 }
 
 export interface AmpParams {

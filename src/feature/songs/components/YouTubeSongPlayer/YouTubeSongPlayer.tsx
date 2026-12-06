@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
+import { YouTubeBridgeNote } from "components/AppAudio/YouTubeBridgeNote";
 import { Segment, SegmentGroup } from "components/SegmentedControl/SegmentedControl";
 import {
   extractVideoId,
@@ -359,6 +360,8 @@ export const YouTubeSongPlayer = forwardRef<
             iframeClassName='h-full w-full'
           />
         </div>
+
+        <YouTubeBridgeNote />
 
         {!compact && (
           <div className='flex flex-wrap items-center gap-1.5 pt-0.5'>

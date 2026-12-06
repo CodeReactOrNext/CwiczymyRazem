@@ -32,6 +32,12 @@ export interface TakeGuitarSource {
   wet: boolean;
   /** How long before a block reaches the engine the string was played. */
   inputLatencyMs: number;
+  /** The app sound bridge carries the page's sound (ASIO4ALL): it is not in the
+   *  window's capture then, and comes with the guitar instead. Missing in
+   *  shells without the bridge. */
+  appAudio?: boolean;
+  /** How long after its frames reached the engine that sound was heard. */
+  appLatencyMs?: number;
 }
 
 export interface TakeStartOptions {
@@ -66,8 +72,10 @@ export interface TakesApi {
   /** Interleaved stereo FLOAT32, as bytes. */
   pushBacking: (bytes: Uint8Array) => void;
   pushVideo: (bytes: Uint8Array) => void;
-  /** Video takes: the guitar for the window to mix in. Returns an unsubscribe fn. */
-  onGuitar: (cb: (pcm: Uint8Array, sampleRate: number, endWallMs: number) => void) => () => void;
+  /** Video takes: the guitar for the window to mix in, and the page's own sound
+   *  for the same frames while the app sound bridge carries it. Returns an
+   *  unsubscribe fn. */
+  onGuitar: (cb: (pcm: Uint8Array, sampleRate: number, endWallMs: number, app?: Uint8Array) => void) => () => void;
   /** Resolves the saved take, or null when it was discarded or recorded nothing. */
   finish: (opts?: TakeFinishOptions) => Promise<TakeEntry | null>;
   list: () => Promise<TakeEntry[]>;

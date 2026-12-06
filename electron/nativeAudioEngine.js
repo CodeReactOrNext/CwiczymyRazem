@@ -11,6 +11,7 @@
 // stream is free.
 const { RtAudioFormat, RtAudioApi, RtAudioErrorType, RtAudioStreamFlags } = require("audify");
 const { AmpChain } = require("./ampSim");
+const { AppAudioMixer, addInto: addAppAudioInto, DEFAULT_TARGET_MS: APP_AUDIO_TARGET_MS } = require("./appAudioMixer");
 const { OutputQueueMonitor } = require("./outputQueueMonitor");
 const shared = require("./rtaudio");
 const { pickRequestedFrameSize } = require("./streamShape");
@@ -66,6 +67,27 @@ const negotiatedSampleRateByDevice = new Map();
 let openShape = null;
 let captureInfo = null;
 let ampInfo = null;
+
+// ── App sound bridge (see appAudioMixer.js) ──────────────────────────────────
+// When on, the page's own sound (metronome, tab playback, backing tracks) is
+// mixed into this stream instead of playing through Windows — for exclusive
+// ASIO drivers (ASIO4ALL) that hold the outputs too. It never opens a stream by
+// itself: it only makes an already wanted stream (capture and/or amp) duplex,
+// so the page has somewhere to play while the driver is ours. ASIO only — on
+// WASAPI the page can share the device as it always did.
+// "off" (default: a page that never asks gets today's behaviour), "auto" (on for
+// drivers known to hold the outputs — ASIO4ALL), "on" (the player asked for it).
+let appAudioMode = "off";
+const appMixer = new AppAudioMixer();
+// Frames per message from the page's tap worklet (src/utils/audio/appAudioBridge.ts):
+// a frame waits half of one on average before it leaves the page.
+const APP_AUDIO_BATCH_FRAMES = 512;
+let appAudioListener = null;
+let lastAppAudioKey = null;
+// The device whose outputs wouldn't open for the bridge: capture runs input-only
+// there until the player changes the mode (or the device list changes) — the
+// guitar matters more than the metronome. "id:name", or null.
+let appAudioFailedOn = null;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -270,6 +292,9 @@ function scheduleRecovery(reason) {
   if (recoveryTimer || recoveryGaveUp) return; // already scheduled/in flight, or already gave up
   if (!captureConsumer && !ampConsumer) return; // nothing to recover for
 
+  // The page's sound has nowhere to go until the stream is back: let it play
+  // through its own output meanwhile (a no-op unless the bridge was carrying it).
+  notifyAppAudio();
   recoveryAttempt++;
   notifyConnectionIssue({
     status: recoveryAttempt === 1 ? "lost" : "retrying",
@@ -320,6 +345,7 @@ const healthPollTimer = setInterval(() => {
     const key = devicesKey(shared.getRt().getDevices());
     if (lastDevicesKey !== null && key !== lastDevicesKey) {
       recoveryGaveUp = false; // device list changed — worth another shot even after giving up
+      appAudioFailedOn = null; // same for the bridge's outputs
       try { devicesChangedListener?.(); } catch { /* ignore */ }
     }
     lastDevicesKey = key;
@@ -368,6 +394,29 @@ function findDeviceStrict(devices, deviceId) {
   return devices.find((d, idx) => (typeof d.id === "number" ? d.id : idx) === deviceId);
 }
 
+function isAsioApi(rt) {
+  try { return /asio/i.test(rt.getApi()); } catch { return false; }
+}
+
+/** The bridge needs an ASIO stream on a device that has outputs to play through. */
+function wantsAppAudioOutput(rt, inDev) {
+  if (!inDev || !(inDev.outputChannels > 0) || !isAsioApi(rt)) return false;
+  if (appAudioFailedOn === appAudioDeviceKey(inDev)) return false;
+  if (appAudioMode === "on") return true;
+  return appAudioMode === "auto" && isExclusiveAsioDriver(inDev.name);
+}
+
+function appAudioDeviceKey(dev) {
+  return `${dev.id}:${dev.name}`;
+}
+
+/** ASIO4ALL opens the hardware in kernel-streaming mode and takes every device
+ *  it wraps, outputs included — Windows (and the page) can't play through them
+ *  while our stream runs. Same test as src/hooks/useNativeOutputDevice.ts. */
+function isExclusiveAsioDriver(name) {
+  return /asio4all/i.test(name || "");
+}
+
 /** Resolves the one stream shape that satisfies whichever consumers are attached.
  *  Throws (without touching the live stream) if a requested device can't be found —
  *  callers must resolve/validate before mutating any state. */
@@ -414,7 +463,14 @@ function computeDesiredShape() {
   );
   const channel = Math.max(0, Math.min(primary.channel || 0, Math.max(0, inDev.inputChannels - 1)));
 
-  const duplex = !!ampConsumer;
+  const bridgeApp = wantsAppAudioOutput(rt, inDev);
+  const duplex = !!ampConsumer || bridgeApp;
+  // Where the output goes: the amp's choice when it is on, otherwise the bridge's
+  // (ASIO → the input device itself, on the output pair the player picked for
+  // the amp — capture sends it along for exactly this).
+  const outRequest = ampConsumer
+    ? ampConsumer.requested
+    : { outputDeviceId: null, outputChannel: (captureConsumer && captureConsumer.requested.outputChannel) || 0 };
   let outDeviceId = null;
   let outDeviceName = null;
   let outFirstChannel = 0;
@@ -423,7 +479,7 @@ function computeDesiredShape() {
   if (duplex) {
     const api = (() => { try { return rt.getApi(); } catch { return ""; } })();
     const isAsio = /asio/i.test(api);
-    const requestedOutId = ampConsumer.requested.outputDeviceId;
+    const requestedOutId = outRequest.outputDeviceId;
 
     // ASIO is one driver for both directions → output = input device. WASAPI/CoreAudio/DS:
     // input (mic/interface) has no output, so route to the default render device
@@ -443,13 +499,14 @@ function computeDesiredShape() {
     if (!outDev) throw new Error("No output device available for amp monitoring");
     outDeviceId = outDev.id;
     outDeviceName = outDev.name;
-    outFirstChannel = Math.max(0, Math.min(ampConsumer.requested.outputChannel || 0, Math.max(0, (outDev.outputChannels || 1) - 1)));
+    outFirstChannel = Math.max(0, Math.min(outRequest.outputChannel || 0, Math.max(0, (outDev.outputChannels || 1) - 1)));
     outChannels = Math.min(2, Math.max(1, (outDev.outputChannels || 2) - outFirstChannel));
   }
 
   return {
     deviceId: inDev.id,
     deviceName: inDev.name,
+    appAudio: bridgeApp,
     channel,
     sampleRate,
     sampleRates: inDev.sampleRates,
@@ -470,6 +527,7 @@ function shapesEqual(open, desired) {
     open.sampleRate === desired.sampleRate &&
     open.requestedFrameSize === desired.requestedFrameSize &&
     open.duplex === desired.duplex &&
+    open.appAudio === desired.appAudio &&
     open.outDeviceId === desired.outDeviceId &&
     open.outFirstChannel === desired.outFirstChannel &&
     open.outChannels === desired.outChannels
@@ -646,8 +704,11 @@ function onFrameOutput() {
 // on, the raw input otherwise. Null when nothing records, which is the only
 // cost a session that isn't recording pays: one comparison a block.
 //
-// tap(left, right|null, frames, sampleRate, wet, arrivedAtMs) — the buffers are
-// the engine's own and are reused on the next block, so the tap must copy.
+// tap(left, right|null, frames, sampleRate, wet, arrivedAtMs, appLeft|null, appRight|null)
+// — appLeft/appRight are the page's sound in the same block while the app sound
+// bridge carries it (null otherwise, and in blocks where nothing played). The
+// buffers are the engine's own and are reused on the next block, so the tap
+// must copy.
 let takeTap = null;
 
 function setTakeTap(fn) {
@@ -665,11 +726,23 @@ function getTakeSource() {
     // string was actually played.
     inputLatencyMs:
       ((openShape.streamLatencyFrames || 0) / (openShape.duplex ? 2 : 1) / openShape.sampleRate) * 1000,
+    // The page's own sound, while the bridge carries it: it never reaches the
+    // window's capture then, so it comes with the guitar instead, frame for
+    // frame. Written into the output as each input block arrives, it is heard
+    // one block plus the output half of the stream latency later than the
+    // guitar's frames of that block reached the engine.
+    appAudio: !!openShape.appAudio,
+    appLatencyMs: openShape.appAudio
+      ? (((openShape.streamLatencyFrames || 0) / 2 + (openShape.frameSize || 0)) / openShape.sampleRate) * 1000
+      : 0,
   };
 }
 
-function runTakeTap(left, right, n, wet) {
-  try { takeTap(left, right, n, openShape.sampleRate, wet, Date.now()); } catch { /* a recorder bug must not reach the audio */ }
+/** `app` is this block's bridge mix ({ left, right }) or null. */
+function runTakeTap(left, right, n, wet, app) {
+  try {
+    takeTap(left, right, n, openShape.sampleRate, wet, Date.now(), app ? app.left : null, app ? app.right : null);
+  } catch { /* a recorder bug must not reach the audio */ }
 }
 
 /** Shared input callback for the one open stream — forwards to capture, runs the amp
@@ -723,6 +796,9 @@ function onInputBlock(inputBuffer) {
 
   const outChannels = openShape.outChannels;
   const { out, outBytes } = getOutBuffer(n, outChannels); // .out zero-filled = silence by default
+  // The page's sound (app sound bridge), rendered once: it goes on top of the
+  // guitar below and, while a take runs, into the take beside it.
+  const app = openShape.appAudio && appMixer.size ? appMixer.render(n) : null;
 
   const activeChain = ampChain;
   if (ampConsumer && activeChain) {
@@ -731,7 +807,7 @@ function onInputBlock(inputBuffer) {
       activeChain.processBlock(inF, mono, n);
       if (meterListener) accumulateMeter(inF, mono, n);
       out.set(mono.subarray(0, n));
-      if (takeTap) runTakeTap(mono, null, n, true);
+      if (takeTap) runTakeTap(mono, null, n, true, app);
     } else {
       // Left on even outputs, right on odd ones: identical for every mono
       // path, apart only when a hosted plugin produces real stereo.
@@ -743,12 +819,13 @@ function onInputBlock(inputBuffer) {
         const r = right[i];
         for (let ch = 0; ch < outChannels; ch++) out[i * outChannels + ch] = ch % 2 === 0 ? l : r;
       }
-      if (takeTap) runTakeTap(mono, right, n, true);
+      if (takeTap) runTakeTap(mono, right, n, true, app);
     }
   } else if (takeTap) {
     // Duplex stream with the amp off (it is closing, or only capture is left).
-    runTakeTap(inF, null, n, false);
+    runTakeTap(inF, null, n, false, app);
   }
+  if (app) addAppAudioInto(out, app, n, outChannels);
   const tDsp = process.hrtime.bigint();
 
   if (!queueMonitor.shouldDropWrite()) {
@@ -840,10 +917,21 @@ function ensureOpen() {
   return result;
 }
 
+async function ensureOpenInner() {
+  try {
+    await reconcileStream();
+  } finally {
+    // Every way out — reopened, closed, or failed halfway with the old stream
+    // already shut — may have changed whether the bridge carries the page's
+    // sound; the page hears only about real changes (see notifyAppAudio).
+    notifyAppAudio();
+  }
+}
+
 /** Reconciles the live stream with whatever consumers are currently attached.
  *  Validates/resolves devices before touching anything, so a bad request throws
  *  without disturbing an already-running session. */
-async function ensureOpenInner() {
+async function reconcileStream() {
   const desired = computeDesiredShape(); // may throw — nothing mutated yet if it does
 
   if (!desired) {
@@ -883,18 +971,32 @@ async function ensureOpenInner() {
   const inParams = { deviceId: desired.deviceId, nChannels: 1, firstChannel: desired.channel };
 
   const sampleRateCandidates = buildSampleRateCandidates(desired.sampleRate, desired.sampleRates);
-  const { frame: actualFrame, sampleRate: actualSampleRate } = await openStreamWithRetry(
-    rt,
-    outParams,
-    inParams,
-    sampleRateCandidates,
-    desired.requestedFrameSize
-  );
+  let opened;
+  try {
+    opened = await openStreamWithRetry(rt, outParams, inParams, sampleRateCandidates, desired.requestedFrameSize);
+  } catch (err) {
+    // Only the bridge asked for the outputs (no amp): the input on its own may
+    // well open — and pitch detection must not stop working because the
+    // metronome couldn't come along. Input-only on this device from now on.
+    if (!desired.appAudio || ampConsumer) throw err;
+    console.warn(`[audio] app sound bridge: ${desired.deviceName} wouldn't open with its outputs (${err && err.message}) — trying without the bridge`);
+    appAudioFailedOn = `${desired.deviceId}:${desired.deviceName}`;
+    try {
+      return await reconcileStream();
+    } catch {
+      // Not even the input alone: the device is the problem, not its outputs —
+      // nothing to hold against the bridge, and the first error says more.
+      appAudioFailedOn = null;
+      throw err;
+    }
+  }
+  const { frame: actualFrame, sampleRate: actualSampleRate } = opened;
   negotiatedSampleRateByDevice.set(desired.deviceId, actualSampleRate);
 
   // Built from the rate that actually opened, not the (possibly wrong) guess in
   // desired.sampleRate — AmpChain's filters/delay lines are tuned to it.
-  ampChain = desired.duplex ? new AmpChain(actualSampleRate) : null;
+  // Duplex without the amp is the app sound bridge on its own: no chain to build.
+  ampChain = desired.duplex && ampConsumer ? new AmpChain(actualSampleRate) : null;
   if (ampChain) ampChain.setInsert(vstRack);
   if (ampChain && ampConsumer) {
     ampChain.setParams(resolveAmpPatch(ampConsumer.params || {}, ampChain));
@@ -918,6 +1020,7 @@ async function ensureOpenInner() {
     frameSize: actualFrame || desired.requestedFrameSize,
     streamLatencyFrames,
   };
+  appMixer.setDstRate(actualSampleRate);
   recomputeInfos();
 }
 
@@ -928,6 +1031,9 @@ async function attachCapture(opts, onFrame) {
       channel: opts.channel || 0,
       sampleRate: opts.sampleRate,
       frameSize: opts.frameSize || 256,
+      // Not for capture itself: where the app sound bridge plays when it opens
+      // the stream without the amp (the amp's own choice wins when it is on).
+      outputChannel: opts.outputChannel || 0,
     },
     onFrame,
   };
@@ -1013,6 +1119,74 @@ function getAmpStatus() {
   return { isOpen: !!ampConsumer, info: ampInfo };
 }
 
+// ── App sound bridge API ─────────────────────────────────────────────────────
+
+/** Whether the page should play through this stream right now, and how late its
+ *  sound reaches the interface: the bridge FIFO, half a batch of waiting in the
+ *  page, and the driver's output half of the stream latency. */
+function getAppAudioStatus() {
+  const active = !!(openShape && openShape.appAudio && shared.isStreamOpen());
+  if (!active) return { mode: appAudioMode, active: false, latencyMs: 0, sources: appMixer.size };
+  const outputMs = ((openShape.streamLatencyFrames || 0) / 2 / openShape.sampleRate) * 1000;
+  const batchMs = (APP_AUDIO_BATCH_FRAMES / 2 / openShape.sampleRate) * 1000;
+  return {
+    mode: appAudioMode,
+    active: true,
+    latencyMs: APP_AUDIO_TARGET_MS + batchMs + outputMs,
+    deviceName: openShape.outDeviceName,
+    sources: appMixer.size,
+  };
+}
+
+function onAppAudio(fn) {
+  appAudioListener = fn;
+}
+
+/** Tells the page when the bridge starts or stops carrying its sound — on every
+ *  reconcile, but only sent when something it acts on changed. */
+function notifyAppAudio() {
+  const status = getAppAudioStatus();
+  const key = `${status.mode}|${status.active}|${status.latencyMs.toFixed(1)}`;
+  if (key === lastAppAudioKey) return;
+  lastAppAudioKey = key;
+  try { appAudioListener?.(status); } catch { /* ignore */ }
+}
+
+/** "off" | "auto" | "on". Reopens the stream when that changes its shape
+ *  (capture alone is input-only; the bridge needs the outputs). */
+async function setAppAudioMode(mode) {
+  const next = mode === "on" || mode === "auto" ? mode : "off";
+  if (next !== appAudioMode) {
+    appAudioMode = next;
+    appAudioFailedOn = null; // the player changed it — worth another try
+    if (captureConsumer || ampConsumer) {
+      try { await ensureOpen(); } catch (err) { console.warn(`[audio] app sound bridge: reopen failed: ${err && err.message}`); }
+    }
+  }
+  notifyAppAudio();
+  return getAppAudioStatus();
+}
+
+function addAppAudioSource(id, sampleRate) {
+  appMixer.add(id, sampleRate);
+}
+
+function removeAppAudioSource(id) {
+  appMixer.remove(id);
+}
+
+function pushAppAudio(id, data) {
+  appMixer.push(id, data);
+}
+
+function pushAppAudioSilence(id, frames) {
+  appMixer.pushSilence(id, frames);
+}
+
+function getAppAudioStats() {
+  return { ...getAppAudioStatus(), streams: appMixer.stats() };
+}
+
 module.exports = {
   listDevices,
   attachCapture, detachCapture, getCaptureStatus,
@@ -1020,4 +1194,6 @@ module.exports = {
   onOverload, onMeter,
   onConnectionIssue, onDevicesChanged, recoverAfterResume,
   setTakeTap, getTakeSource,
+  setAppAudioMode, getAppAudioStatus, getAppAudioStats, onAppAudio,
+  addAppAudioSource, removeAppAudioSource, pushAppAudio, pushAppAudioSilence,
 };

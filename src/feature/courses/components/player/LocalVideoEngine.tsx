@@ -1,4 +1,5 @@
 import { cn } from "assets/lib/utils";
+import { courseMediaCrossOrigin } from "feature/courses/services/coursesBridge";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 import type { MediaEngineProps, MediaHandle } from "./mediaEngine";
@@ -38,6 +39,7 @@ export const LocalVideoEngine = forwardRef<MediaHandle, LocalVideoEngineProps>(
     return (
       <video
         ref={videoRef}
+        crossOrigin={courseMediaCrossOrigin()}
         src={src}
         preload='metadata'
         playsInline

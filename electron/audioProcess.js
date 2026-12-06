@@ -57,6 +57,7 @@ const handlers = {
     engine.onMeter((levels) => rpc.emit("meter", levels));
     engine.onConnectionIssue((info) => rpc.emit("connection-issue", info));
     engine.onDevicesChanged(() => rpc.emit("devices-changed"));
+    engine.onAppAudio((status) => rpc.emit("app-audio", status));
     // Compile the NAM WASM now, while nothing is streaming, not on first "turn on".
     engine.warmUp().catch(() => { /* NAM unavailable — the classic chain still works */ });
     let api = "unknown";
@@ -97,6 +98,15 @@ const handlers = {
   },
   getDiagnostics() {
     return requireEngine().getDiagnostics();
+  },
+
+  // App sound bridge (appAudioMixer.js): the page's sound arrives over the
+  // MessagePorts handed in below, one per page AudioContext.
+  setAppAudioMode(mode) {
+    return requireEngine().setAppAudioMode(mode);
+  },
+  getAppAudioStatus() {
+    return requireEngine().getAppAudioStats();
   },
 
   recoverAfterResume() {
@@ -158,6 +168,48 @@ const handlers = {
 };
 
 rpc = createRpcServer(port, handlers);
+
+// ── App sound ports ──────────────────────────────────────────────────────────
+// Each page AudioContext's tap worklet talks to this process over its own
+// MessagePort (handed over page → preload → main → here), so its ~94 batches a
+// second never go through the page's main thread or the main process. Messages:
+// { type: "hello", id, rate } once, then { type: "pcm", data: Float32Array
+// (interleaved stereo) }, and { type: "bye" } (or the port closing) at the end.
+let appAudioPortSeq = 0;
+function attachAppAudioPort(appPort) {
+  let id = null;
+  const release = () => {
+    if (id && engine) engine.removeAppAudioSource(id);
+    id = null;
+  };
+  appPort.on("message", (ev) => {
+    const m = ev && ev.data;
+    if (!m || !engine) return;
+    if (m.type === "pcm") {
+      if (id && m.data instanceof Float32Array) engine.pushAppAudio(id, m.data);
+    } else if (m.type === "silence") {
+      // A batch of nothing, sent as a count — most of a session, for most contexts.
+      const frames = Number(m.frames);
+      if (id && frames > 0 && frames <= 48000) engine.pushAppAudioSilence(id, frames);
+    } else if (m.type === "hello") {
+      release();
+      if (!(m.rate > 0)) return;
+      id = `${++appAudioPortSeq}:${String(m.id || "ctx").slice(0, 40)}`;
+      engine.addAppAudioSource(id, m.rate);
+    } else if (m.type === "bye") {
+      release();
+      try { appPort.close(); } catch { /* already closed */ }
+    }
+  });
+  appPort.on("close", release);
+  appPort.start();
+}
+
+port.on("message", (e) => {
+  const msg = e && e.data;
+  if (!msg || msg.type !== "app-audio-port" || !e.ports || !e.ports[0]) return;
+  attachAppAudioPort(e.ports[0]);
+});
 
 process.on("uncaughtException", (err) => {
   // Keep the stream alive through a bug in a non-audio code path; the host still

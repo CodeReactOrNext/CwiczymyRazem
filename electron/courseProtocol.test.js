@@ -77,6 +77,12 @@ describe("createHandler", () => {
     expect(await response.text()).toBe("2345");
   });
 
+  it("allows the asking origin for a CORS request, and adds nothing otherwise", () => {
+    const cors = handler(new Request("rq-media://course/cf_1/l_1", { headers: { Origin: "https://riff.quest" } }));
+    expect(cors.headers.get("Access-Control-Allow-Origin")).toBe("https://riff.quest");
+    expect(handler(request("rq-media://course/cf_1/l_1")).headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
   it("answers 416 past the end and 404 for a file it doesn't know", () => {
     expect(handler(request("rq-media://course/cf_1/l_1", "bytes=50-")).status).toBe(416);
     expect(handler(request("rq-media://course/cf_1/l_2")).status).toBe(404);

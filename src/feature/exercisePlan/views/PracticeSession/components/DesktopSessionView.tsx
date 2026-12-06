@@ -119,6 +119,8 @@ interface DesktopSessionViewProps {
   exerciseKey:              number;
   isLastExercise:           boolean;
   handleRestart:            () => void;
+  /** Clears the run's score and starts its clock over — a seek by hand does it. */
+  resetRunScore?:           () => void;
   canFinishSession:         boolean;
   hasLoggedPractice:        boolean;
   jumpToExercise:           (idx: number) => void;
@@ -183,17 +185,27 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
     // A riddle's tab is the answer — it only comes up to be read.
     && p.currentExercise.riddleConfig?.mode !== "sequenceRepeat";
 
+  // A run that has ended keeps its score for the summary, whatever the playhead does after.
+  const runEnded = !!p.verdict || !!p.roundVerdict || p.isTimeUp;
+  const { resetRunScore } = p;
+  // Every seek made by hand comes through here: a click on the tab, "From the
+  // start", the minimap. Each starts the run over, so a passage can't be played
+  // twice for points, nor a hard one skipped while the score stands.
   const handleTablatureSeek = React.useCallback((beatPosition: number) => {
-    if (!p.metronome.isPlaying) {
+    const playing = p.metronome.isPlaying;
+    // An exam's playhead doesn't move mid-play — nothing changes, the run stands.
+    if (playing && p.isExamMode) return;
+    if (!runEnded) resetRunScore?.();
+    if (!playing) {
       p.metronome.seekToBeats?.(beatPosition);
-    } else if (!p.isExamMode) {
-      // Live seek during playback: restart at the new position (same pattern as loop restart).
-      // Ignoring the seek while the visuals still jump desyncs the playhead from the audio.
-      p.metronome.stopMetronome();
-      p.metronome.seekToBeats(beatPosition);
-      setTimeout(() => p.metronome.startMetronome({ skipCountIn: true }), 0);
+      return;
     }
-  }, [p.metronome, p.isExamMode]);
+    // Live seek during playback: restart at the new position (same pattern as loop restart).
+    // Ignoring the seek while the visuals still jump desyncs the playhead from the audio.
+    p.metronome.stopMetronome();
+    p.metronome.seekToBeats(beatPosition);
+    setTimeout(() => p.metronome.startMetronome({ skipCountIn: true }), 0);
+  }, [p.metronome, p.isExamMode, runEnded, resetRunScore]);
 
   const handleLoopRestart = React.useCallback((loopStartBeat: number) => {
     p.metronome.stopMetronome();

@@ -47,6 +47,14 @@ import { isAudioDebugOn } from "utils/audio/audioDebugLog";
 // Reads `?audiolog=1` off the landing URL, before a redirect drops it (dev only).
 isAudioDebugOn();
 
+// Desktop: lets the page's sound play through the native ASIO stream when the
+// driver holds the outputs (ASIO4ALL). Its own chunk, loaded only by shells
+// that have the bridge — the web build never downloads it. Installed as early
+// as possible: an AudioContext made before it plays the old way.
+if (typeof window !== "undefined" && window.nativeAudio?.setAppAudioMode) {
+  void import("utils/audio/appAudioBridge").then((m) => m.installAppAudioBridge());
+}
+
 const PostHogProvider = dynamic(
   () => import("../providers/PostHogProvider").then((m) => m.PostHogProvider),
   { ssr: false }

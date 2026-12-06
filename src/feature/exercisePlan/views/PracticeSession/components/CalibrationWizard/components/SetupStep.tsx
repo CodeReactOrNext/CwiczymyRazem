@@ -1,7 +1,9 @@
 import { Button } from "assets/components/ui/button";
+import { Switch } from "assets/components/ui/switch";
 import { cn } from "assets/lib/utils";
 import { Kostek } from "components/Mascot/Kostek";
 import { AudioSelect } from "feature/toneStudio/components/AudioSelect";
+import { useAppAudioBridgeToggle } from "hooks/useAppAudioBridgeToggle";
 import type { AudioInitFailure, AudioRefs, WebAudioInput } from "hooks/useAudioAnalyzer";
 import { useNativeAudioDevices } from "hooks/useNativeAudioDevices";
 import { isExclusiveAsioWrapper, useNativeOutputDevice } from "hooks/useNativeOutputDevice";
@@ -104,12 +106,15 @@ export function NativeDeviceFields({
   onSelectChannel?: (channel: number) => Promise<void>;
 }) {
   const { t } = useTranslation("calibration");
-  const { devices, selectedId, selectedChannel, loading, refresh, select, selectChannel } = useNativeAudioDevices();
+  const { devices, api, selectedId, selectedChannel, loading, refresh, select, selectChannel } = useNativeAudioDevices();
   const selectedDevice = devices.find((d) => d.id === selectedId);
   const output = useNativeOutputDevice(selectedDevice?.name);
-  // ASIO4ALL holds the interface's outputs too, so the metronome can't play
+  // The app's sound through the interface itself, mixed with the guitar — on by
+  // default for ASIO4ALL, which holds the outputs too.
+  const bridge = useAppAudioBridgeToggle(selectedDevice, api);
+  // ASIO4ALL with nothing carrying the app's sound: the metronome can't play
   // through it — the one case worth a sentence on this screen.
-  const isAsio4All = isExclusiveAsioWrapper(selectedDevice?.name);
+  const isAsio4All = isExclusiveAsioWrapper(selectedDevice?.name) && !(bridge.available && bridge.on);
   const channelCount = selectedDevice?.inputChannels ?? 0;
 
   const handleSelect = async (id: number) => {
@@ -161,6 +166,18 @@ export function NativeDeviceFields({
         placeholder={t("setup.no_outputs")}
         className="gap-2.5"
       />
+
+      {bridge.available && (
+        <div className="flex items-center justify-between gap-3">
+          <FieldLabel>{t("setup.bridge_label")}</FieldLabel>
+          <Switch
+            checked={bridge.on}
+            onChange={() => bridge.setOn(!bridge.on)}
+            tone="emerald"
+            aria-label={t("setup.bridge_label")}
+          />
+        </div>
+      )}
 
       {isAsio4All && (
         <p className="text-sm leading-relaxed text-amber-400">{t("setup.output_hint_asio4all")}</p>

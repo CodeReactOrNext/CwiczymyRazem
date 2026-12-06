@@ -8,6 +8,7 @@ import {
 } from "assets/components/ui/dropdown-menu";
 import { Slider } from "assets/components/ui/slider";
 import { cn } from "assets/lib/utils";
+import { YouTubeBridgeNote } from "components/AppAudio/YouTubeBridgeNote";
 import { useTranslation } from "hooks/useTranslation";
 import {
   Check,
@@ -562,6 +563,8 @@ export const LessonStage = ({
           <LocalVideoEngine key={source.id} src={courseMediaUrl(courseId, source.id)} {...engineProps} />
         )}
       </div>
+
+      {lesson.videoId && !sourceIsExternal && !hasError && <YouTubeBridgeNote />}
 
       {hasVideo && (
         <>

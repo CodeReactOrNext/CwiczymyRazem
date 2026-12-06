@@ -53,8 +53,11 @@ export async function startAudioTake(opts: AudioTakeOptions): Promise<RunningTak
     context = await createTakeContext(started.guitar?.sampleRate);
     const audioTrack = stream.getAudioTracks()[0];
     const source = context.createMediaStreamSource(new MediaStream([audioTrack]));
-    // Before anything records: the measurement makes a sound of its own.
-    await ensureCaptureLatency(context, source);
+    // Before anything records: the measurement makes a sound of its own. Not
+    // while the app sound bridge carries the page's sound — the bursts would go
+    // out through the interface and never come back through the capture (the
+    // page's sound comes with the guitar then, see electron/takeRecorder.js).
+    if (!started.guitar?.appAudio) await ensureCaptureLatency(context, source);
     const capture = new AudioWorkletNode(context, "take-capture", {
       numberOfInputs: 1,
       numberOfOutputs: 1,

@@ -30,6 +30,8 @@ interface SessionSummaryProps {
   };
   /** The save button and whatever belongs under it. */
   footer?: ReactNode;
+  /** A line under the total, e.g. the time still to give out to skills. */
+  totalNote?: ReactNode;
   /**
    * The session can be saved as it is. A tick says so above the save, so
    * nobody fills in the optional parts thinking they have to.
@@ -51,6 +53,7 @@ const SessionSummary = ({
   totalMs,
   meta,
   footer,
+  totalNote,
   isReady = false,
 }: SessionSummaryProps) => {
   const { t } = useTranslation("report");
@@ -69,6 +72,7 @@ const SessionSummary = ({
           )}>
           {formatPracticed(totalMs)}
         </p>
+        {totalNote && <div className='mt-2'>{totalNote}</div>}
       </div>
 
       {lines.length === 0 ? (

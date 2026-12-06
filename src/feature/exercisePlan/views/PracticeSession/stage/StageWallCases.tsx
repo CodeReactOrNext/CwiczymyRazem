@@ -66,9 +66,12 @@ const STUDIO_OPENING = { left: 0.168, right: 0.833, top: 0.056, bottom: 0.964 };
 const LOOK_ASPECT = 3 / 4;
 const LOOK_TRIM = 0.42;
 
-/** Every surface of a case follows the room's light (StageRoom sets --stage-heat), and is as soft as the wall. */
+/**
+ * A case's surface as soft as the wall. The room's light is not in here: it is
+ * one filter over the whole stage (StageRoom), so the cases follow it with the walls.
+ */
 export const surface = (brightness: number) =>
-  `brightness(calc(${brightness.toFixed(3)} * (0.95 + var(--stage-heat) * 0.5))) blur(0.7px) saturate(0.85)`;
+  `brightness(${brightness.toFixed(3)}) blur(0.7px) saturate(0.85)`;
 
 interface Rect {
   /** Centre offset from the case's centre, and size (vw). */
@@ -124,11 +127,12 @@ const SIDE_WOOD = `url(${ART}/case.webp) 50% 50% / 300% 140%`;
 
 /**
  * The four inner sides of the recess, wood falling into shadow toward the back.
- * The floor of the niche catches its downlight.
+ * The floor of the niche catches its downlight. No filter: the wood is stretched
+ * soft already and mostly in shadow, and a filter would make each side a render
+ * pass of its own, every frame.
  */
 const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
   const half = DEPTH / 2;
-  const soft = { filter: surface(1) };
   // The niche's downlight grazing its sides from the top, and pooling on its floor.
   const graze = (
     <div
@@ -149,7 +153,6 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
         h={o.h}
         turn='rotateY(90deg)'
         style={{
-          ...soft,
           background: `linear-gradient(to right, ${woodFalloff(0.62, 0.9, shade)}), ${SIDE_WOOD}`,
         }}>
         {graze}
@@ -162,7 +165,6 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
         h={o.h}
         turn='rotateY(-90deg)'
         style={{
-          ...soft,
           background: `linear-gradient(to left, ${woodFalloff(0.62, 0.9, shade)}), ${SIDE_WOOD}`,
         }}>
         {graze}
@@ -175,7 +177,6 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
         h={DEPTH}
         turn='rotateX(-90deg)'
         style={{
-          ...soft,
           background: `linear-gradient(to bottom, ${woodFalloff(0.42, 0.92, shade)}), ${SIDE_WOOD}`,
         }}
       />
@@ -187,7 +188,6 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
         h={DEPTH}
         turn='rotateX(90deg)'
         style={{
-          ...soft,
           background: `linear-gradient(to top, ${woodFalloff(0.85, 0.75, shade)}), ${SIDE_WOOD}`,
         }}>
         <div
@@ -497,7 +497,12 @@ const LookCase = ({
         h={CASE_H}
         style={{ overflow: "hidden", filter: surface(1) }}>
         {guitar.look && (
-          <RackScene look={guitar.look} color={guitar.color} level={level} />
+          <RackScene
+            look={guitar.look}
+            color={guitar.color}
+            level={level}
+            still
+          />
         )}
         <RoomLight lamp={lamp} shade={shade} />
       </Piece>

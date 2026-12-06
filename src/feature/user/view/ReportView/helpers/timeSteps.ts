@@ -42,6 +42,21 @@ export const getCategoryMinutes = (
   (Number(values[`${key}Hours`]) || 0) * 60 +
   (Number(values[`${key}Minutes`]) || 0);
 
+export type CategoryMinutes = Record<CategoryKey, number>;
+
+/** All four categories' time as the form holds it, in minutes. */
+export const readCategoryMinutes = (
+  values: Pick<
+    ReportFormikInterface,
+    `${CategoryKey}Hours` | `${CategoryKey}Minutes`
+  >,
+): CategoryMinutes => ({
+  technique: getCategoryMinutes(values, "technique"),
+  theory: getCategoryMinutes(values, "theory"),
+  hearing: getCategoryMinutes(values, "hearing"),
+  creativity: getCategoryMinutes(values, "creativity"),
+});
+
 /**
  * Sets how long a song was played. The quick path knows one number per song,
  * so it all counts as technique unless part of it was already marked as played

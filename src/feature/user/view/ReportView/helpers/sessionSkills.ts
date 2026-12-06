@@ -34,6 +34,31 @@ export const sumSkillMinutesByCategory = (
   return totals;
 };
 
+/**
+ * Where the player is with the time they had before switching to skills
+ * (from the timer, or typed by category): nothing given out yet, some of it
+ * left, all of it, or more than that. `minutes` is what is left or over.
+ */
+export type TimeToAssign =
+  | { kind: "start" | "done"; minutes: 0 }
+  | { kind: "left" | "over"; minutes: number };
+
+export const getTimeToAssign = (
+  heldMinutes: number,
+  skillMinutes: SkillMinutes,
+): TimeToAssign => {
+  const totals = sumSkillMinutesByCategory(skillMinutes);
+  const assigned =
+    totals.technique + totals.theory + totals.hearing + totals.creativity;
+  const left = heldMinutes - assigned;
+
+  if (assigned === 0) return { kind: "start", minutes: 0 };
+  if (left === 0) return { kind: "done", minutes: 0 };
+  return left > 0
+    ? { kind: "left", minutes: left }
+    : { kind: "over", minutes: -left };
+};
+
 /** The `skillTimeGained` a by-skill log reports, in ms. */
 export const toSkillTimeGained = (
   skillMinutes: SkillMinutes,

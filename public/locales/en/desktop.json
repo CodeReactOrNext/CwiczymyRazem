@@ -25,5 +25,8 @@
     "title": "Tuner",
     "in_use": "The input is in use by your practice session — use its Tuner button.",
     "opening": "Opening the audio interface…"
+  },
+  "app_audio": {
+    "youtube": "YouTube can't play through {{device}} while the app is using it. Turn off Pitch Detect and the amp to hear the video."
   }
 }

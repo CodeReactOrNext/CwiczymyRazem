@@ -80,6 +80,7 @@ import {
 } from "./helpers/isLastReportTimeExceeded";
 import { RaportSchema } from "./helpers/RaportShcema";
 import {
+  getTimeToAssign,
   MAX_SKILL_MINUTES,
   type SkillMinutes,
   sumSkillMinutesByCategory,
@@ -102,12 +103,21 @@ import {
 import {
   CATEGORY_KEYS,
   type CategoryKey,
+  type CategoryMinutes,
   getCategoryMinutes,
   MAX_CATEGORY_MINUTES,
+  readCategoryMinutes,
   withSongHearingMinutes,
   withSongTotalMinutes,
 } from "./helpers/timeSteps";
-import { CategoryBadge, ChoiceTile, DetailRow, FormSection, StepHeader } from "./ReportFlowParts";
+import {
+  CategoryBadge,
+  ChoiceTile,
+  DetailRow,
+  FormSection,
+  StepHeader,
+  TimeToAssignNote,
+} from "./ReportFlowParts";
 import type { ReportFormikInterface } from "./ReportView.types";
 import SessionSkillPicker from "./SessionSkillPicker";
 import SessionSongPicker, { SongCover } from "./SessionSongPicker";
@@ -155,6 +165,11 @@ const ReportView = () => {
   );
   const [freeInput, setFreeInput] = useState<FreeInput>("categories");
   const [skillMinutes, setSkillMinutes] = useState<SkillMinutes>({});
+  // The category boxes' time at the switch to skills — the timer's hand-over,
+  // usually. Skills own the boxes from then on, so it waits here: shown as
+  // the time still to give out, and put back on a switch back to categories.
+  const [heldCategoryMinutes, setHeldCategoryMinutes] =
+    useState<CategoryMinutes | null>(null);
   // The skill picked last: on desktop its time block opens with the cursor in
   // the minutes, so the next thing to do is right under the click.
   const [focusSkillId, setFocusSkillId] = useState<string | null>(null);
@@ -389,15 +404,35 @@ const ReportView = () => {
     applySkillTimes(next, setFieldValue);
   };
 
-  /** Question 2 for exercises can be answered by category or by skill. */
-  const switchFreeInput = (input: FreeInput, setFieldValue: SetFieldValue) => {
+  /**
+   * Question 2 for exercises can be answered by category or by skill. Either
+   * side owns the time boxes while it is on, but neither loses its answers to
+   * the switch: the categories' time is held while skills are on (and shown
+   * as the time to give out), the skills keep their minutes for a way back.
+   */
+  const switchFreeInput = (
+    input: FreeInput,
+    values: ReportFormikInterface,
+    setFieldValue: SetFieldValue
+  ) => {
     if (input === freeInput) return;
     setFreeInput(input);
-    // Either side owns the time boxes; switching starts both from empty rather
-    // than leaving time on the boxes the other side no longer explains.
-    setSkillMinutes({});
-    setPickedCategories([]);
-    applySkillTimes({}, setFieldValue);
+
+    if (input === "skills") {
+      setHeldCategoryMinutes(readCategoryMinutes(values));
+      applySkillTimes(skillMinutes, setFieldValue);
+      return;
+    }
+
+    CATEGORY_KEYS.forEach((key) =>
+      setMinutesField(
+        `${key}Hours`,
+        `${key}Minutes`,
+        heldCategoryMinutes?.[key] ?? 0,
+        setFieldValue
+      )
+    );
+    setHeldCategoryMinutes(null);
   };
 
   const toggleCategory = (
@@ -422,6 +457,7 @@ const ReportView = () => {
     if (mode === "songs") {
       setFreeInput("categories");
       setSkillMinutes({});
+      setHeldCategoryMinutes(null);
       applySongTimes(pickedSongs, setFieldValue);
       return;
     }
@@ -653,6 +689,7 @@ const ReportView = () => {
       Object.fromEntries(Object.keys(skills).map((skillId) => [skillId, 0]))
     );
     setFocusSkillId(null);
+    setHeldCategoryMinutes(null);
     setAcceptExceedingTime(false);
     setAcceptLongTime(false);
     setSubmittedValues(null);
@@ -700,6 +737,7 @@ const ReportView = () => {
     if (sessionMode !== "free") switchSessionMode("free", setFieldValue);
     setFreeInput("categories");
     setSkillMinutes({});
+    setHeldCategoryMinutes(null);
     applySavedTime(setFieldValue);
     setPickedCategories(CATEGORY_KEYS.filter((key) => timerData[key] > 0));
     setStep("time");
@@ -802,6 +840,24 @@ const ReportView = () => {
                 ? pickedSkills.length > 0
                 : activeCategories.length > 0;
             const minutesLabel = (minutes: number) => formatPracticed(minutes * MINUTE_MS);
+            // The time held at the switch to skills, as one line: how much of
+            // it the skills still have to take.
+            const heldMinutes = heldCategoryMinutes
+              ? CATEGORY_KEYS.reduce((sum, key) => sum + heldCategoryMinutes[key], 0)
+              : 0;
+            const timeToAssign =
+              isBySkill && heldMinutes > 0 ? getTimeToAssign(heldMinutes, skillMinutes) : null;
+            const timeToAssignNote = (plate: boolean) =>
+              timeToAssign && (
+                <TimeToAssignNote
+                  plate={plate}
+                  done={timeToAssign.kind === "done"}
+                  label={t(`flow.assign_${timeToAssign.kind}`, {
+                    total: minutesLabel(heldMinutes),
+                    time: minutesLabel(timeToAssign.minutes),
+                  })}
+                />
+              );
             const dayLabel = (days: number) =>
               days === 0
                 ? t("form.today")
@@ -954,7 +1010,7 @@ const ReportView = () => {
                       <SegmentedControl<FreeInput>
                         label={t("flow.q_focus")}
                         selected={[freeInput]}
-                        onSelect={(input) => switchFreeInput(input, setFieldValue)}
+                        onSelect={(input) => switchFreeInput(input, values, setFieldValue)}
                         options={[
                           { value: "categories", label: t("flow.by_category") },
                           { value: "skills", label: t("flow.by_skill") },
@@ -1139,6 +1195,7 @@ const ReportView = () => {
                   <SessionSummary
                     lines={summaryLines}
                     totalMs={totalMs}
+                    totalNote={timeToAssignNote(false)}
                     isReady={hasTime && !hasErrors}
                     footer={
                       <>
@@ -1235,7 +1292,7 @@ const ReportView = () => {
                               <SegmentedControl<FreeInput>
                                 label={t("flow.q_focus")}
                                 selected={[freeInput]}
-                                onSelect={(input) => switchFreeInput(input, setFieldValue)}
+                                onSelect={(input) => switchFreeInput(input, values, setFieldValue)}
                                 options={[
                                   { value: "categories", label: t("flow.by_category") },
                                   { value: "skills", label: t("flow.by_skill") },
@@ -1243,10 +1300,13 @@ const ReportView = () => {
                               />
 
                               {isBySkill ? (
-                                <SessionSkillPicker
-                                  value={skillMinutes}
-                                  onToggle={(skillId) => toggleSkill(skillId, setFieldValue)}
-                                />
+                                <>
+                                  {timeToAssignNote(true)}
+                                  <SessionSkillPicker
+                                    value={skillMinutes}
+                                    onToggle={(skillId) => toggleSkill(skillId, setFieldValue)}
+                                  />
+                                </>
                               ) : (
                                 <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
                                   {categories.map(({ key, label, hint }) => (
@@ -1302,6 +1362,7 @@ const ReportView = () => {
                           </div>
 
                           <div className='flex flex-col gap-3'>
+                            {timeToAssignNote(true)}
                             {isSongMode &&
                               pickedSongs.map((song) => (
                                 <TimeBlock
@@ -1451,6 +1512,7 @@ const ReportView = () => {
                       <SessionSummary
                         lines={summaryLines}
                         totalMs={totalMs}
+                        totalNote={timeToAssignNote(false)}
                         meta={
                           step === "time"
                             ? {

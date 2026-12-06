@@ -1,3 +1,4 @@
+import { YouTubeBridgeNote } from "components/AppAudio/YouTubeBridgeNote";
 import { YouTubePlayalong } from "feature/exercisePlan/components/YouTubePlayalong";
 import { useTranslation } from "hooks/useTranslation";
 import { memo } from "react";
@@ -43,6 +44,7 @@ export const VideoSection = memo(function VideoSection({
             if (state === 2) stopTimer();
           }}
         />
+        <YouTubeBridgeNote className="mt-3" />
       </div>
     );
   }
@@ -51,21 +53,24 @@ export const VideoSection = memo(function VideoSection({
     const match = videoUrl.match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
     const videoId = match && match[2].length === 11 ? match[2] : null;
     return (
-      <div className="mx-auto aspect-video w-full max-w-4xl">
-        {videoId ? (
-          <iframe
-            className="h-full w-full"
-            src={`https://www.youtube.com/embed/${videoId}?autoplay=0&rel=0&modestbranding=1`}
-            title={t("video.player")}
-            frameBorder="0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-zinc-800 text-zinc-500">
-            {t("video.unavailable")}
-          </div>
-        )}
+      <div className="mx-auto w-full max-w-4xl">
+        <div className="aspect-video w-full">
+          {videoId ? (
+            <iframe
+              className="h-full w-full"
+              src={`https://www.youtube.com/embed/${videoId}?autoplay=0&rel=0&modestbranding=1`}
+              title={t("video.player")}
+              frameBorder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center bg-zinc-800 text-zinc-500">
+              {t("video.unavailable")}
+            </div>
+          )}
+        </div>
+        {videoId && <YouTubeBridgeNote className="mt-3" />}
       </div>
     );
   }

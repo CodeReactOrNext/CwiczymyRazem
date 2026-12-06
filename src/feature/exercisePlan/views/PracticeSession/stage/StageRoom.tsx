@@ -4,7 +4,7 @@ import { useReducedMotion } from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
 import { Minimize2, Pause, Play } from "lucide-react";
 import type { CSSProperties } from "react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef } from "react";
 
 import { useNoteScore } from "../contexts/NoteMatchingContext";
 import { useLingeringControls } from "../hooks/useTabFullscreen";
@@ -25,9 +25,17 @@ const ART = "/static/images/session/stage-studio";
 const MAX_MULTIPLIER = 8;
 /** The room's light with no score to follow (mic off). */
 const RESTING_HEAT = 0.3;
-/** A broken combo: the lamps sag for a moment. */
-const DIP_HEAT = -0.8;
-const DIP_MS = 380;
+/** The whole picture's brightness at a heat (0…1): brighter with the multiplier. */
+const brightnessAt = (heat: number) => 0.95 + heat * 0.5;
+/**
+ * The room's light is one filter over the whole picture, eased on the
+ * compositor: walls, floor, cases and the cover change in one step, and a
+ * change costs no styling. (A filter per surface jumped out of step and kept
+ * every case its own render pass.)
+ */
+const HEAT_TRANSITION = "filter 800ms ease-out";
+/** Moving the mouse keeps the keys up; the timer behind that needs no more than a few nudges a second. */
+const WAKE_EVERY_MS = 250;
 
 /**
  * The room is a box of flat photographs standing in real depth. Units are vw, so
@@ -54,12 +62,6 @@ const plane = (
   transform,
   background,
   overflow: "hidden",
-});
-
-/** Follows the score: brighter with the multiplier, quick to drop, slow to come back. */
-const lit = (dip: boolean): CSSProperties => ({
-  filter: "brightness(calc(0.95 + var(--stage-heat) * 0.5))",
-  transition: `filter ${dip ? 120 : 700}ms ease`,
 });
 
 const overlay = (background: string): CSSProperties => ({
@@ -221,13 +223,19 @@ const VIGNETTE = overlay(
 const GRAIN_FPS = 14;
 /** How strong the grain is over the room. */
 const GRAIN_OPACITY = 0.04;
+/**
+ * How far the grain jumps, in % of its own layer. The layer overhangs the
+ * screen by 12% a side (124% of it), so a jump of 8% of the layer (under 10%
+ * of the screen) never shows its edge — and the layer stays small.
+ */
+const GRAIN_JUMP = 8;
 
 /**
  * Film grain over the room: one small noise tile, light and dark specks on a
- * clear ground, repeated over a layer larger than the screen and jumped to a
- * new place a dozen times a second. Moving a layer is the compositor's job, so
- * it costs next to nothing, unlike a filter redrawn every frame. Still for
- * players who asked for less motion.
+ * clear ground, repeated over a layer a little larger than the screen and
+ * jumped to a new place a dozen times a second. Moving a layer is the
+ * compositor's job, so it costs next to nothing, unlike a filter redrawn every
+ * frame. Still for players who asked for less motion.
  */
 const FilmGrain = ({ still }: { still: boolean }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -235,8 +243,8 @@ const FilmGrain = ({ still }: { still: boolean }) => {
     const el = ref.current;
     if (!el || still) return undefined;
     const id = window.setInterval(() => {
-      const x = (Math.random() * 20 - 10).toFixed(2);
-      const y = (Math.random() * 20 - 10).toFixed(2);
+      const x = ((Math.random() * 2 - 1) * GRAIN_JUMP).toFixed(2);
+      const y = ((Math.random() * 2 - 1) * GRAIN_JUMP).toFixed(2);
       el.style.transform = `translate3d(${x}%, ${y}%, 0)`;
     }, 1000 / GRAIN_FPS);
     return () => window.clearInterval(id);
@@ -244,7 +252,7 @@ const FilmGrain = ({ still }: { still: boolean }) => {
   return (
     <div
       ref={ref}
-      className='absolute -inset-[25%] will-change-transform'
+      className='absolute -inset-[12%] will-change-transform'
       style={{
         backgroundImage: `url(${ART}/grain.png)`,
         backgroundSize: "256px 256px",
@@ -253,6 +261,77 @@ const FilmGrain = ({ still }: { still: boolean }) => {
     />
   );
 };
+
+/**
+ * The room itself — ceiling, walls, cases, cover, grain — moved by the camera.
+ * Memoised on its own: the score and the mouse re-render StageRoom many times a
+ * second, and nothing in here changes with either.
+ */
+const Room = memo(function Room({
+  title,
+  coverUrl,
+}: {
+  title: string;
+  coverUrl?: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  const roomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setStageCameraStill(!!reducedMotion);
+    const room = roomRef.current;
+    if (!room) return undefined;
+    return registerStageCameraElement(room);
+  }, [reducedMotion]);
+
+  const guitars = useStageGuitars(true);
+  const lightSpots =
+    guitars.length > 0 ? caseSpots(guitars.length) : DOWNLIGHT_SPOTS_EMPTY;
+
+  return (
+    <>
+      <div
+        ref={roomRef}
+        className='absolute left-1/2 top-[40%] h-0 w-0'
+        style={{ transformStyle: "preserve-3d" }}>
+        <div style={CEILING}>
+          <div style={CEILING_SHADE} />
+          <div style={COVE_ON_CEILING} />
+          <Downlights spots={lightSpots} />
+        </div>
+        {/* Cut where the cases are set into it; the cases themselves stand beside it in 3D. */}
+        <div style={{ ...BACK_WALL, ...wallHolesMask(guitars) }}>
+          <div
+            className='absolute inset-0 mix-blend-screen'
+            style={{ background: scallops(lightSpots) }}
+          />
+          <div className='mix-blend-screen' style={COVE_ON_WALL} />
+          <div style={CORNER_LINE} />
+        </div>
+        <StageWallCases guitars={guitars} />
+        {coverUrl && (
+          <StageCoverFrame key={coverUrl} coverUrl={coverUrl} title={title} />
+        )}
+        <div style={LEFT_WALL}>
+          <div style={LEFT_WALL_SHADE} />
+          <div style={CORNER_LINE} />
+        </div>
+        <div style={RIGHT_WALL}>
+          <div style={RIGHT_WALL_SHADE} />
+          <div style={CORNER_LINE} />
+        </div>
+        <div style={FLOOR}>
+          <div style={FLOOR_SHADE} />
+        </div>
+        <div style={RUG}>
+          <div style={RUG_SHADE} />
+        </div>
+      </div>
+      <div style={VIGNETTE} />
+      <FilmGrain still={!!reducedMotion} />
+    </>
+  );
+});
 
 interface StageRoomProps {
   title: string;
@@ -283,42 +362,23 @@ export const StageRoom = memo(function StageRoom({
 }: StageRoomProps) {
   const { t } = useTranslation("session");
   const { gameState } = useNoteScore();
-  const reducedMotion = useReducedMotion();
-  const roomRef = useRef<HTMLDivElement>(null);
   const { visible, wake } = useLingeringControls(true, isPlaying);
 
-  // A combo that falls back to nothing dims the room for a moment.
-  const [dip, setDip] = useState(false);
-  const lastComboRef = useRef(gameState.combo);
-  useEffect(() => {
-    const broke = lastComboRef.current > 0 && gameState.combo === 0;
-    lastComboRef.current = gameState.combo;
-    if (!broke) return undefined;
-    setDip(true);
-    const id = window.setTimeout(() => setDip(false), DIP_MS);
-    return () => window.clearTimeout(id);
-  }, [gameState.combo]);
-
+  // A broken combo drops the multiplier to 1, and the light settles back with it.
   const heat = !live
     ? RESTING_HEAT
-    : dip
-      ? DIP_HEAT
-      : (Math.min(MAX_MULTIPLIER, gameState.multiplier) - 1) /
-        (MAX_MULTIPLIER - 1);
+    : (Math.min(MAX_MULTIPLIER, gameState.multiplier) - 1) /
+      (MAX_MULTIPLIER - 1);
 
   useEffect(() => {
-    setStageCameraStill(!!reducedMotion);
-    const room = roomRef.current;
-    if (!room) return undefined;
-    return registerStageCameraElement(room);
-  }, [reducedMotion]);
-
-  useEffect(() => {
+    let lastWake = -Infinity;
     const move = (e: PointerEvent) => {
       aimStageCamera(
         (e.clientX / window.innerWidth) * 2 - 1,
         (e.clientY / window.innerHeight) * 2 - 1,
       );
+      if (e.timeStamp - lastWake < WAKE_EVERY_MS) return;
+      lastWake = e.timeStamp;
       wake();
     };
     // Capture: Escape leaves the stage and nothing else — not the session's own exit dialog.
@@ -335,11 +395,6 @@ export const StageRoom = memo(function StageRoom({
     };
   }, [wake, onExit]);
 
-  const light = lit(dip);
-  const guitars = useStageGuitars(true);
-  const lightSpots =
-    guitars.length > 0 ? caseSpots(guitars.length) : DOWNLIGHT_SPOTS_EMPTY;
-
   return (
     <>
       <div
@@ -349,47 +404,11 @@ export const StageRoom = memo(function StageRoom({
         style={{
           perspective: STAGE_PERSPECTIVE,
           perspectiveOrigin: STAGE_ORIGIN,
-          ["--stage-heat" as string]: heat,
+          // Outside the room's 3D space, so it lights the room without flattening it.
+          filter: `brightness(${brightnessAt(heat).toFixed(3)})`,
+          transition: HEAT_TRANSITION,
         }}>
-        <div
-          ref={roomRef}
-          className='absolute left-1/2 top-[40%] h-0 w-0'
-          style={{ transformStyle: "preserve-3d" }}>
-          <div style={CEILING}>
-            <div style={CEILING_SHADE} />
-            <div style={COVE_ON_CEILING} />
-            <Downlights spots={lightSpots} />
-          </div>
-          {/* Cut where the cases are set into it; the cases themselves stand beside it in 3D. */}
-          <div style={{ ...BACK_WALL, ...light, ...wallHolesMask(guitars) }}>
-            <div
-              className='absolute inset-0 mix-blend-screen'
-              style={{ background: scallops(lightSpots) }}
-            />
-            <div className='mix-blend-screen' style={COVE_ON_WALL} />
-            <div style={CORNER_LINE} />
-          </div>
-          <StageWallCases guitars={guitars} />
-          {coverUrl && (
-            <StageCoverFrame key={coverUrl} coverUrl={coverUrl} title={title} />
-          )}
-          <div style={{ ...LEFT_WALL, ...light }}>
-            <div style={LEFT_WALL_SHADE} />
-            <div style={CORNER_LINE} />
-          </div>
-          <div style={{ ...RIGHT_WALL, ...light }}>
-            <div style={RIGHT_WALL_SHADE} />
-            <div style={CORNER_LINE} />
-          </div>
-          <div style={{ ...FLOOR, ...light }}>
-            <div style={FLOOR_SHADE} />
-          </div>
-          <div style={{ ...RUG, ...light }}>
-            <div style={RUG_SHADE} />
-          </div>
-        </div>
-        <div style={VIGNETTE} />
-        <FilmGrain still={!!reducedMotion} />
+        <Room title={title} coverUrl={coverUrl} />
       </div>
 
       <div className='force-dark pointer-events-none fixed inset-0 z-40'>

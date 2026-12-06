@@ -66,6 +66,32 @@ contextBridge.exposeInMainWorld("nativeAudio", {
     ipcRenderer.on("native-audio:devices-changed", listener);
     return () => ipcRenderer.removeListener("native-audio:devices-changed", listener);
   },
+
+  /** App sound bridge: play the page's own sound (metronome, tabs, backing
+   *  tracks) through the native ASIO stream instead of Windows — for drivers
+   *  like ASIO4ALL that hold the outputs too. Takes effect while capture or the
+   *  amp has the stream open. mode: "off" | "auto" (on for ASIO4ALL) | "on".
+   *  Resolves with the status (see onAppAudioStatus). */
+  setAppAudioMode: (mode) => ipcRenderer.invoke("app-audio:set-mode", String(mode)),
+  getAppAudioStatus: () => ipcRenderer.invoke("app-audio:status"),
+  /** { mode, active, latencyMs, deviceName?, sources } whenever the bridge
+   *  starts or stops carrying the page's sound. Returns an unsubscribe fn. */
+  onAppAudioStatus: (cb) => {
+    const listener = (_event, status) => cb(status);
+    ipcRenderer.on("app-audio:status", listener);
+    return () => ipcRenderer.removeListener("app-audio:status", listener);
+  },
+});
+
+// A MessagePort can't cross contextBridge, so the page hands each AudioContext's
+// port over with window.postMessage({ type: "rq:app-audio-port" }, origin, [port])
+// and it continues from here to the main process (and on to the audio process).
+window.addEventListener("message", (e) => {
+  // Only the page's own window (not an embedded frame) may hand over a port.
+  // Not an origin check: a file:// page reports its message origin as "null".
+  if (e.source !== window) return;
+  if (!e.data || e.data.type !== "rq:app-audio-port" || !e.ports || e.ports.length !== 1) return;
+  ipcRenderer.postMessage("app-audio:port", null, [e.ports[0]]);
 });
 
 // Amp simulator: real-time monitoring with a tube-style effect chain.
@@ -241,10 +267,11 @@ contextBridge.exposeInMainWorld("takes", {
   pushVideo: (bytes) => ipcRenderer.send("takes:video", bytes),
   /** Video take: the guitar, for the window to mix in. The callback gets
    *  interleaved stereo FLOAT32 as a Uint8Array, its sample rate, and the
-   *  wall-clock moment (Date.now()) its last sample reached the engine.
-   *  Returns an unsubscribe fn. */
+   *  wall-clock moment (Date.now()) its last sample reached the engine — and,
+   *  while the app sound bridge carries the page's sound, that sound for the
+   *  same frames (same format), or undefined. Returns an unsubscribe fn. */
   onGuitar: (cb) => {
-    const listener = (_event, pcm, sampleRate, endWallMs) => cb(pcm, sampleRate, endWallMs);
+    const listener = (_event, pcm, sampleRate, endWallMs, app) => cb(pcm, sampleRate, endWallMs, app || undefined);
     ipcRenderer.on("takes:guitar", listener);
     return () => ipcRenderer.removeListener("takes:guitar", listener);
   },

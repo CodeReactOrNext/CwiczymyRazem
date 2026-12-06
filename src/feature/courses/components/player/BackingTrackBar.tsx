@@ -1,6 +1,7 @@
 import { Button } from "assets/components/ui/button";
 import { Slider } from "assets/components/ui/slider";
 import { cn } from "assets/lib/utils";
+import { courseMediaCrossOrigin } from "feature/courses/services/coursesBridge";
 import { useTranslation } from "hooks/useTranslation";
 import { Minus, Pause, Play, Plus, Repeat, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -62,6 +63,7 @@ export const BackingTrackBar = ({ src, title, onClose, onPlayingChange }: Backin
     <div className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-zinc-800/50 p-3'>
       <audio
         ref={audioRef}
+        crossOrigin={courseMediaCrossOrigin()}
         src={src}
         loop={isLooping}
         preload='metadata'

@@ -37,6 +37,9 @@ let connectionListener = null;
 let devicesChangedListener = null;
 let vstListener = null;
 let takeListener = null;
+let appAudioListener = null;
+// Survives an engine restart: re-applied once the new process is up.
+let appAudioMode = "off";
 // Whether a consumer is (as far as the host knows) attached — used to decide
 // if an unexpected process exit should surface to the user as a lost stream.
 let captureAttached = false;
@@ -60,6 +63,7 @@ function handleEvent(name, payload) {
     case "devices-changed": safeCall(devicesChangedListener); break;
     case "vst": safeCall(vstListener, payload); break;
     case "take": safeCall(takeListener, payload); break;
+    case "app-audio": safeCall(appAudioListener, payload); break;
     case "error": console.error("[audio] engine process error:", payload && payload.message); break;
     default: break;
   }
@@ -92,6 +96,9 @@ function spawn() {
     // A plugin crash takes the engine (and the plugin) with it — let the UI
     // drop its "loaded / editor open" state instead of showing a ghost.
     safeCall(vstListener, { type: "engine-exit", code });
+    // The page's contexts must go back to playing through Windows; their ports
+    // died with the process (they re-attach when the bridge comes back).
+    safeCall(appAudioListener, { mode: appAudioMode, active: false, latencyMs: 0, sources: 0 });
     if (hadConsumers) {
       safeCall(connectionListener, {
         status: "failed",
@@ -105,6 +112,7 @@ function spawn() {
       rpc.call("init", { userDataDir })
         .then((info) => {
           console.log(`[audio] engine process ready (pid ${info.pid}, api ${info.api})`);
+          if (appAudioMode !== "off") rpc.call("setAppAudioMode", appAudioMode).catch(() => {});
           resolve(info);
         })
         .catch(reject);
@@ -211,6 +219,31 @@ async function takeStop() {
   takeListener = null;
 }
 
+/** App sound bridge (appAudioMixer.js). Remembered across engine restarts. */
+async function setAppAudioMode(mode) {
+  appAudioMode = mode === "on" || mode === "auto" ? mode : "off";
+  return call("setAppAudioMode", appAudioMode);
+}
+
+function getAppAudioStatus() {
+  if (!child) return Promise.resolve({ mode: appAudioMode, active: false, latencyMs: 0, sources: 0 });
+  return call("getAppAudioStatus");
+}
+
+/** Hands one page AudioContext's MessagePort (a MessagePortMain) to the engine. */
+function attachAppAudioPort(port) {
+  if (!child) spawn();
+  const proc = child;
+  readyPromise
+    .then(() => {
+      if (child === proc) proc.postMessage({ type: "app-audio-port" }, [port]);
+      else port.close();
+    })
+    .catch(() => { try { port.close(); } catch { /* ignore */ } });
+}
+
+function onAppAudio(fn) { appAudioListener = fn; }
+
 /** VST rack (electron/vst/vstRack.js) — lives in the engine process, so these
  *  spawn it if needed: building a rack works before the amp is ever turned on.
  *  Each resolves with the rack's new status. */
@@ -255,4 +288,5 @@ module.exports = {
   onOverload, onMeter, onConnectionIssue, onDevicesChanged, recoverAfterResume,
   rackCall, onVstEvent,
   takeStart, takeStop,
+  setAppAudioMode, getAppAudioStatus, attachAppAudioPort, onAppAudio,
 };

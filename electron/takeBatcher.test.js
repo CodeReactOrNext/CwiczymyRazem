@@ -63,6 +63,27 @@ describe("createTakeBatcher", () => {
     expect(sent[1].sampleRate).toBe(48000);
   });
 
+  it("carries the page's sound beside the guitar, zeros where a block had none", () => {
+    const sent = [];
+    const batcher = createTakeBatcher((chunk) => sent.push(chunk), 4);
+    batcher.push(Float32Array.of(1, 2), null, 2, 48000, true, 10);
+    batcher.push(Float32Array.of(3, 4), null, 2, 48000, true, 20, Float32Array.of(0.5, 0.25), Float32Array.of(-0.5, -0.25));
+    expect(sent).toHaveLength(1);
+    const app = new Float32Array(sent[0].app.buffer, sent[0].app.byteOffset, sent[0].frames * 2);
+    expect(Array.from(app)).toEqual([0, 0, 0, 0, 0.5, -0.5, 0.25, -0.25]);
+    expect(sent[0].app.buffer).not.toBe(sent[0].pcm.buffer);
+  });
+
+  it("sends no page sound with a batch that had none", () => {
+    const sent = [];
+    const batcher = createTakeBatcher((chunk) => sent.push(chunk), 2);
+    batcher.push(Float32Array.of(1, 2), null, 2, 48000, true, 10, Float32Array.of(0.5, 0.5), null);
+    batcher.push(Float32Array.of(3, 4), null, 2, 48000, true, 20);
+    expect(sent).toHaveLength(2);
+    expect(sent[0].app).toBeDefined();
+    expect(sent[1].app).toBeUndefined();
+  });
+
   it("drops what is waiting on reset", () => {
     const sent = [];
     const batcher = createTakeBatcher((chunk) => sent.push(chunk), 4);

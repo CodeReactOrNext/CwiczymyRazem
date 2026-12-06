@@ -23,6 +23,7 @@
     "output": "Ausgang für App-Sound",
     "no_outputs": "Keine Ausgabegeräte gefunden",
     "output_hint_asio4all": "ASIO4ALL belegt dein ganzes Interface, inklusive Ausgänge, deshalb kann das Metronom darüber nicht spielen. Wähle hier einen anderen Ausgang (z. B. die Lautsprecher deines Computers) oder schalte im ASIO4ALL-Panel den Ausgang des Interfaces ab und lass nur den Eingang aktiv.",
+    "bridge_label": "App-Sounds über dieses Interface abspielen",
     "before_start_body": "Wähl den Eingang, an dem deine Gitarre hängt, und spiel etwas.",
     "level": {
       "silent": "Kein Signal. Spiel etwas",
@@ -59,6 +60,7 @@
     "title": "Das Metronom kann nicht spielen",
     "body": "Dein Audiotreiber belegt den Ausgang, über den die App spielt, deshalb sind Metronom und Backing Tracks nicht zu hören. Wähle einen anderen Ausgang, z. B. die Lautsprecher oder den Kopfhörerausgang deines Computers.",
     "pick": "Ausgang wählen…",
+    "bridge": "Über {{device}} abspielen",
     "asio4all": "Nutzt du ASIO4ALL? Lass in seinem Panel nur den Eingang deines Interfaces aktiv und achte darauf, dass dort keine andere Soundkarte angehakt ist.",
     "close": "Schließen"
   },

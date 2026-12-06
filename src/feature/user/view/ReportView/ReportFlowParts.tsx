@@ -1,7 +1,7 @@
 import { Button, PRESSABLE_KEY } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { SKILL_CATEGORY_ICONS } from "components/Icon/skillCategoryIcons";
-import { ArrowLeft, Check, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Timer } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { categoryTone, TONE_CLASSES } from "./helpers/categoryTone";
@@ -136,7 +136,9 @@ export const CategoryBadge = ({
     <span
       className={cn(
         "flex shrink-0 items-center justify-center rounded-lg transition-colors duration-base",
-        active ? TONE_CLASSES[categoryTone(category)].badge : "bg-zinc-950/40 text-zinc-200",
+        active
+          ? TONE_CLASSES[categoryTone(category)].badge
+          : "bg-zinc-950/40 text-zinc-200",
         size === "sm" ? "h-8 w-8 text-base" : "h-11 w-11 text-xl",
       )}>
       <Icon size='1em' />
@@ -243,6 +245,39 @@ export const ChoiceTile = ({
     </button>
   );
 };
+
+interface TimeToAssignNoteProps {
+  label: string;
+  /** Every held minute went to a skill — the line turns green. */
+  done: boolean;
+  /** On its own plate, for the phone, where nothing else holds it. */
+  plate?: boolean;
+}
+
+/**
+ * The time the session had before it switched to skills, still waiting to be
+ * given out. It keeps the timer's minutes in sight instead of letting the
+ * switch look like it threw them away.
+ */
+export const TimeToAssignNote = ({
+  label,
+  done,
+  plate = false,
+}: TimeToAssignNoteProps) => (
+  <p
+    className={cn(
+      "flex items-center gap-2.5 text-sm font-medium transition-colors duration-base",
+      done ? "text-emerald-400" : "text-zinc-300",
+      plate && "rounded-lg bg-zinc-900/40 px-4 py-3.5",
+    )}>
+    {done ? (
+      <Check className='h-4 w-4 shrink-0' strokeWidth={3} />
+    ) : (
+      <Timer className='h-4 w-4 shrink-0 text-zinc-400' />
+    )}
+    <span className='min-w-0'>{label}</span>
+  </p>
+);
 
 interface DetailRowProps {
   icon: ReactNode;

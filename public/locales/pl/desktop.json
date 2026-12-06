@@ -25,5 +25,8 @@
     "title": "Stroik",
     "in_use": "Wejście jest używane przez sesję ćwiczeń — użyj jej przycisku Stroik.",
     "opening": "Otwieranie interfejsu audio…"
+  },
+  "app_audio": {
+    "youtube": "YouTube nie zagra przez {{device}}, dopóki aplikacja z niego korzysta. Wyłącz Pitch Detect i wzmacniacz, żeby usłyszeć film."
   }
 }

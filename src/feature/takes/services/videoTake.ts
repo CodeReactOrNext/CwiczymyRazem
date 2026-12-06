@@ -17,6 +17,12 @@
  * Split — the video's soundtrack is the guitar alone, and the held-back
  * backing goes to the shell instead, from the moment the encoder starts: a WAV
  * that lines up with the video when both are dropped at zero.
+ *
+ * App sound bridge (ASIO4ALL) — the page's own sound plays through the
+ * interface then and is not in the page capture at all. The engine sends it
+ * with the guitar, frame for frame, and it is played on the guitar's schedule,
+ * moved by how much later than the guitar it was heard. It is part of the
+ * backing: in the soundtrack, or in the split WAV.
  */
 import type { TakeEntry } from "types/takes";
 
@@ -120,8 +126,9 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
     // ── Sound ──────────────────────────────────────────────────────────────
     const mix = context.createMediaStreamDestination();
     const backing = context.createMediaStreamSource(new MediaStream([audioTrack]));
-    // Before the encoder starts: the measurement makes a sound of its own.
-    await ensureCaptureLatency(context, backing);
+    // Before the encoder starts: the measurement makes a sound of its own —
+    // except through the bridge, where it would never come back (see audioTake).
+    if (!started.guitar?.appAudio) await ensureCaptureLatency(context, backing);
     const backingDelay = context.createDelay(MAX_BACKING_DELAY_SEC);
     backing.connect(backingDelay);
 
@@ -156,10 +163,37 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
     guitar.connect(mix);
     keepAlive(context, guitar);
 
-    unsubscribeGuitar = api.onGuitar((bytes, sampleRate, endWallMs) => {
-      // The bridge hands over a view of its own; the worklet gets a copy it can keep.
-      const pcm = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    // The page's sound through the app sound bridge. The guitar of a block is
+    // played GUITAR_TRANSIT_MS after it reached the engine, which is
+    // inputLatencyMs after the string was played; the page's sound of that
+    // block was heard appLatencyMs after it — so it goes out that much later
+    // than the guitar, less the player's own correction.
+    let appTrack: AudioWorkletNode | null = null;
+    if (started.guitar?.appAudio) {
+      const appTransitMs = Math.max(
+        GUITAR_TRANSIT_MS / 2,
+        GUITAR_TRANSIT_MS + started.guitar.inputLatencyMs + (started.guitar.appLatencyMs ?? 0) - opts.guitarTrimMs,
+      );
+      appTrack = new AudioWorkletNode(context, "take-guitar", {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        processorOptions: { transitMs: appTransitMs },
+      });
+      appTrack.connect(backingCapture ?? mix);
+      keepAlive(context, appTrack);
+    }
+
+    // The bridge hands over views of its own; the worklets get copies they can keep.
+    const copyOf = (bytes: Uint8Array) =>
+      new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    unsubscribeGuitar = api.onGuitar((bytes, sampleRate, endWallMs, app) => {
+      const pcm = copyOf(bytes);
       guitar.port.postMessage({ pcm, sampleRate, endWallMs }, [pcm.buffer]);
+      if (app && appTrack) {
+        const appPcm = copyOf(app);
+        appTrack.port.postMessage({ pcm: appPcm, sampleRate, endWallMs }, [appPcm.buffer]);
+      }
     });
 
     // ── Picture ────────────────────────────────────────────────────────────

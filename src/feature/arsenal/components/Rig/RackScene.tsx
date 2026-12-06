@@ -155,6 +155,8 @@ interface RackSceneProps {
   color?: string;
   /** How hard the lamp is driven right now; `1` is a lit, occupied bay. */
   level: MotionValue<number>;
+  /** Hold the case still — no breathing glow, buzzing neon or drifting specks — as for reduced motion. The stage wants its cases quiet and cheap. */
+  still?: boolean;
 }
 
 /**
@@ -167,9 +169,14 @@ interface RackSceneProps {
  * whole case is dimmed by `level`, so it goes dark and stutters on with the
  * bay's lamp exactly as the stock wall does.
  */
-export const RackScene = ({ look, color, level }: RackSceneProps) => {
+export const RackScene = ({
+  look,
+  color,
+  level,
+  still = false,
+}: RackSceneProps) => {
   const art = RACK_LOOK_ART[look];
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotion() || still;
   // A dim empty bay still has to show what case it is, so the scene falls off
   // slower than the lamp does.
   const dimmed = useTransform(level, (s) =>

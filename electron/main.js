@@ -392,6 +392,21 @@ ipcMain.handle("native-audio:stop", async () => {
 });
 ipcMain.handle("native-audio:status", () => audioBridge.getStatus());
 
+// ── App sound bridge (electron/appAudioMixer.js) ─────────────────────────────
+// The page's sound played through the native ASIO stream, for drivers that hold
+// the outputs too (ASIO4ALL). Each page AudioContext sends one MessagePort; it
+// goes straight on to the audio process, so the PCM itself never passes here.
+ipcMain.on("app-audio:port", (e) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return;
+  const port = e.ports && e.ports[0];
+  if (port) audioEngine.attachAppAudioPort(port);
+});
+ipcMain.handle("app-audio:set-mode", (_e, mode) => audioEngine.setAppAudioMode(mode));
+ipcMain.handle("app-audio:status", () => audioEngine.getAppAudioStatus());
+audioEngine.onAppAudio((status) => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app-audio:status", status);
+});
+
 // ── Custom title bar IPC (frameless window controls) ─────────────────────────
 ipcMain.handle("window:minimize", () => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
@@ -695,7 +710,8 @@ ipcMain.handle("takes:start", async (_e, opts) => {
   let guitar = null;
   try {
     guitar = await audioEngine.takeStart((chunk) => {
-      if (started.mode === "video") sendToWindow("takes:guitar", chunk.pcm, chunk.sampleRate, chunk.endWallMs);
+      // chunk.app: the page's own sound while the app sound bridge carries it.
+      if (started.mode === "video") sendToWindow("takes:guitar", chunk.pcm, chunk.sampleRate, chunk.endWallMs, chunk.app);
       else recorder.pushGuitar(chunk);
     });
   } catch (err) {

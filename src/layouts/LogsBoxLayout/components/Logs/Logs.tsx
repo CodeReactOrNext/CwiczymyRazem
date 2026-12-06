@@ -1230,9 +1230,12 @@ const getDonationHeadline = (
   if (logs.length > 1)
     return t("donation_backed_times", { name, count: logs.length });
 
-  return newest.kind === "recurring"
-    ? t("donation_monthly", { name })
-    : t("donation_coffee", { name, amount: newest.amount });
+  if (newest.kind !== "recurring")
+    return t("donation_coffee", { name, amount: newest.amount });
+
+  return newest.renewal
+    ? t("donation_monthly_renewed", { name })
+    : t("donation_monthly", { name });
 };
 
 /** One coffee inside a card that holds several — the day's donations, listed under the headline. */
@@ -1292,7 +1295,9 @@ const FirebaseLogsDonationItem = ({
       <div className='relative z-10 flex flex-wrap items-center gap-3 px-3 py-3 sm:px-5 sm:py-4'>
         <div className='min-w-0 flex-1'>
           <p className='text-xs font-semibold text-orange-400'>
-            {t("new_supporter")}
+            {logs.some((log) => log.renewal)
+              ? t("monthly_supporter")
+              : t("new_supporter")}
           </p>
           <h3 className='text-sm font-bold text-white sm:text-base'>
             {getDonationHeadline(logs, t)}

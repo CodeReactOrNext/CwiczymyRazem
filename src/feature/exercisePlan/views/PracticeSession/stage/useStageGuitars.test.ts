@@ -3,7 +3,7 @@ import { GUITAR_DEFINITIONS } from "feature/arsenal/data/guitarDefinitions";
 import type { InventoryItem, RigSetup } from "feature/arsenal/types/arsenal.types";
 import { describe, expect, it } from "vitest";
 
-import { pickStageGuitars, STAGE_GUITARS_MAX } from "./useStageGuitars";
+import { pickStageGuitars, STAGE_GUITARS_MAX, withStudioGuitars } from "./useStageGuitars";
 
 const [a, b, c, d] = GUITAR_DEFINITIONS;
 const item = (id: string, guitarId: number | string, condition = 0.5): InventoryItem =>
@@ -38,5 +38,28 @@ describe("pickStageGuitars", () => {
   it("skips what isn't a known guitar and hangs nothing without data", () => {
     expect(pickStageGuitars({ inventory: [item("x", "no-such-guitar")], rig: rig(["x", null, null]) })).toEqual([]);
     expect(pickStageGuitars(undefined)).toEqual([]);
+  });
+});
+
+describe("withStudioGuitars", () => {
+  const own = pickStageGuitars({ inventory: [item("i1", a.id)], rig: rig(["i1", null, null]) });
+
+  it("fills a wall with the studio's guitars when the player has none", () => {
+    const wall = withStudioGuitars([]);
+    expect(wall).toHaveLength(STAGE_GUITARS_MAX);
+    expect(wall.every((g) => g.key.startsWith("studio-") && g.look === undefined)).toBe(true);
+  });
+
+  it("keeps the player's guitars first and tops the rest up from the studio", () => {
+    const wall = withStudioGuitars(own);
+    expect(wall).toHaveLength(STAGE_GUITARS_MAX);
+    expect(wall[0].key).toBe("i1");
+    expect(wall.slice(1).every((g) => g.key.startsWith("studio-"))).toBe(true);
+  });
+
+  it("never hangs the same model twice", () => {
+    const studioFirst = withStudioGuitars([]);
+    const wall = withStudioGuitars([{ ...studioFirst[0], key: "mine" }]);
+    expect(new Set(wall.map((g) => g.src)).size).toBe(wall.length);
   });
 });

@@ -90,7 +90,11 @@ function glowTexture(): THREE.CanvasTexture {
  * then simply goes without them.
  */
 export function createStageEffects(canvas: HTMLCanvasElement): StageEffects {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+  // Everything drawn here is a soft glow: no edges to smooth, and nothing a
+  // denser grid would sharpen. So no multisampling and one pixel per CSS pixel —
+  // on a 2× screen that is a quarter of the fill, every frame, for a canvas
+  // that covers the whole window.
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
@@ -117,6 +121,8 @@ export function createStageEffects(canvas: HTMLCanvasElement): StageEffects {
   motes.frustumCulled = false;
   scene.add(motes);
   let nextMote = 0;
+  /** Any mote still in the air — false between hits, when the motes cost nothing. */
+  let motesAlive = false;
 
   const color = new THREE.Color();
   const white = new THREE.Color("#ffffff");
@@ -192,7 +198,7 @@ export function createStageEffects(canvas: HTMLCanvasElement): StageEffects {
   const resize = () => {
     width = window.innerWidth;
     height = window.innerHeight;
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // At this distance one world unit on the z = 0 plane is one CSS pixel.
@@ -205,6 +211,7 @@ export function createStageEffects(canvas: HTMLCanvasElement): StageEffects {
 
   /** `count` motes off (wx, wy) in world space, `lift` scaling how hard they rise. */
   const emit = (wx: number, wy: number, hex: string, count: number, lift: number, spread: number) => {
+    motesAlive = true;
     color.set(hex);
     for (let k = 0; k < count; k++) {
       const i = nextMote;
@@ -225,6 +232,42 @@ export function createStageEffects(canvas: HTMLCanvasElement): StageEffects {
       hue[j + 1] = color.g;
       hue[j + 2] = color.b;
     }
+  };
+
+  /** Moves every live mote on by `dt` seconds and hands the lot to the GPU; notes whether any is still alive. */
+  const stepMotes = (dt: number) => {
+    const mp = motePositions.array as Float32Array;
+    const mc = moteColors.array as Float32Array;
+    let alive = false;
+    for (let i = 0; i < MAX_MOTES; i++) {
+      const j = i * 3;
+      if (life[i] <= 0) {
+        mc[j] = mc[j + 1] = mc[j + 2] = 0;
+        continue;
+      }
+      alive = true;
+      life[i] -= dt;
+      const keep = Math.max(0, 1 - DRAG * dt);
+      vel[j] *= keep;
+      vel[j + 1] = vel[j + 1] * keep - LIFT * dt;
+      vel[j + 2] *= keep;
+      pos[j] += vel[j] * dt;
+      pos[j + 1] += vel[j + 1] * dt;
+      pos[j + 2] += vel[j + 2] * dt;
+      // In softly, out slowly.
+      const age = 1 - Math.max(0, life[i]) / span[i];
+      const fade = Math.min(1, age * 6) * Math.pow(1 - age, 1.8) * 0.8;
+      color.setRGB(hue[j], hue[j + 1], hue[j + 2]).lerp(white, MOTE_WHITE);
+      mp[j] = pos[j];
+      mp[j + 1] = pos[j + 1];
+      mp[j + 2] = pos[j + 2];
+      mc[j] = color.r * fade;
+      mc[j + 1] = color.g * fade;
+      mc[j + 2] = color.b * fade;
+    }
+    motePositions.needsUpdate = true;
+    moteColors.needsUpdate = true;
+    motesAlive = alive;
   };
 
   let rafId = 0;
@@ -260,35 +303,9 @@ export function createStageEffects(canvas: HTMLCanvasElement): StageEffects {
       if (p >= 1) runners.splice(r, 1);
     }
 
-    const mp = motePositions.array as Float32Array;
-    const mc = moteColors.array as Float32Array;
-    for (let i = 0; i < MAX_MOTES; i++) {
-      const j = i * 3;
-      if (life[i] <= 0) {
-        mc[j] = mc[j + 1] = mc[j + 2] = 0;
-        continue;
-      }
-      life[i] -= dt;
-      const keep = Math.max(0, 1 - DRAG * dt);
-      vel[j] *= keep;
-      vel[j + 1] = vel[j + 1] * keep - LIFT * dt;
-      vel[j + 2] *= keep;
-      pos[j] += vel[j] * dt;
-      pos[j + 1] += vel[j + 1] * dt;
-      pos[j + 2] += vel[j + 2] * dt;
-      // In softly, out slowly.
-      const age = 1 - Math.max(0, life[i]) / span[i];
-      const fade = Math.min(1, age * 6) * Math.pow(1 - age, 1.8) * 0.8;
-      color.setRGB(hue[j], hue[j + 1], hue[j + 2]).lerp(white, MOTE_WHITE);
-      mp[j] = pos[j];
-      mp[j + 1] = pos[j + 1];
-      mp[j + 2] = pos[j + 2];
-      mc[j] = color.r * fade;
-      mc[j + 1] = color.g * fade;
-      mc[j + 2] = color.b * fade;
-    }
-    motePositions.needsUpdate = true;
-    moteColors.needsUpdate = true;
+    // Between hits nothing is alive: skip the sweep and the upload. The frame
+    // the last mote goes out still runs, so its colour is cleared to black.
+    if (motesAlive) stepMotes(dt);
 
     for (let i = 0; i < DUST; i++) {
       const j = i * 3;

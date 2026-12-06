@@ -25,5 +25,8 @@
     "title": "Stimmgerät",
     "in_use": "Der Eingang wird von deiner Übungssession genutzt — nimm dort den Stimmgerät-Button.",
     "opening": "Audio-Interface wird geöffnet…"
+  },
+  "app_audio": {
+    "youtube": "YouTube kann nicht über {{device}} spielen, solange die App es nutzt. Schalte Pitch Detect und den Amp aus, um das Video zu hören."
   }
 }

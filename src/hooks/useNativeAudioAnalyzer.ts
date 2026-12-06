@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ConnectionIssueInfo, NativeAudioDevice, NativeAudioStreamInfo } from "types/nativeAudio";
+import { getAppAudioStatus } from "utils/audio/appAudioBridge";
 import type { Spectrum } from "utils/audio/chordTones";
 import type { PcmSpectrum } from "utils/audio/pcmSpectrum";
 import { createPcmSpectrum } from "utils/audio/pcmSpectrum";
@@ -17,7 +18,7 @@ import type { CaptureWindower } from "./nativeCaptureWindows";
 import { batchWaitMs, createCaptureWindower } from "./nativeCaptureWindows";
 import { createStampShifter } from "./nativeEngineStamps";
 import type { AudioRefs, GuitarAudioInputOptions } from "./useAudioAnalyzer";
-import { readPersistedChannel } from "./useNativeAudioDevices";
+import { readPersistedChannel, readPersistedOutputChannel } from "./useNativeAudioDevices";
 
 // Mirrors useAudioAnalyzer's public contract so PracticeSession is agnostic to
 // the input source. The difference: PCM comes from a native low-latency stream
@@ -66,6 +67,19 @@ interface NativeAnalyzerState {
   /** "ok" outside of a connection-issue event; see ConnectionIssueInfo. Distinct
    *  from `error` so a transient "retrying" doesn't have to flip isListening off. */
   connectionStatus: ConnectionIssueInfo["status"] | "ok";
+}
+
+/**
+ * While the app sound bridge plays the page through the ASIO interface
+ * (ASIO4ALL, see utils/audio/appAudioBridge.ts), a click reaches the player this
+ * much after the page scheduled it — the bridge's buffer plus the interface's
+ * output — and the player plays to what they hear. Only then: everywhere else
+ * the estimate stays exactly what it was (an ordinary output's side was never
+ * in it). A timing calibration replaces all of it anyway.
+ */
+function bridgedOutputMs(): number {
+  const status = getAppAudioStatus();
+  return status.active ? status.latencyMs : 0;
 }
 
 export const useNativeAudioAnalyzer = ({ bass = false, strum = false }: GuitarAudioInputOptions = {}) => {
@@ -327,6 +341,9 @@ export const useNativeAudioAnalyzer = ({ bass = false, strum = false }: GuitarAu
         deviceId: chosen.id,
         channel: selectedChannelRef.current,
         frameSize: 256,
+        // Not for capture: the output pair the app sound bridge plays on when
+        // it opens the stream without the amp — the amp's own pick.
+        outputChannel: readPersistedOutputChannel(),
         ...(engineWanted && {
           dsp: { hash: GUITAR_DSP_ENGINE_HASH, gain: inputGainRef.current, bass: bassRef.current, strum: strumRef.current },
         }),
@@ -566,14 +583,14 @@ export const useNativeAudioAnalyzer = ({ bass = false, strum = false }: GuitarAu
     const ipcMs = ipcDelayEmaRef.current;       // measured main→renderer hand-off (see native.onFrame)
     // Blocks sent several to a message: a reading waits for the rest of its message.
     const batchMs = batchWaitMs(messageFramesRef.current, info?.frameSize ?? 0, sr);
-    return captureMs + windowMs + ipcMs + batchMs;
+    return captureMs + windowMs + ipcMs + batchMs + bridgedOutputMs();
   }, []);
 
   /** getLatencyMs() for an attack time — without the window, which the
    *  processor already takes off every onset (see useAudioAnalyzer), and
    *  without the wait inside a message, which the window's stamp leaves out. */
   const getAttackLatencyMs = useCallback(() => {
-    return (streamInfoRef.current?.latencyMs ?? 0) + ipcDelayEmaRef.current;
+    return (streamInfoRef.current?.latencyMs ?? 0) + ipcDelayEmaRef.current + bridgedOutputMs();
   }, []);
 
   const readSpectrum = useCallback(() => (spectrumRef.current ? spectrumRef.current.read() : remoteSpectrumRef.current), []);

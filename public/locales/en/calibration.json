@@ -23,6 +23,7 @@
     "output": "App sound output",
     "no_outputs": "No output devices found",
     "output_hint_asio4all": "ASIO4ALL locks your whole interface, outputs included, so the metronome can't play through it. Pick a different output here (e.g. your computer's speakers), or turn off the interface's output in the ASIO4ALL panel and keep only its input.",
+    "bridge_label": "Play app sounds through this interface",
     "before_start_body": "Pick the input your guitar is plugged into and play something.",
     "level": {
       "silent": "No signal. Play something",
@@ -59,6 +60,7 @@
     "title": "The metronome can't play",
     "body": "Your audio driver is holding the output the app plays through, so the metronome and backing tracks can't be heard. Pick another output, e.g. your computer's speakers or headphone jack.",
     "pick": "Pick an output…",
+    "bridge": "Play through {{device}}",
     "asio4all": "Using ASIO4ALL? In its panel, keep only your interface's input switched on, and make sure no other sound card is ticked there.",
     "close": "Close"
   },

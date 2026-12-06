@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createPickedSong } from "./sessionSongs";
 import {
   getCategoryMinutes,
+  readCategoryMinutes,
   stepMinutesDown,
   stepMinutesUp,
   withSongHearingMinutes,
@@ -42,6 +43,23 @@ describe("getCategoryMinutes", () => {
     expect(getCategoryMinutes(values, "technique")).toBe(80);
     expect(getCategoryMinutes(values, "theory")).toBe(0);
     expect(getCategoryMinutes(values, "hearing")).toBe(5);
+  });
+});
+
+describe("readCategoryMinutes", () => {
+  it("reads all four categories at once", () => {
+    expect(
+      readCategoryMinutes({
+        techniqueHours: "0",
+        techniqueMinutes: "40",
+        theoryHours: "1",
+        theoryMinutes: "2",
+        hearingHours: "00",
+        hearingMinutes: "00",
+        creativityHours: "",
+        creativityMinutes: "",
+      }),
+    ).toEqual({ technique: 40, theory: 62, hearing: 0, creativity: 0 });
   });
 });
 

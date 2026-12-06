@@ -74,8 +74,11 @@ function registerScheme(protocol) {
   protocol.registerSchemesAsPrivileged([
     {
       scheme: SCHEME,
-      // `secure` so an https page may load it; `stream` so <video> can seek.
-      privileges: { standard: true, secure: true, stream: true },
+      // `secure` so an https page may load it; `stream` so <video> can seek;
+      // `corsEnabled` so a player that asks for CORS (crossOrigin) can get it —
+      // the app sound bridge needs that to hear a lesson through Web Audio
+      // (see src/utils/audio/appAudioBridge.ts).
+      privileges: { standard: true, secure: true, stream: true, corsEnabled: true },
     },
   ]);
 }
@@ -102,7 +105,12 @@ function createHandler(resolveFile) {
       return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
     }
 
+    // Echoed for a CORS request (a player with crossOrigin set); without it a
+    // cross-origin element feeding Web Audio is silenced. Only the app's own
+    // window loads pages in this session.
+    const origin = request.headers.get("Origin");
     const headers = {
+      ...(origin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
       "Content-Type": mimeFor(filePath),
       "Accept-Ranges": "bytes",
       // The file is already on this disk: Chromium's cache must not copy

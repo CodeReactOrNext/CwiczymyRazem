@@ -259,6 +259,31 @@ describe("createTakeRecorder", () => {
     expect(wav.left.slice(-2)).toEqual([0.25, 0.25]);
   });
 
+  it("puts the page's sound from the bridge in the backing, heard after the guitar's frames arrived", async () => {
+    const recorder = recorderIn();
+    recorder.begin({ mode: "audio" });
+    recorder.setGuitarSource({ sampleRate: 1000, wet: true, inputLatencyMs: 0, appAudio: true, appLatencyMs: 2 });
+    recorder.pushGuitar({ ...chunk([0.5, 0.5], 1002), app: bytesOf(stereo([0.1, 0.1])) });
+    recorder.pushGuitar({ ...chunk([0.5, 0.5], 1004), app: bytesOf(stereo([0.2, 0.2])) });
+    // Guitar from 1000, the page's sound from 1002: both there from 1002.
+    const take = await recorder.finish({});
+    const wav = readWavLeft(path.join(dir, "takes", take.files[0].name));
+    expect(wav.left).toEqual([0.6, 0.6, 0.2, 0.2]);
+    expect(fs.readdirSync(path.join(dir, "userData", "takes-tmp"))).toEqual([]);
+  });
+
+  it("keeps the page's sound frame for frame with the guitar when it starts late", async () => {
+    const recorder = recorderIn();
+    recorder.begin({ mode: "audio", split: true });
+    recorder.setGuitarSource({ sampleRate: 1000, wet: true, inputLatencyMs: 0, appAudio: true, appLatencyMs: 0 });
+    recorder.pushGuitar(chunk([0.5, 0.5], 1002));
+    recorder.pushGuitar({ ...chunk([0.5, 0.5], 1004), app: bytesOf(stereo([0.2, 0.2])) });
+    const take = await recorder.finish({});
+    const files = Object.fromEntries(take.files.map((f) => [f.role, f.name]));
+    expect(readWavLeft(path.join(dir, "takes", files.guitar)).left).toEqual([0.5, 0.5, 0.5, 0.5]);
+    expect(readWavLeft(path.join(dir, "takes", files.backing)).left).toEqual([0, 0, 0.2, 0.2]);
+  });
+
   it("resamples a backing recorded at another rate", async () => {
     const recorder = recorderIn();
     recorder.begin({ mode: "audio", split: true });

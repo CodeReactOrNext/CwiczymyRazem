@@ -13,6 +13,9 @@
 // While an audio take runs, each source is appended to a raw temp file as it
 // arrives — the guitar from the audio engine (takeBatcher.js), the backing from
 // the window. finish() lines the two up and writes the WAVs (takeRender.js).
+// While the app sound bridge carries the page's sound (ASIO4ALL), that sound
+// never reaches the window's capture: the engine sends it with the guitar
+// instead, as a third file that is part of the backing.
 // Nothing here is timing-critical: the audio engine is another process, and all
 // it does for a take is copy blocks into messages.
 //
@@ -35,6 +38,8 @@ const MAX_LISTED_TAKES = 100;
 const GUITAR_GAP_MS = 200;
 /** ...but a "hole" this long is a clock jump, not a pause worth writing down. */
 const GUITAR_GAP_MAX_MS = 5 * 60 * 1000;
+/** Silence is written in pieces this long, not as one buffer of any size. */
+const SILENCE_WRITE_FRAMES = 65536;
 
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -155,6 +160,9 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
       error: null,
       guitar: { path: null, stream: null, frames: 0, rate: 0, startMs: Infinity, inputLatencyMs: 0, wet: false },
       backing: { path: null, stream: null, bytes: 0 },
+      // The page's sound through the bridge: frame for frame with the guitar,
+      // heard latencyMs after the guitar's frames reached the engine.
+      app: { path: null, stream: null, frames: 0, latencyMs: 0 },
       video: { path: null, partPath: null, stream: null, bytes: 0 },
     };
 
@@ -171,6 +179,7 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
       const tempBase = path.join(tempDir, `take-${Date.now()}`);
       session.guitar.path = `${tempBase}.guitar.f32`;
       session.backing.path = `${tempBase}.backing.f32`;
+      session.app.path = `${tempBase}.app.f32`;
     }
     return { mode, baseName, folder };
   }
@@ -189,6 +198,29 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
     if (!session || !source) return;
     session.guitar.inputLatencyMs = Number(source.inputLatencyMs) || 0;
     session.guitar.wet = !!source.wet;
+    session.app.latencyMs = Number(source.appLatencyMs) || 0;
+  }
+
+  function writeSilence(stream, frames) {
+    for (let left = frames; left > 0; left -= SILENCE_WRITE_FRAMES) {
+      stream.write(Buffer.alloc(Math.min(left, SILENCE_WRITE_FRAMES) * BYTES_PER_FRAME_F32));
+    }
+  }
+
+  /** The page's sound that came with a batch of guitar starting at guitar frame `at`. */
+  function pushApp(at, chunk) {
+    const a = session.app;
+    const bytes = chunk.frames * BYTES_PER_FRAME_F32;
+    if (!a.path || !chunk.app || chunk.app.byteLength < bytes || a.frames > at) return;
+    if (!a.stream) a.stream = openStream(a.path);
+    // Batches without any of it (nothing playing, or the bridge only just came
+    // on) left the file behind the guitar: silence keeps the two frame for frame.
+    if (a.frames < at) {
+      writeSilence(a.stream, at - a.frames);
+      a.frames = at;
+    }
+    a.stream.write(Buffer.from(chunk.app.buffer, chunk.app.byteOffset, bytes));
+    a.frames += chunk.frames;
   }
 
   /** One batch from the audio engine: { pcm, frames, sampleRate, wet, endWallMs }. */
@@ -211,8 +243,10 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
         g.frames += silentFrames;
       }
     }
+    const at = g.frames;
     g.stream.write(Buffer.from(chunk.pcm.buffer, chunk.pcm.byteOffset, chunk.frames * BYTES_PER_FRAME_F32));
     g.frames += chunk.frames;
+    if (chunk.app) pushApp(at, chunk);
     // Batches arrive late by however busy the loops between were, never early:
     // the earliest start any of them implies is the closest to the truth.
     const impliedStartMs = chunk.endWallMs - (g.frames / g.rate) * 1000;
@@ -253,10 +287,16 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
     if (!current) return null;
     session = null;
 
-    await Promise.all([endStream(current.guitar.stream), endStream(current.backing.stream), endStream(current.video.stream)]);
+    await Promise.all([
+      endStream(current.guitar.stream),
+      endStream(current.backing.stream),
+      endStream(current.app.stream),
+      endStream(current.video.stream),
+    ]);
 
     const cleanTemp = () => {
       if (current.guitar.path) removeQuietly(current.guitar.path);
+      if (current.app.path) removeQuietly(current.app.path);
       if (current.backing.path) {
         removeQuietly(current.backing.path);
         removeQuietly(`${current.backing.path}.resampled`);
@@ -286,6 +326,7 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
       }
 
       const g = current.guitar;
+      const a = current.app;
       const backingRate = Number(opts.backingSampleRate) > 0 ? Number(opts.backingSampleRate) : g.rate;
       let backingFrames = Math.floor(current.backing.bytes / BYTES_PER_FRAME_F32);
       const sampleRate = g.frames > 0 ? g.rate : backingRate;
@@ -305,13 +346,16 @@ function createTakeRecorder({ settingsPath, tempDir, defaultFolder, now = () => 
           // When the string was played, not when its block reached the engine.
           guitar: { path: g.path, frames: g.frames, startMs: g.startMs - g.inputLatencyMs + trimMs },
           backing: { path: backingPath, frames: backingFrames, startMs: Number(opts.backingStartMs) },
+          // Same clock and frames as the guitar, so no measuring: heard
+          // latencyMs after the guitar's frames arrived.
+          app: { path: a.path, frames: a.frames, startMs: g.startMs + a.latencyMs },
         },
         outputs: current.split
           ? [
               { path: `${base} (guitar).wav`, sources: ["guitar"] },
-              { path: `${base} (backing).wav`, sources: ["backing"] },
+              { path: `${base} (backing).wav`, sources: ["backing", "app"] },
             ]
-          : [{ path: `${base}.wav`, sources: ["guitar", "backing"] }],
+          : [{ path: `${base}.wav`, sources: ["guitar", "backing", "app"] }],
       });
       return describeTake(current.folder, current.baseName);
     } finally {

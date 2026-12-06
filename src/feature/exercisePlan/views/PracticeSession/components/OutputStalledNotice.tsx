@@ -1,4 +1,5 @@
 import { Button } from "assets/components/ui/button";
+import { useAppAudioBridgeToggle } from "hooks/useAppAudioBridgeToggle";
 import { useNativeAudioDevices } from "hooks/useNativeAudioDevices";
 import {
   isExclusiveAsioWrapper,
@@ -12,11 +13,20 @@ import { createPortal } from "react-dom";
 
 function OutputStalledCard({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("calibration");
-  const { devices, selectedId } = useNativeAudioDevices();
+  const { devices, api, selectedId } = useNativeAudioDevices();
   // No input name on purpose: the fuzzy match would pick the very interface
   // that is locked right now.
   const output = useNativeOutputDevice();
-  const inputName = devices.find((d) => d.id === selectedId)?.name;
+  const input = devices.find((d) => d.id === selectedId);
+  const inputName = input?.name;
+  // The other way out: play the app's sound through the locked interface
+  // itself, mixed into the guitar's stream (src/utils/audio/appAudioBridge.ts).
+  const bridge = useAppAudioBridgeToggle(input, api);
+
+  const handleBridge = () => {
+    bridge.setOn(true);
+    onClose();
+  };
 
   const handleSelect = (deviceId: string) => {
     output.select(deviceId);
@@ -50,6 +60,12 @@ function OutputStalledCard({ onClose }: { onClose: () => void }) {
       <p className='text-xs leading-relaxed text-zinc-400'>
         {t("output_stall.body")}
       </p>
+
+      {bridge.available && !bridge.on && inputName && (
+        <Button type='button' onClick={handleBridge} className='w-full'>
+          {t("output_stall.bridge", { device: inputName })}
+        </Button>
+      )}
 
       <select
         value=''

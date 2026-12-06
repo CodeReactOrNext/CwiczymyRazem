@@ -25,5 +25,8 @@
     "title": "Afinador",
     "in_use": "La entrada la está usando tu sesión de práctica — usa su botón Afinador.",
     "opening": "Abriendo la interfaz de audio…"
+  },
+  "app_audio": {
+    "youtube": "YouTube no puede sonar por {{device}} mientras la app lo usa. Apaga Pitch Detect y el amplificador para oír el vídeo."
   }
 }

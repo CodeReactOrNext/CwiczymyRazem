@@ -782,6 +782,8 @@ const PracticeSessionInner = ({
 
   const [tabRestartKey, setTabRestartKey] = useState(0);
   const noteMatchingHandle = useRef<NoteMatchingHandle | null>(null);
+  // The playhead moved by hand: the run starts over from there (see DesktopSessionView).
+  const resetRunScore = useCallback(() => noteMatchingHandle.current?.resetGame(), []);
 
   const { audioTracks, trackConfigs, setTrackConfigs, backingTrackIds, gpAudioActive, gpAudioReady, effectiveAudioStartTime, tabSchedulerTickRef } = useSessionAudio({
     activeTablature, dynamicBackingTracks, effectiveRawGpFile,
@@ -1996,6 +1998,7 @@ const PracticeSessionInner = ({
         examMode={examModeObject} isExamMode={isExamMode} isScaleExam={isScaleExam} exerciseKey={exerciseKey} isLastExercise={isLastExercise}
         onDevPassExam={process.env.NODE_ENV !== "production" && isExamMode && currentExercise.customGoal ? handleDevCompleteExam : undefined}
         handleRestart={handleRestartRun}
+        resetRunScore={resetRunScore}
         canFinishSession={canFinishSession} hasLoggedPractice={hasLoggedPractice}
         jumpToExercise={jumpToExercise} isFinishing={isFinishing}
         isSubmittingReport={isSubmittingReport}

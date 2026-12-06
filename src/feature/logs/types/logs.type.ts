@@ -543,6 +543,8 @@ export interface FirebaseLogsDonationInterface {
   supporterName?: string | null;
   amount: number;
   kind: "one_off" | "recurring";
+  /** A membership's later month, not its start — the donor was already a monthly supporter. */
+  renewal?: boolean;
   /**
    * Account behind the donation, matched by the address Buy Me a Coffee sent. Absent when the
    * donation was anonymous or nobody signed up with that address yet — such a card stays the

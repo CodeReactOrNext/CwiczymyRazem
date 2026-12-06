@@ -81,7 +81,8 @@ function extractEmail(data: Record<string, any>): string | null {
 async function postDonationActivity(
   data: Record<string, any>,
   amount: number,
-  kind: "one_off" | "recurring"
+  kind: "one_off" | "recurring",
+  renewal = false
 ): Promise<void> {
   try {
     // The email never reaches the feed — only the account it resolved to does.
@@ -93,6 +94,9 @@ async function postDonationActivity(
       supporterName: data.supporter_name ?? null,
       amount,
       kind,
+      // A membership's next month: the card thanks them again instead of
+      // announcing a new supporter who was already one.
+      ...(renewal ? { renewal: true } : {}),
       ...(donor ?? {}),
       // The `logs` collection's `timestamp` field is a plain ISO string
       // everywhere else it's written (see addQuestLog/addSongsLog/etc. and
@@ -288,7 +292,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           type
         );
         if (isNewPayment) {
-          await postDonationActivity(data, extractAmount(data), "recurring");
+          await postDonationActivity(data, extractAmount(data), "recurring", true);
           await grantSupporterBadge(data, type);
         }
       }

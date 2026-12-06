@@ -1,4 +1,5 @@
 import { Button } from "assets/components/ui/button";
+import { YouTubeBridgeNote } from "components/AppAudio/YouTubeBridgeNote";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
 import { JamBand } from "feature/jamRoom/components/JamBand";
 import { TrackCover, useTrackMeta } from "feature/jamRoom/components/JamTrackList";
@@ -243,6 +244,7 @@ export function BackingVideoPlayer({ videoId, onChangeClick }: BackingVideoPlaye
           allowFullScreen
         />
       </div>
+      <YouTubeBridgeNote className="max-w-sm text-center" />
       <Button variant='subtle' size='sm' onClick={onChangeClick}>
         <FaYoutube className="" />
         {t("backing.change")}
