@@ -147,7 +147,7 @@ export function IntervalClickPanel({
   const { t } = useTranslation("session");
   const {
     intervalClickHunt, huntTarget, huntRegion, customGoalPrompt, noteHuntSecondsLeft, noteHuntSecondsTotal,
-    noteHuntRoundEnd, noteHuntStreak, advanceHunt, registerIntervalClick,
+    noteHuntRoundEnd, noteHuntStreak, advanceHunt, advanceSolvedHunt, registerIntervalClick,
   } = useNoteMatchingContext();
   const isRoundOver = noteHuntRoundEnd !== null;
   // Drills that move the window every round score against the rotated one, so
@@ -213,15 +213,6 @@ export function IntervalClickPanel({
       link: foundIntervalKey && rootKey ? ([rootKey, foundIntervalKey] as const) : undefined,
     };
   }, [foundRootKeys, foundIntervalKey, reveal, rootNote, targetNote]);
-
-  // A solved round that ends without a verdict — the session's own clock is down —
-  // moves on by itself, but not until the interval phrase has said its piece (see
-  // the audio section below). Rotating in the middle of it is what left one round's
-  // notes running into the next.
-  const advanceHuntRef = useRef(advanceHunt);
-  useEffect(() => {
-    advanceHuntRef.current = advanceHunt;
-  });
 
   // ── Audio ──────────────────────────────────────────────────────────────────
   // Shares the click drills' single "play notes for me" preference, so the choice
@@ -310,16 +301,18 @@ export function IntervalClickPanel({
     chimedRef.current = chimeKey;
   }, [complete, foundRootsKey, promptKey, rootGiven, rootNote, targetNote]);
 
-  // Hold the solved round open until that phrase has finished; muted, there is only
-  // the reveal to read.
+  // A solved round that ends without a verdict — the session's own clock is down —
+  // moves on by itself, but not until the interval phrase has said its piece:
+  // rotating in the middle of it is what left one round's notes running into the
+  // next. Muted, there is only the reveal to read.
   useEffect(() => {
     if (!complete || isRoundOver) return undefined;
     const timer = setTimeout(
-      () => advanceHuntRef.current(),
+      advanceSolvedHunt,
       noteSound ? ANSWER_CHIME_LEAD_MS + INTERVAL_PHRASE_HOLD_MS : SILENT_ADVANCE_MS,
     );
     return () => clearTimeout(timer);
-  }, [complete, isRoundOver, noteSound]);
+  }, [complete, isRoundOver, noteSound, advanceSolvedHunt]);
 
   // A correct click in step 1 sounds the pitch of the cell that was hit; wrong
   // clicks stay silent — the red flash already says enough. Step 2's click is silent

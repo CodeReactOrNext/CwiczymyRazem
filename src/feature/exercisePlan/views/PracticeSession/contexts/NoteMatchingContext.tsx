@@ -9,6 +9,7 @@ import type { HuntPrompt, StrumPattern, TablatureMeasure } from "../../../types/
 import { useEarQuizRunStore } from "../helpers/earQuizRunStore";
 import type { AlphaTabSource } from "../hooks/alphaTabPassClock";
 import type { GameState } from "../hooks/noteMatchingFeedback";
+import { useAdvanceOncePerSolve } from "../hooks/useAdvanceOncePerSolve";
 import type { ChordHuntState } from "../hooks/useChordHunt";
 import { useChordHunt } from "../hooks/useChordHunt";
 import type { ClickHuntState } from "../hooks/useClickHunt";
@@ -111,6 +112,9 @@ interface NoteMatchingContextValue {
   tuningOffsets?: readonly number[];
   /** Manually advance the hunt to the next target (for no-mic practice). */
   advanceHunt: () => void;
+  /** Moves a solved round on by itself — once per solve, however many panels
+   *  ask (see useAdvanceOncePerSolve). */
+  advanceSolvedHunt: () => void;
   /** Whether `advanceHunt` actually leads anywhere — true for every rotating
    *  hunt and for the ones that wait for an answer, false for the fixed-target
    *  drills, where a Next button would be a dead control. */
@@ -240,6 +244,7 @@ const NoteMatchingContext = createContext<NoteMatchingContextValue>({
   frequencyRef: _fallbackRef,
   tuningOffsets: undefined,
   advanceHunt: () => { /* no-op default */ },
+  advanceSolvedHunt: () => { /* no-op default */ },
   canAdvanceHunt: false,
   onEnableMic: () => { /* no-op default */ },
   markNoteHuntOctave: () => { /* no-op default */ },
@@ -586,6 +591,7 @@ export function NoteMatchingProvider({
   useEffect(() => {
     if (solvedRef) solvedRef.current = huntComplete;
   }, [huntComplete, solvedRef]);
+  const advanceSolvedHunt = useAdvanceOncePerSolve(huntComplete, onAdvanceHunt);
 
   // Accumulate mode: unlike every other hunt, progress must survive across rotations
   // — each time the CURRENT target is fully solved, bank its pitch class into a
@@ -809,6 +815,7 @@ export function NoteMatchingProvider({
       frequencyRef: audioRefs.frequencyRef,
       tuningOffsets,
       advanceHunt: onAdvanceHunt,
+      advanceSolvedHunt,
       canAdvanceHunt,
       onEnableMic,
       markNoteHuntOctave,
@@ -820,7 +827,7 @@ export function NoteMatchingProvider({
       estimateLatencyMs: getLatencyMs,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [learn, livePitchRef, fillFeedRef, streamFills, scoringFocus, strumSlotFeedback, isNoteHunt, noteHunt, isChordHunt, chordHunt, isClickHunt, clickHunt, isIntervalClickHunt, intervalClickHunt, registerIntervalClick, isAccumulatingHunt, accumulatedNotes, isHunt, noteHuntSecondsLeft, noteHuntSecondsTotal, noteHuntStreak, noteHuntRoundEnd, fretRange, huntStrings, customGoalPrompt, customGoal, tuningOffsets, onAdvanceHunt, canAdvanceHunt, onEnableMic, markNoteHuntOctave, markChordTone, registerFretClick, markAlphaTabPassStart, calibratedLatencyMs, getLatencyMs],
+    [learn, livePitchRef, fillFeedRef, streamFills, scoringFocus, strumSlotFeedback, isNoteHunt, noteHunt, isChordHunt, chordHunt, isClickHunt, clickHunt, isIntervalClickHunt, intervalClickHunt, registerIntervalClick, isAccumulatingHunt, accumulatedNotes, isHunt, noteHuntSecondsLeft, noteHuntSecondsTotal, noteHuntStreak, noteHuntRoundEnd, fretRange, huntStrings, customGoalPrompt, customGoal, tuningOffsets, onAdvanceHunt, advanceSolvedHunt, canAdvanceHunt, onEnableMic, markNoteHuntOctave, markChordTone, registerFretClick, markAlphaTabPassStart, calibratedLatencyMs, getLatencyMs],
   );
 
   return (

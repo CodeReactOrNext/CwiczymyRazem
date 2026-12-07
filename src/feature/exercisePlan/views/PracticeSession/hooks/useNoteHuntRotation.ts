@@ -149,6 +149,10 @@ export function useNoteHuntRotation(
   );
   const [secondsLeft, setSecondsLeft] = useState<number | null>(countsDown ? rotateSeconds : null);
   const secondsRef = useRef(rotateSeconds);
+  // Whole seconds the round on screen has run. `secondsRef` can be cut short for
+  // a solved goal; this is the time the round really has left if it turns out
+  // not to be solved after all.
+  const roundElapsedRef = useRef(0);
 
   // Re-roll + restart the countdown when a NEW exercise is entered (skip the very
   // first run — the initial target already came from the useState initializer).
@@ -156,6 +160,7 @@ export function useNoteHuntRotation(
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
     secondsRef.current = rotateSeconds;
+    roundElapsedRef.current = 0;
     setTarget(enabled ? rollRef.current!() : null);
     setSecondsLeft(countsDown ? rotateSeconds : null);
     isRoundOverRef.current = false;
@@ -168,6 +173,7 @@ export function useNoteHuntRotation(
     if (!enabled) return;
     setTarget(rollRef.current!());
     secondsRef.current = rotateSeconds;
+    roundElapsedRef.current = 0;
     setSecondsLeft(countsDown ? rotateSeconds : null);
     settleUntilRef.current = Date.now() + SOLVED_SETTLE_MS;
     // Leaving a round that has no verdict yet is a skip.
@@ -180,27 +186,40 @@ export function useNoteHuntRotation(
   useEffect(() => {
     if (!countsDown || !isPlaying || isRoundOver) return;
     const id = setInterval(() => {
+      const solved = !!solvedRef?.current;
+      // Cut short below for a solved goal, and that goal no longer reads as
+      // solved: the round gets its time back before anything asks whether it ran out.
+      const realSecondsLeft = rotateSeconds - roundElapsedRef.current;
+      if (!solved && secondsRef.current < realSecondsLeft) secondsRef.current = realSecondsLeft;
       if (endsOnVerdict && secondsRef.current <= 1) {
         secondsRef.current = 0;
         setSecondsLeft(0);
         endRound("timeUp", rotateSeconds);
         return;
       }
-      if (failsUnanswered && secondsRef.current <= 1 && !solvedRef?.current) {
+      if (failsUnanswered && secondsRef.current <= 1 && !solved) {
         secondsRef.current = 0;
         setSecondsLeft(0);
         endRound("timeUp", rotateSeconds);
         return;
       }
-      // Goal complete → hurry to the next target.
-      if (!endsOnVerdict && solvedRef?.current && secondsRef.current > SOLVED_FASTFORWARD_SECONDS) {
+      // Goal complete → hurry to the next target. Not off the answer to the last
+      // one: `solvedRef` only reads the new target once the provider has
+      // re-rendered on it, and a tick inside that gap cut a fresh exam round from
+      // 10 s to 2, which then ran out as unanswered and failed the exam. A gap
+      // longer than the settle window (a slow phone) is what the time given back
+      // above is for.
+      if (!endsOnVerdict && solved && Date.now() >= settleUntilRef.current && secondsRef.current > SOLVED_FASTFORWARD_SECONDS) {
         secondsRef.current = SOLVED_FASTFORWARD_SECONDS;
       }
       if (secondsRef.current <= 1) {
         setTarget(rollRef.current!()); // new target object → always re-renders
         secondsRef.current = rotateSeconds;
+        roundElapsedRef.current = 0;
+        settleUntilRef.current = Date.now() + SOLVED_SETTLE_MS;
       } else {
         secondsRef.current -= 1;
+        roundElapsedRef.current += 1;
       }
       setSecondsLeft(secondsRef.current);
     }, 1000);

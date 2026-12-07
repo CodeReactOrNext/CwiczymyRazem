@@ -3,7 +3,7 @@ import { cn } from "assets/lib/utils";
 import { playGuitarNotePreview, preloadGuitarNotePreview } from "feature/exercisePlan/hooks/useTablatureAudio/notePreview";
 import { useTranslation } from "hooks/useTranslation";
 import { ArrowRight, Volume2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CLICK_EXAM_MISTAKE_LIMIT, useNoteMatchingContext } from "../contexts/NoteMatchingContext";
 import { EXAM_HINT_MS, PRACTICE_HINT_MS, unfoundTwinEStrings } from "../helpers/clickHuntHints";
@@ -49,7 +49,7 @@ type HintLevel = 0 | 1 | 2;
  */
 export function ClickHuntPanel({ targetNote: targetNoteProp, description, startFret, endFret, strings, isPlaying, onStart, isExamMode, onDevPassExam }: ClickHuntPanelProps) {
   const { t } = useTranslation("session");
-  const { clickHunt, huntTarget, noteHuntSecondsLeft, noteHuntSecondsTotal, advanceHunt, registerFretClick } = useNoteMatchingContext();
+  const { clickHunt, huntTarget, noteHuntSecondsLeft, noteHuntSecondsTotal, advanceHunt, advanceSolvedHunt, registerFretClick } = useNoteMatchingContext();
   const mistakeCount = clickHunt?.mistakeCount ?? 0;
 
   const targetNote = huntTarget ?? targetNoteProp;
@@ -91,14 +91,13 @@ export function ClickHuntPanel({ targetNote: targetNoteProp, description, startF
 
   // Once every position is found, move on to the next note by ourselves after
   // a short beat — instead of waiting on the shared rotation timer's slower
-  // fast-forward or making the player press "Next" every time.
-  const advanceHuntRef = useRef(advanceHunt);
-  useEffect(() => { advanceHuntRef.current = advanceHunt; });
+  // fast-forward or making the player press "Next" every time. Once per solve:
+  // a second panel on the same hunt would otherwise skip a note.
   useEffect(() => {
     if (!complete) return undefined;
-    const timer = setTimeout(() => advanceHuntRef.current(), 900);
+    const timer = setTimeout(advanceSolvedHunt, 900);
     return () => clearTimeout(timer);
-  }, [complete]);
+  }, [complete, advanceSolvedHunt]);
 
   // ── Reference note audio ───────────────────────────────────────────────────
   // Asked for on Discord: hear the note the exercise is asking for. Opt-out and

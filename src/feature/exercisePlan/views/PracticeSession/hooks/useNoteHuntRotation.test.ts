@@ -176,6 +176,51 @@ describe("useNoteHuntRotation — rounds that end on a verdict", () => {
     expect(result.current.roundEnd).toEqual({ kind: "timeUp", seconds: 10 });
   });
 
+  // The provider only sees the new target a render later, so for a moment after a
+  // round is moved on the last answer still reads as solved. A slow phone keeps
+  // that moment long enough for the clock to tick inside it.
+  const renderExamClick = () => {
+    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
+    return renderHook(() => {
+      const solvedRef = useRef(false);
+      return { rotation: useNoteHuntRotation(exercise, true, solvedRef, true), solvedRef };
+    });
+  };
+
+  it("gives a fresh exam click round its full time while the last answer still reads as solved", () => {
+    const { result } = renderExamClick();
+    act(() => void vi.advanceTimersByTime(1500));
+    act(() => {
+      result.current.solvedRef.current = true;
+      result.current.rotation.advance();
+    });
+    act(() => void vi.advanceTimersByTime(600));
+    result.current.solvedRef.current = false;
+
+    act(() => void vi.advanceTimersByTime(8_000));
+    expect(result.current.rotation.roundEnd).toBeNull();
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(result.current.rotation.roundEnd).toEqual({ kind: "timeUp", seconds: 10 });
+  });
+
+  it("gives the time back when the stale answer outlasts the settle window", () => {
+    const { result } = renderExamClick();
+    act(() => void vi.advanceTimersByTime(1500));
+    act(() => {
+      result.current.solvedRef.current = true;
+      result.current.rotation.advance();
+    });
+    // Two ticks land before the provider catches up.
+    act(() => void vi.advanceTimersByTime(2_600));
+    result.current.solvedRef.current = false;
+
+    act(() => void vi.advanceTimersByTime(6_000));
+    expect(result.current.rotation.roundEnd).toBeNull();
+    expect(result.current.rotation.secondsLeft).toBe(1);
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(result.current.rotation.roundEnd).toEqual({ kind: "timeUp", seconds: 10 });
+  });
+
   it("lets a solved plain click round rotate in an exam", () => {
     const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
     const { result } = renderHook(() => {
