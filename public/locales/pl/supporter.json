@@ -224,9 +224,9 @@
       "tokens_one": "Masz 1 token.",
       "tokens_few": "Masz {{count}} tokeny.",
       "tokens_many": "Masz {{count}} tokenów.",
-      "tokens_hint": "Możesz nimi wskazać, co powstanie dalej.",
+      "tokens_hint": "Wydasz je na nowy sprzęt do Arsenału, skórki albo własną gildię.",
       "sign": "Dzięki, że tu jesteś.",
-      "cta": "Zobacz, co dalej"
+      "cta": "Otwórz panel supportera"
     },
     "close": "Wracam do ćwiczeń",
     "again": {

@@ -18,6 +18,7 @@ import {
 import { type ClickKind, scheduleClick } from "../utils/clickTones";
 import { getCountInBeats } from "../utils/countInDuration";
 import type { MetronomeGrid } from "../utils/meterGrid";
+import { createMetronomeBeat } from "./metronomeBeat";
 
 // AudioWorklet processor — runs on the audio thread, fires ticks every ~25ms.
 // Using an inline Blob URL avoids the need to serve a separate .js file.
@@ -133,8 +134,9 @@ export const useMetronome = ({
   // Entries each bar of the grid takes, so the UI can break its rows on the bar
   // lines instead of wherever the row happens to run out.
   const [gridBarLengths, setGridBarLengths] = useState<number[] | null>(null);
-  // Which beat in the pattern is currently sounding — drives the UI's playhead highlight.
-  const [currentBeat, setCurrentBeat] = useState(0);
+  // Which beat in the pattern is currently sounding — drives the UI's playhead
+  // highlight. A store, not state: see metronomeBeat.ts.
+  const [beat] = useState(createMetronomeBeat);
   // Playback anchor mirrored into React state. The refs are set on the audio
   // thread's first scheduled beat, which on a skipCountIn start (loop restart,
   // live seek) changes no state at all — without this mirror the memoized
@@ -439,7 +441,7 @@ export const useMetronome = ({
           if (level !== 0) playSound(nextNoteTimeRef.current, level === 2 ? 'accent' : 'beat', muted);
           stepCounterRef.current += 1;
           const patternPosition = accentPattern.length > 0 ? stepIndex % accentPattern.length : 0;
-          setTimeout(() => setCurrentBeat(patternPosition), 0);
+          setTimeout(() => beat.set(patternPosition), 0);
         } else {
           playSound(nextNoteTimeRef.current, 'sub', muted);
         }
@@ -449,7 +451,7 @@ export const useMetronome = ({
         nextNoteTimeRef.current    += stepSeconds(tickBeatPos, 1 / subdivisionCount);
       }
     }
-  }, [bpm, speedMultiplier, subdivision, gridUnit, accentPattern, playSound]);
+  }, [bpm, speedMultiplier, subdivision, gridUnit, accentPattern, playSound, beat]);
 
   // Keep schedulerRef in sync with the latest scheduler closure.
   useEffect(() => {
@@ -585,7 +587,7 @@ export const useMetronome = ({
     subdivisionIndexRef.current = 0;
     setCountInRemaining(useCountIn ? countInBeats : 0);
     setPlaybackAnchor({ wall: null, audio: null });
-    setCurrentBeat(0);
+    beat.set(0);
 
     isPlayingRef.current = true;
     const node = ensureWorkletNode();
@@ -600,7 +602,7 @@ export const useMetronome = ({
     armClockWatchdog();
 
     setIsPlaying(true);
-  }, [ensureWorkletNode, startFallbackTicker, stopFallbackTicker, armClockWatchdog, bpm, speedMultiplier]);
+  }, [ensureWorkletNode, startFallbackTicker, stopFallbackTicker, armClockWatchdog, bpm, speedMultiplier, beat]);
 
   const stopMetronome = useCallback(() => {
     isPlayingRef.current = false;
@@ -764,7 +766,7 @@ export const useMetronome = ({
     setBeatsPerBar,
     cycleBeatAccent,
     setAccentGrid,
-    currentBeat,
+    beat,
     toggleMetronome,
     startMetronome,
     stopMetronome,
@@ -775,14 +777,17 @@ export const useMetronome = ({
     handleSetRecommendedBpm,
     recommendedBpm,
     startTime: playbackAnchor.wall,
-    audioContext: audioContextRef.current,
+    // The context a click lands on changes no state of its own; the beat used
+    // to refresh it here on every click, so a context handed over mid-run is
+    // read straight from the prop instead.
+    audioContext: externalAudioContext ?? audioContextRef.current,
     audioStartTime: playbackAnchor.audio,
   }), [
     bpm, isPlaying, countInRemaining, minBpm, maxBpm,
     setBpm, volume, setVolume, subdivision, setSubdivision,
-    accentPattern, gridUnit, accentLocked, gridLabel, gridBarLengths, setBeatsPerBar, cycleBeatAccent, setAccentGrid, currentBeat,
+    accentPattern, gridUnit, accentLocked, gridLabel, gridBarLengths, setBeatsPerBar, cycleBeatAccent, setAccentGrid, beat,
     toggleMetronome, startMetronome, stopMetronome,
     restartMetronome, seekToBeats, getResumeBeat, handleSetRecommendedBpm, recommendedBpm,
-    playbackAnchor,
+    playbackAnchor, externalAudioContext,
   ]);
 };

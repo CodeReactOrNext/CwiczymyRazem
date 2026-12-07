@@ -785,7 +785,7 @@ const PracticeSessionInner = ({
   // The playhead moved by hand: the run starts over from there (see DesktopSessionView).
   const resetRunScore = useCallback(() => noteMatchingHandle.current?.resetGame(), []);
 
-  const { audioTracks, trackConfigs, setTrackConfigs, backingTrackIds, gpAudioActive, gpAudioReady, effectiveAudioStartTime, tabSchedulerTickRef } = useSessionAudio({
+  const { audioTracks, trackConfigs, setTrackConfigs, backingTrackIds, gpAudioActive, gpAudioReady, effectiveAudioStartTime, tabSchedulerTickRef, examBackingDurationSec } = useSessionAudio({
     activeTablature, dynamicBackingTracks, effectiveRawGpFile,
     isAudioMuted, isAudioPlaying, effectiveBpm, masterVolume,
     currentExerciseId: currentExercise.id, selectedGpTrackIdx: gpTrackIdx, tabRepeatCount, loopsCompletedRef,
@@ -795,7 +795,7 @@ const PracticeSessionInner = ({
     metronomeAudioContext: metronome.audioContext,
     metronomeStartTime: metronome.startTime,
     metronomeAudioStartTime: metronome.audioStartTime,
-    stopMetronome: metronome.stopMetronome, stopTimer, setTimerTime, setHasPlayedRiddleOnce,
+    stopMetronome: metronome.stopMetronome, stopTimer, setHasPlayedRiddleOnce,
     onAlphaTabAudioContextReady: useCallback((ctx: AudioContext) => setAudioSystem(prev => ({ ...prev, context: ctx })), []),
     onAlphaTabLoopRestart: () => noteMatchingHandle.current?.markAlphaTabPassStart?.(),
     tabRestartKey,
@@ -819,15 +819,31 @@ const PracticeSessionInner = ({
   // stop playing, and the matcher stops expecting notes. A slow bar would leave
   // a long silence there, so the stop moves inside the next bar to keep it to
   // three seconds at most (tabPlayUntil.ts). Left out where the
-  // tab is not ours to cut — AlphaTab plays a GP file itself, an exam runs on
-  // its backing, a riddle plays once.
+  // tab is not ours to cut — AlphaTab plays a GP file itself, a riddle plays once.
+  //
+  // An exam over a recorded backing ends with the recording instead: the tab
+  // stops at the last whole bar the recording (and the exam's time) still
+  // covers. Bar lines only, no margin — the recording's own last bars are the
+  // ones to play, and what is left of it after them is its ring-out.
   const setTabPlayUntil = useTabPlayUntilStore(s => s.setUntil);
   const cutsTabAtTimeUp = !freeMode && exerciseDurationSeconds > 0 && !isExamMode
     && !isEarTrainingRiddle && !effectiveRawGpFile && !showAlphaTabScore && !isDrilling;
+  const examBackingEndSec = isExamMode && activeExercise.examBacking && !effectiveRawGpFile && !showAlphaTabScore
+    ? examBackingDurationSec
+    : null;
   useEffect(() => {
     const ctx = metronome.audioContext;
-    if (!cutsTabAtTimeUp || !isAudioPlaying || !ctx || effectiveAudioStartTime == null) {
+    if ((!cutsTabAtTimeUp && examBackingEndSec == null) || !isAudioPlaying || !ctx || effectiveAudioStartTime == null) {
       setTabPlayUntil(null);
+      return;
+    }
+    if (examBackingEndSec != null) {
+      const timeUpSec = exerciseDurationSeconds > 0
+        ? ctx.currentTime - effectiveAudioStartTime + exerciseDurationSeconds - timer.getTime() / 1000
+        : Infinity;
+      setTabPlayUntil(tabPlayUntil(
+        activeTablature, sessionTempoRuler, effectiveBpm, Math.min(examBackingEndSec, timeUpSec), 0, Infinity,
+      ));
       return;
     }
     // Both clocks are read at the same moment, so the answer is right whenever
@@ -836,7 +852,7 @@ const PracticeSessionInner = ({
     const endSec = ctx.currentTime - effectiveAudioStartTime + remainingSec;
     setTabPlayUntil(tabPlayUntil(activeTablature, sessionTempoRuler, effectiveBpm, endSec));
   }, [
-    cutsTabAtTimeUp, isAudioPlaying, metronome.audioContext, effectiveAudioStartTime,
+    cutsTabAtTimeUp, examBackingEndSec, isAudioPlaying, metronome.audioContext, effectiveAudioStartTime,
     exerciseDurationSeconds, timer, activeTablature, sessionTempoRuler, effectiveBpm, setTabPlayUntil,
   ]);
   useEffect(() => () => setTabPlayUntil(null), [setTabPlayUntil]);

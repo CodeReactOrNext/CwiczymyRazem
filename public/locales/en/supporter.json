@@ -218,9 +218,9 @@
       "body_solo": "Riff Quest is still in beta, and it keeps growing thanks to you. Your support has already built:",
       "tokens": "You have {{count}} tokens.",
       "tokens_one": "You have 1 token.",
-      "tokens_hint": "You can use them to pick what gets built next.",
+      "tokens_hint": "Spend them on new gear for the Arsenal, skins, or a guild of your own.",
       "sign": "Thanks for being here.",
-      "cta": "See what's next"
+      "cta": "Open the supporter panel"
     },
     "close": "Back to practice",
     "again": {

@@ -34,6 +34,7 @@ import {
   liteTablatureStyle,
   NOTE_SPACING_MAX,
   NOTE_SPACING_MIN,
+  PHONE_MAX_DPR,
   useTablatureSettings,
   useTablatureStyle,
 } from "./tablatureSettings";
@@ -47,7 +48,7 @@ import {
 } from "./useTablatureHeight";
 import { useTablatureRenderData } from "./useTablatureRenderData";
 import type { TuningGutterString } from "./useTablatureWorkerBridge";
-import { useTabLiteMode } from "./useTabLiteMode";
+import { useTabLiteMode, useTouchPrimary } from "./useTabLiteMode";
 
 // The floating control and the "Note spacing" slider in settings drive one and
 // the same stored value, so the two can never disagree.
@@ -242,8 +243,13 @@ export const TablatureSection = memo(function TablatureSection({
   // The stage keeps the player's own colours; only a light board goes dark in the room.
   const palette = playerPalette;
   const isLightBoard = stage ? false : playerLightBoard;
-  // Here only when the player picked it: "auto" leaves a desktop board alone.
+  // On a computer only when the player picked it: "auto" leaves a desktop board
+  // alone. A tablet gets this board too, with a phone's hardware — there it
+  // reports its frames falling behind, and "auto" goes lite as on a phone.
   const lite = useTabLiteMode(false);
+  const touchPrimary = useTouchPrimary();
+  const setTabSetting = useTablatureSettings((s) => s.set);
+  const handleSlowFrames = useCallback(() => setTabSetting("slowBoardSeen", true), [setTabSetting]);
   const tabStyle = useMemo(() => {
     const base = lite ? liteTablatureStyle(playerStyle) : playerStyle;
     // The stage's effects need to know where the cursor stands; nothing else does.
@@ -682,8 +688,11 @@ export const TablatureSection = memo(function TablatureSection({
               cinema={stage}
               bare={stage}
               onCursor={stage ? handleStageCursor : undefined}
-              maxDpr={lite ? LITE_MAX_DPR : undefined}
-              ambientGlow={settings.ambientGlow && !lite}
+              maxDpr={lite ? LITE_MAX_DPR : touchPrimary && !stage ? PHONE_MAX_DPR : undefined}
+              onSlowFrames={touchPrimary && !stage ? handleSlowFrames : undefined}
+              // A tablet's board follows the phone's glow switch (off by default):
+              // the glow is a large blended layer rewritten every frame.
+              ambientGlow={(touchPrimary && !stage ? settings.ambientGlowPhone : settings.ambientGlow) && !lite}
               palette={palette}
               isLightBoard={isLightBoard}
             />

@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { Button } from "assets/components/ui/button";
+import { Kostek } from "components/Mascot/Kostek";
 import {
   BMC_URL,
   ROADMAP_RAISED_OFFSET,
@@ -192,7 +193,9 @@ const ThanksBody = ({ wallet, name, supporters }: ThanksBodyProps) => {
 
   return (
     <>
-      <h2 className='pr-10 text-2xl font-semibold tracking-tight text-white'>
+      <Kostek mood='celebrate' short className='h-20 w-20' />
+
+      <h2 className='text-2xl font-semibold tracking-tight text-white'>
         {name
           ? t("modal.thanks.title", { name })
           : t("modal.thanks.title_no_name")}
@@ -237,7 +240,9 @@ const AgainBody = ({ funding, name }: AgainBodyProps) => {
 
   return (
     <>
-      <h2 className='pr-10 text-2xl font-semibold tracking-tight text-white'>
+      <Kostek mood='wave' className='h-20 w-20' />
+
+      <h2 className='text-2xl font-semibold tracking-tight text-white'>
         {name
           ? t("modal.again.title", { name })
           : t("modal.again.title_no_name")}
@@ -266,7 +271,8 @@ const AgainBody = ({ funding, name }: AgainBodyProps) => {
  * underneath. No amounts and no alarm — the app is free and says so first.
  *
  * The thanks shares the layout and the signature, but asks for nothing: it
- * names what the support has already built and points at the tokens.
+ * names what the support has already built and points at the tokens, and
+ * the key opens the supporter panel where they are spent.
  */
 export function SupportModal({
   isOpen,
@@ -330,12 +336,14 @@ export function SupportModal({
                 />
               )}
 
-              {/* Same pair as EmailConsentModal: the white key is the one
-                  action, the secondary key steps away. */}
-              <div className='flex flex-col gap-3 sm:flex-row-reverse sm:gap-2'>
-                <Button asChild size='lg' className='sm:flex-1'>
+              {/* The white key is the one action, the secondary key steps
+                  away. Stacked, not side by side: half of a 384px card is too
+                  narrow for "Open the supporter panel" (or its German), and a
+                  nowrap key that overflows a reversed row hangs off the left. */}
+              <div className='flex flex-col gap-2'>
+                <Button asChild size='lg' className='w-full'>
                   {isThanks ? (
-                    <Link href='/roadmap' onClick={onDonate}>
+                    <Link href='/supporter' onClick={onDonate}>
                       {t("modal.thanks.cta")}
                       <ArrowRight />
                     </Link>
@@ -355,7 +363,7 @@ export function SupportModal({
                   size='lg'
                   variant='secondary'
                   onClick={() => onClose("button")}
-                  className='sm:flex-1'>
+                  className='w-full'>
                   {t("modal.close")}
                 </Button>
               </div>

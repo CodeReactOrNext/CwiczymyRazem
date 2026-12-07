@@ -86,4 +86,14 @@ describe("tabPlayUntil", () => {
     expect(until([], 60, 10)).toBeNull();
     expect(until(twoBars, 0, 10)).toBeNull();
   });
+
+  // An exam's recorded backing: no margin, bar lines only (PracticeSession).
+  it("ends an exam's tab on the last whole bar its recording covers", () => {
+    const fourBars = [bar(), bar(), bar(), bar()];
+    const ruler = createTempoRulerFromMeasures(fourBars);
+    // 50 BPM: a pass is 19.2 s; a 77.8 s recording holds four of them and a ring-out.
+    expect(tabPlayUntil(fourBars, ruler, 50, 77.8, 0, Infinity)).toEqual({ beat: 64, warped: 64 });
+    // A recording that stops mid-bar leaves that bar out, however long the silence.
+    expect(tabPlayUntil(fourBars, ruler, 60, 15.5, 0, Infinity)).toEqual({ beat: 12, warped: 12 });
+  });
 });

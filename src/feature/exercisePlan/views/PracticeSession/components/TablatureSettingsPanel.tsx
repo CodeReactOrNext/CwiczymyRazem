@@ -52,6 +52,7 @@ import {
   TAB_PERFORMANCE_MODES,
   useTablatureSettings,
 } from "./tablatureSettings";
+import { useTouchPrimary } from "./useTabLiteMode";
 
 interface SectionProps {
   title: string;
@@ -255,9 +256,11 @@ export function TablatureSettingsPanel() {
   const settings = useTablatureSettings();
   const { set, reset } = settings;
   // The phone layout keeps its own glow switch, off by default (see
-  // ambientGlowPhone) — the same line the session picks that layout on.
+  // ambientGlowPhone) — the same line the session picks that layout on. A
+  // tablet's desktop board shares it: same hardware as a phone (TablatureSection).
   const isPhoneLayout = useMediaQuery("(max-width: 767px), (max-height: 500px)");
-  const glowKey = isPhoneLayout ? "ambientGlowPhone" : "ambientGlow";
+  const touchPrimary = useTouchPrimary();
+  const glowKey = isPhoneLayout || touchPrimary ? "ambientGlowPhone" : "ambientGlow";
   // Handedness lives in its own store: it is a property of the player rather
   // than of the tab, and it drives the neck diagrams in the drills too.
   const leftHanded = useIsLeftHanded();

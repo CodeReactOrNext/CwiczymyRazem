@@ -302,7 +302,7 @@ export const Metronome = ({
             <AccentGrid
               pattern={metronome.accentPattern}
               barLengths={metronome.gridBarLengths}
-              currentBeat={metronome.currentBeat}
+              beat={metronome.beat}
               isPlaying={!locked && metronome.isPlaying}
               locked={locked || accentLocked}
               onCycle={metronome.cycleBeatAccent}

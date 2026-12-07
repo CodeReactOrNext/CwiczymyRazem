@@ -218,9 +218,9 @@
       "body_solo": "Riff Quest todavía está en beta y crece gracias a ti. Con tu apoyo ya se ha construido:",
       "tokens": "Tienes {{count}} tokens.",
       "tokens_one": "Tienes 1 token.",
-      "tokens_hint": "Puedes usarlos para elegir qué se construye después.",
+      "tokens_hint": "Úsalos en equipo nuevo para el Arsenal, skins o tu propio gremio.",
       "sign": "Gracias por estar aquí.",
-      "cta": "Mira lo que viene"
+      "cta": "Abrir el panel de supporter"
     },
     "close": "Volver a practicar",
     "again": {

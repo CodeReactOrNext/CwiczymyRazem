@@ -125,11 +125,11 @@ describe("lite board", () => {
     expect(resolveTabLite("full", true, true, true)).toBe(false);
   });
 
-  it("goes lite on its own only on a phone that is weak or was caught lagging", () => {
+  it("goes lite on its own only on a handheld that is weak or was caught lagging", () => {
     expect(resolveTabLite("auto", true, false, false)).toBe(false);
     expect(resolveTabLite("auto", true, true, false)).toBe(true);
     expect(resolveTabLite("auto", true, false, true)).toBe(true);
-    // A desktop board is never changed behind the player's back.
+    // A computer's board is never changed behind the player's back.
     expect(resolveTabLite("auto", false, true, true)).toBe(false);
   });
 

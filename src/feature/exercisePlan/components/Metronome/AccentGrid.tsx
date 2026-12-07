@@ -1,6 +1,8 @@
 import { cn } from "assets/lib/utils";
 import { useTranslation } from "hooks/useTranslation";
 
+import { type MetronomeBeat, useMetronomeBeat } from "./hooks/metronomeBeat";
+
 interface AccentGridProps {
   /** One entry per click-grid step: 2 accent, 1 plain click, 0 silent. */
   pattern: number[];
@@ -10,8 +12,9 @@ interface AccentGridProps {
    * player is reading instead of wrapping wherever the row runs out.
    */
   barLengths?: number[] | null;
-  /** Index of the entry currently sounding, ringed while playing. */
-  currentBeat?: number;
+  /** The metronome's sounding entry, ringed while playing. Read here, so only
+   *  the grid re-renders on a click, not whatever holds the metronome. */
+  beat?: MetronomeBeat;
   isPlaying?: boolean;
   /** Read-only — the exercise owns this grid, so there is nothing to click. */
   locked?: boolean;
@@ -27,12 +30,13 @@ const levelTitleKey = (level: number) =>
 export const AccentGrid = ({
   pattern,
   barLengths,
-  currentBeat,
+  beat,
   isPlaying = false,
   locked = false,
   onCycle,
 }: AccentGridProps) => {
   const { t } = useTranslation("metronome");
+  const currentBeat = useMetronomeBeat(beat);
   const bars = barLengths?.length ? barLengths : [pattern.length];
   const columns = Math.min(MAX_COLUMNS, Math.max(1, ...bars));
 

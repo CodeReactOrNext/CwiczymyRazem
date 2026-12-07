@@ -1,6 +1,7 @@
 import { Button } from "assets/components/ui/button";
 import { Slider } from "assets/components/ui/slider";
 import { cn } from "assets/lib/utils";
+import { useMetronomeBeat } from "feature/exercisePlan/components/Metronome/hooks/metronomeBeat";
 import { useDeviceMetronome } from "feature/exercisePlan/components/Metronome/hooks/useDeviceMetronome";
 import { useTranslation } from "hooks/useTranslation";
 import { Minus, Pause, Play, Plus, X } from "lucide-react";
@@ -28,7 +29,8 @@ interface CourseMetronomeBarProps {
 export const CourseMetronomeBar = ({ onClose, onStart }: CourseMetronomeBarProps) => {
   const { t } = useTranslation(["courses", "timer"]);
   const metronome = useDeviceMetronome({ initialBpm: 100 });
-  const { bpm, minBpm, maxBpm, setBpm, isPlaying, accentPattern, currentBeat } = metronome;
+  const { bpm, minBpm, maxBpm, setBpm, isPlaying, accentPattern } = metronome;
+  const currentBeat = useMetronomeBeat(metronome.beat);
   const [draft, setDraft] = useState<string | null>(null);
   const tapsRef = useRef<number[]>([]);
 

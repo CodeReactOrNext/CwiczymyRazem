@@ -1,103 +1,123 @@
-import { onOutputDeviceChange, readPersistedOutputDeviceId } from "hooks/useNativeOutputDevice";
-import { useEffect, useRef } from "react";
-import { applySinkId } from "utils/applyAudioSinkId";
+import { useEffect, useRef, useState } from "react";
 
 interface UseExamBackingAudioProps {
   url: string;
-  sourceBpm: number;
-  targetBpm: number;
   isPlaying: boolean;
   enabled: boolean;
-  onEnded?: () => void;
-  onDurationReady?: (durationSec: number) => void;
+  /** The session metronome's context — the one clock the tab and the matcher follow. */
+  audioContext: AudioContext | null | undefined;
+  /** When the tab's first beat sounds, on `audioContext`'s clock. */
+  audioStartTime: number | null;
 }
 
-function getOrCreateCtx(ref: React.MutableRefObject<AudioContext | null>): AudioContext {
-  if (!ref.current || ref.current.state === "closed") {
-    ref.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-    applySinkId(ref.current, readPersistedOutputDeviceId());
-  }
-  return ref.current;
+/** Scheduling a little ahead keeps the start off the render quantum already under way. */
+export const EXAM_BACKING_LEAD_SEC = 0.05;
+
+/** The anchor may wobble by this much before the recording is started over. */
+const REANCHOR_TOLERANCE_SEC = 0.02;
+
+const BACKING_GAIN = 0.8;
+
+/**
+ * Where to start the recording so its second 0 lands on the tab's first beat:
+ * at the beat itself when that is still ahead, otherwise a moment from now and
+ * that far into the file. Null once the recording is over — it plays once.
+ */
+export function examBackingStart(
+  nowSec: number,
+  anchorSec: number,
+  durationSec: number,
+  leadSec: number = EXAM_BACKING_LEAD_SEC,
+): { when: number; offset: number } | null {
+  const when = Math.max(anchorSec, nowSec + leadSec);
+  const offset = when - anchorSec;
+  if (!(durationSec > 0) || offset >= durationSec) return null;
+  return { when, offset };
 }
 
-export function useExamBackingAudio(props: UseExamBackingAudioProps) {
-  const { url, sourceBpm, targetBpm, isPlaying, enabled, onEnded, onDurationReady } = props;
+/**
+ * An exam's recorded backing. It plays in the metronome's own AudioContext,
+ * anchored to the tab's first beat, so the music, the board and the matcher
+ * share one clock: a context of its own kept its own time, and whenever the
+ * metronome's clock lost a little (a stalled audio thread on a phone) the tab
+ * fell behind the music for the rest of the exam.
+ *
+ * The recording plays once. Its length is returned so the tab can end with it.
+ */
+export function useExamBackingAudio(props: UseExamBackingAudioProps): { durationSec: number | null } {
+  const { url, isPlaying, enabled, audioContext, audioStartTime } = props;
 
-  const ctxRef          = useRef<AudioContext | null>(null);
-  const bufferRef       = useRef<AudioBuffer | null>(null);
-  const sourceRef       = useRef<AudioBufferSourceNode | null>(null);
-  const gainRef         = useRef<GainNode | null>(null);
-  const loadedRef       = useRef("");
-  const onEndedRef      = useRef(onEnded);
-  const onDurationRef   = useRef(onDurationReady);
-  onEndedRef.current    = onEnded;
-  onDurationRef.current = onDurationReady;
+  const [encoded, setEncoded] = useState<{ url: string; data: ArrayBuffer } | null>(null);
+  const [decoded, setDecoded] = useState<{ url: string; buffer: AudioBuffer } | null>(null);
 
-  // Load buffer once when url/enabled change
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const gainRef   = useRef<GainNode | null>(null);
+  const playedRef = useRef<{ buffer: AudioBuffer; anchor: number } | null>(null);
+
+  // The file is fetched as soon as the exam opens; decoding waits for the context.
   useEffect(() => {
-    if (!enabled || !url) return;
-    if (loadedRef.current === url) return;
-    loadedRef.current = url;
-    bufferRef.current = null;
-
-    const ctx = getOrCreateCtx(ctxRef);
+    if (!enabled || !url) return undefined;
+    let cancelled = false;
     fetch(url)
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
-      .then(ab => ctx.decodeAudioData(ab))
-      .then(buf => { bufferRef.current = buf; })
+      .then(data => { if (!cancelled) setEncoded({ url, data }); })
       .catch(e => console.warn("[ExamBacking] load failed:", e));
+    return () => { cancelled = true; };
   }, [url, enabled]);
 
-  // Start / stop on first beat
+  useEffect(() => {
+    if (!encoded || !audioContext || audioContext.state === "closed") return undefined;
+    if (decoded?.url === encoded.url) return undefined;
+    let cancelled = false;
+    // decodeAudioData detaches what it is given, so it gets a copy.
+    audioContext.decodeAudioData(encoded.data.slice(0))
+      .then(buffer => { if (!cancelled) setDecoded({ url: encoded.url, buffer }); })
+      .catch(e => console.warn("[ExamBacking] decode failed:", e));
+    return () => { cancelled = true; };
+  }, [encoded, decoded, audioContext]);
+
+  const buffer = enabled && decoded?.url === url ? decoded.buffer : null;
+
   useEffect(() => {
     const stopSource = () => {
       try { sourceRef.current?.stop(); } catch { /* already stopped */ }
+      sourceRef.current?.disconnect();
       sourceRef.current = null;
+      playedRef.current = null;
     };
 
-    if (!enabled || !isPlaying || !bufferRef.current) {
+    if (!isPlaying || !buffer || !audioContext || audioContext.state === "closed" || audioStartTime == null) {
       stopSource();
       return;
     }
 
-    const ctx = getOrCreateCtx(ctxRef);
+    // The same recording on (nearly) the same anchor is already sounding.
+    const played = playedRef.current;
+    if (played && played.buffer === buffer && Math.abs(played.anchor - audioStartTime) < REANCHOR_TOLERANCE_SEC) return;
+    stopSource();
 
-    const startNow = () => {
-      stopSource();
-      if (!gainRef.current || gainRef.current.context !== ctx) {
-        const g = ctx.createGain();
-        g.gain.value = 0.8;
-        g.connect(ctx.destination);
-        gainRef.current = g;
-      }
-      const src = ctx.createBufferSource();
-      src.buffer = bufferRef.current!;
-      src.playbackRate.value = 1;
-      src.loop = true;
-      src.connect(gainRef.current!);
-      // src.onended = () => onEndedRef.current?.(); // Don't fire onEnded since it loops infinitely now
-      onDurationRef.current?.(bufferRef.current!.duration);
-      src.start(0);
-      sourceRef.current = src;
-    };
+    const start = examBackingStart(audioContext.currentTime, audioStartTime, buffer.duration);
+    if (!start) return;
 
-    if (ctx.state === "suspended") {
-      ctx.resume().then(startNow);
-    } else {
-      startNow();
+    if (!gainRef.current || gainRef.current.context !== audioContext) {
+      const gain = audioContext.createGain();
+      gain.gain.value = BACKING_GAIN;
+      gain.connect(audioContext.destination);
+      gainRef.current = gain;
     }
+    const source = audioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gainRef.current);
+    source.start(start.when, start.offset);
+    sourceRef.current = source;
+    playedRef.current = { buffer, anchor: audioStartTime };
+  }, [isPlaying, buffer, audioContext, audioStartTime]);
 
-    return stopSource;
-  }, [enabled, isPlaying, sourceBpm, targetBpm]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      try { sourceRef.current?.stop(); } catch { /* */ }
-      ctxRef.current?.close().catch(() => {});
-    };
+  useEffect(() => () => {
+    try { sourceRef.current?.stop(); } catch { /* already stopped */ }
+    sourceRef.current?.disconnect();
+    gainRef.current?.disconnect();
   }, []);
 
-  // Move an already-open context to a newly picked output device live.
-  useEffect(() => onOutputDeviceChange((id) => applySinkId(ctxRef.current, id)), []);
+  return { durationSec: buffer ? buffer.duration : null };
 }

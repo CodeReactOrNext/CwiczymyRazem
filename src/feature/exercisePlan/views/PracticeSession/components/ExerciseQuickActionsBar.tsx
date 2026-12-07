@@ -305,7 +305,7 @@ export const ExerciseQuickActionsBar = memo(function ExerciseQuickActionsBar({
                 <AccentGrid
                   pattern={metronome.accentPattern}
                   barLengths={metronome.gridBarLengths}
-                  currentBeat={metronome.currentBeat}
+                  beat={metronome.beat}
                   isPlaying={metronome.isPlaying}
                   locked={accentLocked}
                   onCycle={metronome.cycleBeatAccent}

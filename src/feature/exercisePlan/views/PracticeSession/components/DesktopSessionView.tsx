@@ -145,7 +145,9 @@ interface DesktopSessionViewProps {
 
 export const DesktopSessionView = React.memo(function DesktopSessionView(p: DesktopSessionViewProps) {
   const { openLeaderboard } = useSessionUI();
-  const [isMobile, setIsMobile] = React.useState(false);
+  // Null until the viewport has been looked at, so a phone never mounts this
+  // whole view — tab worker included — only to hide it a moment later.
+  const [isMobile, setIsMobile] = React.useState<boolean | null>(null);
   // The Electron desktop shell draws its own always-on-top titlebar (h-10,
   // see ElectronTitleBar) that's portalled to document.body above every
   // in-app z-index — this view's own `pt-4` isn't enough to clear it, so the
@@ -223,6 +225,14 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, []);
+
+  // On a phone the session is the mobile modal's, and this view stays an empty
+  // hidden box. Hidden is not idle: its panels kept their animation loops, its
+  // tree re-rendered with every beat and hit, and its summary put a second
+  // celebration (and summary sound) over the phone's own. Notation is the one
+  // exception — on a phone opened with it as the view, this copy's AlphaTab is
+  // what makes the sound.
+  const showsContent = isMobile === false || (isMobile === true && p.showAlphaTabScore);
 
   const hasMetronome  = !!p.currentExercise.metronomeSpeed;
   // activeTablature, not just the plan's own exercises: configurable scale/chord
@@ -302,9 +312,10 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
   return (
     <div
       // Hides MobileBottomNav on tablets, see globals.css.
-      data-desktop-session={isMobile ? undefined : ""}
+      data-desktop-session={isMobile === false ? "" : undefined}
       data-session-scroller
-      className={cn(" fixed inset-0 z-[999999] bg-zinc-950", stage ? "overflow-hidden" : "overflow-y-auto", isMobile && "hidden")}>
+      className={cn(" fixed inset-0 z-[999999] bg-zinc-950", stage ? "overflow-hidden" : "overflow-y-auto", isMobile !== false && "hidden")}>
+      {showsContent && (<>
       <BackgroundAmbiance category={p.category as any} isPlayalong={p.currentExercise.isPlayalong} visible={!p.reportResult && !stage} />
       {stage && (
         <StageRoom
@@ -386,11 +397,11 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     // This view stays mounted behind the mobile modal (it is only
                     // hidden), so its strumming pattern would sound alongside the
                     // modal's — one pattern, two synths, a frame apart.
-                    silenceStrumSynth={isMobile}
-                    suppressVideo={isMobile}
+                    silenceStrumSynth={!!isMobile}
+                    suppressVideo={!!isMobile}
                     // Not while notation is the view: on a phone opened with it as
                     // the default, this copy's AlphaTab is what makes the sound.
-                    suppressTablature={isMobile && !p.showAlphaTabScore}
+                    suppressTablature={!!isMobile && !p.showAlphaTabScore}
                     isMetronomePlaying={p.metronome.isPlaying}
                     countInRemaining={p.countInRemaining} frequencyRef={p.frequencyRef}
                     isListening={p.isListening} audioContext={p.metronomeAudioContext}
@@ -462,6 +473,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
           </div>
         </div>
       </TooltipProvider>
+      </>)}
     </div>
   );
 });

@@ -19,6 +19,7 @@ import { type ClickKind, scheduleClick } from "../utils/clickTones";
 import { getCountInBeats } from "../utils/countInDuration";
 import { isIOSDevice } from "../utils/deviceDetection";
 import type { MetronomeGrid } from "../utils/meterGrid";
+import { createMetronomeBeat } from "./metronomeBeat";
 
 interface UseMobileMetronomeProps {
   initialBpm?: number;
@@ -93,7 +94,8 @@ export const useMobileMetronome = ({
   // Entries per bar — see gridBarLengths in useMetronome.
   const [gridBarLengths, setGridBarLengths] = useState<number[] | null>(null);
   // Which beat in the pattern is currently sounding — drives the UI's playhead highlight.
-  const [currentBeat, setCurrentBeat] = useState(0);
+  // A store, not state: see metronomeBeat.ts.
+  const [beat] = useState(createMetronomeBeat);
   // Playback anchor mirrored into React state. The refs are set by the scheduler
   // on the first scheduled beat, which on a skipCountIn start (loop restart,
   // live seek) changes no state at all — without this mirror the memoized
@@ -361,7 +363,7 @@ export const useMobileMetronome = ({
           if (level !== 0) scheduleNote(nextNoteTimeRef.current, level === 2 ? 'accent' : 'beat');
           stepCounterRef.current += 1;
           const shownBeat = accentPattern.length > 0 ? stepIndex % accentPattern.length : 0;
-          atAudioTime(nextNoteTimeRef.current, () => setCurrentBeat(shownBeat));
+          atAudioTime(nextNoteTimeRef.current, () => beat.set(shownBeat));
         } else {
           scheduleNote(nextNoteTimeRef.current, 'sub');
         }
@@ -374,7 +376,7 @@ export const useMobileMetronome = ({
 
     // Use lookahead scheduling for better timing accuracy on mobile
     timeoutRef.current = window.setTimeout(scheduler, 25);
-  }, [bpm, speedMultiplier, subdivision, gridUnit, accentPattern, scheduleNote, atAudioTime]);
+  }, [bpm, speedMultiplier, subdivision, gridUnit, accentPattern, scheduleNote, atAudioTime, beat]);
 
   // Resume audio context if suspended (common on mobile)
   const resumeAudioContext = useCallback(async () => {
@@ -410,12 +412,12 @@ export const useMobileMetronome = ({
       beatCounterRef.current    = 0;
       subdivisionIndexRef.current = 0;
       setPlaybackAnchor({ wall: null, audio: null });
-      setCurrentBeat(0);
+      beat.set(0);
       scheduler();
     }
 
     setIsPlaying(true);
-  }, [initializeAudio, resumeAudioContext, scheduler, bpm, speedMultiplier, clearUiTimeouts, dropQueuedClicks]);
+  }, [initializeAudio, resumeAudioContext, scheduler, bpm, speedMultiplier, clearUiTimeouts, dropQueuedClicks, beat]);
 
   const stopMetronome = useCallback(() => {
     if (timeoutRef.current) {
@@ -604,7 +606,7 @@ export const useMobileMetronome = ({
     setBeatsPerBar,
     cycleBeatAccent,
     setAccentGrid,
-    currentBeat,
+    beat,
     toggleMetronome,
     startMetronome,
     stopMetronome,
@@ -617,13 +619,14 @@ export const useMobileMetronome = ({
     initializeAudio,
     audioInitialized,
     startTime: playbackAnchor.wall,
-    audioContext: audioContextRef.current,
+    // Read from the prop as well: see useMetronome.
+    audioContext: (enabled ? externalAudioContext : null) ?? audioContextRef.current,
     audioStartTime: playbackAnchor.audio,
   }), [
     bpm, isPlaying, countInRemaining, minBpm, maxBpm, setBpm, volume, setVolume,
-    subdivision, setSubdivision, accentPattern, gridUnit, accentLocked, gridLabel, gridBarLengths, setBeatsPerBar, cycleBeatAccent, setAccentGrid, currentBeat,
+    subdivision, setSubdivision, accentPattern, gridUnit, accentLocked, gridLabel, gridBarLengths, setBeatsPerBar, cycleBeatAccent, setAccentGrid, beat,
     toggleMetronome, startMetronome, stopMetronome, restartMetronome, seekToBeats,
     getResumeBeat, handleSetRecommendedBpm, recommendedBpm, initializeAudio, audioInitialized,
-    playbackAnchor,
+    playbackAnchor, enabled, externalAudioContext,
   ]);
 }; 

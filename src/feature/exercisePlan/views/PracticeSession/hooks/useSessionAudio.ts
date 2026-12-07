@@ -30,13 +30,12 @@ interface UseSessionAudioOptions {
   metronomeVolume:         number;
   showAlphaTabScore:       boolean;
   examMode:                boolean;
-  examBacking:             { url: string; sourceBpm: number } | undefined;
+  examBacking:             { url: string } | undefined;
   metronomeAudioContext:   AudioContext | null | undefined;
   metronomeStartTime:      number | null;
   metronomeAudioStartTime: number | null;
   stopMetronome:           () => void;
   stopTimer:               () => void;
-  setTimerTime:            (t: number) => void;
   setHasPlayedRiddleOnce:  (v: boolean) => void;
   /** Ear-training riddles: hand the floor back to the player after a single pass. */
   autoStopAfterFirstLoop?: boolean;
@@ -65,7 +64,7 @@ export function useSessionAudio({
   currentExerciseId, selectedGpTrackIdx, tabRepeatCount, loopsCompletedRef,
   isMetronomeMuted, metronomeVolume, showAlphaTabScore, examMode, examBacking,
   metronomeAudioContext, metronomeStartTime, metronomeAudioStartTime,
-  stopMetronome, stopTimer, setTimerTime, setHasPlayedRiddleOnce, autoStopAfterFirstLoop,
+  stopMetronome, stopTimer, setHasPlayedRiddleOnce, autoStopAfterFirstLoop,
   onAlphaTabAudioContextReady, onAlphaTabLoopRestart, tabRestartKey, pendingSeekBeatRef, tuningOffsets, gpTransposeSemitones = 0, isBass = false, bandRage = false,
 }: UseSessionAudioOptions) {
   // ── Track configs ──────────────────────────────────────────────────────────
@@ -184,15 +183,14 @@ export function useSessionAudio({
 
   // ── Exam backing track ─────────────────────────────────────────────────────
 
-  useExamBackingAudio({
-    url:       examBacking?.url ?? "",
-    sourceBpm: examBacking?.sourceBpm ?? 60,
-    targetBpm: effectiveBpm,
-    isPlaying: isAudioPlaying,
-    enabled:   !!(examMode && examBacking),
-    onEnded: () => {
-      if (examMode) { stopTimer(); setTimerTime(999_999_999); }
-    },
+  // Plays in the metronome's context on the tab's own anchor, once — the
+  // exam's timer ends the exam, and the tab ends with the recording.
+  const { durationSec: examBackingDurationSec } = useExamBackingAudio({
+    url:            examBacking?.url ?? "",
+    isPlaying:      isAudioPlaying,
+    enabled:        !!(examMode && examBacking),
+    audioContext:   metronomeAudioContext,
+    audioStartTime: metronomeAudioStartTime,
   });
 
   // ── Custom synthesis (no GP file) ─────────────────────────────────────────
@@ -245,7 +243,9 @@ export function useSessionAudio({
     audioTracks, trackConfigs, setTrackConfigs,
     soundfontsReady, gpAudioActive, gpAudioReady, effectiveAudioStartTime,
     alphaTabTrackConfigs, backingTrackIds: alphaTabBackingTrackIds, tabSchedulerTickRef,
+    examBackingDurationSec,
   }), [
+    examBackingDurationSec,
     audioTracks, trackConfigs, soundfontsReady, gpAudioActive, gpAudioReady,
     effectiveAudioStartTime, alphaTabTrackConfigs, alphaTabBackingTrackIds
   ]);

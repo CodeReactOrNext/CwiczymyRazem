@@ -241,9 +241,9 @@ export const NOTE_STYLES: Record<NoteStyleKey, { label: string; desc: string }> 
   };
 
 /**
- * How much the board is allowed to cost. `auto` goes lite on a phone that is
- * weak on paper or was caught dropping frames; `lite` and `full` are the
- * player's own call, on any device.
+ * How much the board is allowed to cost. `auto` goes lite on a phone or tablet
+ * that is weak on paper or was caught dropping frames; `lite` and `full` are
+ * the player's own call, on any device.
  */
 export type TabPerformanceMode = "auto" | "lite" | "full";
 export const TAB_PERFORMANCE_MODES: readonly TabPerformanceMode[] = [
@@ -545,17 +545,24 @@ export function isWeakDevice(hints: DeviceHints | undefined): boolean {
   return typeof hints?.deviceMemory === "number" && hints.deviceMemory <= 2;
 }
 
-/** Whether the board runs lite: the player's choice, or `auto` deciding for a phone. */
+/**
+ * Whether the board runs lite: the player's choice, or `auto` deciding for a
+ * handheld — the phone board, or any board on a touch-first device (a tablet
+ * gets the desktop board, but a phone's hardware).
+ */
 export function resolveTabLite(
   mode: TabPerformanceMode,
-  isPhone: boolean,
+  handheld: boolean,
   slowBoardSeen: boolean,
   weakDevice: boolean,
 ): boolean {
   if (mode === "lite") return true;
   if (mode === "full") return false;
-  return isPhone && (slowBoardSeen || weakDevice);
+  return handheld && (slowBoardSeen || weakDevice);
 }
+
+/** A device whose main pointer is a finger: phones and tablets, not a laptop with a touchscreen. */
+export const TOUCH_PRIMARY_QUERY = "(pointer: coarse)";
 
 /**
  * The look the lite board is sent instead of the player's: no hit animations
