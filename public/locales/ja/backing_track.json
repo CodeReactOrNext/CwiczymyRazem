@@ -102,6 +102,7 @@
     "pin_cancel": "キャンセル",
     "pin_confirm": "固定",
     "pin_done": "「{{title}}」に固定しました。曲はこのタブを録音と一緒に再生します。",
-    "pin_failed": "タブを固定できませんでした。"
+    "pin_failed": "タブを固定できませんでした。",
+    "bar_label": "小節"
   }
 }

@@ -105,6 +105,7 @@
     "pin_cancel": "Anuluj",
     "pin_confirm": "Przypnij",
     "pin_done": "Przypięte do „{{title}}”. Utwór gra teraz ten tab z nagraniem.",
-    "pin_failed": "Nie udało się przypiąć tabu."
+    "pin_failed": "Nie udało się przypiąć tabu.",
+    "bar_label": "Takt"
   }
 }

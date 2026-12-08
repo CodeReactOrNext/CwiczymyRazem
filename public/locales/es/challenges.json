@@ -34,18 +34,11 @@
   },
   "board": {
     "listen": "Escuchar {{title}} de {{artist}}",
-    "vote": "{{count}} voto",
-    "votes": "{{count}} votos",
     "done": "Hecho",
     "submit": "Enviar",
-    "cleared": "Tablero completado",
-    "final_stop": "Última parada",
-    "bonus_yours": "Todas las canciones grabadas — el bonus de {{bonus}} de fama es tuyo.",
-    "clean_sweep": "Todas las canciones grabadas — pleno en el archivo.",
-    "one_more_month": "Falta {{count}} grabación para completar el mes",
-    "more_month": "Faltan {{count}} grabaciones para completar el mes",
-    "one_more_board": "Falta {{count}} grabación para completar este tablero",
-    "more_board": "Faltan {{count}} grabaciones para completar este tablero"
+    "recordings": "Grabaciones",
+    "view_label": "Qué muestra el tablero",
+    "watch": "Ver la grabación: {{name}} – {{title}}"
   },
   "archive": {
     "empty_title": "Aún no hay archivo",

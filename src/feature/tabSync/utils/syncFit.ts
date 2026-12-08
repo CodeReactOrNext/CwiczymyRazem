@@ -17,7 +17,7 @@ import type { TabTimeline } from "./tabTimeline";
  * kick right on the beat counts for more than a hi-hat nearby.
  */
 
-const SIGMA = 0.015;
+export const SIGMA = 0.015;
 const REACH = SIGMA * 3;
 
 function landing(onsets: readonly Onset[], t: number): number {

@@ -12,6 +12,7 @@ import { barHealth, followBars, initialGuess } from "./syncFit";
 import {
   alignmentFromState,
   isPinned,
+  placeByEar,
   shiftedBy,
   stateFromAlignment,
   syncMap,
@@ -21,6 +22,7 @@ import {
 } from "./syncState";
 import { buildTabTimeline, stringLabels } from "./tabTimeline";
 import { timeStretch } from "./timeStretch";
+import { syncWholeSong } from "./wholeSongSync";
 
 describe("buildTabTimeline", () => {
   it("counts bars by their beats and keeps sections and tempo changes", () => {
@@ -199,5 +201,131 @@ describe("timeStretch", () => {
     for (let i = SYNTH_RATE; i < SYNTH_RATE * 2; i++)
       if (slow[i - 1] < 0 && slow[i] >= 0) crossings++;
     expect(Math.abs(crossings - 220)).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("placeByEar", () => {
+  // 120 BPM from 0 s; the file slows to half at bar 3 (beat 8), a guess nobody placed.
+  const guess = {
+    offsetSec: 0,
+    bpm: 120,
+    anchors: [
+      { beat: 8, sec: 4 },
+      { beat: 16, sec: 12 },
+    ],
+  };
+
+  it("moves the whole tab with bar 1 while nothing else is placed", () => {
+    expect(placeByEar(guess, 0, 5, new Set())).toEqual({
+      offsetSec: 5,
+      bpm: 120,
+      anchors: [
+        { beat: 8, sec: 9 },
+        { beat: 16, sec: 17 },
+      ],
+    });
+  });
+
+  it("carries the tab's later tempo changes on at the speed just played", () => {
+    // Bar 2 comes at 2.2 s instead of 2: the band is 10% slower.
+    const state = placeByEar(guess, 4, 2.2, new Set([0]));
+    const secs = state.anchors.map((anchor) => anchor.sec);
+    expect(state.anchors.map((anchor) => anchor.beat)).toEqual([4, 8, 16]);
+    expect(secs[0]).toBeCloseTo(2.2);
+    expect(secs[1]).toBeCloseTo(4.4);
+    expect(secs[2]).toBeCloseTo(13.2);
+  });
+
+  it("stretches a change between two placed beats and leaves those alone", () => {
+    const placed = {
+      ...guess,
+      anchors: [...guess.anchors, { beat: 20, sec: 16 }],
+    };
+    const state = placeByEar(placed, 4, 3, new Set([0, 20]));
+    const at = (beat: number) =>
+      state.anchors.find((anchor) => anchor.beat === beat)?.sec ?? NaN;
+    expect(at(20)).toBe(16);
+    // 2 s after beat 4 of the 14 left until beat 20, now of 13.
+    expect(at(8)).toBeCloseTo(3 + 13 * (2 / 14));
+  });
+
+  it("replaces a beat placed before instead of adding a second one", () => {
+    const once = placeByEar(guess, 4, 2.2, new Set([0]));
+    const twice = placeByEar(once, 4, 2, new Set([0, 4]));
+    expect(twice.anchors.filter((anchor) => anchor.beat === 4)).toHaveLength(1);
+    expect(twice.anchors[1].sec).toBeCloseTo(4);
+  });
+});
+
+describe("syncWholeSong", () => {
+  // Forty bars at 120 in the tab; the band plays them from 6.2 s, around 117
+  // and never quite steady. Which eighths have a note is a coin toss: in a
+  // pattern that comes round again any bar would do as bar 1.
+  let seed = 5;
+  const toss = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const timeline = buildTabTimeline(
+    synthTab(40, 120, () => ({
+      beats: Array.from({ length: 8 }, () => ({
+        duration: 0.5,
+        notes: toss() > 0.35 ? [{ string: 6, fret: 0 }] : [],
+      })),
+    })),
+  );
+  const bpmAt = (beat: number) => 117 + 2 * Math.sin(beat / 25);
+  const start = 6.2;
+  const times = beatTimes(
+    start,
+    Array.from({ length: timeline.totalBeats }, (_, beat) => bpmAt(beat)),
+  );
+  const hitsFrom = (beat: number) =>
+    timeline.checkpoints
+      .flat()
+      .filter((at) => at >= beat)
+      .map((at) => ({ t: secAtBeat(times, at), s: 0.6 }));
+  // A count-in, then eight bars only the missing guitar would play.
+  const onsets = [
+    ...[0.5, 1.0, 1.5, 2.0].map((t) => ({ t, s: 1 })),
+    ...hitsFrom(32),
+  ];
+
+  it("follows a band that breathes, through bars with nothing to hear", () => {
+    const state = syncWholeSong(timeline, onsets, 92);
+    const map = syncMap(state);
+    for (let beat = 32; beat <= timeline.totalBeats; beat += 4)
+      expect(
+        Math.abs(map.secForBeat(beat) - secAtBeat(times, beat)),
+      ).toBeLessThan(0.02);
+    expect(Math.abs(state.offsetSec - start)).toBeLessThan(0.4);
+    // The eight silent bars can't be judged; of the other 32 nearly all are in sync.
+    const fits = barHealth(timeline, map, onsets);
+    expect(fits.filter((fit) => fit === "ok").length).toBeGreaterThan(25);
+    // Pins only where the speed changes, not one a bar.
+    expect(state.anchors.length).toBeLessThan(30);
+  });
+
+  it("goes through the beats a person placed", () => {
+    const placed = [
+      { beat: 0, sec: start },
+      { beat: 64, sec: secAtBeat(times, 64) },
+    ];
+    const state = syncWholeSong(timeline, onsets, 92, placed);
+    expect(state.offsetSec).toBeCloseTo(start, 3);
+    expect(state.anchors.find((anchor) => anchor.beat === 64)).toEqual(
+      placed[1],
+    );
+    // Put a beat late, the whole song moves with it.
+    const late = syncWholeSong(timeline, onsets, 92, [
+      { beat: 64, sec: secAtBeat(times, 65) },
+    ]);
+    expect(syncMap(late).secForBeat(80)).toBeGreaterThan(
+      secAtBeat(times, 80.5),
+    );
+  });
+
+  it("leaves the tab at its own tempo with nothing to hear", () => {
+    expect(syncWholeSong(timeline, [], 92)).toEqual(tabTempoState(timeline, 0));
   });
 });

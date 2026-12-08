@@ -60,6 +60,9 @@ interface UseSessionControlsOptions {
   /** Learn mode waits for the player instead of keeping time: Play runs the
    *  practice clock but starts no metronome. */
   learnMode?:             boolean;
+  /** Holds a start until what it plays to is ready — a video that loads, or
+   *  opens with an ad. `cancel` lets go of one and says whether there was one. */
+  startHold?:             { hold: (start: () => void) => void; cancel: () => boolean } | null;
 }
 
 export function useSessionControls({
@@ -73,6 +76,7 @@ export function useSessionControls({
   tabRestartKey, setTabRestartKey,
   shortcutsDisabled = false,
   learnMode = false,
+  startHold = null,
 }: UseSessionControlsOptions) {
   const isPlayingRef = useRef(isPlaying);
   useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
@@ -91,16 +95,29 @@ export function useSessionControls({
       : 0
   ), [startsMetronome, metronome, speedMultiplier]);
 
+  // Read at the moment the run starts: a held start may come many renders after the click.
+  const beginRef = useRef(() => {});
+  useEffect(() => {
+    beginRef.current = () => {
+      startTimer(countInDelayMs());
+      if (startsMetronome) metronome.startMetronome();
+    };
+  }, [startTimer, countInDelayMs, startsMetronome, metronome]);
+  const startRun = useCallback(() => {
+    const begin = () => beginRef.current();
+    if (startHold) startHold.hold(begin);
+    else begin();
+  }, [startHold]);
+
   const handleToggleTimer = useCallback(() => {
     if (isPlaying) {
       stopTimer(); metronome.stopMetronome();
-    } else {
-      startTimer(countInDelayMs());
-      if (startsMetronome) {
-        metronome.startMetronome();
-      }
+      return;
     }
-  }, [isPlaying, stopTimer, metronome, startTimer, startsMetronome, countInDelayMs]);
+    // Pressed again while the start is held: the player changed their mind.
+    if (startHold?.cancel()) return;
+    startRun();
+  }, [isPlaying, stopTimer, metronome, startHold, startRun]);
 
   const handleRestart = useCallback(() => {
     stopTimer(); metronome.restartMetronome(); resetTimer();
@@ -108,13 +125,8 @@ export function useSessionControls({
     setTabRestartKey(prev => prev + 1);
     setEarTrainingScore(0);
     noteMatchingHandle.current?.resetGame();
-    setTimeout(() => {
-      startTimer(countInDelayMs());
-      if (startsMetronome) {
-        metronome.startMetronome();
-      }
-    }, 100);
-  }, [stopTimer, metronome, resetTimer, startTimer, startsMetronome, countInDelayMs, setEarTrainingScore, noteMatchingHandle]);
+    setTimeout(startRun, 100);
+  }, [stopTimer, metronome, resetTimer, startRun, setEarTrainingScore, noteMatchingHandle]);
 
   // A one-exercise session (the exercise of the day) stays on index 0, so the
   // index-change reset never fires — the run's score has to be cleared here,

@@ -14,7 +14,10 @@ import {
 } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
-import type { RecordingTempoMap } from "feature/backingTrack/utils/tempoMap";
+import type {
+  RecordingTempoMap,
+  TempoAnchor,
+} from "feature/backingTrack/utils/tempoMap";
 import { useElectronWindowControls } from "hooks/useElectronWindowControls";
 import { useTranslation } from "hooks/useTranslation";
 import {
@@ -29,12 +32,23 @@ import {
   Redo2,
   Undo2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import type { RecordingData } from "../services/recordingAnalysis";
 import { stretchRecording } from "../services/recordingAnalysis";
-import { SyncPlayer, type SyncSound } from "../services/syncPlayer";
+import {
+  SyncPlayer,
+  type SyncSound,
+  type SyncVideo,
+} from "../services/syncPlayer";
 import {
   drawSongMap,
   drawTimeline,
@@ -51,6 +65,7 @@ import { type BarFit, barHealth, followBars } from "../utils/syncFit";
 import {
   isPinned,
   neighboursOf,
+  placeByEar,
   shiftedBy,
   syncMap,
   type SyncState,
@@ -96,6 +111,14 @@ export interface TabSyncSummary {
   trackIndex: number;
 }
 
+/** A video that plays the music instead of the recording's own file. */
+export interface SyncToolVideo {
+  /** Null until the player has loaded. */
+  source: SyncVideo | null;
+  /** How much later a moment of the recording comes in the video, in seconds. */
+  shiftSec: number;
+}
+
 interface TabSyncToolProps {
   title: string;
   timeline: TabTimeline;
@@ -104,12 +127,24 @@ interface TabSyncToolProps {
   initialState: SyncState;
   /** Where the tool started on this recording — "Start over" goes back here. */
   guess: SyncState;
-  /** Every change, as it settles. The caller saves it. */
-  onChange: (state: SyncState) => void;
+  /** Beats a person put in place; without it, every pin counts as one. */
+  initialPlaced?: readonly number[];
+  /** Every change, as it settles, with the beats a person placed. The caller saves it. */
+  onChange: (state: SyncState, placed: number[]) => void;
   onDone: (summary: TabSyncSummary) => void;
   onBack: () => void;
-  onChangeRecording: () => void;
-  onRemoveRecording: () => void;
+  /** Where Back leads, when it isn't My Tabs. */
+  backLabel?: string;
+  onChangeRecording?: () => void;
+  onRemoveRecording?: () => void;
+  /** Set to hear a video in place of the recording. */
+  video?: SyncToolVideo | null;
+  /** Replaces following bar by bar: the whole song through the beats a person placed. */
+  onAutoSync?: (placed: TempoAnchor[]) => Promise<SyncState>;
+  /** Beside the lane. */
+  aside?: ReactNode;
+  /** The caller is playing the video itself: the tool keeps quiet. */
+  locked?: boolean;
 }
 
 const readTaught = () => {
@@ -155,16 +190,25 @@ export function TabSyncTool({
   recordingName,
   initialState,
   guess,
+  initialPlaced,
   onChange,
   onDone,
   onBack,
+  backLabel,
   onChangeRecording,
   onRemoveRecording,
+  video = null,
+  onAutoSync,
+  aside,
+  locked = false,
 }: TabSyncToolProps) {
   const { t, i18n } = useTranslation("backing_track");
   const locale = i18n?.language ?? "en";
   // The desktop title bar sits above everything, 40px tall.
   const { isElectron } = useElectronWindowControls();
+  // No hits known (a video nobody listened to yet): nothing to see or to
+  // measure, the bars go in by ear.
+  const byEar = recording.buffer === null && !recording.onsets.length;
 
   // ── Sync state: refs for the frame loop and the pointer, React for the chrome
   const [health, setHealth] = useState<BarFit[]>(() =>
@@ -176,7 +220,7 @@ export function TabSyncTool({
   const pinnedRef = useRef(pinnedSetOf(initialState));
   const healthRef = useRef<BarFit[]>(health);
   const manualRef = useRef(
-    new Set(initialState.anchors.map((anchor) => anchor.beat)),
+    new Set(initialPlaced ?? initialState.anchors.map((anchor) => anchor.beat)),
   );
   const undoRef = useRef<string[]>([]);
   const redoRef = useRef<string[]>([]);
@@ -208,7 +252,7 @@ export function TabSyncTool({
   const [recordingVolume, setRecordingVolume] = useState(0.9);
   const [partIndex, setPartIndex] = useState(0);
   const [hint, setHint] = useState<Hint | null>(() =>
-    readTaught() ? null : { kind: "start" },
+    byEar || readTaught() ? null : { kind: "start" },
   );
   const soundRef = useRef({ click: true, notes: true, part: 0, rate: 1 });
 
@@ -271,7 +315,7 @@ export function TabSyncTool({
       redoRef.current = [];
       setHistory({ undo: undoRef.current.length, redo: 0 });
     }
-    onChange(next);
+    onChange(next, [...manualRef.current]);
     const judgedNow = full.filter((fit) => fit !== null).length;
     if (
       judgedNow > 0 &&
@@ -306,7 +350,7 @@ export function TabSyncTool({
   };
 
   const markTaught = (beat: number) => {
-    if (beat === 0) return;
+    if (beat === 0 || byEar) return;
     try {
       if (localStorage.getItem(TAUGHT_KEY) !== "1") {
         localStorage.setItem(TAUGHT_KEY, "1");
@@ -418,15 +462,36 @@ export function TabSyncTool({
     setPlaying(false);
     dirty();
   };
-  const play = () => {
-    const player = playerRef.current;
-    if (!player) return;
-    if (posRef.current >= recording.duration - 0.05) posRef.current = 0;
-    player.play(posRef.current, Number(rate), sounds, () => {
+  /** From the playhead, the file or the video; false while the video isn't there yet. */
+  const startPlayer = (player: SyncPlayer, atRate: number): boolean => {
+    const onEnded = () => {
       posRef.current = recording.duration;
       setPlaying(false);
       dirty();
-    });
+    };
+    if (!video) {
+      player.play(posRef.current, atRate, sounds, onEnded);
+      return true;
+    }
+    if (!video.source) return false;
+    player.playVideo(
+      video.source,
+      {
+        fromSec: posRef.current,
+        rate: atRate,
+        shiftSec: video.shiftSec,
+        durationSec: recording.duration,
+      },
+      sounds,
+      onEnded,
+    );
+    return true;
+  };
+  const play = () => {
+    const player = playerRef.current;
+    if (!player || locked) return;
+    if (posRef.current >= recording.duration - 0.05) posRef.current = 0;
+    if (!startPlayer(player, Number(rate))) return;
     setPlaying(true);
     if (hint?.kind === "start" || hint?.kind === "grab") setHint(null);
   };
@@ -441,6 +506,7 @@ export function TabSyncTool({
 
   useEffect(() => {
     const player = new SyncPlayer(recording.buffer);
+    player.onStalled = () => setPlaying(false);
     playerRef.current = player;
     return () => {
       player.dispose();
@@ -448,9 +514,11 @@ export function TabSyncTool({
     };
   }, [recording.buffer]);
 
+  const videoSource = video?.source ?? null;
   useEffect(() => {
     playerRef.current?.setRecordingVolume(recordingVolume);
-  }, [recordingVolume]);
+    videoSource?.setVolume(recordingVolume);
+  }, [recordingVolume, videoSource]);
 
   const pickRate = (next: Rate) => {
     const value = Number(next);
@@ -461,10 +529,12 @@ export function TabSyncTool({
       soundRef.current.rate = value;
       if (player.playing) {
         posRef.current = player.stop();
-        player.play(posRef.current, value, sounds, () => setPlaying(false));
+        startPlayer(player, value);
       }
     };
-    if (value === 1 || player.hasRate(value)) return start();
+    // A video slows down by itself; a file needs a stretched copy first.
+    if (value === 1 || video || !recording.buffer || player.hasRate(value))
+      return start();
     setPreparingRate(next);
     stretchRecording(recording.buffer, value)
       .then((buffer) => {
@@ -475,7 +545,39 @@ export function TabSyncTool({
       .finally(() => setPreparingRate(null));
   };
 
+  // Another source, or the video lined up anew: what is playing starts again
+  // from the same spot, so a nudge is heard at once.
+  const hasVideo = !!video;
+  const shiftSec = video?.shiftSec ?? 0;
+  const heardRef = useRef({ hasVideo, shiftSec });
+  const restartRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    restartRef.current = () => {
+      const player = playerRef.current;
+      if (!player) return;
+      if (player.playing) {
+        posRef.current = player.stop();
+        if (!startPlayer(player, Number(rate))) setPlaying(false);
+      }
+      // The file has no copy at this speed yet (a video needed none).
+      if (!hasVideo && rate !== "1" && !player.hasRate(Number(rate)))
+        pickRate(rate);
+    };
+  });
+  useEffect(() => {
+    const heard = heardRef.current;
+    if (heard.hasVideo === hasVideo && heard.shiftSec === shiftSec) return;
+    heardRef.current = { hasVideo, shiftSec };
+    restartRef.current?.();
+  }, [hasVideo, shiftSec]);
+
   // ── Pointer on the lane ───────────────────────────────────────────────────
+  /** One beat to one moment. By ear, the bars nobody placed yet move along. */
+  const placed = (base: SyncState, beat: number, sec: number) =>
+    byEar
+      ? placeByEar(base, beat, sec, manualRef.current)
+      : withPoint(base, beat, sec);
+
   const sceneFor = () => ({
     view: viewRef.current,
     map: mapRef.current,
@@ -566,7 +668,7 @@ export function TabSyncTool({
       const delta = Math.max(-30 - drag.base.offsetSec, sec - drag.baseSec);
       applyLive(shiftedBy(drag.base, delta));
     } else {
-      applyLive(withPoint(syncRef.current, drag.beat, sec));
+      applyLive(placed(byEar ? drag.base : syncRef.current, drag.beat, sec));
     }
     showDragTip(drag);
   };
@@ -644,7 +746,9 @@ export function TabSyncTool({
       dragRef.current = null;
       if (dragTipRef.current) dragTipRef.current.hidden = true;
       if (drag.moved) {
-        if (!drag.all && drag.beat !== 0) manualRef.current.add(drag.beat);
+        // Where bar 1 was put matters to a sync that starts from nothing else.
+        if (byEar || onAutoSync || (!drag.all && drag.beat !== 0))
+          manualRef.current.add(drag.all ? 0 : drag.beat);
         commit(syncRef.current, drag.before);
         if (!drag.all) markTaught(drag.beat);
         if (hint?.kind === "start") setHint(null);
@@ -701,15 +805,13 @@ export function TabSyncTool({
 
   const nudge = (beat: number, deltaSec: number) => {
     const before = snapshot();
-    if (beat !== 0) manualRef.current.add(beat);
-    commit(
-      withPoint(
-        syncRef.current,
-        beat,
-        mapRef.current.secForBeat(beat) + deltaSec,
-      ),
-      before,
+    const next = placed(
+      syncRef.current,
+      beat,
+      mapRef.current.secForBeat(beat) + deltaSec,
     );
+    if (beat !== 0 || byEar || onAutoSync) manualRef.current.add(beat);
+    commit(next, before);
   };
 
   /** While listening: the bar nearest the playhead goes right here, on the hit. */
@@ -722,33 +824,56 @@ export function TabSyncTool({
       timeline.bars[index]?.startBeat,
       timeline.bars[index + 1]?.startBeat ?? timeline.totalBeats,
     ];
-    const target = candidates
+    const nearest = candidates
       .filter((value): value is number => value !== undefined)
       .reduce((a, b) => (Math.abs(b - beat) < Math.abs(a - beat) ? b : a));
+    // By ear nothing says where the song starts, so the first press is bar 1.
+    const target = byEar && !manualRef.current.size ? 0 : nearest;
     const hit = nearestOnset(recording.onsets, pos, 0.09);
     const before = snapshot();
-    if (target !== 0) manualRef.current.add(target);
-    commit(withPoint(syncRef.current, target, hit ? hit.t : pos), before);
+    const next = placed(syncRef.current, target, hit ? hit.t : pos);
+    if (target !== 0 || byEar || onAutoSync) manualRef.current.add(target);
+    commit(next, before);
     selectedRef.current = target;
     markTaught(target);
   };
 
-  const runAuto = () => {
+  const [isSyncing, setIsSyncing] = useState(false);
+  const runAuto = async () => {
     pause();
-    const before = snapshot();
-    const result = followBars(
-      timeline,
-      recording.onsets,
-      syncRef.current,
-      manualRef.current,
-    );
-    commit(result.state, before, true);
+    let found = true;
+    if (onAutoSync) {
+      const map = mapRef.current;
+      setIsSyncing(true);
+      const state = await onAutoSync(
+        [...manualRef.current].map((beat) => ({
+          beat,
+          sec: map.secForBeat(beat),
+        })),
+      )
+        .catch(() => null)
+        .finally(() => setIsSyncing(false));
+      if (!state) {
+        toast(t("sync.toast_auto_none"));
+        return;
+      }
+      commit(state, snapshot(), true);
+    } else {
+      const result = followBars(
+        timeline,
+        recording.onsets,
+        syncRef.current,
+        manualRef.current,
+      );
+      found = result.pinned > 0 || result.stoppedAt !== 0;
+      commit(result.state, snapshot(), true);
+    }
     setHint(null);
     const fits = healthRef.current;
     const off: number[] = [];
     fits.forEach((fit, i) => fit === "off" && off.push(i + 1));
     const okCount = fits.filter((fit) => fit === "ok").length;
-    if (result.pinned === 0 && result.stoppedAt === 0) {
+    if (!found) {
       toast(t("sync.toast_auto_none"));
     } else if (!off.length) {
       toast.success(t("sync.toast_auto_all"));
@@ -844,7 +969,7 @@ export function TabSyncTool({
           (target as HTMLInputElement).type !== "range"))
     )
       return;
-    if (document.querySelector("[role=dialog],[role=menu]")) return;
+    if (locked || document.querySelector("[role=dialog],[role=menu]")) return;
     if (event.key === "Escape") {
       selectedRef.current = null;
       dirty();
@@ -1124,7 +1249,7 @@ export function TabSyncTool({
         <div className='flex items-center gap-4 px-5 py-4'>
           <Button variant='ghost' onClick={onBack}>
             <ChevronLeft />
-            {t("sync.back")}
+            {backLabel ?? t("sync.back")}
           </Button>
           <div className='min-w-0'>
             <div className='truncate font-display text-base font-bold leading-tight'>
@@ -1138,37 +1263,45 @@ export function TabSyncTool({
             </div>
           </div>
           <div className='flex-1' />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className='flex w-48 flex-col gap-1.5'>
-                <div className='text-xs tabular-nums text-zinc-400'>
-                  <span
-                    className={cn(
-                      "font-bold",
-                      judged > 0 && good === judged
-                        ? "text-emerald-300"
-                        : "text-zinc-100",
-                    )}>
-                    {good}
-                  </span>{" "}
-                  {t("sync.health_of", { total: totalBars })}
-                </div>
-                <div className='relative h-2 overflow-hidden rounded-full bg-zinc-800'>
-                  <div
-                    className='absolute inset-y-0 left-0 rounded-full bg-emerald-500 transition-[width] duration-base'
-                    style={{
-                      width: `${totalBars ? (good / totalBars) * 100 : 0}%`,
-                    }}>
-                    <div className='absolute inset-x-1.5 top-[1.5px] h-[2px] rounded-full bg-white/35' />
+          {!byEar && (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className='flex w-48 flex-col gap-1.5'>
+                    <div className='text-xs tabular-nums text-zinc-400'>
+                      <span
+                        className={cn(
+                          "font-bold",
+                          judged > 0 && good === judged
+                            ? "text-emerald-300"
+                            : "text-zinc-100",
+                        )}>
+                        {good}
+                      </span>{" "}
+                      {t("sync.health_of", { total: totalBars })}
+                    </div>
+                    <div className='relative h-2 overflow-hidden rounded-full bg-zinc-800'>
+                      <div
+                        className='absolute inset-y-0 left-0 rounded-full bg-emerald-500 transition-[width] duration-base'
+                        style={{
+                          width: `${totalBars ? (good / totalBars) * 100 : 0}%`,
+                        }}>
+                        <div className='absolute inset-x-1.5 top-[1.5px] h-[2px] rounded-full bg-white/35' />
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>{t("sync.health_hint")}</TooltipContent>
-          </Tooltip>
-          <Button variant='ghost' onClick={runAuto}>
-            {t("sync.auto")}
-          </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("sync.health_hint")}</TooltipContent>
+              </Tooltip>
+              <Button
+                variant='ghost'
+                loading={isSyncing}
+                disabled={locked}
+                onClick={() => void runAuto()}>
+                {t("sync.auto")}
+              </Button>
+            </>
+          )}
           <Button
             onClick={() => {
               pause();
@@ -1204,9 +1337,11 @@ export function TabSyncTool({
             <span className='tabular-nums text-zinc-500'>
               {fmtTime(recording.duration, locale).replace(/[.,]\d$/, "")}
             </span>
-            <Button variant='ghost' size='sm' onClick={onChangeRecording}>
-              {t("sync.change_recording")}
-            </Button>
+            {onChangeRecording && (
+              <Button variant='ghost' size='sm' onClick={onChangeRecording}>
+                {t("sync.change_recording")}
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -1220,43 +1355,48 @@ export function TabSyncTool({
                 <DropdownMenuItem onClick={startOver}>
                   {t("sync.start_over")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={onRemoveRecording}>
-                  {t("sync.remove_recording")}
-                </DropdownMenuItem>
+                {onRemoveRecording && (
+                  <DropdownMenuItem onClick={onRemoveRecording}>
+                    {t("sync.remove_recording")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
 
         {/* Timeline */}
-        <div
-          ref={laneRef}
-          className='relative mx-5 min-h-0 flex-1 overflow-hidden rounded-lg bg-[#0e0e11]'>
-          <canvas
-            ref={mainRef}
-            aria-label={t("sync.timeline_label")}
-            className='absolute inset-0 h-full w-full touch-none'
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onPointerLeave={() => {
-              if (
-                !dragRef.current &&
-                !panRef.current &&
-                hoverRef.current !== null
-              ) {
-                hoverRef.current = null;
-                dirty();
-              }
-            }}
-            onDoubleClick={onDoubleClick}
-          />
+        <div className='mx-5 flex min-h-0 flex-1 gap-5'>
           <div
-            ref={dragTipRef}
-            hidden
-            className='pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-white px-2.5 py-2 text-xs tabular-nums text-black'
-          />
+            ref={laneRef}
+            className='relative min-w-0 flex-1 overflow-hidden rounded-lg bg-[#0e0e11]'>
+            <canvas
+              ref={mainRef}
+              aria-label={t("sync.timeline_label")}
+              className='absolute inset-0 h-full w-full touch-none'
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onPointerLeave={() => {
+                if (
+                  !dragRef.current &&
+                  !panRef.current &&
+                  hoverRef.current !== null
+                ) {
+                  hoverRef.current = null;
+                  dirty();
+                }
+              }}
+              onDoubleClick={onDoubleClick}
+            />
+            <div
+              ref={dragTipRef}
+              hidden
+              className='pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-white px-2.5 py-2 text-xs tabular-nums text-black'
+            />
+          </div>
+          {aside}
         </div>
 
         {/* Song map */}
@@ -1313,6 +1453,7 @@ export function TabSyncTool({
             size='lg'
             className='w-14 px-0'
             aria-label={playing ? t("sync.pause") : t("sync.play")}
+            disabled={locked}
             onClick={togglePlay}>
             {playing ? (
               <Pause className='fill-current' />
@@ -1454,7 +1595,7 @@ export function TabSyncTool({
                     size='sm'
                     variant='ghost'
                     className='bg-black/5 text-black hover:bg-black/10 hover:text-black'
-                    onClick={runAuto}>
+                    onClick={() => void runAuto()}>
                     {t("sync.auto")}
                   </Button>
                 </div>

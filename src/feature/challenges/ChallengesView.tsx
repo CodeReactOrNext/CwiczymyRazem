@@ -22,7 +22,8 @@ import {
   challengeMonthLabel,
   votingChallengeId,
 } from "feature/challenges/utils/challengeMonth";
-import { selectUserAuth, selectUserName } from "feature/user/store/userSlice";
+import { canEditPlayAlong } from "feature/challenges/utils/playAlongEditors";
+import { selectUserAuth, selectUserInfo, selectUserName } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import { useIntlLocale } from "lib/i18n/dateLocale";
 import { History, Swords, Vote } from "lucide-react";
@@ -59,6 +60,7 @@ export const ChallengesView = () => {
 
   const userId = useAppSelector(selectUserAuth);
   const userName = useAppSelector(selectUserName) ?? "Player";
+  const isAdmin = canEditPlayAlong(userId, useAppSelector(selectUserInfo)?.role);
 
   const { data: currentChallenge, isLoading: isLoadingChallenge } =
     useCurrentChallenge();
@@ -67,7 +69,8 @@ export const ChallengesView = () => {
 
   // The archive reuses the live board component, so it needs that month's runs.
   const openChallenge = archivedChallenge ?? currentChallenge ?? null;
-  const { data: submissions = [] } = useChallengeSubmissions(openChallenge?.id);
+  const { data: submissions = [], isLoading: isLoadingSubmissions } =
+    useChallengeSubmissions(openChallenge?.id);
 
   const showArchivedBoard = tab === "archive" && !!archivedChallenge;
 
@@ -138,8 +141,10 @@ export const ChallengesView = () => {
               <ChallengeBoard
                 challenge={currentChallenge}
                 submissions={submissions}
+                isLoadingSubmissions={isLoadingSubmissions}
                 currentUserId={userId ?? null}
                 userName={userName}
+                isAdmin={isAdmin}
               />
             ) : (
               <EmptyState
@@ -173,6 +178,7 @@ export const ChallengesView = () => {
                 <ChallengeBoard
                   challenge={archivedChallenge}
                   submissions={submissions}
+                  isLoadingSubmissions={isLoadingSubmissions}
                   currentUserId={userId ?? null}
                   userName={userName}
                 />

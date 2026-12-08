@@ -39,8 +39,22 @@ const CASE_SPOTS: Record<number, number[]> = {
   2: [77, 91],
   3: [21, 77, 91],
 };
+/**
+ * With a video standing in the middle of the room (stageVideoLayout) the cases
+ * hang in what is left of the wall: one between the lamp and the screen, two
+ * past its right side.
+ */
+const CASE_SPOTS_BESIDE_VIDEO: Record<number, number[]> = {
+  1: [90],
+  2: [86, 95.3],
+  3: [14.4, 86, 95.3],
+};
 /** Where the cases hang for `count` guitars — and so where the ceiling's downlights are. */
-export const caseSpots = (count: number): number[] => CASE_SPOTS[count] ?? [];
+export const caseSpots = (count: number, besideVideo = false): number[] =>
+  (besideVideo ? CASE_SPOTS_BESIDE_VIDEO : CASE_SPOTS)[count] ?? [];
+/** Beside a video a case is smaller, to fit its strip of wall; the Rig's cases are wider than the studio's. */
+const caseScale = (guitar: StageGuitar, besideVideo: boolean) =>
+  !besideVideo ? 1 : guitar.look ? 0.62 : 0.82;
 
 /** A case's height (vw), and its middle as a share of the wall's height. */
 const CASE_H = 25;
@@ -531,8 +545,14 @@ const LookCase = ({
  * own. Rendered beside the wall inside the room's preserve-3d space: the wall
  * itself is flattened by its filter, so nothing inside it could have depth.
  */
-export const StageWallCases = ({ guitars }: { guitars: StageGuitar[] }) => {
-  const spots = CASE_SPOTS[guitars.length] ?? [];
+export const StageWallCases = ({
+  guitars,
+  besideVideo = false,
+}: {
+  guitars: StageGuitar[];
+  besideVideo?: boolean;
+}) => {
+  const spots = caseSpots(guitars.length, besideVideo);
   return (
     <>
       {guitars.map((guitar, i) => {
@@ -542,12 +562,13 @@ export const StageWallCases = ({ guitars }: { guitars: StageGuitar[] }) => {
         const shade = 0.1 + 0.16 * (1 - lamp);
         const x = -WALL_W / 2 + (spot / 100) * WALL_W;
         const y = WALL_TOP + CASE_MIDDLE * WALL_H;
+        const scale = caseScale(guitar, besideVideo);
         return (
           <div
             key={guitar.key}
             className='pointer-events-none absolute left-0 top-0 h-0 w-0'
             style={{
-              transform: `translate3d(${x}vw, ${y}vw, ${WALL_Z}vw)`,
+              transform: `translate3d(${x}vw, ${y}vw, ${WALL_Z}vw) scale3d(${scale}, ${scale}, ${scale})`,
               transformStyle: "preserve-3d",
             }}>
             {guitar.look ? (
@@ -563,14 +584,19 @@ export const StageWallCases = ({ guitars }: { guitars: StageGuitar[] }) => {
 };
 
 /** Each case's opening on the wall: where the wall has to be cut away for the recess to show. */
-const openingOnWall = (guitar: StageGuitar, spot: number): Rect => {
+const openingOnWall = (
+  guitar: StageGuitar,
+  spot: number,
+  scale: number,
+): Rect => {
   const o = guitar.look
     ? { x: 0, y: 0, w: CASE_H * LOOK_ASPECT, h: CASE_H }
     : rectOf(STUDIO_OPENING, CASE_H * STUDIO_ASPECT, CASE_H);
   return {
-    ...o,
-    x: (spot / 100) * WALL_W + o.x,
-    y: CASE_MIDDLE * WALL_H + o.y,
+    w: o.w * scale,
+    h: o.h * scale,
+    x: (spot / 100) * WALL_W + o.x * scale,
+    y: CASE_MIDDLE * WALL_H + o.y * scale,
   };
 };
 
@@ -581,10 +607,13 @@ const openingOnWall = (guitar: StageGuitar, spot: number): Rect => {
  */
 export function wallHolesMask(
   guitars: StageGuitar[],
+  besideVideo = false,
 ): CSSProperties | undefined {
   if (guitars.length === 0) return undefined;
-  const spots = CASE_SPOTS[guitars.length] ?? [];
-  const holes = guitars.map((guitar, i) => openingOnWall(guitar, spots[i]));
+  const spots = caseSpots(guitars.length, besideVideo);
+  const holes = guitars.map((guitar, i) =>
+    openingOnWall(guitar, spots[i], caseScale(guitar, besideVideo)),
+  );
   const images = [
     "linear-gradient(#000, #000)",
     ...holes.map(() => "linear-gradient(#000, #000)"),

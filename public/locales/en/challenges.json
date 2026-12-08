@@ -34,18 +34,11 @@
   },
   "board": {
     "listen": "Listen to {{title}} by {{artist}}",
-    "vote": "{{count}} vote",
-    "votes": "{{count}} votes",
     "done": "Done",
     "submit": "Submit",
-    "cleared": "Board cleared",
-    "final_stop": "Final stop",
-    "bonus_yours": "Every song recorded — the {{bonus}} fame bonus is yours.",
-    "clean_sweep": "Every song recorded — a clean sweep of the archive.",
-    "one_more_month": "{{count}} more run to clear the month",
-    "more_month": "{{count}} more runs to clear the month",
-    "one_more_board": "{{count}} more run to clear this board",
-    "more_board": "{{count}} more runs to clear this board"
+    "recordings": "Recordings",
+    "view_label": "What the board shows",
+    "watch": "Watch {{name}} play {{title}}"
   },
   "archive": {
     "empty_title": "No archive yet",
@@ -114,5 +107,46 @@
     "nominated": "Nominated — your vote is on it.",
     "nominate_failed": "Couldn't add that nomination.",
     "vote_failed": "Couldn't register your vote."
+  },
+  "play_along": {
+    "button": "Play along",
+    "play": "Play",
+    "title": "Play along",
+    "session_title": "Play along",
+    "session_description": "Play along to the recording, start to finish.",
+    "session_instruction": "Count-in, then play the whole song along with the video.",
+    "your_place": "#{{place}} of {{count}} · {{accuracy}}%",
+    "ranking": "Ranking",
+    "needs_computer": "Play along runs on a computer or a tablet — the video needs room next to the tab.",
+    "kostek": "For legal reasons, I can't hand you this tab. You have to download it yourself.",
+    "kostek_mismatch": "Objection! That's a different version of the tab.",
+    "kostek_unreadable": "Objection! I can't read that file.",
+    "kostek_match": "Case closed. Go play.",
+    "step_download": "Download this exact tab",
+    "step_download_hint": "Guitar Pro · {{track}}",
+    "open_ug": "This tab on Ultimate Guitar",
+    "step_drop": "Drop it here",
+    "drop_here": "Drop the .gp file or click to pick it",
+    "drop_again": "Drop the one from step 1",
+    "change": "Change",
+    "checking": "Checking the file…",
+    "start": "Start run",
+    "ranking_title": "Play-along ranking",
+    "ranking_empty": "No runs yet. Be the first.",
+    "runs_one": "{{count}} run",
+    "runs": "{{count}} runs",
+    "outcome": {
+      "saved": "Run saved: {{accuracy}}%",
+      "new_best": "New best: {{accuracy}}%",
+      "playback": "Not counted: the tab's own guitar was playing.",
+      "fingerprint": "Not counted: that wasn't the linked tab.",
+      "too_short": "Not counted: play the whole song.",
+      "accuracy": "Not counted: the score didn't come through.",
+      "tempo": "Not counted: play alongs run at full speed only.",
+      "closed": "Not counted: this board has closed.",
+      "no_play_along": "Not counted: this song has no play along any more.",
+      "trial": "Trial run on a draft — not ranked.",
+      "error": "Couldn't save your run. Try again."
+    }
   }
 }

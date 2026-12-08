@@ -119,6 +119,62 @@ export function shiftedBy(state: SyncState, deltaSec: number): SyncState {
 }
 
 /**
+ * A beat placed by ear, with no waveform to check the rest against.
+ *
+ * Only the beats in `placed` were put there by a person; the other pins are the
+ * tab's own tempo changes, a guess. So the guess bends to the placed beats:
+ * between two of them it is stretched to fit, and after the last one it carries
+ * on at the speed the band just played. Left where they were, a tempo change
+ * two bars on would squeeze every bar tapped before it.
+ */
+export function placeByEar(
+  state: SyncState,
+  beat: number,
+  sec: number,
+  placed: ReadonlySet<number>,
+): SyncState {
+  const map = syncMap(state);
+  const fixed = state.anchors.filter(
+    (anchor) => placed.has(anchor.beat) && anchor.beat !== beat,
+  );
+  const next = fixed.find((anchor) => anchor.beat > beat) ?? null;
+  const was = map.secForBeat(beat);
+  if (beat === 0) {
+    if (!next) return shiftedBy(state, Math.min(60, Math.max(-30, sec)) - was);
+  }
+  const prev =
+    beat === 0
+      ? null
+      : ([...fixed].reverse().find((anchor) => anchor.beat < beat) ?? {
+          beat: 0,
+          sec: state.offsetSec,
+        });
+  const { lo, hi } = pointLimits({ ...state, anchors: fixed }, beat);
+  const at = Math.min(hi, Math.max(lo, sec));
+  // How much longer the stretch before this beat got; the tail keeps it.
+  const stretch =
+    prev && was > prev.sec ? (at - prev.sec) / (was - prev.sec) : 1;
+  const moved = state.anchors
+    .filter((anchor) => anchor.beat !== beat)
+    .map((anchor) => {
+      if (placed.has(anchor.beat)) return anchor;
+      if (anchor.beat < beat) {
+        if (!prev || anchor.beat < prev.beat) return anchor;
+        return { ...anchor, sec: prev.sec + (anchor.sec - prev.sec) * stretch };
+      }
+      if (!next) return { ...anchor, sec: at + (anchor.sec - was) * stretch };
+      if (anchor.beat > next.beat) return anchor;
+      const share = (anchor.sec - was) / (next.sec - was);
+      return { ...anchor, sec: at + (next.sec - at) * share };
+    });
+  if (beat === 0) return { ...state, offsetSec: at, anchors: moved };
+  return {
+    ...state,
+    anchors: [...moved, { beat, sec: at }].sort((a, b) => a.beat - b.beat),
+  };
+}
+
+/**
  * The tab's own tempo curve, bar 1 at `offsetSec`, every tempo the file writes
  * scaled by `scale` (the band running a little faster or slower than the tab).
  *

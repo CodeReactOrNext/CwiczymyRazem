@@ -5,16 +5,32 @@ interface StageModeStore {
   /** The player asked for the stage. Whether it is on screen is the session view's call. */
   on: boolean;
   setOn: (on: boolean) => void;
+  /** The session plays to a video; whoever mounts its player says so (ChallengeVideo). */
+  hasVideo: boolean;
+  setHasVideo: (hasVideo: boolean) => void;
+  /** The video's place in the page (VideoRunPanel), which the player is put into. */
+  videoHost: HTMLElement | null;
+  setVideoHost: (videoHost: HTMLElement | null) => void;
+  /** Start was pressed and the tab waits for the video: it loads, or an ad plays first. */
+  isVideoStarting: boolean;
+  setVideoStarting: (isVideoStarting: boolean) => void;
 }
 
 /**
  * Stage mode: the session drops everything but the tab and the score and puts
- * them in a room. Desktop only — the phone session has its own full screen.
- * Not persisted: every session opens the ordinary way.
+ * them in a room, under the video it plays to where there is one. Desktop only —
+ * the phone session has its own full screen. Not persisted: every session opens
+ * the ordinary way.
  */
 export const useStageModeStore = create<StageModeStore>((set) => ({
   on: false,
   setOn: (on) => set({ on }),
+  hasVideo: false,
+  setHasVideo: (hasVideo) => set({ hasVideo }),
+  videoHost: null,
+  setVideoHost: (videoHost) => set({ videoHost }),
+  isVideoStarting: false,
+  setVideoStarting: (isVideoStarting) => set({ isVideoStarting }),
 }));
 
 /** The stage tab is cut to the screen's width, not to the page: a share of it. */

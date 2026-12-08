@@ -34,6 +34,7 @@ const MOODS: KostekMood[] = [
   "micReady",
   "duel",
   "emptyCase",
+  "lawyer",
 ];
 
 describe("Kostek", () => {

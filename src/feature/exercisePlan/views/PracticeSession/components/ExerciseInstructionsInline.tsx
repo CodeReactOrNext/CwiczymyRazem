@@ -12,7 +12,9 @@ import type { Exercise } from "../../../types/exercise.types";
 interface ExerciseInstructionsInlineProps {
   exercise: Exercise;
   rewardSkillId?: string;
+  /** Left out: what the difficulty pays. 0: the run pays nothing, so there is no reward tile. */
   rewardAmount?: number;
+  className?: string;
 }
 
 const CATEGORY_IDS = ["technique", "theory", "hearing", "creativity"];
@@ -71,7 +73,7 @@ const TileLabel = ({ children }: { children: ReactNode }) => (
  * and what it pays. Three columns read left to right, each led by a heading
  * the size of the text under it.
  */
-export const ExerciseInstructionsInline = ({ exercise, rewardSkillId, rewardAmount }: ExerciseInstructionsInlineProps) => {
+export const ExerciseInstructionsInline = ({ exercise, rewardSkillId, rewardAmount, className }: ExerciseInstructionsInlineProps) => {
   const { t } = useTranslation(["skills", "session"]);
   const steps = exercise.instructions ?? [];
   const tips = exercise.isPlayalong ? [] : (exercise.tips ?? []);
@@ -79,7 +81,7 @@ export const ExerciseInstructionsInline = ({ exercise, rewardSkillId, rewardAmou
 
   // A song item pays no skill points — its time goes to the song (see
   // planSongPractice) — so it must not advertise a reward it never grants.
-  const points = exercise.songData ? 0 : rewardAmount || DIFFICULTY_POINTS[exercise.difficulty] || 0;
+  const points = exercise.songData ? 0 : rewardAmount ?? DIFFICULTY_POINTS[exercise.difficulty] ?? 0;
   const skillIds = rewardSkillId
     ? [rewardSkillId]
     : exercise.relatedSkills?.length
@@ -101,7 +103,11 @@ export const ExerciseInstructionsInline = ({ exercise, rewardSkillId, rewardAmou
   if (!hasRead && !hasTips && points === 0 && links.length === 0) return null;
 
   return (
-    <div className='mx-auto grid w-full max-w-[1200px] grid-cols-1 gap-x-14 gap-y-8 px-6 pb-9 pt-8 text-left md:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.15fr)_minmax(0,0.7fr)]'>
+    <div
+      className={cn(
+        "mx-auto grid w-full max-w-[1200px] grid-cols-1 gap-x-14 gap-y-8 px-6 pb-9 pt-8 text-left md:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.15fr)_minmax(0,0.7fr)]",
+        className,
+      )}>
       <div className='flex flex-col gap-7'>
         {steps.length > 0 && (
           <section className='flex flex-col gap-3'>

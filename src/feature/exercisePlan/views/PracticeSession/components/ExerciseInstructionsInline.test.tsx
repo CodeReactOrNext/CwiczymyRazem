@@ -33,4 +33,13 @@ describe("ExerciseInstructionsInline", () => {
     expect(screen.queryByText("Pro Tips")).toBeNull();
     expect(screen.queryByText("Why This Matters")).toBeNull();
   });
+
+  it("promises a reward only for a run that pays one", () => {
+    const { rerender } = render(<ExerciseInstructionsInline exercise={exercise} />);
+    expect(screen.getByText("+1")).toBeDefined();
+
+    rerender(<ExerciseInstructionsInline exercise={exercise} rewardAmount={0} />);
+    expect(screen.queryByText(/^\+\d/)).toBeNull();
+    expect(screen.getByText("Rest your hand.")).toBeDefined();
+  });
 });

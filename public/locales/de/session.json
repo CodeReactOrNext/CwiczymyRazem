@@ -182,6 +182,7 @@
     "stage": "Bühne",
     "stage_hint": "Bühnenmodus: nur die Tabulatur und dein Score, im Studio",
     "stage_exit": "Bühne verlassen",
+    "video_starting": "Der Tab startet mit dem Video",
     "fullscreen": "Vollbild",
     "exit_fullscreen": "Vollbild beenden",
     "fullscreen_install_hint": "Füge riff.quest zum Home-Bildschirm hinzu — dort füllt die Tabulatur den ganzen Bildschirm, ohne Browserleiste.",

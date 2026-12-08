@@ -64,7 +64,8 @@ export type KostekMood =
   | "micOff"
   | "micReady"
   | "duel"
-  | "emptyCase";
+  | "emptyCase"
+  | "lawyer";
 
 type LookAt = "left" | "right" | "up" | "down";
 
@@ -314,6 +315,7 @@ type HandShape =
   | "plug"
   | "sword"
   | "case"
+  | "gavel"
   // Not held: the hand itself becomes a big ear at the side of the head.
   | "ear";
 type HandPose = {
@@ -333,6 +335,76 @@ const HAND_R = 6.4;
 /** Lines drawn on a prop (the tick on the paddle, the ring on the jack). */
 const PROP_INK = "var(--mascot-cut, #09090b)";
 const CYAN = ACCENT;
+
+// ─── Lawyer's outfit ──────────────────────────────────────────────────────────
+/**
+ * The one costume Kostek owns (MASCOT.md §3.6): greys and white that hold on
+ * the off-white body of the dark theme and the ink one of the light theme.
+ */
+const OUTFIT = {
+  wig: "#C9C9C2",
+  line: "#8F8F88",
+  robe: "#52525B",
+  robeShade: "#3F3F46",
+  jabot: "#FBFBFA",
+  collar: "#DCDCD6",
+};
+/** The wig's rolls, three down each side of the head. */
+const WIG_CURLS = [
+  [22, 49],
+  [23, 59],
+  [26, 69],
+  [98, 49],
+  [97, 59],
+  [94, 69],
+];
+/**
+ * Robe, jabot and wig, drawn over the body so they move with it. The robe is
+ * clipped to the body: the pick keeps its outline.
+ */
+const LawyerOutfit = ({ bodyClipId }: { bodyClipId: string }) => (
+  <g>
+    <g clipPath={`url(#${bodyClipId})`}>
+      <path
+        d='M14 66 C30 74 46 76 60 76 C74 76 90 74 106 66 V120 H14 Z'
+        fill={OUTFIT.robe}
+      />
+      <path
+        d='M84 73 C92 71 100 69 106 66 V120 H60 C70 106 80 92 84 73 Z'
+        fill={OUTFIT.robeShade}
+      />
+    </g>
+    <path
+      d='M53 74 H67 L70.5 85 L67.5 87 L69 96 L64.5 98 L60 103 L55.5 98 L51 96 L52.5 87 L49.5 85 Z'
+      fill={OUTFIT.jabot}
+    />
+    <path
+      d='M52 86 H68 M54 96 H66'
+      stroke={OUTFIT.line}
+      strokeWidth={1.8}
+      strokeLinecap='round'
+    />
+    <rect x={51} y={71.5} width={18} height={6} rx={3} fill={OUTFIT.collar} />
+    <path
+      d='M20 50 C18 28 38 20 60 20 C82 20 102 28 100 50 C94 47 91 44 88 39 C78 42 70 40 60 36 C50 40 42 42 32 39 C29 44 26 47 20 50 Z'
+      fill={OUTFIT.wig}
+    />
+    <path
+      d='M60 21 V35 M40 27 C36 30 34 33 33 37 M80 27 C84 30 86 33 87 37'
+      fill='none'
+      stroke={OUTFIT.line}
+      strokeWidth={1.8}
+      strokeLinecap='round'
+    />
+    {WIG_CURLS.map(([x, y]) => (
+      <g key={`${x}-${y}`}>
+        <rect x={x - 8} y={y - 4.4} width={16} height={8.8} rx={4.4} fill={OUTFIT.wig} />
+        <circle cx={x} cy={y} r={1.7} fill={OUTFIT.line} />
+      </g>
+    ))}
+  </g>
+);
+
 /**
  * Props: a round mitt can't mime much, so where the scene needs an object
  * Kostek holds one. Flat like the rest of it: body colour, its shade, and cyan
@@ -469,6 +541,15 @@ const HandProp = ({ shape }: { shape: HandShape }) => {
           <rect x={-7.5} y={-7.5} width={15} height={3.2} rx={1.6} fill={CYAN} />
           <rect x={-1.7} y={-4.5} width={3.4} height={10} rx={1.5} fill={PROP_SHADE} />
           <circle cx={0} cy={7} r={2.2} fill={CYAN} />
+        </>
+      );
+    case "gavel":
+      return (
+        <>
+          <rect x={-1.3} y={-17} width={2.6} height={20} rx={1.3} fill={OUTFIT.line} />
+          <rect x={-8} y={-23.5} width={16} height={8.6} rx={2.1} fill={FG} />
+          <rect x={-5.2} y={-23.5} width={1.9} height={8.6} fill={OUTFIT.line} />
+          <rect x={3.3} y={-23.5} width={1.9} height={8.6} fill={OUTFIT.line} />
         </>
       );
     default:
@@ -748,6 +829,16 @@ const poseFor = (mood: KostekMood, lookAt?: LookAt): Pose => {
         body: { scaleX: 1.03, scaleY: 0.96, rotate: 3, y: 0 },
         l: { x: 16, y: 90, r: 0, shape: "fist" },
         r: { x: 109, y: 88, r: 22, shape: "sword" },
+      };
+    case "lawyer":
+      // Wig and robe on (LawyerOutfit), gavel in hand.
+      return {
+        ...base,
+        eyes: "open",
+        look: look ?? { x: 2, y: -0.5 },
+        body: { ...REST, rotate: -3 },
+        l: { x: 8, y: 88, r: -10 },
+        r: { x: 113, y: 88, r: 12, shape: "gavel" },
       };
     case "listen":
       return {
@@ -1602,6 +1693,31 @@ export const Kostek = ({
     };
   }, [talking, reduceMotion, ringCtl]);
 
+  // ── Lawyer: the gavel comes down once the line is said, then now and then ──
+  const ruling = mood === "lawyer" && loops && !talking && !eyesClosed;
+  useEffect(() => {
+    if (!ruling) return undefined;
+    const g = handsApi.current;
+    const { y, r } = poseRef.current.r;
+    g.gesture(
+      "r",
+      { y: [y, y - 8, y + 3, y], r: [r, r - 28, r + 45, r] },
+      {
+        duration: 0.7,
+        delay: 0.15,
+        times: [0, 0.4, 0.62, 1],
+        repeat: Infinity,
+        repeatDelay: 5,
+      },
+      false,
+    );
+    return () => {
+      if (!mounted.current) return;
+      g.stopHands();
+      g.settleHands();
+    };
+  }, [ruling]);
+
   // ── Idle life: rare, small ──
   const play = async (act: Action) => {
     if (busy.current) return;
@@ -1949,6 +2065,9 @@ export const Kostek = ({
                   clipPath={`url(#${maskId}-body)`}
                 />
               </g>
+              {mood === "lawyer" && (
+                <LawyerOutfit bodyClipId={`${maskId}-body`} />
+              )}
             </motion.g>
             {hands(false)}
           </motion.g>
@@ -2088,6 +2207,7 @@ export const KostekStill = ({
         {hands && pose.r.behind && hand(pose.r)}
         <path d={BODY} fill={fg} />
         <path d={SHADE_PATH} fill={shade} clipPath='url(#kostek-still-body)' />
+        {mood === "lawyer" && <LawyerOutfit bodyClipId='kostek-still-body' />}
         {part === "all" && eyes}
         {hands && !pose.l.behind && hand(pose.l)}
         {hands && !pose.r.behind && hand(pose.r)}

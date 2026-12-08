@@ -182,6 +182,7 @@
     "stage": "Scena",
     "stage_hint": "Tryb sceny: sama tabulatura i wynik, w studiu",
     "stage_exit": "Wyjdź ze sceny",
+    "video_starting": "Tab ruszy razem z filmem",
     "fullscreen": "Pełny ekran",
     "exit_fullscreen": "Zamknij pełny ekran",
     "fullscreen_install_hint": "Dodaj riff.quest do ekranu początkowego — tam tabulatura zajmie cały ekran, bez paska przeglądarki.",

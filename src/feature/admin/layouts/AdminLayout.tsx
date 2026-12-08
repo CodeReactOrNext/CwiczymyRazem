@@ -12,6 +12,7 @@ import {
   Music,
   SearchCheck,
   ShieldCheck,
+  Trophy,
   Users} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -36,6 +37,7 @@ const AdminLayout = ({ children, onLogout }: AdminLayoutProps) => {
     { name: "YT Scraper", href: "/admin/youtube-scraper", icon: FaYoutube },
     { name: "Roadmaps",  href: "/admin/roadmaps", icon: Map          },
     { name: "Section Maps", href: "/admin/section-maps", icon: ListMusic },
+    { name: "Challenges", href: "/admin/challenges", icon: Trophy },
     { name: "Emails",    href: "/admin/emails",   icon: Mail         },
   ];
 

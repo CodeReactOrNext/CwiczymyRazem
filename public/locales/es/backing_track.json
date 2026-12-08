@@ -103,6 +103,7 @@
     "pin_cancel": "Cancelar",
     "pin_confirm": "Fijar",
     "pin_done": "Fijado a «{{title}}». La canción toca ahora este tab con su grabación.",
-    "pin_failed": "No se pudo fijar el tab."
+    "pin_failed": "No se pudo fijar el tab.",
+    "bar_label": "Compás"
   }
 }

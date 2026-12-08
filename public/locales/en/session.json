@@ -182,6 +182,7 @@
     "stage": "Stage",
     "stage_hint": "Stage mode: only the tab and your score, in the studio",
     "stage_exit": "Exit stage",
+    "video_starting": "The tab starts with the video",
     "fullscreen": "Full screen",
     "exit_fullscreen": "Exit full screen",
     "fullscreen_install_hint": "Add riff.quest to your home screen — there the tab takes the whole screen, with no browser bar.",

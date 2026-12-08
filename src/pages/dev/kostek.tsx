@@ -26,6 +26,7 @@ const MOODS: { mood: KostekMood; note: string; props?: Record<string, unknown> }
   { mood: "micReady", note: "micReady — prośba o mikrofon" },
   { mood: "duel", note: "duel — pojedynki, puste krzesło" },
   { mood: "emptyCase", note: "emptyCase — pusta kolekcja (arsenał)" },
+  { mood: "lawyer", note: "lawyer — graj z nagraniem (tab z Ultimate Guitar)" },
   { mood: "plugIn", note: "plugIn — sygnał złapany" },
   { mood: "error", note: "error — awaria" },
   { mood: "sad", note: "sad — pudło" },

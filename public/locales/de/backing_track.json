@@ -103,6 +103,7 @@
     "pin_cancel": "Abbrechen",
     "pin_confirm": "Anheften",
     "pin_done": "An „{{title}}“ angeheftet. Der Song spielt jetzt diesen Tab mit seiner Aufnahme.",
-    "pin_failed": "Der Tab konnte nicht angeheftet werden."
+    "pin_failed": "Der Tab konnte nicht angeheftet werden.",
+    "bar_label": "Takt"
   }
 }

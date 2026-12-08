@@ -16,6 +16,9 @@ import {
   STAGE_PERSPECTIVE,
 } from "./stageCamera";
 import { StageCoverFrame } from "./StageCoverFrame";
+import { useStageModeStore } from "./stageModeStore";
+import type { StageVideoLayout } from "./stageVideoLayout";
+import { useStageVideoLayout } from "./stageVideoLayout";
 import { caseSpots, StageWallCases, wallHolesMask } from "./StageWallCases";
 import { useStageGuitars } from "./useStageGuitars";
 
@@ -270,9 +273,12 @@ const FilmGrain = ({ still }: { still: boolean }) => {
 const Room = memo(function Room({
   title,
   coverUrl,
+  besideVideo,
 }: {
   title: string;
   coverUrl?: string;
+  /** A video stands in the middle: the cases make room for it, the cover isn't hung behind it. */
+  besideVideo: boolean;
 }) {
   const reducedMotion = useReducedMotion();
   const roomRef = useRef<HTMLDivElement>(null);
@@ -286,7 +292,9 @@ const Room = memo(function Room({
 
   const guitars = useStageGuitars(true);
   const lightSpots =
-    guitars.length > 0 ? caseSpots(guitars.length) : DOWNLIGHT_SPOTS_EMPTY;
+    guitars.length > 0
+      ? caseSpots(guitars.length, besideVideo)
+      : DOWNLIGHT_SPOTS_EMPTY;
 
   return (
     <>
@@ -300,7 +308,7 @@ const Room = memo(function Room({
           <Downlights spots={lightSpots} />
         </div>
         {/* Cut where the cases are set into it; the cases themselves stand beside it in 3D. */}
-        <div style={{ ...BACK_WALL, ...wallHolesMask(guitars) }}>
+        <div style={{ ...BACK_WALL, ...wallHolesMask(guitars, besideVideo) }}>
           <div
             className='absolute inset-0 mix-blend-screen'
             style={{ background: scallops(lightSpots) }}
@@ -308,8 +316,8 @@ const Room = memo(function Room({
           <div className='mix-blend-screen' style={COVE_ON_WALL} />
           <div style={CORNER_LINE} />
         </div>
-        <StageWallCases guitars={guitars} />
-        {coverUrl && (
+        <StageWallCases guitars={guitars} besideVideo={besideVideo} />
+        {coverUrl && !besideVideo && (
           <StageCoverFrame key={coverUrl} coverUrl={coverUrl} title={title} />
         )}
         <div style={LEFT_WALL}>
@@ -333,6 +341,41 @@ const Room = memo(function Room({
   );
 });
 
+/** The screen's frame, outside the player on every side. */
+const SCREEN_FRAME_PX = 8;
+
+/**
+ * The screen the session's video plays on: its dark frame and the light it
+ * leaves on the wall. The player itself (VideoRunPanel) lies over this, inside
+ * the frame — nothing here is ever in front of it.
+ */
+const StageScreen = ({ video }: { video: StageVideoLayout["video"] }) => (
+  <div
+    aria-hidden
+    className='force-dark pointer-events-none fixed inset-0 z-[1] duration-700 animate-in fade-in'>
+    <div
+      className='absolute'
+      style={{
+        left: video.left - video.width * 0.35,
+        top: video.top - video.height * 0.35,
+        width: video.width * 1.7,
+        height: video.height * 1.7,
+        background:
+          "radial-gradient(ellipse 50% 50% at 50% 50%, rgba(170,195,220,0.2) 45%, rgba(170,195,220,0) 100%)",
+      }}
+    />
+    <div
+      className='absolute bg-zinc-950'
+      style={{
+        left: video.left - SCREEN_FRAME_PX,
+        top: video.top - SCREEN_FRAME_PX,
+        width: video.width + SCREEN_FRAME_PX * 2,
+        height: video.height + SCREEN_FRAME_PX * 2,
+      }}
+    />
+  </div>
+);
+
 interface StageRoomProps {
   title: string;
   /** The song's cover, framed on the back wall; absent — no frame. */
@@ -347,9 +390,10 @@ interface StageRoomProps {
 }
 
 /**
- * Stage mode's picture and its only chrome: the studio behind the tab, the
- * exercise's name, and two keys that come up with the mouse — play/pause and
- * the way out. Rendered by DesktopSessionView in place of the whole session UI.
+ * Stage mode's picture and its only chrome: the studio behind the tab — with
+ * the video the session plays to on a screen in it, where there is one — the
+ * exercise's name, and the keys that come up with the mouse: play/pause and the
+ * way out. Rendered by DesktopSessionView in place of the whole session UI.
  */
 export const StageRoom = memo(function StageRoom({
   title,
@@ -363,6 +407,9 @@ export const StageRoom = memo(function StageRoom({
   const { t } = useTranslation("session");
   const { gameState } = useNoteScore();
   const { visible, wake } = useLingeringControls(true, isPlaying);
+  const hasVideo = useStageModeStore((s) => s.hasVideo);
+  const isVideoStarting = useStageModeStore((s) => s.isVideoStarting);
+  const layout = useStageVideoLayout(hasVideo);
 
   // A broken combo drops the multiplier to 1, and the light settles back with it.
   const heat = !live
@@ -395,6 +442,35 @@ export const StageRoom = memo(function StageRoom({
     };
   }, [wake, onExit]);
 
+  const keys = (
+    <div
+      // The keys never take focus: Space stays the session's play key.
+      onMouseDown={(event) => event.preventDefault()}
+      className={cn(
+        "flex flex-wrap items-center gap-3 transition-opacity duration-slow",
+        visible ? "pointer-events-auto opacity-100" : "opacity-0",
+      )}>
+      <Button
+        type='button'
+        variant='secondary'
+        size='sm'
+        className='gap-1.5'
+        onClick={onTogglePlay}>
+        {isPlaying ? <Pause /> : <Play />}
+        {isPlaying ? t("controls.pause") : t("controls.resume")}
+      </Button>
+      <Button
+        type='button'
+        variant='subtle'
+        size='sm'
+        className='gap-1.5'
+        onClick={onExit}>
+        <Minimize2 />
+        {t("tab.stage_exit")}
+      </Button>
+    </div>
+  );
+
   return (
     <>
       <div
@@ -408,41 +484,28 @@ export const StageRoom = memo(function StageRoom({
           filter: `brightness(${brightnessAt(heat).toFixed(3)})`,
           transition: HEAT_TRANSITION,
         }}>
-        <Room title={title} coverUrl={coverUrl} />
+        <Room title={title} coverUrl={coverUrl} besideVideo={hasVideo} />
       </div>
+      {layout && <StageScreen video={layout.video} />}
 
       <div className='force-dark pointer-events-none fixed inset-0 z-40'>
-        <p
-          className={cn(
-            "absolute left-8 max-w-[40vw] truncate text-lg font-semibold text-zinc-100",
-            belowTitlebar ? "top-16" : "top-7",
-          )}>
-          {title}
-        </p>
         <div
           className={cn(
-            "absolute bottom-7 left-8 flex items-center gap-3 transition-opacity duration-slow",
-            visible ? "pointer-events-auto opacity-100" : "opacity-0",
-          )}>
-          <Button
-            type='button'
-            variant='secondary'
-            size='sm'
-            className='gap-1.5'
-            onClick={onTogglePlay}>
-            {isPlaying ? <Pause /> : <Play />}
-            {isPlaying ? t("controls.pause") : t("controls.resume")}
-          </Button>
-          <Button
-            type='button'
-            variant='subtle'
-            size='sm'
-            className='gap-1.5'
-            onClick={onExit}>
-            <Minimize2 />
-            {t("tab.stage_exit")}
-          </Button>
+            "absolute left-8 max-w-[40vw] space-y-4",
+            belowTitlebar ? "top-16" : "top-7",
+          )}
+          // Beside a video: the column left of it, and not a pixel over it.
+          style={layout ? { maxWidth: layout.video.left - 56 } : undefined}>
+          <p className='truncate text-lg font-semibold text-zinc-100'>{title}</p>
+          {isVideoStarting && (
+            <p role='status' className='text-sm font-semibold text-zinc-300'>
+              {t("tab.video_starting")}
+            </p>
+          )}
+          {/* The tab goes down to the screen's edge there, so the keys stand up here. */}
+          {layout && keys}
         </div>
+        {!layout && <div className='absolute bottom-7 left-8'>{keys}</div>}
       </div>
     </>
   );

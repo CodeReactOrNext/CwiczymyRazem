@@ -446,6 +446,26 @@ export interface ExercisePlan {
     partId: string;
     rehearsal: boolean;
   };
+  /** Set when the session is a play-along run of a challenge song (see
+   *  feature/challenges): the tab plays one track of the linked Guitar Pro
+   *  file at the video's own tempo, the YouTube backing follows it, and the
+   *  run's accuracy goes to the board's play-along ranking — nowhere else. */
+  challenge?: {
+    challengeId: string;
+    songId: string;
+    youtubeId: string;
+    trackIndex: number;
+    fingerprint: string;
+    offsetMs: number;
+    bpm: number;
+    durationSec: number;
+    /** Score beat → second in the video, from the sync tool. See ChallengePlayAlong. */
+    tempoAnchors?: { beat: number; sec: number }[];
+    /** A draft the admin plays on trial: the run is judged, never kept. */
+    isTrial?: boolean;
+    /** The admin may move the video's start during the run and save it. */
+    canAdjustSync?: boolean;
+  };
   /** Set when the session is a boss fight (see feature/bosses). Its exercise
    *  is generated, so nothing public links to it by id. */
   boss?: {

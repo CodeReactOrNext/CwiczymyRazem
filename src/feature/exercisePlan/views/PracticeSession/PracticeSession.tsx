@@ -9,6 +9,13 @@ import { useBackingNudgeKeys } from "feature/backingTrack/hooks/useBackingNudgeK
 import { useBackingTrackSession } from "feature/backingTrack/hooks/useBackingTrackSession";
 import { useSessionRecordingStore } from "feature/backingTrack/store/sessionRecordingStore";
 import { tabBackingKey } from "feature/backingTrack/utils/tabBackingKey";
+import { createRecordingTempoMap } from "feature/backingTrack/utils/tempoMap";
+import { ChallengeVideo } from "feature/challenges/components/ChallengeVideo";
+import { useChallengeSyncNudge } from "feature/challenges/hooks/useChallengeSyncNudge";
+import { useVideoTransport } from "feature/challenges/hooks/useVideoTransport";
+import type { YouTubeBackingPlayer } from "feature/challenges/hooks/useYouTubeBacking";
+import { useYouTubeBacking } from "feature/challenges/hooks/useYouTubeBacking";
+import { useYouTubeStartHold } from "feature/challenges/hooks/useYouTubeStartHold";
 import { useCommunityPlayCount } from "feature/communityExercises/hooks/useCommunityPlayCount";
 import { useLocalizedPlan } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import { accuracyToStars } from "feature/journey/utils/examStars";
@@ -112,6 +119,7 @@ import { timingInputPath, useTimingCalibration } from "./hooks/useTimingCalibrat
 import { useTrackConfigChange } from "./hooks/useTrackConfigChange";
 import { useUpdateRequiredGate } from "./hooks/useUpdateRequiredGate";
 import SessionModal from "./modals/SessionModal";
+import { useStageModeStore } from "./stage/stageModeStore";
 import { DRILL_PASSES, DRILL_SPEED } from "./utils/barPasses";
 import type { FreePlayFrame } from "./utils/freePlay";
 import { buildLearnSteps } from "./utils/learnSteps";
@@ -284,6 +292,10 @@ const PracticeSessionInner = ({
   // In exam mode the metronome tempo is fixed: lock min === max === bpm so it
   // can't be changed (slider/±/edit all clamp to this single value).
   const lockedExamBpm = examModeObject ? examModeObject.requiredBpm : (isExamMode ? examBpm : undefined);
+  // A challenge play-along runs at its video's own tempo, at full speed: YouTube
+  // can't be slowed by a fraction, and the board compares runs at that tempo.
+  const challengeRun = plan.challenge ?? null;
+  const lockedBpm = lockedExamBpm ?? challengeRun?.bpm;
   // Scale (theory) exams keep the metronome and backing-track controls visible —
   // unlike regular exercise exams, the metronome is the audible guide here.
   const isScaleExam = isExamMode && planExercise.category === "theory";
@@ -404,7 +416,7 @@ const PracticeSessionInner = ({
     useBarDrill(currentExercise.id);
   const isDrilling = !!drill;
   const frozenRunRef = useRef<NoteMatchingSnapshot | null>(null);
-  const sessionSpeed = speedMultiplier * (isDrilling ? DRILL_SPEED : 1);
+  const sessionSpeed = (challengeRun ? 1 : speedMultiplier) * (isDrilling ? DRILL_SPEED : 1);
   const [tabRepeatCount] = useState(0);
   const loopsCompletedRef = useRef(0);
   // Suppresses the settings-save effect's first run right after an exercise
@@ -443,10 +455,10 @@ const PracticeSessionInner = ({
   const exerciseMinBpm = activeExercise.metronomeSpeed?.min;
   const exerciseMaxBpm = activeExercise.metronomeSpeed?.max;
   const metronome = useDeviceMetronome({
-    initialBpm:     lockedExamBpm ?? goalBpm ?? (activeExercise.metronomeSpeed?.recommended || 60),
-    minBpm:         lockedExamBpm ?? (goalBpm && exerciseMinBpm !== undefined ? Math.min(exerciseMinBpm, goalBpm) : exerciseMinBpm),
-    maxBpm:         lockedExamBpm ?? (goalBpm && exerciseMaxBpm !== undefined ? Math.max(exerciseMaxBpm, goalBpm) : exerciseMaxBpm),
-    recommendedBpm: lockedExamBpm ?? activeExercise.metronomeSpeed?.recommended,
+    initialBpm:     lockedBpm ?? goalBpm ?? (activeExercise.metronomeSpeed?.recommended || 60),
+    minBpm:         lockedBpm ?? (goalBpm && exerciseMinBpm !== undefined ? Math.min(exerciseMinBpm, goalBpm) : exerciseMinBpm),
+    maxBpm:         lockedBpm ?? (goalBpm && exerciseMaxBpm !== undefined ? Math.max(exerciseMaxBpm, goalBpm) : exerciseMaxBpm),
+    recommendedBpm: lockedBpm ?? activeExercise.metronomeSpeed?.recommended,
     isMuted:        isMetronomeMuted || audioSystem.isActive,
     // While notation is shown, AlphaTab's own built-in metronome click takes over as the
     // single source of truth (see AlphaTabScoreViewer) once it actually starts playing —
@@ -481,9 +493,11 @@ const PracticeSessionInner = ({
   const tabKeyOfItem = songItemTabId
     ? (songGpFile.gpFileId ? tabBackingKey(songGpFile.gpFileId) : null)
     : (plan.tabBackingKey ?? null);
+  // A challenge run's backing is its YouTube video (below), never a recording
+  // the player happens to keep on this computer.
   const backingKeys = useMemo(
-    () => [tabKeyOfItem, songBackingId].filter((key): key is string => !!key),
-    [tabKeyOfItem, songBackingId],
+    () => (challengeRun ? [] : [tabKeyOfItem, songBackingId].filter((key): key is string => !!key)),
+    [challengeRun, tabKeyOfItem, songBackingId],
   );
   // A recording plays at its natural speed when the session runs at its
   // nominal tempo, the tab's own (see alignmentFromState in tabSync). A song
@@ -512,6 +526,40 @@ const PracticeSessionInner = ({
     // instead of throwing it — and the view following it — back to bar 1.
     getResumeBeat: metronome.getResumeBeat,
     effectiveBpm,
+  });
+
+  // ── Backing: a challenge's YouTube video ─────────────────────────────────
+  // Played in ChallengeVideo, rendered below, and kept under the tab the same way
+  // the recording above is: the session's clock leads, the video follows.
+  const videoHost = useStageModeStore((s) => s.videoHost);
+  const [challengeVideo, setChallengeVideo] = useState<YouTubeBackingPlayer | null>(null);
+  // Synced in the tab sync tool, it carries the band's real tempo in anchors
+  // and bends the tab like a recording does (activeTablature below).
+  const challengeTempoMap = useMemo(
+    () => createRecordingTempoMap({
+      anchors: challengeRun?.tempoAnchors ?? [],
+      offsetMs: challengeRun?.offsetMs ?? 0,
+      sourceBpm: challengeRun?.bpm ?? 120,
+    }),
+    [challengeRun?.tempoAnchors, challengeRun?.offsetMs, challengeRun?.bpm],
+  );
+  // The admin may move the video's start mid-run; only the video hears it.
+  const challengeSync = useChallengeSyncNudge(challengeRun);
+  const videoStartHold = useYouTubeStartHold(challengeRun ? challengeVideo : null);
+  // Paused on the video itself: the session pauses with it (useVideoTransport, below the controls).
+  const videoPausedRef = useRef<(() => void) | null>(null);
+  const handleVideoPaused = useCallback(() => videoPausedRef.current?.(), []);
+  useYouTubeBacking({
+    player: challengeRun ? challengeVideo : null,
+    isMetronomePlaying: metronome.isPlaying,
+    countInRemaining: metronome.countInRemaining,
+    isAudioPlaying,
+    startTime: metronome.startTime,
+    effectiveBpm,
+    tempoRulerRef,
+    getResumeBeat: metronome.getResumeBeat,
+    tempoMap: challengeSync.tempoMap,
+    onPaused: handleVideoPaused,
   });
 
   useBackingNudgeKeys(backingTrack);
@@ -585,8 +633,9 @@ const PracticeSessionInner = ({
       if (persisted?.isAudioMuted !== undefined && !hasStrumSynth) nextAudioMuted = persisted.isAudioMuted;
       if (persisted?.isMetronomeMuted !== undefined) nextMetronomeMuted = persisted.isMetronomeMuted;
       // Goal mode starts on the goal's tempo at full speed — a slower tempo left
-      // over from regular practice would quietly fail every run.
-      if (!isGoalMode) {
+      // over from regular practice would quietly fail every run. So does a
+      // challenge play-along, on its video's tempo.
+      if (!isGoalMode && !challengeRun) {
         if (persisted?.speedMultiplier !== undefined) nextSpeedMultiplier = persisted.speedMultiplier;
         if (persisted?.metronomeBpm !== undefined) metronome.setBpm(persisted.metronomeBpm);
       }
@@ -626,7 +675,8 @@ const PracticeSessionInner = ({
     () => Math.max(0, wantsBassTrack ? (parsedGpTracks?.findIndex((track) => track.trackType === "bass") ?? -1) : 0),
     [parsedGpTracks, wantsBassTrack],
   );
-  const gpTrackIdx = selectedGpTrackIdx ?? autoGpTrackIdx;
+  // A challenge run plays the one track the board's fingerprint was taken from.
+  const gpTrackIdx = challengeRun ? challengeRun.trackIndex : (selectedGpTrackIdx ?? autoGpTrackIdx);
   const gpTrack = parsedGpTracks?.[gpTrackIdx];
   const gpTrackType = gpTrack?.trackType;
   // What the notes are written for: a Guitar Pro track says so itself, a tab
@@ -687,7 +737,8 @@ const PracticeSessionInner = ({
    * changing. The Align screen's own lanes read the live map, so the grid still
    * follows the pointer exactly.
    */
-  const settledTempoMap = useDeferredValue(backingTrack.tempoMap);
+  // A challenge's video is the recording here: its sync bends the tab the same way.
+  const settledTempoMap = useDeferredValue(challengeRun ? challengeTempoMap : backingTrack.tempoMap);
 
   /**
    * The tablature the session actually plays, with the aligned recording's tempo
@@ -747,10 +798,12 @@ const PracticeSessionInner = ({
     // A song package's other parts are already in its recording — playing them
     // on the synth as well would double the band.
     if (isRecordingTab) return undefined;
+    // Neither are a challenge file's: the band is the YouTube backing.
+    if (challengeRun) return undefined;
     if (parsedGpTracks && parsedGpTracks.length > 1) return parsedGpTracks.filter((_, idx) => idx !== gpTrackIdx);
     if (activeExercise.backingTracks?.length) return activeExercise.backingTracks;
     return autoBacking.tracks;
-  }, [isDrilling, isRecordingTab, parsedGpTracks, gpTrackIdx, activeExercise.backingTracks, autoBacking.tracks]);
+  }, [isDrilling, isRecordingTab, challengeRun, parsedGpTracks, gpTrackIdx, activeExercise.backingTracks, autoBacking.tracks]);
 
   // ── The tab's guitar starts off over a backing ────────────────────────────
   // With a band (generated, the exercise's own, a GP file's other tracks or the
@@ -761,7 +814,7 @@ const PracticeSessionInner = ({
   // its own remembered choice; the per-exercise saved flag is left out on purpose
   // — it is written on every BPM or mic change, so it mostly holds the old default.
   const hasBacking = !isExamMode && !isEarTrainingRiddle
-    && (!!dynamicBackingTracks?.length || backingTrack.stems.length > 0);
+    && (!!dynamicBackingTracks?.length || backingTrack.stems.length > 0 || !!challengeRun);
   const backingDefaultRef = useRef<{ exerciseId: string; hasBacking: boolean } | null>(null);
   useEffect(() => {
     const prev = backingDefaultRef.current;
@@ -906,7 +959,7 @@ const PracticeSessionInner = ({
   // desktop app keep separate measurements (different capture chains).
   const calibratedLatencyMs = timingByPath[timingInputPath(isNative)].latencyMs;
 
-  const isMicRequired = (isExamMode || isGoalMode || !!plan.duel || isRecordingTake) && !currentExercise.disableMic;
+  const isMicRequired = (isExamMode || isGoalMode || !!plan.duel || isRecordingTake || !!challengeRun) && !currentExercise.disableMic;
   const micAskedOnGate = !isMicRequired && (gpLoading || hasTabGate);
   const {
     sessionPhase, isMicEnabled: _isMicEnabled, handleEnableMic, handleSkipMic,
@@ -942,7 +995,7 @@ const PracticeSessionInner = ({
     [isEarTrainingRiddle, activeTablature],
   );
   const learnAvailable = learnSteps.length > 0 && !isMobileView && !isExamMode && !isGoalMode
-    && !plan.duel && !isRecordingTake && !currentExercise.isPlayalong && !currentExercise.disableMic;
+    && !plan.duel && !isRecordingTake && !challengeRun && !currentExercise.isPlayalong && !currentExercise.disableMic;
   const learnEnabled = learnWanted && learnAvailable && isMicEnabled;
   const learnModeRef = useRef(false);
   useEffect(() => { learnModeRef.current = learnEnabled; }, [learnEnabled]);
@@ -994,7 +1047,7 @@ const PracticeSessionInner = ({
   const hasTrackedPerformance = (isMicEnabled && !learnEnabled) || isClickAnsweredMode(currentExercise.noteHuntConfig?.mode);
   // Exams, goals, duels and recording takes only count mic-scored runs, so they open on the mic prompt.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if ((isExamMode || isGoalMode || !!plan.duel || isRecordingTake) && !_isMicEnabled && !currentExercise.disableMic) setSessionPhase("mic_prompt"); }, []);
+  useEffect(() => { if ((isExamMode || isGoalMode || !!plan.duel || isRecordingTake || !!challengeRun) && !_isMicEnabled && !currentExercise.disableMic) setSessionPhase("mic_prompt"); }, []);
   // No cleanup here used to mean React StrictMode's dev-only double-invoke
   // (mount → cleanup → mount, meant to catch exactly this class of bug) had
   // nothing to undo between its two invocations — both ran initAudio() with
@@ -1202,7 +1255,7 @@ const PracticeSessionInner = ({
   // Finish on it. The result view is kept for runs judged as a whole — exams,
   // boss fights, goals, duels, recording takes — and for play-alongs.
   const endsOnResultView = isExamMode || !!bossFight || isGoalMode || !!plan.duel || !!plan.recording
-    || !!currentExercise.isPlayalong;
+    || !!challengeRun || !!currentExercise.isPlayalong;
   const showsResultView = showSuccessView && endsOnResultView;
   // How the exercise on screen went, once its clock ran down — what the bar at
   // the bottom answers it with.
@@ -1265,12 +1318,13 @@ const PracticeSessionInner = ({
   const { saveCurrentScores, exerciseRecordsRef, scoredRuns, micStandingRef, earTrainingStandingRef } = useScoreSaving({
     activeExercise, currentExercise, isMicEnabled, earTrainingScore, getEarTrainingBoardScore,
     noteMatchingHandle: scoredRunRef,
-    sessionBpm: metronome.bpm * speedMultiplier,
+    sessionBpm: metronome.bpm * (challengeRun ? 1 : speedMultiplier),
     recordGoalChartRuns: !isGoalMode,
     // A song played through its whole tab is a whole run, however long the song.
     videoDurationSeconds: videoDuration ?? songTabSeconds,
     duelId: plan.duel?.id ?? null,
     recording: plan.recording ?? null,
+    challenge: challengeRun,
     songId: plan.song?.id ?? null,
     learnModeRef,
   });
@@ -1416,6 +1470,9 @@ const PracticeSessionInner = ({
 
   // ── Controls & handlers ───────────────────────────────────────────────────
 
+  // A challenge run stays at full speed, so the speed picker changes nothing there.
+  const ignoreSpeedChange = useCallback<typeof setSpeedMultiplier>(() => {}, []);
+
   const {
     handleToggleTimer, handleRestart, handleRestartFullSession, handleSpeedMultiplierChange,
     handleNextExerciseClick, handleMicToggle, handleAudioToggle,
@@ -1431,12 +1488,23 @@ const PracticeSessionInner = ({
     currentExercise, currentExerciseIndex, isLastExercise, jumpToExercise,
     handleNextExercise, restartFullSession,
     isMicEnabled, closeAudio, updateMicPersistence,
-    isAudioMuted, setIsAudioMuted, hasBacking, speedMultiplier, setSpeedMultiplier,
+    isAudioMuted, setIsAudioMuted, hasBacking, speedMultiplier,
+    setSpeedMultiplier: challengeRun ? ignoreSpeedChange : setSpeedMultiplier,
     setEarTrainingScore, setIsRiddleGuessed, handleRevealRiddle,
     saveCurrentScores, isCurrentExercisePlayedOut, noteMatchingHandle, loopsCompletedRef,
     tabRestartKey, setTabRestartKey,
     learnMode: learnEnabled,
+    startHold: challengeRun ? videoStartHold : null,
   });
+  const { onVideoPaused, onVideoPlay } = useVideoTransport({
+    player: challengeVideo,
+    isRunning,
+    canStart: !!challengeRun && !learnEnabled && !isTimeUp && !showsResultView && !isWrappingUp
+      && (sessionPhase === "ready" || (sessionPhase === "mic_prompt" && micAskedOnGate)),
+    toggle: handleToggleTimer,
+    isHolding: videoStartHold.isHolding,
+  });
+  useEffect(() => { videoPausedRef.current = onVideoPaused; }, [onVideoPaused]);
   const handleRestartRun = useCallback(() => {
     resetHuntStreak();
     handleRestart();
@@ -1913,6 +1981,18 @@ const PracticeSessionInner = ({
           }}
           isLoading={isFinishing || isSubmittingReport}
         />
+      )}
+
+      {/* A challenge run's backing, put into its place in the desktop view
+          (VideoRunPanel) and gone with the run. */}
+      {challengeRun && !reportResult && !showsResultView && videoHost && createPortal(
+        <ChallengeVideo
+          videoId={challengeRun.youtubeId}
+          onPlayer={setChallengeVideo}
+          onPlay={onVideoPlay}
+          sync={challengeSync.controls}
+        />,
+        videoHost,
       )}
 
       {isMobileView && createPortal(

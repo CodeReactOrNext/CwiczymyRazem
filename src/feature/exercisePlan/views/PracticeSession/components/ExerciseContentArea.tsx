@@ -24,6 +24,7 @@ import { OpenExercisePanel } from "./OpenExercisePanel";
 import { SongPracticePanel } from "./SongPracticePanel";
 import { StrummingSection } from "./StrummingSection";
 import { TablatureSection } from "./TablatureSection";
+import { VideoRunPanel } from "./VideoRunPanel";
 import { VideoSection } from "./VideoSection";
 
 interface ExerciseContentAreaProps {
@@ -102,6 +103,8 @@ interface ExerciseContentAreaProps {
   rewardAmount?: number;
   /** Playback controls (media toolbar + metronome) docked under the player, above the instructions. */
   controlsSlot?: React.ReactNode;
+  /** The session plays to a video, which stands under the tab — see VideoRunPanel. */
+  isVideoRun?: boolean;
   /** A song item practised over its section map (video + sections) — built
    *  once in PracticeSession and handed to the view that is on screen, so the
    *  player never mounts twice (see MobileExerciseContent). */
@@ -168,6 +171,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   rewardSkillId,
   rewardAmount,
   controlsSlot,
+  isVideoRun = false,
   songSectionMapSlot,
   stage = false,
   onEnterStage,
@@ -190,6 +194,15 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
 
   // The tab takes what the keys and the guide under it leave of the screen.
   const belowRef = useRef<HTMLDivElement>(null);
+  const guide = !gameMode && !stage && (
+    <ExerciseInstructionsInline
+      exercise={activeExercise}
+      rewardSkillId={rewardSkillId}
+      rewardAmount={rewardAmount}
+      // Beside the video: a plain column, with the panel's own padding.
+      className={isVideoRun ? "block p-0 md:px-0" : undefined}
+    />
+  );
 
   return (
     <div className={cn(
@@ -394,18 +407,18 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
       )}
       
       <div ref={belowRef}>
-      {controlsSlot && !stage && (
-        <div className="flex flex-row flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 pb-1 pt-5 [&>*]:!mb-0">
-          {controlsSlot}
-        </div>
-      )}
+      {isVideoRun ? (
+        <VideoRunPanel stage={stage} keys={controlsSlot} guide={guide} />
+      ) : (
+        <>
+          {controlsSlot && !stage && (
+            <div className="flex flex-row flex-wrap items-center justify-center gap-x-8 gap-y-3 px-4 pb-1 pt-5 [&>*]:!mb-0">
+              {controlsSlot}
+            </div>
+          )}
 
-      {!gameMode && !stage && (
-        <ExerciseInstructionsInline
-          exercise={activeExercise}
-          rewardSkillId={rewardSkillId}
-          rewardAmount={rewardAmount}
-        />
+          {guide}
+        </>
       )}
       </div>
     </div>

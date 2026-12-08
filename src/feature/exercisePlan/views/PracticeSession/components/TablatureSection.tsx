@@ -17,10 +17,11 @@ import { useNoteMarks, useNoteMatchingContext } from "../contexts/NoteMatchingCo
 import { useSessionUI } from "../contexts/SessionUIContext";
 import { useTabOverlay } from "../contexts/TabOverlayContext";
 import { useTabPlayUntilStore } from "../hooks/tabPlayUntilStore";
-import { useFitTabHeight } from "../hooks/useFitTabHeight";
+import { FIT_MIN_OVER_VIDEO_PX, useFitTabHeight } from "../hooks/useFitTabHeight";
 import { type StageCursor, StageEffects } from "../stage/StageEffects";
-import { useStageTabHeight } from "../stage/stageModeStore";
+import { useStageModeStore, useStageTabHeight } from "../stage/stageModeStore";
 import { StageScore } from "../stage/StageScore";
+import { STAGE_VIDEO_TAB_BOTTOM_PX, useStageVideoLayout } from "../stage/stageVideoLayout";
 import { accuracyPerMeasure } from "../utils/measureAccuracy";
 import { buildTabSections } from "../utils/tabSections";
 import { AlphaTabScoreViewer } from "./AlphaTabScoreViewer";
@@ -313,9 +314,12 @@ export const TablatureSection = memo(function TablatureSection({
   const boardRef = useRef<HTMLDivElement>(null);
   // Untouched, the board takes the room there is; dragged, it is as tall as the
   // player made it, even when that pushes the keys under it off the screen.
-  const fitHeight = useFitTabHeight(boardRef, belowRef, !gameMode && !stage);
+  const hasVideo = useStageModeStore((s) => s.hasVideo);
+  const fitHeight = useFitTabHeight(boardRef, belowRef, !gameMode && !stage, hasVideo ? FIT_MIN_OVER_VIDEO_PX : undefined);
   const stageHeight = useStageTabHeight(stage);
-  const height = stage ? stageHeight : isCustom ? draggedHeight : (fitHeight ?? draggedHeight);
+  // A session that plays to a video: the board stands under it, as tall as the two fit together.
+  const videoLayout = useStageVideoLayout(hasVideo && stage);
+  const height = stage ? (videoLayout?.tabHeight ?? stageHeight) : isCustom ? draggedHeight : (fitHeight ?? draggedHeight);
   // Where the board's cursor stands, for the stage's sparks — written by the worker, read on a hit.
   const stageCursorRef = useRef<StageCursor | null>(null);
   const handleStageCursor = useCallback((x: number, scale: number) => {
@@ -623,9 +627,13 @@ export const TablatureSection = memo(function TablatureSection({
         />
       )}
       {!showAlphaTabScore && (
-        <div className={stage ? "absolute inset-x-0 bottom-[8vh] px-[1.5vw]" : "px-2 pt-0"}>
-          {/* The score stands right over the tab, where the eyes already are. */}
-          {stage && isMicEnabled && !gameMode && <StageScore className='mb-6' />}
+        <div
+          className={stage ? "absolute inset-x-0 bottom-[8vh] px-[1.5vw]" : "px-2 pt-0"}
+          style={videoLayout ? { bottom: STAGE_VIDEO_TAB_BOTTOM_PX } : undefined}>
+          {/* The score stands right over the tab, where the eyes already are — beside the video, where there is one. */}
+          {stage && isMicEnabled && !gameMode && (
+            <StageScore split={!!videoLayout} className={videoLayout ? "mb-6 px-3" : "mb-6"} />
+          )}
           {minimapRow}
           {!stage && <LearnModeBar />}
           <div

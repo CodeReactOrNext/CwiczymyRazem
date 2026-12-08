@@ -34,18 +34,11 @@
   },
   "board": {
     "listen": "Posłuchaj: {{title}} — {{artist}}",
-    "vote": "{{count}} głos",
-    "votes": "Głosy: {{count}}",
     "done": "Gotowe",
     "submit": "Wyślij",
-    "cleared": "Tablica zaliczona",
-    "final_stop": "Ostatni przystanek",
-    "bonus_yours": "Wszystkie utwory nagrane — bonus {{bonus}} fame jest twój.",
-    "clean_sweep": "Wszystkie utwory nagrane — komplet w archiwum.",
-    "one_more_month": "Jeszcze {{count}} nagranie do zaliczenia miesiąca",
-    "more_month": "Brakujące nagrania do zaliczenia miesiąca: {{count}}",
-    "one_more_board": "Jeszcze {{count}} nagranie do zaliczenia tej tablicy",
-    "more_board": "Brakujące nagrania do zaliczenia tej tablicy: {{count}}"
+    "recordings": "Nagrania",
+    "view_label": "Co pokazuje tablica",
+    "watch": "Obejrzyj nagranie: {{name}} — {{title}}"
   },
   "archive": {
     "empty_title": "Archiwum jest puste",
@@ -114,5 +107,46 @@
     "nominated": "Zgłoszone — twój głos już na nim jest.",
     "nominate_failed": "Nie udało się dodać zgłoszenia.",
     "vote_failed": "Nie udało się zapisać głosu."
+  },
+  "play_along": {
+    "button": "Graj z nagraniem",
+    "play": "Graj",
+    "title": "Graj z nagraniem",
+    "session_title": "Graj z nagraniem",
+    "session_description": "Zagraj z nagraniem od początku do końca.",
+    "session_instruction": "Odliczanie, potem cały utwór razem z wideo.",
+    "your_place": "{{place}}. z {{count}} · {{accuracy}}%",
+    "ranking": "Ranking",
+    "needs_computer": "Granie z nagraniem działa na komputerze albo tablecie — wideo potrzebuje miejsca obok tabu.",
+    "kostek": "Ze względów prawnych nie mogę ci dać tego tabu. Musisz pobrać go samodzielnie.",
+    "kostek_mismatch": "Sprzeciw! To inna wersja tabu.",
+    "kostek_unreadable": "Sprzeciw! Nie da się odczytać tego pliku.",
+    "kostek_match": "Sprawa zamknięta. Graj.",
+    "step_download": "Pobierz dokładnie ten tab",
+    "step_download_hint": "Guitar Pro · {{track}}",
+    "open_ug": "Ten tab na Ultimate Guitar",
+    "step_drop": "Wrzuć go tutaj",
+    "drop_here": "Upuść plik .gp albo kliknij, żeby go wybrać",
+    "drop_again": "Wrzuć ten z kroku 1",
+    "change": "Zmień",
+    "checking": "Sprawdzam plik…",
+    "start": "Zacznij",
+    "ranking_title": "Ranking gry z nagraniem",
+    "ranking_empty": "Jeszcze nikt nie grał. Bądź pierwszy.",
+    "runs_one": "{{count}} przebieg",
+    "runs": "Przebiegi: {{count}}",
+    "outcome": {
+      "saved": "Przebieg zapisany: {{accuracy}}%",
+      "new_best": "Nowy rekord: {{accuracy}}%",
+      "playback": "Nie liczy się: grała gitara z tabu.",
+      "fingerprint": "Nie liczy się: to nie był podlinkowany tab.",
+      "too_short": "Nie liczy się: zagraj cały utwór.",
+      "accuracy": "Nie liczy się: wynik nie dotarł.",
+      "tempo": "Nie liczy się: z nagraniem gra się tylko w pełnym tempie.",
+      "closed": "Nie liczy się: ta tablica jest już zamknięta.",
+      "no_play_along": "Nie liczy się: ten utwór nie ma już gry z nagraniem.",
+      "trial": "Próbny przebieg na wersji roboczej — bez rankingu.",
+      "error": "Nie udało się zapisać przebiegu. Spróbuj jeszcze raz."
+    }
   }
 }

@@ -26,11 +26,11 @@ Rysowany w układzie 112 × 110 (viewBox `4 16 112 110`, z miejscem na dłonie).
 | Ciało | kostka do gitary: szeroka i okrągła u góry, zwęża się do miękkiego czubka; jeden płaski kolor |
 | Oczy | dwie wąskie pionowe szczeliny **wycięte** w ciele (maska — widać przez nie tło); emocję niesie ich wysokość, pochylenie albo zamiana na łuki / linię / spiralki |
 | Dłonie | dwie okrągłe rękawice bez ramion, w kolorze ciała; kształty: dłoń, pięść, palec wskazujący, „rock” (dwa palce w górze) |
-| Rekwizyty | przedmiot trzymany w dłoni, gdy sam gest kółkiem nic nie mówi: tabliczka z ptaszkiem, lupa, mikrofon, wtyk jack z kablem, miecz, skrzynia (case z arsenału), serce i serwer (tylko baner wsparcia, §7). Płaskie: kolor ciała, jego cień i cyjan na części, która niesie znaczenie |
+| Rekwizyty | przedmiot trzymany w dłoni, gdy sam gest kółkiem nic nie mówi: tabliczka z ptaszkiem, lupa, mikrofon, wtyk jack z kablem, miecz, skrzynia (case z arsenału), młotek sędziowski, serce i serwer (tylko baner wsparcia, §7). Płaskie: kolor ciała, jego cień i cyjan na części, która niesie znaczenie |
 | Fale dźwięku | cienkie cyjanowe okręgi — jedyny akcent: słuchanie, reakcje, mówienie |
 | Cień | mały owal pod czubkiem, w kolorze ciała, 18% krycia |
 
-Kostek nie ma buzi, ramion, nóg, policzków, cieniowania ani ubrań. Rekwizyty tylko z listy wyżej (nowy
+Kostek nie ma buzi, ramion, nóg, policzków, cieniowania ani ubrań (jedyny strój: prawnik, §3.6). Rekwizyty tylko z listy wyżej (nowy
 najpierw tutaj) i najwyżej jeden naraz. Nie dokładamy iskierek, „z”,
 znaków zapytania itp. Dłonie trzymamy **z boku albo poniżej ciała, nigdy przy górnych rogach głowy** —
 okrągłe rękawice nad głową czytają się jak uszy.
@@ -46,7 +46,10 @@ okrągłe rękawice nad głową czytają się jak uszy.
 4. **Jeden kształt ciała.** Stany zmieniają przechylenie, ściśnięcie, oczy i dłonie — nigdy obrys.
    Dłonie są sprężynami: dochodzą do pozy z lekkim opóźnieniem i dobiciem, więc ruchy się nakładają.
 5. **Ikona 16–32 px** to osobny, uproszczony rysunek: `KostekFace` (kostka z wyciętymi oczami).
-6. **Żadnych kostiumów** (czapki, okulary, wersje świąteczne) bez decyzji właściciela.
+6. **Żadnych kostiumów** (czapki, okulary, wersje świąteczne) bez decyzji właściciela. Jeden wyjątek
+   (decyzja z 2026-12-08): **prawnik** (`lawyer`) — szara peruka z lokami, toga w dolnej części bryły
+   i biały żabot. Toga jest przycięta do obrysu ciała, peruka nie zasłania oczu. Kolory stroju są stałe
+   w obu motywach: szarości i biel, bez akcentu. Tylko tam, gdzie powodem jest prawo.
 
 ## 4. Seria
 
@@ -66,6 +69,7 @@ przerwana. Widżet serii na dashboardzie: Kostek nie śpi, dopóki seria trwa.
 | `asleep` | zamknięte oczy, przechylony, dłonie opadłe | — | przerwana seria |
 | `emptyCase` | trzyma skrzynię za rączkę, obraca ją do góry dnem, potrząsa — nic nie wypada — i wzrusza wolną dłonią | — | pusta kolekcja (arsenał) |
 | `duel` | zmrużone oczy, miecz w górze, druga dłoń w pięść; jedno cięcie na wejście, potem garda | — | pojedynki: puste krzesło |
+| `lawyer` | peruka, toga i żabot (§3.6), młotek w dłoni; gdy skończy mówić, stuka nim raz, potem co kilka sekund | — | okno „Graj z nagraniem” w Challenges: dlaczego tab trzeba pobrać samodzielnie |
 | `chill` | mocno odchylona w tył, oczy zamknięte w uśmiechu, dłonie puszczone nisko i szeroko, długi wolny oddech | — | dzień wolny, puste powiadomienia |
 | `standby` | oczy w pół, przygaszona | — | rezerwowe |
 | `wait` | stuka palcami, zerka w bok, wzdycha | — | pusty dziennik, szukanie przeciwnika |

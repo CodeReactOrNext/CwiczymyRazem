@@ -1,4 +1,6 @@
 import { QueryClientContext } from "@tanstack/react-query";
+import { playAlongRunsKey, submitPlayAlongRun, usePlayAlongStore } from "feature/challenges/services/playAlong.service";
+import { judgePlayAlongRun } from "feature/challenges/utils/playAlong";
 import { submitDailyExerciseScore } from "feature/dailyExercise/services/dailyExercise.service";
 import { findDailyDayKeyFor } from "feature/dailyExercise/utils/dailyExercise";
 import { duelScoreKind } from "feature/duels/data/duelPool";
@@ -17,7 +19,7 @@ import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "store/hooks";
 
 import { getLeaderboardEntryScore, markExerciseCompleted, saveLeaderboardEntry, updateClickHighScore, updateEarTrainingHighScore, updateMicHighScore } from "../../../services/bpmProgressService";
-import type { Exercise, ScoredRun } from "../../../types/exercise.types";
+import type { Exercise, ExercisePlan, ScoredRun } from "../../../types/exercise.types";
 import { getExerciseTimeLimitMs, isRunFullLength, isRunWithinExerciseTime } from "../../../utils/exerciseTimeLimit";
 import { hasLeaderboard } from "../../../utils/hasLeaderboard";
 import { isClickAnsweredMode } from "../../../utils/huntModes";
@@ -59,6 +61,12 @@ interface UseScoreSavingOptions {
    */
   recording?: { partId: string; rehearsal: boolean } | null;
   /**
+   * The challenge song this session is a play-along run of, if any. The run's
+   * accuracy goes to the board's play-along ranking — whole runs only, never
+   * to the exercise boards: the exercise is a one-off wrapper of the file.
+   */
+  challenge?: Pick<NonNullable<ExercisePlan["challenge"]>, "challengeId" | "songId" | "fingerprint" | "durationSec" | "bpm" | "isTrial"> | null;
+  /**
    * The song this session plays the tab of, if any. Each scored run's accuracy
    * is then kept on the song's own progress too (its best is on the song list).
    */
@@ -95,7 +103,7 @@ export interface ScoreRecords {
 export function useScoreSaving({
   activeExercise, currentExercise, isMicEnabled,
   earTrainingScore, getEarTrainingBoardScore, noteMatchingHandle, sessionBpm, recordGoalChartRuns = true,
-  videoDurationSeconds = null, duelId = null, recording = null, songId = null, learnModeRef,
+  videoDurationSeconds = null, duelId = null, recording = null, challenge = null, songId = null, learnModeRef,
 }: UseScoreSavingOptions) {
   const dispatch = useAppDispatch();
   // Read straight off the context: the hook also runs without a provider (tests, previews).
@@ -171,6 +179,46 @@ export function useScoreSaving({
         await submitRecordingTake({ partId: recording.partId, accuracy: snap.accuracy, bpm: runBpm ?? sessionBpmRef.current, notes: snap.noteTimeline.length })
           .catch((error) => console.error("Recording take was not saved", error));
       }
+      return;
+    }
+    if (challenge) {
+      // Judged by the same rules the server holds it to (feature/challenges/utils/playAlong),
+      // so a run that can't count says why instead of failing on the way in.
+      const { setOutcome } = usePlayAlongStore.getState();
+      const isScoredRun = !!userAuth && isMicEnabled && !!snap && snap.score > 0 && !learnModeRef?.current;
+      if (!isScoredRun) return;
+      if (isPlaybackAssisted) {
+        setOutcome({ kind: "not_counted", songId: challenge.songId, reason: "playback" });
+        return;
+      }
+      const run = {
+        challengeId: challenge.challengeId,
+        songId: challenge.songId,
+        accuracy: snap.accuracy,
+        runMs: snap.runMs ?? 0,
+        fingerprint: challenge.fingerprint,
+        bpm: snap.minScoredBpm ?? sessionBpmRef.current,
+      };
+      const rejection = judgePlayAlongRun(run, challenge);
+      if (rejection) {
+        setOutcome({ kind: "not_counted", songId: challenge.songId, reason: rejection });
+        return;
+      }
+      if (challenge.isTrial) {
+        setOutcome({ kind: "not_counted", songId: challenge.songId, reason: "trial" });
+        return;
+      }
+      // Awaited, so the board shows the new standing when the player is back on it.
+      await submitPlayAlongRun(run)
+        .then((result) => {
+          setOutcome({ kind: "saved", songId: challenge.songId, accuracy: result.run.lastAccuracy, isNewBest: result.isNewBest });
+          void queryClient?.invalidateQueries({ queryKey: playAlongRunsKey(challenge.challengeId) });
+        })
+        .catch((error) => {
+          console.error("Play-along run was not saved", error);
+          const reason = (error as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "error";
+          setOutcome({ kind: "not_counted", songId: challenge.songId, reason });
+        });
       return;
     }
     const isRanked = !duelId && hasLeaderboard(activeExercise) && isWithinTime && !isPlaybackAssisted;

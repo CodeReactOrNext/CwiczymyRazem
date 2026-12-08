@@ -103,6 +103,7 @@
     "pin_cancel": "Cancel",
     "pin_confirm": "Pin",
     "pin_done": "Pinned to “{{title}}”. The song now plays this tab with its recording.",
-    "pin_failed": "Couldn't pin the tab."
+    "pin_failed": "Couldn't pin the tab.",
+    "bar_label": "Bar"
   }
 }

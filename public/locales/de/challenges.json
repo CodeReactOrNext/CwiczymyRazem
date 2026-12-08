@@ -34,18 +34,11 @@
   },
   "board": {
     "listen": "{{title}} von {{artist}} anhören",
-    "vote": "{{count}} Stimme",
-    "votes": "{{count}} Stimmen",
     "done": "Erledigt",
     "submit": "Einreichen",
-    "cleared": "Board abgeschlossen",
-    "final_stop": "Letzte Station",
-    "bonus_yours": "Jeder Song aufgenommen — der {{bonus}} Fame-Bonus gehört dir.",
-    "clean_sweep": "Jeder Song aufgenommen — ein komplettes Archiv-Board.",
-    "one_more_month": "Noch {{count}} Aufnahme, um den Monat abzuschließen",
-    "more_month": "Noch {{count}} Aufnahmen, um den Monat abzuschließen",
-    "one_more_board": "Noch {{count}} Aufnahme, um dieses Board abzuschließen",
-    "more_board": "Noch {{count}} Aufnahmen, um dieses Board abzuschließen"
+    "recordings": "Aufnahmen",
+    "view_label": "Was das Board zeigt",
+    "watch": "Aufnahme ansehen: {{name}} – {{title}}"
   },
   "archive": {
     "empty_title": "Noch kein Archiv",

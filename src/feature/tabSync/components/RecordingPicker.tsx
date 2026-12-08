@@ -14,6 +14,8 @@ interface RecordingPickerProps {
   currentTrackId: string | null;
   onPick: (track: BackingTrackMeta) => void;
   onBack: () => void;
+  /** Where Back leads, when it isn't My Tabs. */
+  backLabel?: string;
 }
 
 const formatSize = (bytes: number) =>
@@ -28,6 +30,7 @@ export function RecordingPicker({
   currentTrackId,
   onPick,
   onBack,
+  backLabel,
 }: RecordingPickerProps) {
   const { t } = useTranslation("backing_track");
   const { isElectron } = useElectronWindowControls();
@@ -104,7 +107,7 @@ export function RecordingPicker({
       <div className='px-5 py-4'>
         <Button variant='ghost' onClick={onBack}>
           <ChevronLeft />
-          {t("sync.back")}
+          {backLabel ?? t("sync.back")}
         </Button>
       </div>
       <div className='mx-auto flex w-full max-w-[620px] flex-col gap-7 px-6 pb-16 pt-4'>

@@ -182,6 +182,7 @@
     "stage": "Escenario",
     "stage_hint": "Modo escenario: solo la tablatura y tu puntuación, en el estudio",
     "stage_exit": "Salir del escenario",
+    "video_starting": "La tablatura empieza con el vídeo",
     "fullscreen": "Pantalla completa",
     "exit_fullscreen": "Salir de pantalla completa",
     "fullscreen_install_hint": "Añade riff.quest a la pantalla de inicio: allí la tablatura ocupa toda la pantalla, sin la barra del navegador.",

@@ -190,3 +190,32 @@ describe("useSessionControls — practice again", () => {
     expect(metronome.stopMetronome).not.toHaveBeenCalled();
   });
 });
+
+describe("useSessionControls — a held start", () => {
+  const metronomeSpeed = { min: 40, max: 208, recommended: 100 };
+
+  it("counts in only once what it plays to is ready", () => {
+    const { metronome, options } = buildOptions({ metronomeSpeed } as any);
+    const held: (() => void)[] = [];
+    const startHold = { hold: (start: () => void) => { held.push(start); }, cancel: () => false };
+    const { result } = renderHook(() => useSessionControls({ ...options, startHold }));
+
+    result.current.handleToggleTimer();
+    expect(metronome.startMetronome).not.toHaveBeenCalled();
+    expect(options.startTimer).not.toHaveBeenCalled();
+
+    held[0]();
+    expect(metronome.startMetronome).toHaveBeenCalledTimes(1);
+    expect(options.startTimer).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a second press for a change of mind", () => {
+    const { metronome, options } = buildOptions({ metronomeSpeed } as any);
+    const startHold = { hold: vi.fn(), cancel: () => true };
+    const { result } = renderHook(() => useSessionControls({ ...options, startHold }));
+
+    result.current.handleToggleTimer();
+    expect(startHold.hold).not.toHaveBeenCalled();
+    expect(metronome.startMetronome).not.toHaveBeenCalled();
+  });
+});

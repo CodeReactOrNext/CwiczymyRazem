@@ -182,6 +182,7 @@
     "stage": "ステージ",
     "stage_hint": "ステージモード：スタジオでタブ譜とスコアだけを表示",
     "stage_exit": "ステージを終了",
+    "video_starting": "動画が始まるとタブ譜も動き出します",
     "fullscreen": "全画面",
     "exit_fullscreen": "全画面を終了",
     "fullscreen_install_hint": "riff.questをホーム画面に追加すると、ブラウザのバーなしでTAB譜を全画面で表示できます。",

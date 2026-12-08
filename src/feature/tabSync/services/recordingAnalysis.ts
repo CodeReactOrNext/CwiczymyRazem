@@ -1,4 +1,8 @@
+import type { TempoAnchor } from "feature/backingTrack/utils/tempoMap";
+
 import type { Onset, WaveformPeaks } from "../utils/recordingFeatures";
+import type { SyncState } from "../utils/syncState";
+import type { TabTimeline } from "../utils/tabTimeline";
 import {
   type AnalyzeResult,
   runTask,
@@ -18,11 +22,26 @@ import {
 export const PLAYBACK_RATE = 32000;
 
 export interface RecordingData {
-  buffer: AudioBuffer;
+  /** Null when there is no file to play: a video makes the music. */
+  buffer: AudioBuffer | null;
   duration: number;
   peaks: WaveformPeaks;
   onsets: Onset[];
 }
+
+/** A lane with nothing to see in it, for syncing to a video by ear. */
+export const silentRecording = (duration: number): RecordingData => ({
+  buffer: null,
+  duration,
+  peaks: {
+    blockSec: 1,
+    peak: new Float32Array(0),
+    rms: new Float32Array(0),
+    coarsePeak: new Float32Array(0),
+    coarseRms: new Float32Array(0),
+  },
+  onsets: [],
+});
 
 let worker: Worker | null = null;
 let workerFailed = false;
@@ -111,6 +130,27 @@ export async function analyzeRecording(
     onsets: result.onsets,
   };
 }
+
+/** The outline and the hits of one channel; takes the samples over. */
+export const analyzeSamples = (
+  samples: Float32Array,
+  sampleRate: number,
+): Promise<AnalyzeResult> =>
+  run({ kind: "analyze", channels: [samples], sampleRate }, [
+    samples.buffer,
+  ]) as Promise<AnalyzeResult>;
+
+/** syncWholeSong off the main thread: it takes a second or two. */
+export const runWholeSongSync = (
+  timeline: TabTimeline,
+  onsets: Onset[],
+  durationSec: number,
+  placed: TempoAnchor[] = [],
+): Promise<SyncState> =>
+  run(
+    { kind: "sync", timeline, onsets, durationSec, placed },
+    [],
+  ) as Promise<SyncState>;
 
 /** The recording slowed to `rate` (0.5, 0.75) at the same pitch. */
 export async function stretchRecording(

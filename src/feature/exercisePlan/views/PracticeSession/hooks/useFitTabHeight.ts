@@ -8,6 +8,8 @@ const BOTTOM_BAR_PX = 104;
 /** Past this the board is larger than it needs to be read. */
 export const FIT_MAX_PX = 360;
 export const FIT_MIN_PX = 240;
+/** With a video under it: the tab gives way, so the player isn't left behind the bottom bar. */
+export const FIT_MIN_OVER_VIDEO_PX = 160;
 
 /**
  * How tall the tab can be for everything under it — the keys, and the guide
@@ -18,6 +20,7 @@ export function useFitTabHeight(
   boardRef: RefObject<HTMLElement | null>,
   belowRef: RefObject<HTMLElement | null> | undefined,
   enabled: boolean,
+  min = FIT_MIN_PX,
 ): number | null {
   const [fit, setFit] = useState<number | null>(null);
 
@@ -33,7 +36,7 @@ export function useFitTabHeight(
       const scroller = board.closest<HTMLElement>(SESSION_SCROLLER);
       const top = board.getBoundingClientRect().top + (scroller?.scrollTop ?? 0);
       const room = window.innerHeight - top - below.offsetHeight - BOTTOM_BAR_PX;
-      setFit(Math.round(Math.min(FIT_MAX_PX, Math.max(FIT_MIN_PX, room))));
+      setFit(Math.round(Math.min(FIT_MAX_PX, Math.max(min, room))));
     };
 
     measure();
@@ -47,7 +50,7 @@ export function useFitTabHeight(
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [boardRef, belowRef, enabled]);
+  }, [boardRef, belowRef, enabled, min]);
 
   return enabled ? fit : null;
 }

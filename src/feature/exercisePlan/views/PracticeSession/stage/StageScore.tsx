@@ -37,8 +37,11 @@ function useRunningGain(score: number) {
  * number counts up instead of jumping; a run of notes adds up into one
  * "+points" that rises off it; the multiplier wears its tier's colour over a
  * bar filling toward the next tier. Accuracy and the streak sit beside it.
+ *
+ * `split`: a video stands over the tab, and nothing may lie on it — the number
+ * goes to the column on its left, the rest to the one on its right.
  */
-export const StageScore = memo(function StageScore({ className }: { className?: string }) {
+export const StageScore = memo(function StageScore({ className, split = false }: { className?: string; split?: boolean }) {
   const { t } = useTranslation("session");
   const { gameState, sessionAccuracy, sessionStats } = useNoteScore();
   const { score, combo, multiplier } = gameState;
@@ -59,65 +62,91 @@ export const StageScore = memo(function StageScore({ className }: { className?: 
   const accuracy = getAccuracyDisplay(sessionAccuracy, sessionStats);
   const accuracyText = accuracy.kind === "silent" ? t("hud.no_notes", accuracy.text) : accuracy.text;
 
+  // The multiplier over the streak still needed for the next one.
+  const multiplierBlock = (
+    <div className={cn("flex flex-col items-end gap-2.5 pb-2", split ? "w-24" : "w-28")}>
+      <motion.span
+        key={multiplier}
+        initial={reduced ? false : { scale: 1.4, opacity: 0.5 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 360, damping: 16 }}
+        className={cn("origin-right font-teko text-6xl font-semibold leading-[0.75] tabular-nums", lit ? tier.text : "text-zinc-400")}>
+        ×{multiplier}
+      </motion.span>
+      <div className='relative h-3 w-24 overflow-hidden rounded-full bg-zinc-900/80'>
+        <motion.div
+          className='absolute inset-y-0 left-0 rounded-full'
+          style={{ backgroundColor: lit ? tier.from : "#71717a" }}
+          initial={false}
+          animate={{ width: `${Math.max(toNext * 100, 0)}%` }}
+          transition={{ type: "spring", stiffness: 240, damping: 30 }}>
+          {toNext > 0.15 && (
+            <span aria-hidden className='light-hide absolute inset-x-1.5 top-[3px] h-[3px] rounded-full bg-white/30' />
+          )}
+        </motion.div>
+      </div>
+    </div>
+  );
+
+  const scoreBlock = (
+    <div className='relative'>
+      {/* The run's points, rising off the number. */}
+      <div className='pointer-events-none absolute inset-x-0 -top-10 flex justify-center'>
+        <AnimatePresence>
+          {gain && (
+            <motion.span
+              key={gain.id}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -12 }}
+              transition={{ duration: 0.28, ease: "easeOut" }}
+              className={cn("font-teko text-3xl font-semibold leading-none tabular-nums", lit ? tier.text : "text-zinc-300")}>
+              +{gain.points.toLocaleString()}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
+      <motion.span
+        className={cn(
+          "block font-teko font-semibold leading-[0.75] tabular-nums text-zinc-50",
+          // In the side column a seven-figure score has to fit a quarter of the window.
+          split ? "text-[clamp(3rem,5.4vw,5.5rem)]" : "text-[5.5rem]",
+        )}>
+        {shownText}
+      </motion.span>
+    </div>
+  );
+
+  // Accuracy, and the streak as it stands.
+  const accuracyBlock = (
+    <div className={cn("flex flex-col items-start gap-1.5 pb-1.5", split ? "w-24" : "w-28")}>
+      <span
+        title={accuracy.kind === "value" ? undefined : t(`hud.${accuracy.kind}_hint`, accuracy.hint)}
+        className={cn("font-bold leading-none tabular-nums", accuracy.kind === "silent" ? "text-sm" : "text-3xl", accuracy.color)}>
+        {accuracyText}
+      </span>
+      <span className='text-sm tabular-nums text-zinc-400'>
+        {t("hud.streak")} <span className='font-semibold text-zinc-200'>{combo}</span>
+      </span>
+    </div>
+  );
+
+  if (split) {
+    return (
+      <div className={cn("flex items-end justify-between", className)}>
+        {scoreBlock}
+        <div className='flex items-end gap-4'>
+          {multiplierBlock}
+          {accuracyBlock}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn("flex items-end justify-center gap-12", className)}>
-      {/* The multiplier over the streak still needed for the next one. */}
-      <div className='flex w-28 flex-col items-end gap-2.5 pb-2'>
-        <motion.span
-          key={multiplier}
-          initial={reduced ? false : { scale: 1.4, opacity: 0.5 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 360, damping: 16 }}
-          className={cn("origin-right font-teko text-6xl font-semibold leading-[0.75] tabular-nums", lit ? tier.text : "text-zinc-400")}>
-          ×{multiplier}
-        </motion.span>
-        <div className='relative h-3 w-24 overflow-hidden rounded-full bg-zinc-900/80'>
-          <motion.div
-            className='absolute inset-y-0 left-0 rounded-full'
-            style={{ backgroundColor: lit ? tier.from : "#71717a" }}
-            initial={false}
-            animate={{ width: `${Math.max(toNext * 100, 0)}%` }}
-            transition={{ type: "spring", stiffness: 240, damping: 30 }}>
-            {toNext > 0.15 && (
-              <span aria-hidden className='light-hide absolute inset-x-1.5 top-[3px] h-[3px] rounded-full bg-white/30' />
-            )}
-          </motion.div>
-        </div>
-      </div>
-
-      <div className='relative'>
-        {/* The run's points, rising off the number. */}
-        <div className='pointer-events-none absolute inset-x-0 -top-10 flex justify-center'>
-          <AnimatePresence>
-            {gain && (
-              <motion.span
-                key={gain.id}
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.9 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -12 }}
-                transition={{ duration: 0.28, ease: "easeOut" }}
-                className={cn("font-teko text-3xl font-semibold leading-none tabular-nums", lit ? tier.text : "text-zinc-300")}>
-                +{gain.points.toLocaleString()}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </div>
-        <motion.span className='block font-teko text-[5.5rem] font-semibold leading-[0.75] tabular-nums text-zinc-50'>
-          {shownText}
-        </motion.span>
-      </div>
-
-      {/* Accuracy, and the streak as it stands. */}
-      <div className='flex w-28 flex-col items-start gap-1.5 pb-1.5'>
-        <span
-          title={accuracy.kind === "value" ? undefined : t(`hud.${accuracy.kind}_hint`, accuracy.hint)}
-          className={cn("font-bold leading-none tabular-nums", accuracy.kind === "silent" ? "text-sm" : "text-3xl", accuracy.color)}>
-          {accuracyText}
-        </span>
-        <span className='text-sm tabular-nums text-zinc-400'>
-          {t("hud.streak")} <span className='font-semibold text-zinc-200'>{combo}</span>
-        </span>
-      </div>
+      {multiplierBlock}
+      {scoreBlock}
+      {accuracyBlock}
     </div>
   );
 });

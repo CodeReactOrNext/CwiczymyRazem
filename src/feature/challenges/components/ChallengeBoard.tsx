@@ -1,225 +1,120 @@
-import { Button } from "assets/components/ui/button";
-import { cn } from "assets/lib/utils";
-import { PlayerStack } from "feature/challenges/components/PlayerStack";
-import { FameIcon } from "feature/challenges/components/RewardIcons";
+import {
+  SegmentedControl,
+  type SegmentOption,
+} from "components/SegmentedControl/SegmentedControl";
+import {
+  ChallengeTable,
+  type ChallengeTableView,
+} from "feature/challenges/components/ChallengeTable";
+import { PlayAlongAdminControls } from "feature/challenges/components/PlayAlongAdminControls";
+import { PlayAlongDialog } from "feature/challenges/components/PlayAlongDialog";
+import { PlayAlongRankingDialog } from "feature/challenges/components/PlayAlongRankingDialog";
 import { SongPreviewDialog } from "feature/challenges/components/SongPreviewDialog";
-import { SubmissionsDialog } from "feature/challenges/components/SubmissionsDialog";
 import { SubmitRecordingDialog } from "feature/challenges/components/SubmitRecordingDialog";
+import {
+  usePlayAlongRuns,
+  usePlayAlongStore,
+} from "feature/challenges/services/playAlong.service";
 import type {
   Challenge,
+  ChallengePlayAlongRun,
   ChallengeSong,
   ChallengeSubmission,
 } from "feature/challenges/types/challenge.types";
-import { FAME_CLEAR_BONUS } from "feature/challenges/types/challenge.types";
 import { isChallengeLive } from "feature/challenges/utils/challengeMonth";
+import { getClearedSongIds } from "feature/challenges/utils/challengeProgress";
 import {
-  getClearedSongIds,
-  groupSubmissionsBySong,
-} from "feature/challenges/utils/challengeProgress";
-import {
-  SONG_ARTIST_CLASS,
-  SONG_TITLE_CLASS,
-  SongThumb,
-} from "feature/songs/components/SongRow/SongRow";
-import { TierPick } from "feature/songs/components/SongsGrid/TierBadge";
-import { getSongTier } from "feature/songs/utils/getSongTier";
+  rankByPlayAlong,
+  rankByRecordings,
+} from "feature/challenges/utils/challengeStandings";
+import { isPlayAlongReady, rankPlayAlongRuns } from "feature/challenges/utils/playAlong";
+import { RecordingViewModal } from "feature/recordings/components/RecordingViewModal";
 import { useTranslation } from "hooks/useTranslation";
-import { Interpolate } from "lib/i18n/Interpolate";
-import { Check, Flag, Play, Upload, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 interface ChallengeBoardProps {
   challenge: Challenge;
   submissions: ChallengeSubmission[];
+  isLoadingSubmissions?: boolean;
   currentUserId: string | null;
   userName: string;
+  /** The site's admin: syncs songs from the board and plays drafts on trial. */
+  isAdmin?: boolean;
 }
 
-interface ChallengeRowProps {
-  song: ChallengeSong;
-  index: number;
-  isCleared: boolean;
-  isPrevCleared: boolean;
-  isNextUp: boolean;
-  isLocked: boolean;
-  songSubmissions: ChallengeSubmission[];
-  onSubmit: () => void;
-  onOpenRuns: () => void;
-  onOpenSong: () => void;
-}
-
-const ChallengeRow = ({
-  song,
-  index,
-  isCleared,
-  isPrevCleared,
-  isNextUp,
-  isLocked,
-  songSubmissions,
-  onSubmit,
-  onOpenRuns,
-  onOpenSong,
-}: ChallengeRowProps) => {
-  const { t } = useTranslation("challenges");
-  const tier = getSongTier(
-    (song.avgDifficulty ?? 0) === 0
-      ? "?"
-      : song.tier || song.avgDifficulty || "?",
-  );
-  const runCount = songSubmissions.length;
-
-  return (
-    <div className='group relative flex items-stretch'>
-      {/* Road: dashed while untraveled, solid green once behind you */}
-      <div className='relative w-10 shrink-0 sm:w-12'>
-        {index > 0 && (
-          <span
-            className={cn(
-              "absolute left-1/2 top-0 h-1/2 -translate-x-1/2",
-              isPrevCleared
-                ? "w-0.5 bg-green-500"
-                : "w-0 border-l border-dashed border-white/20",
-            )}
-          />
-        )}
-        <span
-          className={cn(
-            "absolute bottom-0 left-1/2 top-1/2 -translate-x-1/2",
-            isCleared
-              ? "w-0.5 bg-green-500"
-              : "w-0 border-l border-dashed border-white/20",
-          )}
-        />
-        <span
-          className={cn(
-            "absolute left-1/2 top-1/2 z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[11px] font-bold transition-colors",
-            isCleared
-              ? "bg-green-500 text-black"
-              : isNextUp
-                ? "bg-zinc-950 text-amber-300 ring-2 ring-amber-400"
-                : "bg-zinc-800 text-zinc-400 ring-1 ring-white/10",
-          )}>
-          {isCleared && <Check className='h-3.5 w-3.5' strokeWidth={3} />}
-        </span>
-      </div>
-
-      <span
-        className={cn(
-          "hidden h-px w-3 shrink-0 self-center sm:block",
-          isCleared ? "bg-green-500/50" : "bg-white/10",
-        )}
-      />
-
-      {/* Station */}
-      <div
-        className={cn(
-          "relative my-1 flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-zinc-800/40 px-2 py-3 transition-colors group-hover:bg-zinc-800/60 sm:flex-nowrap sm:px-3",
-          isCleared && "opacity-80 group-hover:opacity-100",
-        )}>
-        {/* The station itself opens the song — everything already interactive
-            sits above it on the z-axis. */}
-        <button
-          type='button'
-          onClick={onOpenSong}
-          className='absolute inset-0 rounded-lg'>
-          <span className='sr-only'>
-            {t("board.listen", { title: song.title, artist: song.artist })}
-          </span>
-        </button>
-
-        <SongThumb coverUrl={song.coverUrl} className='pointer-events-none'>
-          <span className='force-dark absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100'>
-            <Play className='h-5 w-5 fill-current' />
-          </span>
-        </SongThumb>
-
-        <div className='min-w-0 flex-1'>
-          <p translate='no' className={SONG_TITLE_CLASS}>
-            {song.title}
-          </p>
-          <p translate='no' className={SONG_ARTIST_CLASS}>
-            {song.artist}
-            {song.votes > 0 && (
-              <span className='ml-2 text-zinc-600'>
-                {song.votes === 1 ? t("board.vote", { count: song.votes }) : t("board.votes", { count: song.votes })}
-              </span>
-            )}
-          </p>
-        </div>
-
-        {/* Phones: the song keeps the first line to itself — sharing it with
-            the runs and Submit left room for one letter of the title — and
-            the actions drop to a second line. */}
-        <span className='basis-full sm:hidden' aria-hidden />
-
-        {/* Who already played it — the social proof for this slot */}
-        <button
-          type='button'
-          onClick={onOpenRuns}
-          className={cn(
-            "relative z-10 flex shrink-0 items-center gap-2 rounded-lg px-2 py-1 text-xs font-bold transition-colors",
-            runCount > 0
-              ? "text-zinc-300 hover:bg-white/10 hover:text-white"
-              : "text-zinc-600 hover:bg-white/5",
-          )}>
-          <PlayerStack submissions={songSubmissions} />
-          {runCount > 0 ? (
-            <span className='tabular-nums'>{runCount}</span>
-          ) : (
-            <>
-              <Users className='h-3.5 w-3.5' />
-              <span>0</span>
-            </>
-          )}
-        </button>
-
-        <TierPick tier={tier} className='hidden h-5 w-5 sm:block' />
-
-        {/* Both states share one width so the tier badges line up in a column
-            instead of zig-zagging with the label length. */}
-        {isCleared ? (
-          <span className='ml-auto flex h-8 w-[92px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-green-500/10 sm:ml-0 text-xs font-bold text-green-400'>
-            <Check className='h-3.5 w-3.5' strokeWidth={3} />
-            {t("board.done")}
-          </span>
-        ) : (
-          <Button
-            size='sm'
-            variant='ghost'
-            disabled={isLocked}
-            onClick={onSubmit}
-            className={cn(
-              "relative z-10 ml-auto w-[92px] shrink-0 px-0 font-bold sm:ml-0",
-              isLocked
-                ? "text-zinc-600"
-                : "bg-white/5 text-zinc-200 hover:bg-white/10 hover:text-white",
-            )}>
-            <Upload />
-            {t("board.submit")}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-};
+/** Why a run did not count — each has its own line; anything else reads as an error. */
+const KNOWN_REJECTIONS = new Set([
+  "playback",
+  "fingerprint",
+  "too_short",
+  "accuracy",
+  "tempo",
+  "closed",
+  "no_play_along",
+  "trial",
+]);
 
 export const ChallengeBoard = ({
   challenge,
   submissions,
+  isLoadingSubmissions = false,
   currentUserId,
   userName,
+  isAdmin = false,
 }: ChallengeBoardProps) => {
   const { t } = useTranslation("challenges");
+  // Play along comes first: it is what the board opens on.
+  const [pickedView, setPickedView] = useState<ChallengeTableView>("play");
   const [submitSong, setSubmitSong] = useState<ChallengeSong | null>(null);
-  const [runsSong, setRunsSong] = useState<ChallengeSong | null>(null);
+  const [watchedRecordingId, setWatchedRecordingId] = useState<string | null>(null);
   const [previewSong, setPreviewSong] = useState<ChallengeSong | null>(null);
+  const [playAlongSong, setPlayAlongSong] = useState<ChallengeSong | null>(null);
+  const [rankingSong, setRankingSong] = useState<ChallengeSong | null>(null);
 
   const isLive = isChallengeLive(challenge.id);
-
-  const bySong = useMemo(
-    () => groupSubmissionsBySong(submissions),
-    [submissions],
+  // Drafts stay hidden from players; the admin plays them on trial.
+  const canPlayAlong = (song: ChallengeSong) =>
+    isLive && (isPlayAlongReady(song.playAlong) || (isAdmin && !!song.playAlong));
+  // Archived boards keep their recordings, not a play-along ranking.
+  const hasPlayAlong = isLive && challenge.songs.some((song) => isPlayAlongReady(song.playAlong));
+  const { data: playAlongRuns, isLoading: isLoadingRuns } = usePlayAlongRuns(
+    challenge.id,
+    hasPlayAlong,
   );
+  const runsBySong = useMemo(() => {
+    const grouped = new Map<string, ChallengePlayAlongRun[]>();
+    for (const run of playAlongRuns ?? []) {
+      grouped.set(run.songId, [...(grouped.get(run.songId) ?? []), run]);
+    }
+    for (const [songId, runs] of grouped) grouped.set(songId, rankPlayAlongRuns(runs));
+    return grouped;
+  }, [playAlongRuns]);
+  const playAlongSongRuns = playAlongSong ? (runsBySong.get(playAlongSong.songId) ?? []) : [];
+  const myPlayAlongIndex = playAlongSongRuns.findIndex((run) => run.userId === currentUserId);
+
+  // How the last run went, once the player is back on the board.
+  const outcome = usePlayAlongStore((state) => state.outcome);
+  const setOutcome = usePlayAlongStore((state) => state.setOutcome);
+  useEffect(() => {
+    if (!outcome) return;
+    const song = challenge.songs.find((entry) => entry.songId === outcome.songId);
+    if (outcome.kind === "saved") {
+      toast.success(
+        t(outcome.isNewBest ? "play_along.outcome.new_best" : "play_along.outcome.saved", {
+          accuracy: outcome.accuracy.toFixed(1),
+        }),
+        song
+          ? { action: { label: t("play_along.ranking"), onClick: () => setRankingSong(song) } }
+          : undefined,
+      );
+    } else {
+      const reason = KNOWN_REJECTIONS.has(outcome.reason) ? outcome.reason : "error";
+      toast.warning(t(`play_along.outcome.${reason}`));
+    }
+    setOutcome(null);
+  }, [outcome, setOutcome, challenge.songs, t]);
+
   const clearedSongIds = useMemo(
     () => getClearedSongIds(submissions, currentUserId),
     [submissions, currentUserId],
@@ -227,93 +122,71 @@ export const ChallengeBoard = ({
 
   const songs = challenge.songs;
   const clearedCount = songs.filter((s) => clearedSongIds.has(s.songId)).length;
-  const nextUpIndex = songs.findIndex((s) => !clearedSongIds.has(s.songId));
-  const hasClearedBoard = songs.length > 0 && clearedCount === songs.length;
+
+  const playAlongSongs = songs.filter(canPlayAlong);
+  // A closed board, or one nobody has set up yet, only has its recordings.
+  const view = playAlongSongs.length > 0 ? pickedView : "recordings";
+  const viewOptions: SegmentOption<ChallengeTableView>[] = [
+    { value: "play", label: t("play_along.button") },
+    { value: "recordings", label: t("board.recordings") },
+  ];
+  const leaders = new Map(
+    [...runsBySong].map(([songId, runs]) => [songId, runs[0].userId]),
+  );
 
   return (
     <>
-      {/* The month, its clock and what a run pays live in the page banner —
-          what's left here is the road through the songs. */}
-      <div>
-        {songs.map((song, index) => (
-          <ChallengeRow
-            key={song.songId}
-            song={song}
-            index={index}
-            isCleared={clearedSongIds.has(song.songId)}
-            isPrevCleared={
-              index > 0 && clearedSongIds.has(songs[index - 1].songId)
-            }
-            isNextUp={index === nextUpIndex}
-            isLocked={!currentUserId}
-            songSubmissions={bySong.get(song.songId) ?? []}
-            onSubmit={() => setSubmitSong(song)}
-            onOpenRuns={() => setRunsSong(song)}
-            onOpenSong={() => setPreviewSong(song)}
-          />
-        ))}
+      {/* The month, its clock and what a recording pays live in the page
+          banner — what's left here is who did what. */}
+      <ChallengeTable
+        view={view}
+        viewSwitch={
+          playAlongSongs.length > 0 ? (
+            <SegmentedControl
+              label={t("board.view_label")}
+              options={viewOptions}
+              selected={[view]}
+              onSelect={setPickedView}
+            />
+          ) : undefined
+        }
+        songs={view === "play" ? playAlongSongs : songs}
+        recordingStandings={rankByRecordings(submissions, songs)}
+        playAlongStandings={rankByPlayAlong(playAlongRuns ?? [], playAlongSongs)}
+        leaders={leaders}
+        clearedSongIds={clearedSongIds}
+        currentUserId={currentUserId}
+        isLoading={view === "play" ? isLoadingRuns : isLoadingSubmissions}
+        onOpenSong={setPreviewSong}
+        onPlayAlong={setPlayAlongSong}
+        onSubmit={setSubmitSong}
+        onWatch={(submission) => setWatchedRecordingId(submission.recordingId)}
+      />
 
-        {/* Finish flag — lights up once every song has your recording */}
-        {songs.length > 0 && (
-          <div className='flex items-stretch'>
-            <div className='relative h-16 w-10 shrink-0 sm:w-12'>
+      {/* The owner's Sync and Links, kept out of the table players see. */}
+      {isAdmin && isLive && currentUserId && (
+        <section className='mt-12 space-y-2'>
+          <h2 className='mb-3 text-sm font-semibold text-zinc-400'>
+            Play-along setup
+          </h2>
+          {songs.map((song) => (
+            <div
+              key={song.songId}
+              className='flex items-center justify-between gap-3 rounded-lg bg-zinc-800/40 px-4 py-2'>
               <span
-                className={cn(
-                  "absolute left-1/2 top-0 h-1/2 -translate-x-1/2",
-                  clearedSongIds.has(songs[songs.length - 1].songId)
-                    ? "w-0.5 bg-green-500"
-                    : "w-0 border-l border-dashed border-white/20",
-                )}
-              />
-              <span
-                className={cn(
-                  "absolute left-1/2 top-1/2 z-10 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-colors",
-                  hasClearedBoard
-                    ? "bg-amber-400 text-black"
-                    : "bg-zinc-900 text-zinc-500 ring-1 ring-white/10",
-                )}>
-                <Flag className='h-3.5 w-3.5' />
+                translate='no'
+                className='min-w-0 truncate text-sm font-semibold text-zinc-200'>
+                {song.title}
               </span>
+              <PlayAlongAdminControls
+                challengeId={challenge.id}
+                song={song}
+                userId={currentUserId}
+              />
             </div>
-            <span className='hidden w-3 shrink-0 sm:block' />
-            <div className='flex flex-col justify-center'>
-              <p
-                className={cn(
-                  "text-sm font-bold",
-                  hasClearedBoard ? "text-amber-300" : "text-white",
-                )}>
-                {hasClearedBoard ? t("board.cleared") : t("board.final_stop")}
-              </p>
-              <p className='flex flex-wrap items-center gap-1 text-xs font-medium text-zinc-500'>
-                {hasClearedBoard ? (
-                  isLive ? (
-                    <Interpolate
-                      text={t("board.bonus_yours")}
-                      values={{
-                        bonus: (
-                          <>
-                            <FameIcon className='h-3.5 w-3.5' />
-                            <span className='font-bold text-amber-300'>
-                              +{FAME_CLEAR_BONUS}
-                            </span>
-                          </>
-                        ),
-                      }}
-                    />
-                  ) : (
-                    t("board.clean_sweep")
-                  )
-                ) : (
-                  t(
-                    `board.${songs.length - clearedCount === 1 ? "one_more" : "more"}_${isLive ? "month" : "board"}`,
-                    { count: songs.length - clearedCount },
-                  )
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
+          ))}
+        </section>
+      )}
 
       <SubmitRecordingDialog
         challenge={challenge}
@@ -325,16 +198,35 @@ export const ChallengeBoard = ({
         onClose={() => setSubmitSong(null)}
       />
 
+      <PlayAlongDialog
+        challengeId={challenge.id}
+        song={playAlongSong}
+        myRun={myPlayAlongIndex >= 0 ? playAlongSongRuns[myPlayAlongIndex] : null}
+        myPlace={myPlayAlongIndex >= 0 ? myPlayAlongIndex + 1 : null}
+        playerCount={playAlongSongRuns.length}
+        onOpenRanking={() => {
+          setRankingSong(playAlongSong);
+          setPlayAlongSong(null);
+        }}
+        onClose={() => setPlayAlongSong(null)}
+      />
+
+      <PlayAlongRankingDialog
+        song={rankingSong}
+        runs={rankingSong ? (runsBySong.get(rankingSong.songId) ?? []) : []}
+        currentUserId={currentUserId}
+        onClose={() => setRankingSong(null)}
+      />
+
       <SongPreviewDialog
         song={previewSong}
         onClose={() => setPreviewSong(null)}
       />
 
-      <SubmissionsDialog
-        song={runsSong}
-        submissions={runsSong ? (bySong.get(runsSong.songId) ?? []) : []}
-        currentUserId={currentUserId}
-        onClose={() => setRunsSong(null)}
+      <RecordingViewModal
+        isOpen={!!watchedRecordingId}
+        onClose={() => setWatchedRecordingId(null)}
+        recordingId={watchedRecordingId}
       />
     </>
   );

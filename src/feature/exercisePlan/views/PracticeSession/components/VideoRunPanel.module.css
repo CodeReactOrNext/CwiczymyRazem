@@ -1,0 +1,63 @@
+/* Under the tab of a session that plays to a video — see VideoRunPanel. */
+.panel {
+  display: grid;
+  justify-items: center;
+  gap: 20px 32px;
+  padding: 20px 24px;
+  grid-template-areas: "keys" "video" "guide";
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.keys {
+  grid-area: keys;
+  width: 100%;
+}
+
+.guide {
+  grid-area: guide;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* The smallest 16:9 player YouTube allows: no side under 200 px. The variables
+   place what belongs to the video but may not lie on it (ChallengeVideo). */
+.video {
+  grid-area: video;
+  position: relative;
+  width: 356px;
+  height: 200px;
+  --video-side: calc(50vw - 178px);
+}
+
+@media (min-width: 1024px) {
+  .panel {
+    grid-template-areas: "keys keys keys" "guide video .";
+    grid-template-columns: minmax(0, 1fr) 356px minmax(0, 1fr);
+  }
+
+  .guide {
+    justify-self: end;
+  }
+}
+
+/* Under the keys the video would slide behind the bottom bar here. */
+@media (min-width: 1024px) and (max-height: 899px) {
+  .panel {
+    gap: 16px 32px;
+    padding: 16px 24px;
+    grid-template-areas: "video keys" "video guide";
+    grid-template-columns: 356px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .guide {
+    justify-self: start;
+  }
+
+  /* The notes go to the far end of the guide's row, clear of the keys. */
+  .video {
+    --video-side: 412px;
+    --video-notes-left: calc(100vw - 452px);
+    --video-notes-top: 116px;
+  }
+}

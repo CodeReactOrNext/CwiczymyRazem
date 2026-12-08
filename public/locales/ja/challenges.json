@@ -34,18 +34,11 @@
   },
   "board": {
     "listen": "{{artist}}の{{title}}を聴く",
-    "vote": "{{count}}票",
-    "votes": "{{count}}票",
     "done": "完了",
     "submit": "提出",
-    "cleared": "ボードをクリア",
-    "final_stop": "最後の1曲",
-    "bonus_yours": "全曲録音 — {{bonus}} Fameのボーナスはあなたのものです。",
-    "clean_sweep": "全曲録音 — アーカイブを完全制覇。",
-    "one_more_month": "今月のクリアまであと{{count}}曲",
-    "more_month": "今月のクリアまであと{{count}}曲",
-    "one_more_board": "このボードのクリアまであと{{count}}曲",
-    "more_board": "このボードのクリアまであと{{count}}曲"
+    "recordings": "録音",
+    "view_label": "ボードの表示内容",
+    "watch": "{{name}}の「{{title}}」の録音を見る"
   },
   "archive": {
     "empty_title": "アーカイブはまだありません",

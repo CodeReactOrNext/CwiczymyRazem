@@ -226,6 +226,11 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
     return () => window.removeEventListener("resize", check);
   }, []);
 
+  // A challenge's play-along: the video stands under the tab, and what the run
+  // locks — the track, the tempo, the speed — has no keys. Not on a phone's
+  // hidden copy of this view: a video nobody sees must not play.
+  const isVideoRun = !!p.plan.challenge && isMobile === false;
+
   // On a phone the session is the mobile modal's, and this view stays an empty
   // hidden box. Hidden is not idle: its panels kept their animation loops, its
   // tree re-rendered with every beat and hit, and its summary put a second
@@ -293,7 +298,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
       />
       {/* TEMPO island: the BPM slider and the playback-speed picker are one bar —
           the picker sits inside ExerciseQuickActionsBar, right after the BPM it scales. */}
-      {hasMetronome && !p.isExamMode && (
+      {hasMetronome && !p.isExamMode && !isVideoRun && (
         <div className="flex w-full justify-center">
           <div className="w-[680px] max-w-full [&>*]:!mb-0">
             <ExerciseQuickActionsBar
@@ -348,7 +353,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
               <>
                 {/* A game mode's arena carries the identity; the title row would repeat it. */}
                 {!p.heroSlot && !stage && (
-                <div className="mb-8 space-y-5">
+                <div className={cn("space-y-5", isVideoRun ? "mb-4" : "mb-8")}>
                   <ExerciseProgress
                     plan={p.plan} currentExerciseIndex={p.currentExerciseIndex}
                     completedExercises={p.completedExercises} exerciseTimes={p.exerciseTimes}
@@ -380,7 +385,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                       plan={p.plan}
                     />
                   )}
-                  {p.allGpTracks && !p.showAlphaTabScore && !stage && (
+                  {p.allGpTracks && !p.showAlphaTabScore && !stage && !isVideoRun && (
                     <GpTrackSelector tracks={p.allGpTracks} selectedIdx={p.selectedGpTrackIdx} onChange={p.setSelectedGpTrackIdx} />
                   )}
                   <ExerciseContentArea
@@ -421,8 +426,10 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     isExamMode={p.isExamMode}
                     onDevPassExam={p.onDevPassExam}
                     rewardSkillId={p.skillRewardSkillId}
-                    rewardAmount={p.skillRewardAmount}
+                    // A play-along run counts on its own board and pays no skill points.
+                    rewardAmount={isVideoRun ? 0 : p.skillRewardAmount}
                     controlsSlot={playbackControls}
+                    isVideoRun={isVideoRun}
                     songSectionMapSlot={p.songSectionMapSlot}
                     stage={stage}
                     onEnterStage={stageAvailable ? enterStage : undefined}
