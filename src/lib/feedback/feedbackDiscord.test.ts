@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  closeReasonFromTags,
   DISCORD_EMPTY_BODY,
   escapeMaskedLinks,
   feedbackChannelId,
   isFeedbackDiscordConfigured,
   isNewerSnowflake,
   matchFeedbackTag,
+  mergeDiscordLikers,
   nextStatusTags,
   pickDiscordFeedbackPosts,
   snowflakeDate,
@@ -286,5 +288,43 @@ describe("toDiscordFeedbackPost", () => {
       createdAt: snowflakeDate(post.id),
       byBot: false,
     });
+  });
+});
+
+describe("closeReasonFromTags", () => {
+  const forum = [
+    { id: "done", name: "✅ Done" },
+    { id: "wip", name: "👷 Work in progress" },
+    { id: "no", name: "❌ Rejected" },
+    { id: "dup", name: "Duplicate" },
+  ];
+
+  it("reads a closed tag as its reason", () => {
+    expect(closeReasonFromTags(forum, ["wip", "done"])).toBe("completed");
+    expect(closeReasonFromTags(forum, ["no"])).toBe("not_planned");
+    expect(closeReasonFromTags(forum, ["dup"])).toBe("duplicate");
+  });
+
+  it("leaves a post open while none of its tags closes it", () => {
+    expect(closeReasonFromTags(forum, ["wip"])).toBeNull();
+    expect(closeReasonFromTags(forum, [])).toBeNull();
+    expect(closeReasonFromTags([], ["done"])).toBeNull();
+  });
+});
+
+describe("mergeDiscordLikers", () => {
+  it("counts each person once whatever they reacted with, and no bots", () => {
+    const ola = { id: "1", username: "ola", global_name: "Ola", avatar: null };
+    const boris = { id: "2", username: "boris", avatar: "abc" };
+    const bot = { id: "3", username: "riffquest", bot: true };
+
+    expect(mergeDiscordLikers([[ola, boris, bot], [ola]])).toEqual([
+      { id: "1", name: "Ola", avatar: null },
+      {
+        id: "2",
+        name: "boris",
+        avatar: "https://cdn.discordapp.com/avatars/2/abc.png?size=64",
+      },
+    ]);
   });
 });

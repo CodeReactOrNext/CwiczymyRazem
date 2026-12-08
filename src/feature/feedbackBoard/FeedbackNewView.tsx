@@ -4,9 +4,11 @@ import { Textarea } from "assets/components/ui/textarea";
 import { cn } from "assets/lib/utils";
 import { BackLink } from "components/BackLink/BackLink";
 import { PAGE_CONTENT } from "components/PageShell/PageShell";
+import { SupportToken } from "components/UI/SupportToken";
 import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
 import {
   FEEDBACK_BODY_MAX,
+  FEEDBACK_DONE_REWARD_TOKENS,
   FEEDBACK_TITLE_MAX,
 } from "feature/feedbackBoard/constants/feedbackBoard.constants";
 import {
@@ -110,6 +112,10 @@ export const FeedbackNewView = () => {
         </h1>
         <p className='mt-2 text-base leading-relaxed text-zinc-400'>
           {t("board.new.subtitle")}
+        </p>
+        <p className='mt-3 flex items-start gap-2 text-sm leading-relaxed text-zinc-300'>
+          <SupportToken size={16} className='mt-0.5 shrink-0' />
+          {t("board.new.reward_note", { count: FEEDBACK_DONE_REWARD_TOKENS })}
         </p>
       </div>
 

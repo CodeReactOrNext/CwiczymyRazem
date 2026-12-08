@@ -54,12 +54,14 @@ const chatLabel = (verb: "mentioned" | "replied") =>
   function ChatNotificationLabel(n: any, t: Translate) {
     return (
       <span>
-    {t(`bell.chat.${verb}_${n.chatPath?.startsWith("guilds/") ? "guild" : "chat"}`)}
-    {n.messageSnippet && (
-      <span className='mt-1 block truncate text-xs italic text-zinc-500'>
-        &ldquo;{n.messageSnippet}&rdquo;
-      </span>
-    )}
+        {t(
+          `bell.chat.${verb}_${n.chatPath?.startsWith("guilds/") ? "guild" : "chat"}`,
+        )}
+        {n.messageSnippet && (
+          <span className='mt-1 block truncate text-xs italic text-zinc-500'>
+            &ldquo;{n.messageSnippet}&rdquo;
+          </span>
+        )}
       </span>
     );
   };
@@ -97,7 +99,9 @@ const typeConfig = {
     label: (_n: any, t: Translate) => t("bell.comment"),
   },
   reaction: {
-    icon: <img src='/images/tokens/coin.png' alt='' className='object-contain' />,
+    icon: (
+      <img src='/images/tokens/coin.png' alt='' className='object-contain' />
+    ),
     tone: "amber",
     // Reactions recorded before the amount was stored have no number to show, so they just say
     // what happened instead of quoting one that was never actually awarded.
@@ -130,7 +134,9 @@ const typeConfig = {
     ),
   },
   live_motivate: {
-    icon: <img src='/images/tokens/coin.png' alt='' className='object-contain' />,
+    icon: (
+      <img src='/images/tokens/coin.png' alt='' className='object-contain' />
+    ),
     tone: "amber",
     label: (n: any, t: Translate) => (
       <span className='inline-flex items-center gap-1'>
@@ -149,7 +155,10 @@ const typeConfig = {
     label: (n: any, t: Translate) =>
       t("bell.season_reward", {
         fame: n.fameAwarded,
-        place: t("bell.ordinal", { place: n.place, suffix: placeSuffix(n.place) }),
+        place: t("bell.ordinal", {
+          place: n.place,
+          suffix: placeSuffix(n.place),
+        }),
       }),
   },
   season_start: {
@@ -165,7 +174,11 @@ const typeConfig = {
         <Interpolate
           text={t("bell.sold")}
           values={{
-            item: n.itemName ? <span className='font-semibold text-zinc-100'>{n.itemName}</span> : t("bell.item"),
+            item: n.itemName ? (
+              <span className='font-semibold text-zinc-100'>{n.itemName}</span>
+            ) : (
+              t("bell.item")
+            ),
             fame: `+${n.fameAwarded}`,
           }}
         />
@@ -184,7 +197,15 @@ const typeConfig = {
       <span className='inline-flex flex-wrap items-center gap-1'>
         <Interpolate
           text={t("bell.playlist_saved")}
-          values={{ name: n.playlistName ? <span className='font-semibold text-zinc-100'>{n.playlistName}</span> : "" }}
+          values={{
+            name: n.playlistName ? (
+              <span className='font-semibold text-zinc-100'>
+                {n.playlistName}
+              </span>
+            ) : (
+              ""
+            ),
+          }}
         />{" "}
         {t("bell.you_got", { fame: n.fameAwarded })}
         <img
@@ -202,7 +223,15 @@ const typeConfig = {
       <span className='inline-flex flex-wrap items-center gap-1'>
         <Interpolate
           text={t("bell.playlist_liked")}
-          values={{ name: n.playlistName ? <span className='font-semibold text-zinc-100'>{n.playlistName}</span> : "" }}
+          values={{
+            name: n.playlistName ? (
+              <span className='font-semibold text-zinc-100'>
+                {n.playlistName}
+              </span>
+            ) : (
+              ""
+            ),
+          }}
         />{" "}
         {t("bell.you_got", { fame: n.fameAwarded })}
         <img
@@ -220,7 +249,15 @@ const typeConfig = {
       <span className='inline-flex flex-wrap items-center gap-1'>
         <Interpolate
           text={t("bell.exercise_thanked")}
-          values={{ name: n.exerciseTitle ? <span className='font-semibold text-zinc-100'>{n.exerciseTitle}</span> : t("bell.exercise_thanked_fallback") }}
+          values={{
+            name: n.exerciseTitle ? (
+              <span className='font-semibold text-zinc-100'>
+                {n.exerciseTitle}
+              </span>
+            ) : (
+              t("bell.exercise_thanked_fallback")
+            ),
+          }}
         />{" "}
         {t("bell.you_got", { fame: n.fameAwarded })}
         <img
@@ -238,7 +275,15 @@ const typeConfig = {
       <span className='inline-flex flex-wrap items-center gap-1'>
         <Interpolate
           text={t("bell.exercise_completed")}
-          values={{ name: n.exerciseTitle ? <span className='font-semibold text-zinc-100'>{n.exerciseTitle}</span> : "" }}
+          values={{
+            name: n.exerciseTitle ? (
+              <span className='font-semibold text-zinc-100'>
+                {n.exerciseTitle}
+              </span>
+            ) : (
+              ""
+            ),
+          }}
         />{" "}
         {t("bell.you_got", { fame: n.fameAwarded })}
         <img
@@ -256,7 +301,13 @@ const typeConfig = {
       <span>
         <Interpolate
           text={t("bell.daily_win")}
-          values={{ prize: <span className='font-semibold text-zinc-100'>{n.prizeName ?? t("bell.your_prize")}</span> }}
+          values={{
+            prize: (
+              <span className='font-semibold text-zinc-100'>
+                {n.prizeName ?? t("bell.your_prize")}
+              </span>
+            ),
+          }}
         />
       </span>
     ),
@@ -269,8 +320,17 @@ const typeConfig = {
         <Interpolate
           text={t(n.players ? "bell.daily_place_of" : "bell.daily_place")}
           values={{
-            place: <span className='font-semibold text-zinc-100'>{t("bell.ordinal", { place: n.place, suffix: placeSuffix(n.place) })}</span>,
-            players: <span className='font-semibold text-zinc-100'>{n.players}</span>,
+            place: (
+              <span className='font-semibold text-zinc-100'>
+                {t("bell.ordinal", {
+                  place: n.place,
+                  suffix: placeSuffix(n.place),
+                })}
+              </span>
+            ),
+            players: (
+              <span className='font-semibold text-zinc-100'>{n.players}</span>
+            ),
           }}
         />
         {n.exerciseTitle && (
@@ -365,7 +425,13 @@ const typeConfig = {
       <span>
         <Interpolate
           text={t(`bell.duel_${n.duelResult ?? "void"}`)}
-          values={{ name: <span className='font-semibold text-zinc-100'>{n.opponentName ?? "?"}</span> }}
+          values={{
+            name: (
+              <span className='font-semibold text-zinc-100'>
+                {n.opponentName ?? "?"}
+              </span>
+            ),
+          }}
         />
         {!!n.ratingDelta && (
           <span
@@ -414,7 +480,9 @@ const typeConfig = {
         {n.feedbackTitle ? (
           <>
             {": "}
-            <span className='font-semibold text-zinc-100'>{n.feedbackTitle}</span>
+            <span className='font-semibold text-zinc-100'>
+              {n.feedbackTitle}
+            </span>
           </>
         ) : null}
         {n.messageSnippet && (
@@ -436,8 +504,15 @@ const typeConfig = {
         {n.feedbackTitle ? (
           <>
             {": "}
-            <span className='font-semibold text-zinc-100'>{n.feedbackTitle}</span>
+            <span className='font-semibold text-zinc-100'>
+              {n.feedbackTitle}
+            </span>
           </>
+        ) : null}
+        {n.tokensAwarded ? (
+          <span className='mt-1 block text-xs font-semibold text-emerald-400'>
+            {t("bell.feedback_tokens", { count: n.tokensAwarded })}
+          </span>
         ) : null}
       </span>
     ),
@@ -482,7 +557,11 @@ export const NotificationsBell = () => {
         <Button
           variant='subtle'
           size='icon-touch'
-          aria-label={unreadCount > 0 ? t("bell.aria_unread", { count: unreadCount }) : t("bell.aria")}
+          aria-label={
+            unreadCount > 0
+              ? t("bell.aria_unread", { count: unreadCount })
+              : t("bell.aria")
+          }
           className='group data-[state=open]:bg-white/15'>
           <Bell
             className={cn(
@@ -600,18 +679,19 @@ export const NotificationsBell = () => {
                               size='sm'
                             />
                           </div>
-                          {n.type !== "reaction" && n.type !== "live_motivate" && (
-                            // A solid disc under the tint, so the badge reads the same over any photo.
-                            <div className='absolute -bottom-1 -right-1 z-10 h-5 w-5 rounded-full bg-zinc-900 ring-2 ring-zinc-900'>
-                              <div
-                                className={cn(
-                                  "flex h-full w-full items-center justify-center rounded-full [&>*]:h-3 [&>*]:w-3",
-                                  toneClass[config.tone],
-                                )}>
-                                {config.icon}
+                          {n.type !== "reaction" &&
+                            n.type !== "live_motivate" && (
+                              // A solid disc under the tint, so the badge reads the same over any photo.
+                              <div className='absolute -bottom-1 -right-1 z-10 h-5 w-5 rounded-full bg-zinc-900 ring-2 ring-zinc-900'>
+                                <div
+                                  className={cn(
+                                    "flex h-full w-full items-center justify-center rounded-full [&>*]:h-3 [&>*]:w-3",
+                                    toneClass[config.tone],
+                                  )}>
+                                  {config.icon}
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            )}
                         </>
                       )}
                     </div>
@@ -632,16 +712,23 @@ export const NotificationsBell = () => {
                         )}
                         {config.label(n, t)}
                       </p>
-                      {n.recordingTitle && n.type !== "reaction" && n.type !== "live_motivate" && (
-                        <p className='mt-1 truncate text-xs italic text-zinc-500'>
-                          &ldquo;{n.recordingTitle}&rdquo;
-                        </p>
-                      )}
+                      {n.recordingTitle &&
+                        n.type !== "reaction" &&
+                        n.type !== "live_motivate" && (
+                          <p className='mt-1 truncate text-xs italic text-zinc-500'>
+                            &ldquo;{n.recordingTitle}&rdquo;
+                          </p>
+                        )}
                       {(n.type === "daily_exercise_win" ||
                         n.type === "daily_exercise_place") &&
                         !!n.board?.length &&
                         n.place !== undefined && (
-                          <DailyResultBoard board={n.board} place={n.place} score={n.score} t={t} />
+                          <DailyResultBoard
+                            board={n.board}
+                            place={n.place}
+                            score={n.score}
+                            t={t}
+                          />
                         )}
                       {n.type === "season_reward" && (
                         <p className='mt-1 flex items-center gap-1 text-xs text-amber-400/70'>
@@ -713,7 +800,9 @@ export const NotificationsBell = () => {
                       <p
                         className={cn(
                           "mt-1.5 text-xs",
-                          n.isRead ? "text-zinc-500" : "font-medium text-cyan-400",
+                          n.isRead
+                            ? "text-zinc-500"
+                            : "font-medium text-cyan-400",
                         )}>
                         {n.timestamp?.toDate
                           ? formatDistanceToNow(n.timestamp.toDate(), {

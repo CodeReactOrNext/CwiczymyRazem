@@ -148,6 +148,10 @@ export const useFeedbackVote = () => {
         feedbackThreadQueryKey(number),
         (thread) => (thread ? { ...thread, voteCount, hasMyVote } : thread),
       );
+      // The likers' names come from the server: read the thread again for them.
+      void queryClient.invalidateQueries({
+        queryKey: feedbackThreadQueryKey(number),
+      });
       queryClient.setQueriesData<FeedbackBoard>(
         { queryKey: LISTS_KEY },
         (board) =>

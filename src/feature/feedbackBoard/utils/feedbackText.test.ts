@@ -82,6 +82,7 @@ const thread = (number: number, title: string): FeedbackThreadSummary => ({
   updatedAt: "2026-12-01T00:00:00.000Z",
   commentCount: 0,
   voteCount: 0,
+  discordLikeCount: 0,
   hasMyVote: false,
 });
 

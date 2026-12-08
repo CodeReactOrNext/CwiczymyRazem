@@ -1,11 +1,4 @@
 import { Button } from "assets/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "assets/components/ui/select";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
@@ -20,31 +13,18 @@ import { useFeedbackBoard } from "feature/feedbackBoard/hooks/useFeedbackBoard";
 import type {
   FeedbackKind,
   FeedbackStatus,
-  FeedbackThreadSummary,
 } from "feature/feedbackBoard/types/feedbackBoard.types";
 import { FEEDBACK_KINDS } from "feature/feedbackBoard/types/feedbackBoard.types";
+import { byPopularity } from "feature/feedbackBoard/utils/feedbackPopularity";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
-import { ArrowUpDown, CircleCheck, CircleDot, Plus } from "lucide-react";
+import { CircleCheck, CircleDot, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useMemo, useState } from "react";
 import { useAppSelector } from "store/hooks";
 
 type KindFilter = "all" | FeedbackKind;
-type BoardSort = "newest" | "votes" | "active";
-
-const SORTS: BoardSort[] = ["newest", "votes", "active"];
-
-const SORTERS: Record<
-  BoardSort,
-  (a: FeedbackThreadSummary, b: FeedbackThreadSummary) => number
-> = {
-  newest: (a, b) => b.number - a.number,
-  votes: (a, b) => b.voteCount - a.voteCount || b.number - a.number,
-  active: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-};
-
 const isKind = (value: unknown): value is FeedbackKind =>
   FEEDBACK_KINDS.includes(value as FeedbackKind);
 
@@ -72,7 +52,6 @@ export const FeedbackBoardView = () => {
   const kind: KindFilter = isKind(router.query.kind)
     ? router.query.kind
     : "all";
-  const [sort, setSort] = useState<BoardSort>("newest");
   const [search, setSearch] = useState("");
 
   const {
@@ -116,8 +95,8 @@ export const FeedbackBoardView = () => {
           thread.title.toLowerCase().includes(term) ||
           String(thread.number) === term,
       )
-      .sort(SORTERS[sort]);
-  }, [board, kind, search, sort]);
+      .sort(byPopularity);
+  }, [board, kind, search]);
 
   const newHref =
     kind === "all" ? "/feedback/new" : `/feedback/new?kind=${kind}`;
@@ -196,27 +175,6 @@ export const FeedbackBoardView = () => {
               aria-label={t("board.search")}
               containerClassName='sm:w-64'
             />
-            <Select
-              value={sort}
-              onValueChange={(next) =>
-                SORTS.includes(next as BoardSort) && setSort(next as BoardSort)
-              }>
-              <SelectTrigger
-                aria-label={t("board.sort.label")}
-                className='h-10 w-full gap-2 px-3 text-sm font-semibold text-zinc-200 sm:w-48'>
-                <span className='flex items-center text-zinc-500'>
-                  <ArrowUpDown size={14} aria-hidden />
-                </span>
-                <SelectValue>{t(`board.sort.${sort}`)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {SORTS.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {t(`board.sort.${option}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
         </div>
 

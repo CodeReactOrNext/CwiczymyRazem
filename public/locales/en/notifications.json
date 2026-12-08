@@ -61,6 +61,7 @@
     "feedback_reply": "replied in your thread #{{number}}",
     "feedback_closed_completed": "closed your thread #{{number}} as completed",
     "feedback_closed_not_planned": "closed your thread #{{number}} as not planned",
-    "feedback_closed_duplicate": "closed your thread #{{number}} as a duplicate"
+    "feedback_closed_duplicate": "closed your thread #{{number}} as a duplicate",
+    "feedback_tokens": "+{{count}} tokens for your report"
   }
 }

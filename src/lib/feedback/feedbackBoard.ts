@@ -3,6 +3,8 @@ import {
   FEEDBACK_CLIENT_MAX,
   FEEDBACK_COMMENT_MAX,
   FEEDBACK_COMMENTS_PER_DAY,
+  FEEDBACK_DONE_REWARD_SINCE,
+  FEEDBACK_DONE_REWARD_TOKENS,
   FEEDBACK_THREADS_PER_DAY,
   FEEDBACK_TITLE_MAX,
 } from "feature/feedbackBoard/constants/feedbackBoard.constants";
@@ -14,6 +16,7 @@ import type {
   FeedbackEntryType,
   FeedbackErrorCode,
   FeedbackKind,
+  FeedbackLiker,
   FeedbackStatus,
   FeedbackThread,
   FeedbackThreadSummary,
@@ -22,6 +25,7 @@ import {
   FEEDBACK_CLOSE_REASONS,
   FEEDBACK_KINDS,
 } from "feature/feedbackBoard/types/feedbackBoard.types";
+import { byPopularity } from "feature/feedbackBoard/utils/feedbackPopularity";
 import type {
   DocumentData,
   DocumentReference,
@@ -32,6 +36,9 @@ import { lastDiscordError } from "lib/discord/discordBot";
 import {
   deleteFeedbackMessage,
   deleteFeedbackPost,
+  DISCORD_EMPTY_BODY,
+  type FeedbackDiscordContext,
+  type FeedbackDiscordLiker,
   type FeedbackDiscordThread,
   feedbackDiscordUrl,
   type FeedbackPostInput,
@@ -42,10 +49,14 @@ import {
   postFeedbackComment,
   postFeedbackStatus,
   readDiscordFeedbackPost,
+  readDiscordPostState,
+  readFeedbackDiscordContext,
   readFeedbackReplies,
+  removeFeedbackLink,
   retagFeedbackPost,
 } from "lib/feedback/feedbackDiscord";
 import type { PlayerSession } from "lib/support/supporterAuth";
+import { userRef } from "lib/support/tokenWallet";
 import { firestore } from "utils/firebase/api/firebase.config";
 
 /**
@@ -83,6 +94,20 @@ const DISCORD_SYNC_MS = 60_000;
 
 /** Posts opened on Discord taken onto the board per run; the rest wait for the next. */
 const IMPORT_PER_RUN = 10;
+
+/** Open threads whose Discord post is read again per run, longest-unread first. */
+const REFRESH_PER_RUN = 20;
+
+/** Site +1s shown by name on a thread; the count covers the rest. */
+const LIKERS_SHOWN = 30;
+
+/** Who a change made on Discord is credited to on the site. */
+const DISCORD_ACTOR: FeedbackAuthor = {
+  uid: null,
+  name: "Riff Quest",
+  avatar: null,
+  isOwner: true,
+};
 
 /** Firestore's cap on the values of an `in` query. */
 const IN_QUERY_MAX = 30;
@@ -176,6 +201,7 @@ export const toSummary = (
     updatedAt: iso(data.updatedAt ?? data.createdAt),
     commentCount: num(data.commentCount),
     voteCount: num(data.voteCount),
+    discordLikeCount: num(data.discordLikeCount),
     hasMyVote:
       !!viewerUid &&
       Array.isArray(data.voterUids) &&
@@ -213,6 +239,45 @@ export const canCloseThread = (
   return data.status !== "closed" || data.closedByUid === viewer.uid;
 };
 
+/**
+ * Whether closing a thread pays its author: closed as completed, an account to
+ * pay, opened since the reward shipped, not paid for before, and not the
+ * author closing their own.
+ */
+export const earnsDoneReward = (
+  data: DocumentData,
+  closeReason: FeedbackCloseReason | null,
+  closerUid: string | null,
+): boolean =>
+  closeReason === "completed" &&
+  typeof data.authorUid === "string" &&
+  !!data.authorUid &&
+  data.authorUid !== closerUid &&
+  !data.doneRewardPaid &&
+  Date.parse(iso(data.createdAt)) >= FEEDBACK_DONE_REWARD_SINCE;
+
+/**
+ * Queues the reward inside the closing transaction: the tokens on the author's
+ * wallet (as a grant — see supporterTokens) and the mark that stops a reopen
+ * and a second close from paying twice.
+ */
+const payDoneReward = (
+  tx: Transaction,
+  number: number,
+  authorUid: string,
+): void => {
+  tx.set(
+    userRef(authorUid),
+    {
+      supporterTokens: {
+        granted: FieldValue.increment(FEEDBACK_DONE_REWARD_TOKENS),
+      },
+    },
+    { merge: true },
+  );
+  tx.update(threadRef(number), { doneRewardPaid: true });
+};
+
 /** The UTC day a limit counts against. */
 const dayKey = (now: Date = new Date()): string =>
   now.toISOString().slice(0, 10);
@@ -248,7 +313,12 @@ const spendDaily = async (
 
 type FeedbackNotice =
   | { type: "feedback_reply"; snippet: string }
-  | { type: "feedback_closed"; closeReason: FeedbackCloseReason };
+  | {
+      type: "feedback_closed";
+      closeReason: FeedbackCloseReason;
+      /** Support tokens the close paid the author, when it paid any. */
+      tokens?: number;
+    };
 
 const clip = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
@@ -279,7 +349,10 @@ const notifyAuthor = async (
       feedbackTitle: clip(String(data.title ?? ""), 120),
       ...(notice.type === "feedback_reply"
         ? { messageSnippet: clip(notice.snippet.replace(/\s+/g, " "), 140) }
-        : { closeReason: notice.closeReason }),
+        : {
+            closeReason: notice.closeReason,
+            ...(notice.tokens ? { tokensAwarded: notice.tokens } : {}),
+          }),
       isRead: false,
       timestamp: FieldValue.serverTimestamp(),
     });
@@ -335,10 +408,7 @@ export async function readFeedbackBoard(
       .map((doc: { data: () => DocumentData }) =>
         toSummary(doc.data(), viewerUid),
       )
-      .sort(
-        (a: FeedbackThreadSummary, b: FeedbackThreadSummary) =>
-          b.number - a.number,
-      ),
+      .sort(byPopularity),
     counts: { open: open.data().count, closed: closed.data().count },
   };
 }
@@ -430,6 +500,34 @@ const syncDiscordReplies = async (
   }
 };
 
+/** Who liked a thread: the site's +1s by their profiles, then Discord's reactions. */
+const readLikers = async (data: DocumentData): Promise<FeedbackLiker[]> => {
+  const uids: string[] = Array.isArray(data.voterUids)
+    ? data.voterUids.filter((uid: unknown) => typeof uid === "string")
+    : [];
+  const shown = uids.slice(0, LIKERS_SHOWN);
+  const users = shown.length
+    ? await firestore.getAll(...shown.map((uid) => userRef(uid)))
+    : [];
+  const site: FeedbackLiker[] = users.map(
+    (user: { id: string; data: () => DocumentData | undefined }) => ({
+      uid: user.id,
+      name: user.data()?.displayName ?? "Player",
+      avatar: user.data()?.avatar ?? null,
+      source: "site" as const,
+    }),
+  );
+  const discord: FeedbackLiker[] = (
+    Array.isArray(data.discordLikers) ? data.discordLikers : []
+  ).map((liker: FeedbackDiscordLiker) => ({
+    uid: null,
+    name: liker.name,
+    avatar: liker.avatar ?? null,
+    source: "discord" as const,
+  }));
+  return [...site, ...discord];
+};
+
 export async function readFeedbackThread(
   session: PlayerSession,
   number: number,
@@ -461,6 +559,7 @@ export async function readFeedbackThread(
     client: data.client ?? null,
     entries: timeline,
     discordUrl: discord ? feedbackDiscordUrl(discord) : null,
+    likers: await readLikers(data),
     canClose: canCloseThread(session, data),
     canModerate: session.isOwner,
   };
@@ -550,92 +649,239 @@ const knownDiscordThreads = async (
   return known;
 };
 
+/** The likers as stored on a thread, and how many there are. */
+const likerFields = (likers: FeedbackDiscordLiker[]) => ({
+  discordLikers: likers,
+  discordLikeCount: likers.length,
+});
+
 /**
- * Takes the posts people opened straight on Discord onto the board, so a
- * report needs no second trip to the site. Run by a cron: it reads the open
- * posts in the feedback forums, skips the bot's own (the site opened those)
- * and any already on the board, and files the rest as threads under the label
- * their forum stands for. The post then gets the board's number in its name
- * and a link to the site; replies flow back the way they do for any thread.
- *
- * Safe to run twice at once: each thread is written in a transaction that
- * looks for its post again first.
+ * Files one post opened on Discord as an open thread with a link back to the
+ * site; its replies come along at once. Returns the number, or null when it was
+ * a bot's post or another run filed it first.
  */
-export async function importDiscordFeedbackPosts(): Promise<{
-  imported: number[];
-  waiting: number;
-}> {
-  const listed = await listDiscordFeedbackPosts();
-  if (!listed?.length) return { imported: [], waiting: 0 };
+const importDiscordPost = async (
+  context: FeedbackDiscordContext,
+  listed: NonNullable<
+    Awaited<ReturnType<typeof listDiscordFeedbackPosts>>
+  >[number],
+): Promise<number | null> => {
+  const { post: read, likers } = await readDiscordFeedbackPost(
+    listed.post,
+    listed.kind,
+  );
+  if (read.byBot) return null;
 
-  const known = await knownDiscordThreads(listed.map(({ post }) => post.id));
-  const fresh = listed.filter(({ post }) => !known.has(post.id));
-  const imported: number[] = [];
+  const author: FeedbackAuthor = {
+    uid: null,
+    name: read.authorName,
+    avatar: read.authorAvatar,
+    isOwner: false,
+  };
 
-  for (const { post, kind } of fresh.slice(0, IMPORT_PER_RUN)) {
-    const read = await readDiscordFeedbackPost(post, kind);
-    if (read.byBot) continue;
+  const created = await firestore.runTransaction(async (tx: Transaction) => {
+    const [counter, existing] = await Promise.all([
+      tx.get(counterRef()),
+      tx.get(
+        firestore
+          .collection(THREADS)
+          .where("discordThreadId", "==", read.threadId)
+          .limit(1),
+      ),
+    ]);
+    if (!existing.empty) return null;
 
-    const title = clip(read.title, FEEDBACK_TITLE_MAX);
-    const author: FeedbackAuthor = {
-      uid: null,
-      name: read.authorName,
-      avatar: read.authorAvatar,
-      isOwner: false,
+    const next = Math.max(1, num(counter.data()?.next));
+    const createdAt = Timestamp.fromDate(read.createdAt);
+    const data = {
+      number: next,
+      title: clip(read.title, FEEDBACK_TITLE_MAX),
+      body: read.body.slice(0, FEEDBACK_BODY_MAX),
+      kind: read.kind,
+      status: "open",
+      closeReason: null,
+      closedByUid: null,
+      ...authorFields(author),
+      client: null,
+      source: "discord",
+      createdAt,
+      updatedAt: createdAt,
+      commentCount: 0,
+      voteCount: 0,
+      voterUids: [],
+      ...likerFields(likers),
+      discordThreadId: read.threadId,
+      discordGuildId: read.guildId,
+      discordError: null,
+      discordLastMessageId: null,
+      discordLinkMessageId: null,
+      discordSyncedAt: 0,
+      discordRefreshedAt: Date.now(),
     };
+    tx.set(counterRef(), { next: next + 1 });
+    tx.set(threadRef(next), data);
+    return data;
+  });
+  if (!created) return null;
 
-    const number = await firestore.runTransaction(async (tx: Transaction) => {
-      const [counter, existing] = await Promise.all([
-        tx.get(counterRef()),
-        tx.get(
-          firestore
-            .collection(THREADS)
-            .where("discordThreadId", "==", read.threadId)
-            .limit(1),
-        ),
-      ]);
-      if (!existing.empty) return null;
+  const discord = { threadId: read.threadId, guildId: read.guildId };
+  const linkId = await linkImportedFeedbackPost(discord, created.number);
+  if (linkId) {
+    await threadRef(created.number).update({ discordLinkMessageId: linkId });
+  }
+  await syncDiscordReplies(created.number, created, "");
+  return created.number;
+};
 
-      const next = Math.max(1, num(counter.data()?.next));
-      const createdAt = Timestamp.fromDate(read.createdAt);
-      tx.set(counterRef(), { next: next + 1 });
-      tx.set(threadRef(next), {
-        number: next,
-        title,
-        body: read.body.slice(0, FEEDBACK_BODY_MAX),
-        kind: read.kind,
-        status: "open",
-        closeReason: null,
-        closedByUid: null,
-        ...authorFields(author),
-        client: null,
-        source: "discord",
-        createdAt,
-        updatedAt: createdAt,
-        commentCount: 0,
-        voteCount: 0,
-        voterUids: [],
-        discordThreadId: read.threadId,
-        discordGuildId: read.guildId,
-        discordError: null,
-        discordLastMessageId: null,
-        discordSyncedAt: 0,
-      });
-      return next;
+/**
+ * Closes a thread because its Discord post was tagged closed (Done, Rejected…):
+ * the timeline says so, a completed one pays its author, the author hears
+ * about it, and the link message comes off the post. Silent on Discord
+ * otherwise — the tag already said it there.
+ */
+const closeFromDiscord = async (
+  context: FeedbackDiscordContext,
+  number: number,
+  closeReason: FeedbackCloseReason,
+): Promise<boolean> => {
+  const closed = await firestore.runTransaction(async (tx: Transaction) => {
+    const snap = await tx.get(threadRef(number));
+    const data = snap.data();
+    if (!snap.exists || !data || data.status === "closed") return null;
+
+    const now = FieldValue.serverTimestamp();
+    const paid = earnsDoneReward(data, closeReason, null);
+    tx.update(threadRef(number), {
+      status: "closed",
+      closeReason,
+      closedByUid: null,
+      updatedAt: now,
     });
-    if (number === null) continue;
+    tx.set(entriesRef(number).doc(), {
+      type: "closed",
+      body: "",
+      ...authorFields(DISCORD_ACTOR),
+      source: "discord",
+      closeReason,
+      createdAt: now,
+    });
+    if (paid) payDoneReward(tx, number, data.authorUid);
+    return { data, paid };
+  });
+  if (!closed) return false;
 
-    imported.push(number);
-    await linkImportedFeedbackPost(
-      { threadId: read.threadId, guildId: read.guildId },
-      { number, title },
+  await notifyAuthor(closed.data, number, DISCORD_ACTOR, {
+    type: "feedback_closed",
+    closeReason,
+    ...(closed.paid ? { tokens: FEEDBACK_DONE_REWARD_TOKENS } : {}),
+  });
+  const discord = discordOf(closed.data);
+  if (discord) {
+    await removeFeedbackLink(
+      discord,
+      context,
+      typeof closed.data.discordLinkMessageId === "string"
+        ? closed.data.discordLinkMessageId
+        : null,
     );
   }
+  return true;
+};
 
-  return {
-    imported,
-    waiting: Math.max(0, fresh.length - IMPORT_PER_RUN),
+/**
+ * Reads an open thread's Discord post again: who reacted, the opening text a
+ * thread filed without it, a tag that closed it — and the replies since.
+ */
+const refreshDiscordThread = async (
+  context: FeedbackDiscordContext,
+  number: number,
+  data: DocumentData,
+): Promise<"closed" | "refreshed" | "failed"> => {
+  const discord = discordOf(data);
+  if (!discord) return "failed";
+  const state = await readDiscordPostState(discord, context);
+  await threadRef(number).update({
+    discordRefreshedAt: Date.now(),
+    ...(state?.likers ? likerFields(state.likers) : {}),
+    ...(state?.body &&
+    data.source === "discord" &&
+    data.body === DISCORD_EMPTY_BODY
+      ? { body: state.body.slice(0, FEEDBACK_BODY_MAX) }
+      : {}),
+  });
+  if (!state) return "failed";
+
+  await syncDiscordReplies(number, data, "");
+  if (state.closeReason) {
+    return (await closeFromDiscord(context, number, state.closeReason))
+      ? "closed"
+      : "refreshed";
+  }
+  return "refreshed";
+};
+
+/**
+ * The board's side of Discord, run by a cron. Files the open posts people
+ * opened straight in the feedback forums (ones a Done or Rejected tag already
+ * closed stay off the board), then reads a batch of open threads' posts again — reactions, replies, the
+ * text a post was filed without, and a Done or Rejected tag that closes it.
+ *
+ * Safe to run twice at once: each import is written in a transaction that
+ * looks for its post again first, and each close in one that checks the
+ * thread is still open.
+ */
+export async function syncDiscordFeedback(): Promise<{
+  imported: number[];
+  waiting: number;
+  refreshed: number;
+  closed: number[];
+}> {
+  const done = {
+    imported: [] as number[],
+    waiting: 0,
+    refreshed: 0,
+    closed: [] as number[],
   };
+  const context = await readFeedbackDiscordContext();
+  if (!context) return done;
+
+  const listed = (await listDiscordFeedbackPosts(context)) ?? [];
+  const known = await knownDiscordThreads(listed.map(({ post }) => post.id));
+  // A post its tags already close is history, not a report: it stays off the
+  // board (owner's call, 2026-12-08).
+  const fresh = listed.filter(
+    ({ post, closeReason }) => !closeReason && !known.has(post.id),
+  );
+  done.waiting = Math.max(0, fresh.length - IMPORT_PER_RUN);
+  for (const entry of fresh.slice(0, IMPORT_PER_RUN)) {
+    const number = await importDiscordPost(context, entry);
+    if (number !== null) done.imported.push(number);
+  }
+
+  const open = await firestore
+    .collection(THREADS)
+    .where("status", "==", "open")
+    .limit(LIST_LIMIT)
+    .get();
+  const due = (open.docs as Array<{ data: () => DocumentData }>)
+    .map((doc) => doc.data())
+    .filter(
+      (data) => discordOf(data) && !done.imported.includes(num(data.number)),
+    )
+    .sort((a, b) => num(a.discordRefreshedAt) - num(b.discordRefreshedAt))
+    .slice(0, REFRESH_PER_RUN);
+
+  for (const data of due) {
+    const number = num(data.number);
+    try {
+      const outcome = await refreshDiscordThread(context, number, data);
+      if (outcome !== "failed") done.refreshed += 1;
+      if (outcome === "closed") done.closed.push(number);
+    } catch (error) {
+      console.error(`[feedback] Discord refresh of #${number} failed`, error);
+    }
+  }
+  return done;
 }
 
 export async function addFeedbackComment(
@@ -727,11 +973,13 @@ export async function setFeedbackStatus(
       closeReason,
       createdAt: now,
     });
-    return data;
+    const paid = earnsDoneReward(data, closeReason, session.uid);
+    if (paid) payDoneReward(tx, number, data.authorUid);
+    return { data, paid };
   });
 
   if (changed) {
-    const discord = discordOf(changed);
+    const discord = discordOf(changed.data);
     if (discord) {
       await postFeedbackStatus(
         discord,
@@ -741,9 +989,10 @@ export async function setFeedbackStatus(
       );
     }
     if (closeReason) {
-      await notifyAuthor(changed, number, author, {
+      await notifyAuthor(changed.data, number, author, {
         type: "feedback_closed",
         closeReason,
+        ...(changed.paid ? { tokens: FEEDBACK_DONE_REWARD_TOKENS } : {}),
       });
     }
   }

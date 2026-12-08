@@ -14,6 +14,7 @@ import { EmptyState } from "components/EmptyState/EmptyState";
 import { LoadingSwap } from "components/LoadingSwap/LoadingSwap";
 import { PAGE_CONTENT } from "components/PageShell/PageShell";
 import Avatar from "components/UI/Avatar";
+import { SupportToken } from "components/UI/SupportToken";
 import {
   KIND_ICON,
   KindChip,
@@ -24,7 +25,11 @@ import {
   FeedbackEntryCard,
   FeedbackEventRow,
 } from "feature/feedbackBoard/components/FeedbackEntryCard";
-import { FEEDBACK_COMMENT_MAX } from "feature/feedbackBoard/constants/feedbackBoard.constants";
+import {
+  FEEDBACK_COMMENT_MAX,
+  FEEDBACK_DONE_REWARD_SINCE,
+  FEEDBACK_DONE_REWARD_TOKENS,
+} from "feature/feedbackBoard/constants/feedbackBoard.constants";
 import {
   useFeedbackThread,
   useFeedbackThreadActions,
@@ -40,6 +45,7 @@ import {
   FEEDBACK_CLOSE_REASONS,
   FEEDBACK_KINDS,
 } from "feature/feedbackBoard/types/feedbackBoard.types";
+import { feedbackLikes } from "feature/feedbackBoard/utils/feedbackPopularity";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import {
@@ -70,6 +76,15 @@ const ThreadSkeleton = () => (
     </div>
   </div>
 );
+
+/**
+ * The thread still pays its author for being closed as done: open, opened
+ * since the reward shipped, and by somebody with an account to pay.
+ */
+const paysDoneReward = (thread: FeedbackThread): boolean =>
+  thread.status === "open" &&
+  !!thread.author.uid &&
+  Date.parse(thread.createdAt) >= FEEDBACK_DONE_REWARD_SINCE;
 
 /** Everybody who has written in the thread, once each, the author first. */
 const participantsOf = (thread: FeedbackThread): FeedbackAuthor[] => {
@@ -210,6 +225,7 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
 
   const participants = participantsOf(thread);
+  const likes = feedbackLikes(thread);
   const KindIcon = KIND_ICON[thread.kind];
 
   return (
@@ -258,9 +274,7 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
                       "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20",
                   )}>
                   {!vote.isPending && <ThumbsUp />}
-                  {thread.voteCount > 0
-                    ? thread.voteCount
-                    : t("board.thread.vote")}
+                  {likes > 0 ? likes : t("board.thread.vote")}
                 </Button>
                 {thread.client && (
                   <span className='flex items-center gap-1.5 text-xs text-zinc-400'>
@@ -344,6 +358,43 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
               ))}
             </div>
           </SidebarSection>
+
+          {thread.likers.length > 0 && (
+            <SidebarSection
+              title={t("board.thread.liked_by", { count: likes })}>
+              <div className='flex flex-wrap gap-1.5'>
+                {thread.likers.slice(0, 24).map((liker) => (
+                  <span
+                    key={`${liker.source}:${liker.uid ?? liker.name}`}
+                    title={
+                      liker.source === "discord"
+                        ? t("board.thread.liked_on_discord", {
+                            name: liker.name,
+                          })
+                        : liker.name
+                    }>
+                    <Avatar
+                      size='xs'
+                      name={liker.name}
+                      avatarURL={liker.avatar ?? undefined}
+                    />
+                  </span>
+                ))}
+              </div>
+            </SidebarSection>
+          )}
+
+          {paysDoneReward(thread) && (
+            <SidebarSection title={t("board.thread.reward")}>
+              <p className='flex items-start gap-2 text-sm leading-relaxed text-zinc-400'>
+                <SupportToken size={16} className='mt-0.5 shrink-0' />
+                {t("board.thread.reward_body", {
+                  count: FEEDBACK_DONE_REWARD_TOKENS,
+                  name: thread.author.name,
+                })}
+              </p>
+            </SidebarSection>
+          )}
 
           {thread.discordUrl && (
             <SidebarSection title={t("board.thread.discord")}>

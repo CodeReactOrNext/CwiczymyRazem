@@ -55,12 +55,6 @@
       "open": "Otwarte",
       "closed": "Zamknięte"
     },
-    "sort": {
-      "label": "Sortuj wątki",
-      "newest": "Najnowsze",
-      "votes": "Najwięcej +1",
-      "active": "Ostatnio aktywne"
-    },
     "kinds": {
       "bug": {
         "label": "Błąd",
@@ -138,6 +132,10 @@
       "change_label": "Zmień etykietę",
       "participants": "Uczestnicy: {{count}}",
       "participants_one": "1 uczestnik",
+      "liked_by": "Polubienia: {{count}}",
+      "liked_on_discord": "{{name}} (na Discordzie)",
+      "reward": "Nagroda",
+      "reward_body": "{{name}} dostanie {{count}} tokeny, gdy wątek zostanie zamknięty jako zrobiony.",
       "discord": "Discord",
       "discord_body": "Ten wątek ma swój post na naszym Discordzie. Odpowiedzi napisane tam pojawiają się tutaj.",
       "open_discord": "Otwórz na Discordzie",
@@ -158,7 +156,8 @@
       "similar": "Może to już tu jest:",
       "client_note": "Dodamy, gdzie korzystasz z aplikacji: {{client}}",
       "public_note": "Piszesz jako {{name}}. Wątek jest publiczny, a jego kopia trafia na nasz serwer Discord.",
-      "submit": "Utwórz wątek"
+      "submit": "Utwórz wątek",
+      "reward_note": "Gdy twój wątek zostanie zamknięty jako zrobiony, dostaniesz {{count}} tokeny."
     }
   }
 }

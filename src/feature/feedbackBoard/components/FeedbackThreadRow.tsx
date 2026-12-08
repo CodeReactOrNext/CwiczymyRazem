@@ -5,6 +5,7 @@ import {
   useTimeAgo,
 } from "feature/feedbackBoard/components/FeedbackBits";
 import type { FeedbackThreadSummary } from "feature/feedbackBoard/types/feedbackBoard.types";
+import { feedbackLikes } from "feature/feedbackBoard/utils/feedbackPopularity";
 import { useTranslation } from "hooks/useTranslation";
 import { MessageSquare, ThumbsUp } from "lucide-react";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import Link from "next/link";
 /**
  * One line of the board, as GitHub draws an issue: the state, the title and
  * its label, who opened it and when, and on the right the two numbers that
- * say how much it matters — thumbs-up and replies.
+ * say how much it matters — likes (site +1s and Discord reactions) and replies.
  */
 export const FeedbackThreadRow = ({
   thread,
@@ -21,6 +22,7 @@ export const FeedbackThreadRow = ({
 }) => {
   const { t } = useTranslation("feedback");
   const timeAgo = useTimeAgo();
+  const likes = feedbackLikes(thread);
 
   return (
     <Link
@@ -55,15 +57,15 @@ export const FeedbackThreadRow = ({
       </div>
 
       <div className='flex shrink-0 items-center gap-4 pt-0.5 text-sm tabular-nums text-zinc-400'>
-        {thread.voteCount > 0 && (
+        {likes > 0 && (
           <span
             className={cn(
               "flex items-center gap-1.5",
               thread.hasMyVote && "text-emerald-400",
             )}
-            aria-label={t("board.row.votes", { count: thread.voteCount })}>
+            aria-label={t("board.row.votes", { count: likes })}>
             <ThumbsUp className='h-4 w-4' aria-hidden />
-            {thread.voteCount}
+            {likes}
           </span>
         )}
         {thread.commentCount > 0 && (

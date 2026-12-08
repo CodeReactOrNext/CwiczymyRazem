@@ -71,6 +71,8 @@ export interface AppNotification {
   chatPath?: string;
   chatMessageId?: string;
   messageSnippet?: string;
+  // A feedback thread closed as done: the support tokens it paid its author.
+  tokensAwarded?: number;
   // Exercise of the day: the board's day, and for a win the prize in words.
   // Every result reuses `place` and `exerciseTitle`, plus the recipient's
   // score, how many played, and the top five (older ones have none of these).
@@ -249,7 +251,7 @@ export const notificationText = (
     case "feedback_closed":
       return {
         title: `Thread #${n.feedbackNumber ?? ""} closed`,
-        body: `${sender}closed${n.feedbackTitle ? ` "${n.feedbackTitle}"` : " your thread"}${n.closeReason === "completed" ? " as completed" : n.closeReason === "duplicate" ? " as a duplicate" : n.closeReason === "not_planned" ? " as not planned" : ""}.`,
+        body: `${sender}closed${n.feedbackTitle ? ` "${n.feedbackTitle}"` : " your thread"}${n.closeReason === "completed" ? " as completed" : n.closeReason === "duplicate" ? " as a duplicate" : n.closeReason === "not_planned" ? " as not planned" : ""}.${n.tokensAwarded ? ` +${n.tokensAwarded} tokens for your report.` : ""}`,
       };
     case "chat_mention":
       return {
@@ -273,7 +275,9 @@ export const notificationText = (
       };
     case "duel_matched":
       return {
-        title: n.opponentName ? `${n.opponentName} accepted your challenge!` : "Opponent found!",
+        title: n.opponentName
+          ? `${n.opponentName} accepted your challenge!`
+          : "Opponent found!",
         body: `Your duel is on${n.exerciseTitle ? ` — ${n.exerciseTitle}` : ""}. You have 48 hours to set your best run.`,
       };
     case "duel_reminder":
@@ -292,7 +296,9 @@ export const notificationText = (
         body: `${sender}challenges you to a duel.`,
       };
     case "duel_result": {
-      const delta = n.ratingDelta ? ` (${n.ratingDelta > 0 ? "+" : ""}${n.ratingDelta} ELO)` : "";
+      const delta = n.ratingDelta
+        ? ` (${n.ratingDelta > 0 ? "+" : ""}${n.ratingDelta} ELO)`
+        : "";
       const against = n.opponentName ? ` against ${n.opponentName}` : "";
       const title =
         n.duelResult === "won"

@@ -42,8 +42,20 @@ export interface FeedbackThreadSummary {
   /** Last time anything happened in it: a comment, a close, a reopen. */
   updatedAt: string;
   commentCount: number;
+  /** +1s on the site. */
   voteCount: number;
+  /** People who reacted to the thread's post on Discord. */
+  discordLikeCount: number;
   hasMyVote: boolean;
+}
+
+/** Somebody who liked a thread: a +1 on the site, or a reaction on Discord. */
+export interface FeedbackLiker {
+  /** Null for a Discord reaction: there is no riff.quest profile to link. */
+  uid: string | null;
+  name: string;
+  avatar: string | null;
+  source: "site" | "discord";
 }
 
 export interface FeedbackBoard {
@@ -75,6 +87,8 @@ export interface FeedbackThread extends FeedbackThreadSummary {
   entries: FeedbackEntry[];
   /** The Discord post, once the bot has opened it. */
   discordUrl: string | null;
+  /** Who liked it, site +1s first. */
+  likers: FeedbackLiker[];
   /** The viewer may close and reopen it: its author, or the owner. */
   canClose: boolean;
   /** The viewer is the owner: relabel and delete too. */

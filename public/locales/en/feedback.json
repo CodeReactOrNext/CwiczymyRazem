@@ -55,12 +55,6 @@
       "open": "Open",
       "closed": "Closed"
     },
-    "sort": {
-      "label": "Sort threads",
-      "newest": "Newest",
-      "votes": "Most +1s",
-      "active": "Recently active"
-    },
     "kinds": {
       "bug": {
         "label": "Bug",
@@ -138,6 +132,11 @@
       "change_label": "Change label",
       "participants": "{{count}} participants",
       "participants_one": "1 participant",
+      "liked_by": "{{count}} likes",
+      "liked_by_one": "1 like",
+      "liked_on_discord": "{{name}} (on Discord)",
+      "reward": "Reward",
+      "reward_body": "{{name}} gets {{count}} tokens when this is closed as done.",
       "discord": "Discord",
       "discord_body": "This thread has its own post on our Discord. Replies written there show up here.",
       "open_discord": "Open on Discord",
@@ -158,7 +157,8 @@
       "similar": "Maybe it's already here:",
       "client_note": "We'll add where you're using the app: {{client}}",
       "public_note": "Posting as {{name}}. The thread is public, and a copy goes to our Discord server.",
-      "submit": "Create thread"
+      "submit": "Create thread",
+      "reward_note": "When your thread is closed as done, you get {{count}} tokens."
     }
   }
 }

@@ -142,10 +142,7 @@ export interface FeedbackPostInput {
   author: FeedbackAuthor;
 }
 
-const postName = ({
-  number,
-  title,
-}: Pick<FeedbackPostInput, "number" | "title">): string =>
+const postName = ({ number, title }: FeedbackPostInput): string =>
   clip(`#${number} · ${title}`, 100);
 
 const starterMessage = (input: FeedbackPostInput) => ({
@@ -437,7 +434,22 @@ interface DiscordMessage {
     bot?: boolean;
   };
   attachments?: Array<{ url: string; filename: string }>;
+  reactions?: DiscordReaction[];
 }
+
+interface DiscordReaction {
+  count: number;
+  emoji: { id: string | null; name: string | null };
+}
+
+/** A message's text and its attachments' links, one per line. Empty without Message Content. */
+const messageBody = (message: DiscordMessage): string =>
+  [
+    message.content.trim(),
+    ...(message.attachments ?? []).map((file) => file.url),
+  ]
+    .filter(Boolean)
+    .join("\n");
 
 const avatarUrl = (author: DiscordMessage["author"]): string | null =>
   author.avatar
@@ -476,10 +488,7 @@ export const toFeedbackReplies = (
   const replies = sorted
     .filter((message) => !message.author.bot && MESSAGE_TYPES.has(message.type))
     .map((message): FeedbackDiscordReply | null => {
-      const files = (message.attachments ?? []).map((file) => file.url);
-      const body = [message.content.trim(), ...files]
-        .filter(Boolean)
-        .join("\n");
+      const body = messageBody(message);
       if (!body) return null;
       return {
         messageId: message.id,
@@ -531,6 +540,7 @@ export interface DiscordForumPost {
   parent_id?: string | null;
   owner_id?: string;
   name: string;
+  applied_tags?: string[];
 }
 
 /**
@@ -557,29 +567,149 @@ export const pickDiscordFeedbackPosts = (
           : -1,
     );
 
+const CLOSE_REASON_ORDER: FeedbackCloseReason[] = [
+  "completed",
+  "not_planned",
+  "duplicate",
+];
+
+/**
+ * What a post's tags say about it: closed as completed (Done, Resolved…), not
+ * planned (Rejected…) or a duplicate — or null while none of its tags closes it.
+ */
+export const closeReasonFromTags = (
+  available: ForumTag[],
+  applied: string[],
+): FeedbackCloseReason | null =>
+  CLOSE_REASON_ORDER.find((reason) => {
+    const ids = tagsNamed(available, STATUS_TAG_NAMES[reason]);
+    return applied.some((id) => ids.has(id));
+  }) ?? null;
+
+/** What one run of the Discord sync asks Discord once: the server, the bot, each forum's tags. */
+export interface FeedbackDiscordContext {
+  guildId: string;
+  botId: string;
+  forumTags: Map<string, ForumTag[]>;
+}
+
+/**
+ * Reads the context for a run. Null when Discord is off or refuses — the bot's
+ * own id included, since without it the site's own posts can't be told apart.
+ */
+export const readFeedbackDiscordContext =
+  async (): Promise<FeedbackDiscordContext | null> => {
+    if (!isFeedbackDiscordConfigured()) return null;
+    const channelIds = Object.values(FEEDBACK_CHANNELS);
+    const [me, ...forums] = await Promise.all([
+      discordCall<{ id: string }>("GET", "/users/@me"),
+      ...channelIds.map(readChannel),
+    ]);
+    const guildId = forums.find((forum) => forum?.guild_id)?.guild_id;
+    if (!me || !guildId) return null;
+    return {
+      guildId,
+      botId: me.id,
+      forumTags: new Map(
+        channelIds.map((id, index) => [
+          id,
+          forums[index]?.available_tags ?? [],
+        ]),
+      ),
+    };
+  };
+
+/** The tags a post has, read as a close reason against its own forum's tags. */
+const postCloseReason = (
+  context: FeedbackDiscordContext,
+  post: { parent_id?: string | null; applied_tags?: string[] },
+): FeedbackCloseReason | null =>
+  closeReasonFromTags(
+    context.forumTags.get(post.parent_id ?? "") ?? [],
+    post.applied_tags ?? [],
+  );
+
 /**
  * The open posts in the feedback forums that somebody other than the bot
- * started. Null when Discord is off or refuses — the bot's own id included,
- * since without it the site's own posts can't be told apart.
+ * started, and what their tags say. Null when Discord refuses.
  */
-export const listDiscordFeedbackPosts = async (): Promise<Array<{
+export const listDiscordFeedbackPosts = async (
+  context: FeedbackDiscordContext,
+): Promise<Array<{
   post: DiscordForumPost;
   kind: FeedbackKind;
+  closeReason: FeedbackCloseReason | null;
 }> | null> => {
-  if (!isFeedbackDiscordConfigured()) return null;
-  const forum = await readChannel(FEEDBACK_CHANNELS.bug);
-  if (!forum?.guild_id) return null;
-
-  const [me, active] = await Promise.all([
-    discordCall<{ id: string }>("GET", "/users/@me"),
-    discordCall<{ threads: DiscordForumPost[] }>(
-      "GET",
-      `/guilds/${forum.guild_id}/threads/active`,
-    ),
-  ]);
-  if (!me || !active) return null;
-  return pickDiscordFeedbackPosts(active.threads, me.id);
+  const active = await discordCall<{ threads: DiscordForumPost[] }>(
+    "GET",
+    `/guilds/${context.guildId}/threads/active`,
+  );
+  if (!active) return null;
+  return pickDiscordFeedbackPosts(active.threads, context.botId).map(
+    (entry) => ({
+      ...entry,
+      closeReason: postCloseReason(context, entry.post),
+    }),
+  );
 };
+
+/** Somebody who reacted to a post's opening message on Discord. */
+export interface FeedbackDiscordLiker {
+  id: string;
+  name: string;
+  avatar: string | null;
+}
+
+/** The people behind a post's reactions, once each whatever they reacted with; bots left out. */
+export const mergeDiscordLikers = (
+  lists: Array<DiscordMessage["author"][]>,
+): FeedbackDiscordLiker[] => {
+  const people = new Map<string, FeedbackDiscordLiker>();
+  for (const user of lists.flat()) {
+    if (user.bot || people.has(user.id)) continue;
+    people.set(user.id, {
+      id: user.id,
+      name: user.global_name || user.username,
+      avatar: avatarUrl(user),
+    });
+  }
+  return [...people.values()];
+};
+
+/** Reactions read per post: a handful of emoji covers every post we have. */
+const MAX_REACTIONS_READ = 5;
+
+const emojiKey = ({ id, name }: DiscordReaction["emoji"]): string =>
+  id ? `${name ?? "_"}:${id}` : (name ?? "");
+
+/**
+ * Everybody who reacted to the opening message (its id is the post's own).
+ * Null when Discord refused one of the lists: half a list would read as people
+ * taking their likes back.
+ */
+const readDiscordLikers = async (
+  threadId: string,
+  reactions: DiscordReaction[] = [],
+): Promise<FeedbackDiscordLiker[] | null> => {
+  const lists: Array<DiscordMessage["author"][]> = [];
+  for (const reaction of reactions.slice(0, MAX_REACTIONS_READ)) {
+    const key = emojiKey(reaction.emoji);
+    if (!key) continue;
+    const users = await discordCall<DiscordMessage["author"][]>(
+      "GET",
+      `/channels/${threadId}/messages/${threadId}/reactions/${encodeURIComponent(key)}?limit=100`,
+    );
+    if (!users) return null;
+    lists.push(users);
+  }
+  return mergeDiscordLikers(lists);
+};
+
+const readStarter = (threadId: string) =>
+  discordCall<DiscordMessage>(
+    "GET",
+    `/channels/${threadId}/messages/${threadId}`,
+  );
 
 /** A post somebody opened on Discord, ready to become a thread on the board. */
 export interface DiscordFeedbackPost {
@@ -607,57 +737,110 @@ export const toDiscordFeedbackPost = (
   post: DiscordForumPost,
   kind: FeedbackKind,
   starter: DiscordMessage | null,
-): DiscordFeedbackPost => {
-  const files = (starter?.attachments ?? []).map((file) => file.url);
-  const body = [starter?.content.trim() ?? "", ...files]
-    .filter(Boolean)
-    .join("\n");
-  return {
-    threadId: post.id,
-    guildId: post.guild_id,
-    kind,
-    title: post.name.trim() || "Untitled",
-    body: body || DISCORD_EMPTY_BODY,
-    authorName: starter
-      ? starter.author.global_name || starter.author.username
-      : "Discord",
-    authorAvatar: starter ? avatarUrl(starter.author) : null,
-    createdAt: starter ? new Date(starter.timestamp) : snowflakeDate(post.id),
-    byBot: Boolean(starter?.author.bot),
-  };
-};
+): DiscordFeedbackPost => ({
+  threadId: post.id,
+  guildId: post.guild_id,
+  kind,
+  title: post.name.trim() || "Untitled",
+  body: (starter && messageBody(starter)) || DISCORD_EMPTY_BODY,
+  authorName: starter
+    ? starter.author.global_name || starter.author.username
+    : "Discord",
+  authorAvatar: starter ? avatarUrl(starter.author) : null,
+  createdAt: starter ? new Date(starter.timestamp) : snowflakeDate(post.id),
+  byBot: Boolean(starter?.author.bot),
+});
 
-/** Reads a post's opening message — its id is the post's own. */
+/** Reads a post's opening message and who reacted to it. */
 export const readDiscordFeedbackPost = async (
   post: DiscordForumPost,
   kind: FeedbackKind,
-): Promise<DiscordFeedbackPost> =>
-  toDiscordFeedbackPost(
-    post,
-    kind,
-    await discordCall<DiscordMessage>(
-      "GET",
-      `/channels/${post.id}/messages/${post.id}`,
-    ),
-  );
+): Promise<{ post: DiscordFeedbackPost; likers: FeedbackDiscordLiker[] }> => {
+  const starter = await readStarter(post.id);
+  return {
+    post: toDiscordFeedbackPost(post, kind, starter),
+    likers: starter
+      ? ((await readDiscordLikers(post.id, starter.reactions)) ?? [])
+      : [],
+  };
+};
+
+/** Where a post stands on Discord now: its tags, its opening text, who reacted. */
+export interface DiscordPostState {
+  closeReason: FeedbackCloseReason | null;
+  /** Null when Discord sent no text (deleted, or no Message Content intent). */
+  body: string | null;
+  /** Null when they couldn't all be read: keep the ones stored. */
+  likers: FeedbackDiscordLiker[] | null;
+}
+
+/** Reads a thread's post again. Null when Discord refuses. */
+export const readDiscordPostState = async (
+  discord: FeedbackDiscordThread,
+  context: FeedbackDiscordContext,
+): Promise<DiscordPostState | null> => {
+  const [thread, starter] = await Promise.all([
+    readChannel(discord.threadId),
+    readStarter(discord.threadId),
+  ]);
+  if (!thread) return null;
+  return {
+    closeReason: postCloseReason(context, thread),
+    body: (starter && messageBody(starter)) || null,
+    likers: starter
+      ? await readDiscordLikers(discord.threadId, starter.reactions)
+      : null,
+  };
+};
+
+/** How the bot's link message starts — and how an old one is found again. */
+const LINK_MARK = "📌";
 
 /**
- * Ties a post opened on Discord to the thread it became: the board's number
- * in front of its name, as the site's own posts have, and a link to the site.
+ * Ties a post opened on Discord to the thread it became: a message with the
+ * board's number and a link to the site. Returns the message id, or null.
  */
 export const linkImportedFeedbackPost = async (
   discord: FeedbackDiscordThread,
-  thread: { number: number; title: string },
+  number: number,
+): Promise<string | null> => {
+  if (!isFeedbackDiscordConfigured()) return null;
+  const message = await discordCall<{ id: string }>(
+    "POST",
+    `/channels/${discord.threadId}/messages`,
+    {
+      content: `${LINK_MARK} This is now **#${number}** on the riff.quest feedback board — replies here show up there too.`,
+      components: linkButtons([
+        { label: "Open on riff.quest", url: feedbackThreadUrl(number) },
+      ]),
+      allowed_mentions: { parse: [] },
+    },
+  );
+  return message?.id ?? null;
+};
+
+/**
+ * Takes the link message off a post that is done with: a resolved post has no
+ * need to point anywhere. Uses the stored id, or looks for the bot's message
+ * among the post's latest when an older run didn't keep it.
+ */
+export const removeFeedbackLink = async (
+  discord: FeedbackDiscordThread,
+  context: FeedbackDiscordContext,
+  messageId: string | null,
 ): Promise<void> => {
-  if (!isFeedbackDiscordConfigured()) return;
-  await discordCall("PATCH", `/channels/${discord.threadId}`, {
-    name: postName(thread),
-  });
-  await discordCall("POST", `/channels/${discord.threadId}/messages`, {
-    content: `📌 This is now **#${thread.number}** on the riff.quest feedback board — replies here show up there too.`,
-    components: linkButtons([
-      { label: "Open on riff.quest", url: feedbackThreadUrl(thread.number) },
-    ]),
-    allowed_mentions: { parse: [] },
-  });
+  let id = messageId;
+  if (!id) {
+    const recent = await discordCall<DiscordMessage[]>(
+      "GET",
+      `/channels/${discord.threadId}/messages?limit=50`,
+    );
+    id =
+      recent?.find(
+        (message) =>
+          message.author.id === context.botId &&
+          message.content.startsWith(LINK_MARK),
+      )?.id ?? null;
+  }
+  if (id) await deleteFeedbackMessage(discord, id);
 };
