@@ -26,6 +26,10 @@ export function accuracyToStars(accuracy: number, onTimePct: number | null = nul
   return stars === 0 ? null : (stars as ExamStars);
 }
 
+/** What a retake leaves on the step: the better of the saved result and the new one. */
+export const bestExamStars = (saved: ExamStars | undefined, earned: ExamStars): ExamStars =>
+  saved !== undefined && saved > earned ? saved : earned;
+
 /** One thing the next star asks for that the run did not reach. */
 export interface StarGap {
   kind: "accuracy" | "onTime";

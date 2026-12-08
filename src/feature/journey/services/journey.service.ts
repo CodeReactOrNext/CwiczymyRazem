@@ -1,9 +1,20 @@
 import type { Song } from "feature/songs/types/songs.type";
-import { collection, doc, documentId, getDoc, query, setDoc, updateDoc, where } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  documentId,
+  getDoc,
+  query,
+  runTransaction,
+  setDoc,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import { db } from "utils/firebase/client/firebase.utils";
 import { trackedGetDocs } from "utils/firebase/client/firestoreTracking";
 
 import type { JourneyProgressDocument, JourneyStepProgress } from "../types/journey.types";
+import { bestExamStars, type ExamStars } from "../utils/examStars";
 
 const COLLECTION = "journeyProgress";
 
@@ -49,23 +60,34 @@ export const firebaseCompleteJourneyStep = async (
 // The star rule itself is pure and lives apart from Firestore (utils/examStars.ts).
 export { accuracyToStars, EXAM_STAR_ACCURACY, EXAM_STAR_ON_TIME } from "../utils/examStars";
 
+/**
+ * Saves a passed exam. A retake can only add stars: the best result stays, so
+ * a weaker run never takes back what the player already earned.
+ */
 export const firebaseCompleteJourneyStepWithStars = async (
   userId: string,
   moduleId: string,
   stepId: string,
-  stars: 1 | 2 | 3
+  stars: ExamStars
 ): Promise<void> => {
   const ref = doc(db, COLLECTION, userId);
-  const stepData: JourneyStepProgress = {
-    completed: true,
-    completedAt: new Date().toISOString(),
-    stars,
-  };
-   
-  await updateDoc(ref, {
-    [`moduleProgress.${moduleId}.steps.${stepId}`]: stepData,
-    updatedAt: new Date().toISOString(),
-  } as any);
+
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(ref);
+    const progress = snap.data() as JourneyProgressDocument | undefined;
+    const savedStars = progress?.moduleProgress?.[moduleId]?.steps?.[stepId]?.stars;
+    const now = new Date().toISOString();
+    const stepData: JourneyStepProgress = {
+      completed: true,
+      completedAt: now,
+      stars: bestExamStars(savedStars, stars),
+    };
+
+    transaction.update(ref, {
+      [`moduleProgress.${moduleId}.steps.${stepId}`]: stepData,
+      updatedAt: now,
+    });
+  });
 };
 
 export const getSongsByIds = async (ids: string[]): Promise<Song[]> => {
