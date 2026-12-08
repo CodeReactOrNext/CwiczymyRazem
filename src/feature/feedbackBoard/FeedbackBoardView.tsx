@@ -8,25 +8,30 @@ import { SearchInput } from "components/SearchInput/SearchInput";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
 import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
+import { FeedbackThreadPanel } from "feature/feedbackBoard/components/FeedbackThreadPanel";
 import { FeedbackThreadRow } from "feature/feedbackBoard/components/FeedbackThreadRow";
 import { useFeedbackBoard } from "feature/feedbackBoard/hooks/useFeedbackBoard";
-import type {
-  FeedbackKind,
-  FeedbackStatus,
-} from "feature/feedbackBoard/types/feedbackBoard.types";
 import { FEEDBACK_KINDS } from "feature/feedbackBoard/types/feedbackBoard.types";
 import { byPopularity } from "feature/feedbackBoard/utils/feedbackPopularity";
+import type {
+  FeedbackBoardState,
+  FeedbackKindFilter,
+} from "feature/feedbackBoard/utils/feedbackQuery";
+import {
+  readBoardQuery,
+  writeBoardQuery,
+} from "feature/feedbackBoard/utils/feedbackQuery";
 import { selectUserAuth } from "feature/user/store/userSlice";
+import { useMediaQuery } from "hooks/useMediaQuery";
 import { useTranslation } from "hooks/useTranslation";
 import { CircleCheck, CircleDot, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppSelector } from "store/hooks";
 
-type KindFilter = "all" | FeedbackKind;
-const isKind = (value: unknown): value is FeedbackKind =>
-  FEEDBACK_KINDS.includes(value as FeedbackKind);
+/** Room for the list and a thread side by side; below it a thread is a page of its own. */
+const SPLIT_QUERY = "(min-width: 1280px)";
 
 const ListSkeleton = () => (
   <div className='flex flex-col gap-2' aria-busy='true'>
@@ -39,20 +44,21 @@ const ListSkeleton = () => (
 /**
  * /feedback — the board: every bug report, question and idea, open or closed,
  * filed by players and answered in the open. GitHub Issues is the model: two
- * states, a label each, a thumbs-up to say "me too".
+ * states, a label each, a thumbs-up to say "me too". On a wide screen a thread
+ * opens beside the list, as in GitLab, so reading ten of them is ten clicks.
  */
 export const FeedbackBoardView = () => {
   const { t } = useTranslation("feedback");
   const router = useRouter();
   const userAuth = useAppSelector(selectUserAuth);
 
-  // State and label live in the URL, so coming back from a thread lands on the same slice.
-  const status: FeedbackStatus =
-    router.query.status === "closed" ? "closed" : "open";
-  const kind: KindFilter = isKind(router.query.kind)
-    ? router.query.kind
-    : "all";
+  // State, label and the open thread live in the URL, so a reload or coming
+  // back from a thread's page lands on the same view.
+  const view = readBoardQuery(router.query);
+  const { status, kind, thread: selected } = view;
   const [search, setSearch] = useState("");
+  const canSplit = useMediaQuery(SPLIT_QUERY);
+  const isSplit = canSplit && selected !== null;
 
   const {
     data: board,
@@ -60,19 +66,40 @@ export const FeedbackBoardView = () => {
     isFetching,
   } = useFeedbackBoard(status, !!userAuth);
 
-  const setQuery = (next: { status?: FeedbackStatus; kind?: KindFilter }) => {
-    const query: Record<string, string> = {};
-    const nextStatus = next.status ?? status;
-    const nextKind = next.kind ?? kind;
-    if (nextStatus === "closed") query.status = "closed";
-    if (nextKind !== "all") query.kind = nextKind;
+  const setQuery = (next: Partial<FeedbackBoardState>) => {
+    const query = writeBoardQuery({ ...view, ...next });
     void router.replace({ pathname: router.pathname, query }, undefined, {
       shallow: true,
     });
   };
 
+  // A link to the split view opened on a phone, or a window made too narrow for
+  // it. Asks the window itself: during hydration the hook still says "narrow".
+  useEffect(() => {
+    if (selected === null || window.matchMedia(SPLIT_QUERY).matches) return;
+    void router.replace(`/feedback/${selected}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the router object changes on every navigation
+  }, [selected, canSplit]);
+
+  // Opening and closing the panel changes the list's width and with it every
+  // row's height. Keep the row it was about on screen either way.
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastSelected = useRef<number | null>(null);
+  const hasBoard = !!board;
+  useLayoutEffect(() => {
+    const number = selected ?? lastSelected.current;
+    lastSelected.current = selected;
+    if (number === null) return;
+    const row = listRef.current?.querySelector<HTMLElement>(
+      `[data-thread="${number}"]`,
+    );
+    row?.scrollIntoView({ block: "nearest" });
+    // The close button is gone, so the keyboard goes back to the list.
+    if (selected === null) row?.focus({ preventScroll: true });
+  }, [selected, isSplit, hasBoard]);
+
   const kindCounts = useMemo(() => {
-    const counts: Record<KindFilter, number> = {
+    const counts: Record<FeedbackKindFilter, number> = {
       all: 0,
       bug: 0,
       question: 0,
@@ -148,14 +175,14 @@ export const FeedbackBoardView = () => {
               onSelect={(next) => setQuery({ kind: next })}
               options={[
                 {
-                  value: "all" as KindFilter,
+                  value: "all" as FeedbackKindFilter,
                   label: t("board.filters.all"),
                   count: board ? kindCounts.all : undefined,
                 },
                 ...FEEDBACK_KINDS.map((value) => {
                   const Icon = KIND_ICON[value];
                   return {
-                    value: value as KindFilter,
+                    value: value as FeedbackKindFilter,
                     label: t(`board.kinds.${value}.plural`),
                     icon: <Icon className='h-3.5 w-3.5' aria-hidden />,
                     count: board ? kindCounts[value] : undefined,
@@ -178,40 +205,65 @@ export const FeedbackBoardView = () => {
           </div>
         </div>
 
-        <LoadingSwap
-          isLoading={isLoading || !board}
-          skeleton={<ListSkeleton />}>
-          {threads.length === 0 ? (
-            <EmptyState
-              title={
-                search || kind !== "all"
-                  ? t("board.empty.filtered_title")
-                  : t(`board.empty.${status}_title`)
-              }
-              description={
-                search || kind !== "all"
-                  ? t("board.empty.filtered_body")
-                  : t(`board.empty.${status}_body`)
-              }
-              action={
-                status === "open" ? (
-                  <Button asChild>
-                    <Link href={newHref}>
-                      <Plus />
-                      {t("board.new_thread")}
-                    </Link>
-                  </Button>
-                ) : undefined
-              }
+        <div
+          className={cn(
+            isSplit &&
+              "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-6 2xl:gap-8",
+          )}>
+          <div ref={listRef} className='min-w-0'>
+            <LoadingSwap
+              isLoading={isLoading || !board}
+              skeleton={<ListSkeleton />}>
+              {threads.length === 0 ? (
+                <EmptyState
+                  title={
+                    search || kind !== "all"
+                      ? t("board.empty.filtered_title")
+                      : t(`board.empty.${status}_title`)
+                  }
+                  description={
+                    search || kind !== "all"
+                      ? t("board.empty.filtered_body")
+                      : t(`board.empty.${status}_body`)
+                  }
+                  action={
+                    status === "open" ? (
+                      <Button asChild>
+                        <Link href={newHref}>
+                          <Plus />
+                          {t("board.new_thread")}
+                        </Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <div className='flex flex-col gap-2'>
+                  {threads.map((thread) => (
+                    <FeedbackThreadRow
+                      key={thread.number}
+                      thread={thread}
+                      selected={isSplit && thread.number === selected}
+                      narrow={isSplit}
+                      onSelect={
+                        canSplit
+                          ? (number) => setQuery({ thread: number })
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </LoadingSwap>
+          </div>
+
+          {isSplit && (
+            <FeedbackThreadPanel
+              number={selected}
+              onClose={() => setQuery({ thread: null })}
             />
-          ) : (
-            <div className='flex flex-col gap-2'>
-              {threads.map((thread) => (
-                <FeedbackThreadRow key={thread.number} thread={thread} />
-              ))}
-            </div>
           )}
-        </LoadingSwap>
+        </div>
       </div>
     </div>
   );

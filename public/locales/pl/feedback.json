@@ -139,6 +139,8 @@
       "discord": "Discord",
       "discord_body": "Ten wątek ma swój post na naszym Discordzie. Odpowiedzi napisane tam pojawiają się tutaj.",
       "open_discord": "Otwórz na Discordzie",
+      "open_page": "Otwórz na całej stronie",
+      "close_panel": "Zamknij panel",
       "delete_comment": "Usuń komentarz",
       "delete_comment_title": "Usunąć ten komentarz?",
       "delete_thread": "Usuń wątek",

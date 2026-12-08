@@ -17,6 +17,7 @@ import {
 } from "feature/feedbackBoard/hooks/useFeedbackBoard";
 import type { FeedbackKind } from "feature/feedbackBoard/types/feedbackBoard.types";
 import { FEEDBACK_KINDS } from "feature/feedbackBoard/types/feedbackBoard.types";
+import { isFeedbackKind } from "feature/feedbackBoard/utils/feedbackQuery";
 import {
   describeClient,
   findSimilarThreads,
@@ -30,9 +31,6 @@ import { useRouter } from "next/router";
 import { useMemo, useState } from "react";
 import { FaDiscord } from "react-icons/fa6";
 import { useAppSelector } from "store/hooks";
-
-const isKind = (value: unknown): value is FeedbackKind =>
-  FEEDBACK_KINDS.includes(value as FeedbackKind);
 
 /** A counter that only shows up once it matters. */
 const LengthHint = ({ length, max }: { length: number; max: number }) =>
@@ -59,7 +57,7 @@ export const FeedbackNewView = () => {
   const desktopVersion = useDesktopAppVersion();
 
   const [kind, setKind] = useState<FeedbackKind>(() =>
-    isKind(router.query.kind) ? router.query.kind : "bug",
+    isFeedbackKind(router.query.kind) ? router.query.kind : "bug",
   );
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");

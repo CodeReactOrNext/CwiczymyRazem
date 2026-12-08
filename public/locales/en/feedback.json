@@ -140,6 +140,8 @@
       "discord": "Discord",
       "discord_body": "This thread has its own post on our Discord. Replies written there show up here.",
       "open_discord": "Open on Discord",
+      "open_page": "Open full page",
+      "close_panel": "Close panel",
       "delete_comment": "Delete comment",
       "delete_comment_title": "Delete this comment?",
       "delete_thread": "Delete thread",

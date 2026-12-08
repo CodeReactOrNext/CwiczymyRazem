@@ -61,13 +61,34 @@ import { useState } from "react";
 import { FaDiscord } from "react-icons/fa6";
 import { useAppSelector } from "store/hooks";
 
-const ThreadSkeleton = () => (
-  <div className='flex flex-col gap-8' aria-busy='true'>
+/** On its own page, or in the panel beside the list, where there is half the width. */
+type ThreadLayout = "page" | "panel";
+
+/**
+ * The conversation and the details next to it. In the panel the details only
+ * get a column of their own on a wide monitor; below that they go underneath.
+ */
+const THREAD_GRID: Record<ThreadLayout, string> = {
+  page: "grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]",
+  panel:
+    "grid items-start gap-6 [@media(min-width:1760px)]:grid-cols-[minmax(0,1fr)_220px]",
+};
+
+const DETAILS: Record<ThreadLayout, string> = {
+  page: "flex flex-col gap-7 lg:sticky lg:top-6",
+  panel:
+    "grid grid-cols-2 gap-x-6 gap-y-7 [@media(min-width:1760px)]:sticky [@media(min-width:1760px)]:top-0 [@media(min-width:1760px)]:grid-cols-1",
+};
+
+const ThreadSkeleton = ({ layout }: { layout: ThreadLayout }) => (
+  <div
+    className={cn("flex flex-col", layout === "panel" ? "gap-6" : "gap-8")}
+    aria-busy='true'>
     <div className='space-y-3'>
       <Skeleton className='h-8 w-2/3' />
       <Skeleton className='h-5 w-1/2' />
     </div>
-    <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]'>
+    <div className={THREAD_GRID[layout]}>
       <div className='flex flex-col gap-4'>
         <Skeleton variant='block' className='h-48' />
         <Skeleton variant='block' className='h-28' />
@@ -112,10 +133,23 @@ const SidebarSection = ({
   </section>
 );
 
+/**
+ * Replies started and not sent, by thread. Beside the list another thread is
+ * one click away, and a look at it must not cost a half-written comment.
+ */
+const commentDrafts = new Map<number, string>();
+
 /** The box under the timeline: write a reply, and close or reopen from the same place. */
 const Composer = ({ thread }: { thread: FeedbackThread }) => {
   const { t } = useTranslation("feedback");
-  const [body, setBody] = useState("");
+  const [body, setBodyState] = useState(
+    () => commentDrafts.get(thread.number) ?? "",
+  );
+  const setBody = (next: string) => {
+    setBodyState(next);
+    if (next) commentDrafts.set(thread.number, next);
+    else commentDrafts.delete(thread.number);
+  };
   const { comment, setStatus } = useFeedbackThreadActions(thread.number);
   const busy = comment.isPending || setStatus.isPending;
   const hasText = body.trim().length > 0;
@@ -212,9 +246,16 @@ const Composer = ({ thread }: { thread: FeedbackThread }) => {
   );
 };
 
-const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
+const ThreadBody = ({
+  thread,
+  layout,
+  onDeleted,
+}: {
+  thread: FeedbackThread;
+  layout: ThreadLayout;
+  onDeleted: () => void;
+}) => {
   const { t } = useTranslation("feedback");
-  const router = useRouter();
   const userAuth = useAppSelector(selectUserAuth);
   const timeAgo = useTimeAgo();
   const vote = useFeedbackVote();
@@ -229,12 +270,20 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
   const KindIcon = KIND_ICON[thread.kind];
 
   return (
-    <div className='flex flex-col gap-8'>
+    <div
+      className={cn("flex flex-col", layout === "panel" ? "gap-6" : "gap-8")}>
       <header>
-        <h1 className='break-words text-2xl font-semibold leading-tight text-zinc-100 sm:text-3xl'>
-          {thread.title}{" "}
-          <span className='font-normal text-zinc-500'>#{thread.number}</span>
-        </h1>
+        {layout === "panel" ? (
+          // The page has its own h1, and the panel's bar already has the number.
+          <h2 className='break-words text-xl font-semibold leading-tight text-zinc-100 2xl:text-2xl'>
+            {thread.title}
+          </h2>
+        ) : (
+          <h1 className='break-words text-2xl font-semibold leading-tight text-zinc-100 sm:text-3xl'>
+            {thread.title}{" "}
+            <span className='font-normal text-zinc-500'>#{thread.number}</span>
+          </h1>
+        )}
         <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-zinc-400'>
           <StatusBadge
             status={thread.status}
@@ -251,7 +300,7 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
         </div>
       </header>
 
-      <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_280px]'>
+      <div className={THREAD_GRID[layout]}>
         <div className='flex min-w-0 flex-col gap-4'>
           <FeedbackEntryCard
             author={thread.author}
@@ -312,7 +361,7 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
           <Composer thread={thread} />
         </div>
 
-        <aside className='flex flex-col gap-7 rounded-lg bg-zinc-900/40 p-5 lg:sticky lg:top-6'>
+        <aside className={cn("rounded-lg bg-zinc-900/40 p-5", DETAILS[layout])}>
           <SidebarSection title={t("board.thread.label")}>
             {thread.canModerate ? (
               <DropdownMenu>
@@ -435,7 +484,7 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
         onConfirm={async () => {
           await removeThread.mutateAsync();
           setConfirmDelete(false);
-          void router.push("/feedback");
+          onDeleted();
         }}
       />
 
@@ -457,8 +506,16 @@ const ThreadBody = ({ thread }: { thread: FeedbackThread }) => {
   );
 };
 
-/** /feedback/[number] — one thread: the report, the conversation, and its state. */
-export const FeedbackThreadView = ({ number }: { number: number }) => {
+/** One thread — the report, the conversation, and its state — wherever it is shown. */
+export const FeedbackThreadContent = ({
+  number,
+  layout,
+  onDeleted,
+}: {
+  number: number;
+  layout: ThreadLayout;
+  onDeleted: () => void;
+}) => {
   const { t } = useTranslation("feedback");
   const userAuth = useAppSelector(selectUserAuth);
   const {
@@ -468,27 +525,48 @@ export const FeedbackThreadView = ({ number }: { number: number }) => {
   } = useFeedbackThread(number, !!userAuth);
   const notFound = feedbackErrorCode(error) === "NOT_FOUND" || number < 1;
 
+  if (notFound) {
+    return (
+      <EmptyState
+        title={t("board.errors.not_found")}
+        description={t("board.thread.gone_body")}
+      />
+    );
+  }
+  if (error && !thread) {
+    return (
+      <EmptyState
+        title={t("error")}
+        description={t("board.thread.load_failed")}
+      />
+    );
+  }
+  return (
+    <LoadingSwap
+      isLoading={isLoading || !thread}
+      skeleton={<ThreadSkeleton layout={layout} />}>
+      {() =>
+        thread && (
+          <ThreadBody thread={thread} layout={layout} onDeleted={onDeleted} />
+        )
+      }
+    </LoadingSwap>
+  );
+};
+
+/** /feedback/[number] — a thread on its own page: phones, notifications, links from Discord. */
+export const FeedbackThreadView = ({ number }: { number: number }) => {
+  const { t } = useTranslation("feedback");
+  const router = useRouter();
+
   return (
     <div className={cn("flex w-full flex-col gap-6", PAGE_CONTENT)}>
       <BackLink label={t("board.all_threads")} href='/feedback' />
-
-      {notFound ? (
-        <EmptyState
-          title={t("board.errors.not_found")}
-          description={t("board.thread.gone_body")}
-        />
-      ) : error && !thread ? (
-        <EmptyState
-          title={t("error")}
-          description={t("board.thread.load_failed")}
-        />
-      ) : (
-        <LoadingSwap
-          isLoading={isLoading || !thread}
-          skeleton={<ThreadSkeleton />}>
-          {() => thread && <ThreadBody thread={thread} />}
-        </LoadingSwap>
-      )}
+      <FeedbackThreadContent
+        number={number}
+        layout='page'
+        onDeleted={() => void router.push("/feedback")}
+      />
     </div>
   );
 };

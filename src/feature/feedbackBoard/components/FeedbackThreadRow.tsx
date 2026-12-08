@@ -9,6 +9,25 @@ import { feedbackLikes } from "feature/feedbackBoard/utils/feedbackPopularity";
 import { useTranslation } from "hooks/useTranslation";
 import { MessageSquare, ThumbsUp } from "lucide-react";
 import Link from "next/link";
+import type { MouseEvent } from "react";
+
+interface FeedbackThreadRowProps {
+  thread: FeedbackThreadSummary;
+  /** Open in the panel beside the list. */
+  selected?: boolean;
+  /** The list shares its width with a thread: the label and the numbers go under the title. */
+  narrow?: boolean;
+  /** Opens the thread beside the list. Left out, the row is a plain link to the thread's page. */
+  onSelect?: (number: number) => void;
+}
+
+/** A click meant for this tab; Ctrl, Shift or the middle button still get the link. */
+const isPlainClick = (event: MouseEvent) =>
+  event.button === 0 &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  !event.altKey;
 
 /**
  * One line of the board, as GitHub draws an issue: the state, the title and
@@ -17,17 +36,58 @@ import Link from "next/link";
  */
 export const FeedbackThreadRow = ({
   thread,
-}: {
-  thread: FeedbackThreadSummary;
-}) => {
+  selected = false,
+  narrow = false,
+  onSelect,
+}: FeedbackThreadRowProps) => {
   const { t } = useTranslation("feedback");
   const timeAgo = useTimeAgo();
   const likes = feedbackLikes(thread);
 
+  const numbers = (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-4 text-sm tabular-nums text-zinc-400",
+        selected && "text-zinc-300",
+      )}>
+      {likes > 0 && (
+        <span
+          className={cn(
+            "flex items-center gap-1.5",
+            thread.hasMyVote && "text-emerald-400",
+          )}
+          aria-label={t("board.row.votes", { count: likes })}>
+          <ThumbsUp className='h-4 w-4' aria-hidden />
+          {likes}
+        </span>
+      )}
+      {thread.commentCount > 0 && (
+        <span
+          className='flex items-center gap-1.5'
+          aria-label={t("board.row.comments", {
+            count: thread.commentCount,
+          })}>
+          <MessageSquare className='h-4 w-4' aria-hidden />
+          {thread.commentCount}
+        </span>
+      )}
+    </div>
+  );
+
   return (
     <Link
       href={`/feedback/${thread.number}`}
-      className='flex items-start gap-3 rounded-lg bg-zinc-900/40 px-4 py-4 transition-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:bg-zinc-800/50 sm:gap-4 sm:px-5'>
+      data-thread={thread.number}
+      aria-current={selected || undefined}
+      onClick={(event) => {
+        if (!onSelect || !isPlainClick(event)) return;
+        event.preventDefault();
+        onSelect(thread.number);
+      }}
+      className={cn(
+        "flex scroll-my-4 items-start gap-3 rounded-lg px-4 py-4 transition-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:gap-4 sm:px-5",
+        selected ? "bg-zinc-700/60" : "bg-zinc-900/40 hover:bg-zinc-800/50",
+      )}>
       <StatusIcon
         status={thread.status}
         closeReason={thread.closeReason}
@@ -39,9 +99,13 @@ export const FeedbackThreadRow = ({
           <span className='min-w-0 break-words text-[15px] font-semibold leading-snug text-zinc-100'>
             {thread.title}
           </span>
-          <KindChip kind={thread.kind} />
+          {!narrow && <KindChip kind={thread.kind} />}
         </div>
-        <p className='mt-1.5 text-xs text-zinc-400'>
+        <p
+          className={cn(
+            "mt-1.5 text-xs text-zinc-400",
+            selected && "text-zinc-300",
+          )}>
           {thread.status === "open"
             ? t("board.row.opened", {
                 number: thread.number,
@@ -54,31 +118,15 @@ export const FeedbackThreadRow = ({
                 name: thread.author.name,
               })}
         </p>
+        {narrow && (
+          <div className='mt-3 flex items-center justify-between gap-3'>
+            <KindChip kind={thread.kind} />
+            {numbers}
+          </div>
+        )}
       </div>
 
-      <div className='flex shrink-0 items-center gap-4 pt-0.5 text-sm tabular-nums text-zinc-400'>
-        {likes > 0 && (
-          <span
-            className={cn(
-              "flex items-center gap-1.5",
-              thread.hasMyVote && "text-emerald-400",
-            )}
-            aria-label={t("board.row.votes", { count: likes })}>
-            <ThumbsUp className='h-4 w-4' aria-hidden />
-            {likes}
-          </span>
-        )}
-        {thread.commentCount > 0 && (
-          <span
-            className='flex items-center gap-1.5'
-            aria-label={t("board.row.comments", {
-              count: thread.commentCount,
-            })}>
-            <MessageSquare className='h-4 w-4' aria-hidden />
-            {thread.commentCount}
-          </span>
-        )}
-      </div>
+      {!narrow && <div className='pt-0.5'>{numbers}</div>}
     </Link>
   );
 };
