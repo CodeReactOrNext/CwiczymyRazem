@@ -5,7 +5,7 @@ import type {
 import type { GuildBadge } from "feature/guilds/types/guild.types";
 
 /** The reactions a message can collect. Order is the order the picker shows them in. */
-export const CHAT_REACTIONS = ["❤️", "🔥", "🎸", "😂", "👏"] as const;
+export const CHAT_REACTIONS = ["❤️", "🔥", "🎸", "😂", "👏", "👍"] as const;
 
 export type ChatReactionEmoji = (typeof CHAT_REACTIONS)[number];
 

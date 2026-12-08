@@ -112,7 +112,7 @@ export const ChatReactionChips = ({
 };
 
 /**
- * The quick actions beside a message: the five reactions and Reply, revealed
+ * The quick actions beside a message: the reactions and Reply, revealed
  * on hover (or keyboard focus) inside a `group/msg`. Only where there is a
  * hover — a touch screen gets the same actions from a held finger or the ⋯
  * button, as a sheet (`ChatMessageMenu`).
