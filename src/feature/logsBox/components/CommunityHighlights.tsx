@@ -88,7 +88,7 @@ const cellText = (item: CommunityHighlight, t: Translate): CellText => {
   }
 };
 
-const MEDIA_CLASS = "h-11 shrink-0 overflow-hidden rounded-lg bg-zinc-800";
+const MEDIA_CLASS = "h-11 shrink-0 overflow-hidden rounded-lg bg-zinc-700/60";
 
 /** A plain tile for the kinds that have no picture of their own. */
 const IconTile = ({ children }: { children: React.ReactNode }) => (
@@ -257,7 +257,9 @@ export const CommunityHighlights = ({
   return (
     <div
       className={cn(
-        "min-w-0 flex-1 grid-cols-3 gap-2 xl:grid-cols-4",
+        // As many columns as there are cells: with fixed ones, two cells left half the row empty.
+        "min-w-0 flex-1 auto-cols-fr grid-flow-col gap-2",
+        highlights.length === 1 && "max-w-xl",
         className,
       )}>
       {highlights.map((item, index) => {
@@ -286,17 +288,17 @@ export const CommunityHighlights = ({
               <span
                 className={cn(
                   "truncate text-xs",
-                  isUrgent ? "font-semibold text-orange-400" : "text-zinc-500",
+                  isUrgent ? "font-semibold text-orange-400" : "text-zinc-400",
                 )}>
                 {meta}
               </span>
             </span>
           </>
         );
-        // The narrower desktop row fits three cells; the fourth waits for xl.
+        // A laptop fits three readable cells beside the live row; the fourth waits for 2xl.
         const cellClass = cn(
-          "flex min-w-0 items-center gap-3 rounded-lg bg-zinc-900/60 p-2.5 pr-3.5",
-          index === 3 && "hidden xl:flex",
+          "flex min-w-0 items-center gap-3 feed-card rounded-lg p-2.5 pr-3.5",
+          index === 3 && "hidden 2xl:flex",
         );
 
         return href ? (
@@ -306,7 +308,7 @@ export const CommunityHighlights = ({
             title={title}
             className={cn(
               cellClass,
-              "transition-colors hover:bg-zinc-800/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
             )}>
             {body}
             <ChevronRight

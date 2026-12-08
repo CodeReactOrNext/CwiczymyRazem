@@ -71,12 +71,10 @@
     "lvl_up": "Level-Up auf",
     "lvl": "Lvl",
     "achievement": "Erfolg",
-    "achievements": "Erfolge:",
     "got_points": "{{points}} erhalten",
     "points": "Pkt.",
     "top_players": "Saison-Rangliste",
-    "level": "Level",
-    "days_left": "Tage übrig"
+    "level": "Level"
   },
   "calendar": {
     "title": "Aktivitätskalender",

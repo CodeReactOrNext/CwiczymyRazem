@@ -873,6 +873,29 @@ html.theme-light:has([data-app-shell]) .desktop-cta-text {
   color: #c2410c !important;
 }
 
+/* A card of the activity feed. In the dark theme it is a step lighter than the
+   panel it lies on — it used to be two levels of 255 darker, so its edge was
+   not there to see. On a light panel the step up is white. On a phone's page
+   the feed has no panel (`feed-on-page`) and lies straight on the white page
+   frame, where the card is the grey one. */
+.feed-card {
+  background-color: rgb(var(--c-zinc-800) / 0.6);
+}
+a.feed-card:hover {
+  background-color: rgb(var(--c-zinc-800));
+}
+html.theme-light:has([data-app-shell]) .feed-card {
+  background-color: #ffffff;
+}
+html.theme-light:has([data-app-shell]) a.feed-card:hover {
+  background-color: rgb(var(--c-zinc-950));
+}
+@media (max-width: 639px) {
+  html.theme-light:has([data-app-shell]) .feed-on-page .feed-card {
+    background-color: rgb(var(--c-zinc-800) / 0.6);
+  }
+}
+
 /* Support / supporter cards (SupportBanner, the feed's donation cards). In the
    light theme they are the one ink card on the page (force-dark keeps their
    contents in the dark palette): a solid near-black surface, the funding bar
@@ -907,8 +930,8 @@ html.theme-light:has([data-app-shell])
   background-color: #f43f5e !important;
 }
 
-/* The Motivate key (LogReaction) on an ink supporter card: its zinc-800/60
-   face disappears into #18181b — give it a face and text that read. */
+/* A ghost key on an ink supporter card: its zinc-800/60 face disappears into
+   #18181b — give it a face and text that read. */
 html.theme-light:has([data-app-shell]) .support-warm [class*="bg-zinc-800/60"] {
   background-color: #34343a !important;
   color: #f4f4f5 !important;

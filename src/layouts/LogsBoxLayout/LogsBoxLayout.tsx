@@ -4,7 +4,8 @@ import Changelog, {
   hasRecentChanges,
   useChangelogData,
 } from "components/Changelog/Changelog";
-import { tabNavListClass } from "components/PageTabs/tabNav";
+import { tabNavFadeClass, tabNavListClass } from "components/PageTabs/tabNav";
+import { useRailEdges } from "components/PageTabs/useRailEdges";
 import Chat from "feature/chat/Chat";
 import { useUnreadMessages as useUnreadChatMessages } from "feature/chat/hooks/useUnreadMessages";
 import { guildChatPath } from "feature/chat/services/chatService";
@@ -19,8 +20,10 @@ import { useTranslation } from "hooks/useTranslation";
 import LogsBoxButton from "layouts/LogsBoxLayout/components/LogsBoxButton";
 import {
   feedScrollClass,
+  MOBILE_TAB_SURFACE_CLASS,
   PANEL_SCROLL_CLASS,
   panelHeightClass,
+  panelSurfaceClass,
 } from "layouts/LogsBoxLayout/logsBoxPanel";
 import { BookIcon, LogsIcon, MessageSquareMore, Shield } from "lucide-react";
 import { useState } from "react";
@@ -62,6 +65,7 @@ const LogsBoxLayout = ({
   const showedCategory = contained ? drawerTab : localCategory;
   const setShowedCategory = contained ? setDrawerTab : setLocalCategory;
   const [changelogDotHidden, setChangelogDotHidden] = useState(false);
+  const { ref: railRef, edges: railEdges } = useRailEdges<HTMLDivElement>();
 
   const guildBadge = useAppSelector(selectUserGuildBadge);
   const guildPath = guildBadge?.guildId
@@ -91,7 +95,7 @@ const LogsBoxLayout = ({
     hasRecentChanges(changelog.entries);
 
   // The drawer is for people, not release notes — the changelog stays on the dashboard.
-  const showsChangelog = !contained && !className.includes("border-none");
+  const showsChangelog = !contained;
 
   const handleCategoryChange = (category: Category) => {
     if (category === "changelog") {
@@ -149,11 +153,24 @@ const LogsBoxLayout = ({
 
   // Inside a bounded box a tab scrolls on its own instead of the page.
   const scrollClass = feedScrollClass(contained);
+  // The feed is made of cards; the other tabs need one around them once the panel isn't there.
+  const tabSurfaceClass = contained ? "" : MOBILE_TAB_SURFACE_CLASS;
 
   return (
     <Card
-      className={`relative m-auto flex ${heightClass} flex-col p-1 ${className.includes("border-none") ? "pb-24" : "pb-3"} rounded-lg text-xs leading-5 xs:p-5 xs:pb-0 md:mt-0 lg:text-sm w-full min-w-0 ${className}`}>
-      <div className={cn(tabNavListClass, "mb-4")}>
+      className={cn(
+        "relative m-auto flex w-full min-w-0 flex-col rounded-lg text-xs leading-5 md:mt-0 lg:text-sm",
+        heightClass,
+        panelSurfaceClass(contained),
+        className,
+      )}>
+      <div
+        ref={railRef}
+        className={cn(
+          tabNavListClass,
+          tabNavFadeClass(railEdges),
+          "mb-4 shrink-0",
+        )}>
         {tabButtons}
       </div>
       <AnimatePresence mode='wait' initial={false}>
@@ -164,7 +181,7 @@ const LogsBoxLayout = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className={cn("mb-2 p-4", PANEL_SCROLL_CLASS)}>
+            className={cn("mb-2", PANEL_SCROLL_CLASS, tabSurfaceClass, "sm:p-4")}>
             <Changelog month='2026-05' />
           </m.div>
         )}
@@ -183,7 +200,7 @@ const LogsBoxLayout = ({
                 hasOlderLogs={hasOlderLogs}
                 hasMoreLogs={hasMoreLogs}
                 onLoadMoreLogs={onLoadMoreLogs}
-                showHighlights={!contained}
+                contained={contained}
               />
             )}
           </m.div>
@@ -195,7 +212,7 @@ const LogsBoxLayout = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className='mb-2 min-h-0 flex-1'>
+            className={cn("mb-2 min-h-0 flex-1", tabSurfaceClass)}>
             <Chat />
           </m.div>
         )}
@@ -206,7 +223,7 @@ const LogsBoxLayout = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className='mb-2 min-h-0 flex-1'>
+            className={cn("mb-2 min-h-0 flex-1", tabSurfaceClass)}>
             <Chat chatPath={guildPath} />
           </m.div>
         )}

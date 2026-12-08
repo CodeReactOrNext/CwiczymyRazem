@@ -1,45 +1,79 @@
 import { Card } from "assets/components/ui/card";
 import { Skeleton } from "assets/components/ui/skeleton";
+import { cn } from "assets/lib/utils";
+import { tabNavListClass } from "components/PageTabs/tabNav";
 import { firebaseGetLogsStream } from "feature/logs/services/getLogsStream.service";
 import { firebaseGetPinnedDonationsStream } from "feature/logs/services/getPinnedDonationsStream.service";
 import type { AnyFirebaseLog } from "feature/logs/utils/groupConsecutiveLogs";
 import { mergePinnedDonations } from "feature/logs/utils/pinnedDonations";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import LogsBoxLayout from "layouts/LogsBoxLayout";
-import { panelHeightClass } from "layouts/LogsBoxLayout/logsBoxPanel";
+import {
+  panelHeightClass,
+  panelSurfaceClass,
+} from "layouts/LogsBoxLayout/logsBoxPanel";
 import { useEffect, useMemo, useState } from "react";
 import { useAppSelector } from "store/hooks";
 
+/** On a feed card the usual placeholder tone is the card's own shade. */
+const CARD_LINE = "bg-zinc-700/50";
+
+/** A player's card before it arrives: the same box, padding and rows as the real one. */
 const SkeletonLogRow = () => (
-  <div className='my-4 flex items-center gap-3 rounded-lg bg-zinc-900/40 p-3 sm:p-4'>
-    <Skeleton className='h-10 w-10 shrink-0 rounded-lg' />
-    <div className='flex min-w-0 flex-1 flex-col gap-2'>
-      <Skeleton className='h-3 w-32' />
-      <Skeleton className='h-3 w-48 max-w-full' />
+  <div className='feed-card my-4 rounded-[14px] px-4 py-4 sm:px-6 sm:py-5'>
+    <div className='flex min-h-11 items-center gap-3 sm:gap-4'>
+      <Skeleton
+        className={cn(
+          CARD_LINE,
+          "h-8 w-8 shrink-0 rounded-full sm:h-10 sm:w-10",
+        )}
+      />
+      <Skeleton className={cn(CARD_LINE, "h-3.5 w-28")} />
+      <Skeleton
+        className={cn(
+          CARD_LINE,
+          "ml-auto h-11 w-16 shrink-0 rounded-lg sm:w-[146px]",
+        )}
+      />
     </div>
-    <Skeleton className='hidden h-7 w-14 sm:block' />
+    <div className='mt-3 sm:pl-14'>
+      <Skeleton className={cn(CARD_LINE, "h-4 w-64 max-w-full")} />
+      <div className='mt-3 flex gap-10'>
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className={cn(CARD_LINE, "h-8 w-[60px]")} />
+        ))}
+      </div>
+    </div>
   </div>
 );
 
-export const LogsBoxSkeleton = ({ className = "" }: { className?: string }) => (
+export const LogsBoxSkeleton = ({
+  className = "",
+  contained = false,
+}: {
+  className?: string;
+  contained?: boolean;
+}) => (
   <Card
     // Same box the loaded panel gets, so the feed doesn't jump when it arrives.
-    className={`relative m-auto flex ${panelHeightClass({
-      tab: "logs",
-      hasOwnHeight: className.includes("h-"),
-    })} flex-col p-1 ${
-      className.includes("border-none") ? "pb-24" : "pb-3"
-    } rounded-lg text-xs leading-5 xs:p-5 xs:pb-0 md:mt-0 lg:text-sm w-full min-w-0 ${className}`}>
+    className={cn(
+      "relative m-auto flex w-full min-w-0 flex-col rounded-lg text-xs leading-5 md:mt-0 lg:text-sm",
+      panelHeightClass({ tab: "logs", hasOwnHeight: className.includes("h-") }),
+      panelSurfaceClass(contained),
+      className,
+    )}>
     {/* Tab bar */}
-    <div className='left-0 top-0 mb-2 flex flex-row justify-around gap-4'>
-      {Array.from({ length: 4 }).map((_, i) => (
-        <Skeleton key={i} className='h-7 w-28' />
+    <div className={cn(tabNavListClass, "mb-4 shrink-0")}>
+      {Array.from({ length: contained ? 3 : 4 }).map((_, i) => (
+        <span key={i} className='flex min-h-11 items-center px-2.5 sm:px-4'>
+          <Skeleton className='h-4 w-14 sm:w-20' />
+        </span>
       ))}
     </div>
 
     {/* Rows */}
     <div className='mb-2 min-h-0 flex-1 overflow-hidden' aria-busy='true'>
-      {Array.from({ length: 7 }).map((_, i) => (
+      {Array.from({ length: 5 }).map((_, i) => (
         <SkeletonLogRow key={i} />
       ))}
     </div>
@@ -132,7 +166,7 @@ const LogsBoxView = ({ className, contained = false }: LogsBoxViewProps) => {
       }}
     />
   ) : (
-    <LogsBoxSkeleton className={className} />
+    <LogsBoxSkeleton className={className} contained={contained} />
   );
 };
 

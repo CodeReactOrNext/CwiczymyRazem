@@ -11,11 +11,8 @@ import {
 } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
 import { OnlineUsers } from "components/OnlineUsers/OnlineUsers";
-import { SectionHeader } from "components/SectionHeader/SectionHeader";
-import Avatar from "components/UI/Avatar";
 import { HeroPattern } from "components/UI/HeroBanner";
 import { UserLink } from "components/UserLink";
-import AchievementIcon from "feature/achievements/components/AchievementIcon";
 import LessonPracticeModal from "feature/aiCoach/view/RoadmapView/components/LessonPracticeModal";
 import { EffectCard } from "feature/arsenal/components/GuitarInventory/EffectCard";
 import { GuitarCard } from "feature/arsenal/components/GuitarInventory/GuitarCard";
@@ -50,22 +47,39 @@ import { findBanner } from "feature/cosmetics/data/cosmeticsCatalog";
 import { useEquippedCosmetics } from "feature/cosmetics/hooks/useCosmetics";
 import { SearchingDots } from "feature/duels/components/DuelBits";
 import { useNow } from "feature/duels/hooks/useDuels";
-import { formatRatingDelta } from "feature/duels/utils/duelFormat";
 import { EarTrainingLeaderboardDialog } from "feature/exercisePlan/components/EarTrainingLeaderboardDialog";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
 import { formatExercisePlace } from "feature/exercisePlan/utils/exerciseLeaderboard";
 import { hasLeaderboard } from "feature/exercisePlan/utils/hasLeaderboard";
 import { GuildTagBadge } from "feature/guilds/components/GuildTagBadge";
-import { findCosmetic } from "feature/guilds/data/guildCosmetics";
 import { ComponentPreviewCard } from "feature/guitarBuilder/components/ComponentPreviewCard";
 import { ComponentThumb } from "feature/guitarBuilder/components/ComponentThumb";
 import { SLOT_LABELS } from "feature/guitarBuilder/data/components";
 import type { OwnedComponent } from "feature/guitarBuilder/types/guitarBuilder.types";
 import { getComponent } from "feature/guitarBuilder/utils/components";
-import { RankRow } from "feature/leadboard/components/RankRow";
+import {
+  isPodiumPlace,
+  placeKeyClass,
+} from "feature/leadboard/components/rankRowStyles";
 import { DiscordPromoCard } from "feature/logs/components/DiscordPromoCard";
+import { DuelResultCard } from "feature/logs/components/DuelResultCard";
+import {
+  FEED_CARD,
+  FEED_CARD_KEY,
+  FEED_OBJECT,
+  FEED_OBJECT_LINK,
+  FeedTime,
+} from "feature/logs/components/feedCard";
+import { FeedMilestones } from "feature/logs/components/FeedMilestones";
+import { FeedNoticeCard } from "feature/logs/components/FeedNoticeCard";
+import {
+  FeedSongCover,
+  FeedSongTiles,
+} from "feature/logs/components/FeedSongTiles";
 import { LogReaction } from "feature/logs/components/LogReaction";
+import { RecordingThumb } from "feature/logs/components/RecordingThumb";
+import { SeasonRankingCard } from "feature/logs/components/SeasonRankingCard";
 import {
   markMotivateHintDone,
   useMotivateHint,
@@ -74,7 +88,6 @@ import type {
   FirebaseLogsCaseOpenInterface,
   FirebaseLogsDiscordPromoInterface,
   FirebaseLogsDonationInterface,
-  FirebaseLogsDuelPlayer,
   FirebaseLogsDuelResultInterface,
   FirebaseLogsDuelWaitingInterface,
   FirebaseLogsExamPassedInterface,
@@ -94,8 +107,13 @@ import type {
 } from "feature/logs/types/logs.type";
 import { calculateGroupFame } from "feature/logs/utils/activityFame";
 import { getFeedDayHeadings } from "feature/logs/utils/feedDayHeadings";
+import {
+  type FeedStat,
+  type FeedStatItem,
+  type FeedStatKind,
+  getFeedRunColumns,
+} from "feature/logs/utils/feedRunColumns";
 import { isHiddenFromFeed } from "feature/logs/utils/feedVisibility";
-import { formatLogTime } from "feature/logs/utils/formatLogTime";
 import {
   type AnyFirebaseLog,
   dropIncompleteTailGroup,
@@ -115,6 +133,7 @@ import {
   getLessonTitle,
   resolveLoggedExercises,
 } from "feature/logs/utils/loggedPractice";
+import { isNewBest } from "feature/logs/utils/newBest";
 import { splitPinnedDonations } from "feature/logs/utils/pinnedDonations";
 import {
   EXERCISES_BY_ID,
@@ -136,17 +155,15 @@ import {
   type ActivityPreview,
   ActivityStartModal,
 } from "layouts/LogsBoxLayout/components/Logs/ActivityStartModal";
-import { useDateFnsLocale, useIntlLocale } from "lib/i18n/dateLocale";
+import { useIntlLocale, useIntlWordLocale } from "lib/i18n/dateLocale";
 import { Interpolate } from "lib/i18n/Interpolate";
 import type { Translate } from "lib/i18n/translate";
 import {
-  CalendarIcon,
   ChevronRight,
   Coffee,
   Heart,
   Shield,
   Star,
-  Trophy,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -466,19 +483,12 @@ interface LogsBoxLayoutProps {
   hasOlderLogs?: boolean;
   hasMoreLogs?: boolean;
   onLoadMoreLogs?: () => void;
-  /** The "what's going on" cells beside Live Now — the dashboard's wide panel only. */
-  showHighlights?: boolean;
+  /**
+   * The feed scrolls in the sidebar drawer: its cards keep clear of the scrollbar, and the "what's
+   * going on" cells — the dashboard's wide panel only — stay out.
+   */
+  contained?: boolean;
 }
-
-const TimeStamp = ({ date }: { date: Date }) => (
-  <p className='mb-2 w-full whitespace-nowrap py-1 text-xs text-zinc-400 sm:mb-0 sm:w-auto lg:mr-4'>
-    {date.toLocaleDateString() +
-      " " +
-      addZeroToTime(date.getHours()) +
-      ":" +
-      addZeroToTime(date.getMinutes())}
-  </p>
-);
 
 const LogItem = ({
   bannerId,
@@ -497,10 +507,8 @@ const LogItem = ({
         banner && "relative overflow-hidden",
         // A painted banner keeps its card dark in both themes — the pictures
         // are night scenes — and opaque, so the page never shows through. A
-        // drawn one sits on the player's normal card. A new row is not a
-        // lighter slab — that read as a selected row; the dot by the name
-        // says it.
-        bannerNeedsDarkCard(banner) ? "force-dark bg-zinc-900" : "bg-zinc-900/60",
+        // drawn one sits on the player's normal card.
+        bannerNeedsDarkCard(banner) ? "force-dark bg-zinc-900" : "feed-card",
       )}>
       {banner && <CosmeticBanner item={banner} />}
       {banner ? (
@@ -513,6 +521,45 @@ const LogItem = ({
     </div>
   );
 };
+
+/**
+ * Whose card it is: the avatar, the name and the guild tag, with a quiet line of when it happened —
+ * beside the name, or under it on a phone, where the two together used to crowd out both the time
+ * and the tag.
+ */
+const FeedPlayer = ({
+  uid,
+  userName,
+  avatarUrl,
+  guildBadge,
+  avatarEffect,
+  meta,
+}: {
+  uid: string;
+  userName: string;
+  avatarUrl?: string | null;
+  guildBadge?: React.ComponentProps<typeof UserLink>["guildBadge"];
+  avatarEffect?: string | null;
+  meta: React.ReactNode;
+}) => (
+  <div className='flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1'>
+    <span className='inline-flex min-w-0 items-center gap-2 font-semibold text-zinc-200'>
+      <UserLink
+        uid={uid}
+        userName={userName}
+        avatarUrl={avatarUrl ?? undefined}
+        guildBadge={guildBadge}
+        avatarEffect={avatarEffect}
+        avatarClassName={AVATAR_SHRINK}
+        nameClassName='text-[15px] text-zinc-100 sm:ml-2'
+        phoneSubline={meta}
+      />
+    </span>
+    <span className='hidden shrink-0 text-xs text-zinc-400 sm:inline'>
+      {meta}
+    </span>
+  </div>
+);
 
 const getSongStatusMessage = (status: string, t: any): string => {
   return t(`song_status.${status}`);
@@ -533,14 +580,6 @@ const SongTierChip = ({ info }: { info?: SongTierInfo }) => {
     </span>
   );
 };
-
-/** A thing a feed sentence names — what was practiced, bought, passed. */
-const FEED_OBJECT = "font-bold text-white";
-const FEED_OBJECT_LINK = cn(
-  TOUCH_TARGET,
-  FEED_OBJECT,
-  "group/link transition-colors hover:text-cyan-400 hover:underline",
-);
 
 /**
  * Says a name in a feed sentence opens something — bold alone looked the same
@@ -587,166 +626,37 @@ const SongReference = ({
   </>
 );
 
-// Podkomponenty dla FirebaseLogsTopPlayersItem
-
-const SeasonHeader = ({
-  seasonName,
-  daysLeftInSeason,
-  date,
-  t,
-}: {
-  seasonName: string;
-  daysLeftInSeason?: number;
-  date: Date;
-  t: (key: string) => string;
-}) => (
-  <SectionHeader
-    as='h3'
-    title={t("logsBox.top_players")}
-    description={seasonName}
-    className='mb-0'
-    action={
-      <div className='flex shrink-0 flex-col items-end gap-1.5 text-xs text-zinc-400 sm:flex-row sm:items-center sm:gap-3'>
-        {daysLeftInSeason !== undefined && (
-          <Chip color='gray'>
-            <CalendarIcon className='h-3.5 w-3.5 shrink-0' />
-            <span className='tabular-nums'>{daysLeftInSeason}</span>
-            <span>{t("logsBox.days_left")}</span>
-          </Chip>
-        )}
-        <span className='hidden sm:inline'>
-          {date.toLocaleDateString()} {addZeroToTime(date.getHours())}:
-          {addZeroToTime(date.getMinutes())}
-        </span>
-      </div>
-    }
-  />
-);
-
-const NoTopPlayersData = ({
-  date,
-  t,
-}: {
-  date: Date;
-  t: (key: string) => string;
-}) => (
-  <div
-    className={`my-3 flex flex-col flex-nowrap items-start rounded-lg px-4 py-5 transition-all duration-base sm:px-6 lg:flex-row lg:items-center bg-zinc-900/60`}>
-    <TimeStamp date={date} />
-    <div className='flex w-full flex-col gap-2 sm:w-[80%]'>
-      <h3 className='flex items-center gap-2 text-sm font-bold text-zinc-200'>
-        <Trophy size='1em' className='text-yellow-400' />
-        <span>{t("logsBox.top_players")}</span>
-      </h3>
-      <p className='text-zinc-400'>{t("feed:no_top_players")}</p>
-    </div>
-  </div>
-);
-
-const FirebaseLogsTopPlayersItem = ({
-  log,
-  currentUserId,
-}: {
-  log: FirebaseLogsTopPlayersInterface;
-  currentUserId: string;
-}) => {
-  const { t } = useTranslation(["common", "feed"]);
-  const { data, topPlayers, daysLeftInSeason } = log;
-  const date = new Date(data);
-
-  // Get current season information
-  const currentMonth = date.toLocaleString("default", { month: "long" });
-  const currentYear = date.getFullYear();
-  const seasonName = `${currentMonth} ${currentYear}`;
-
-  // Handle case where topPlayers might not be available
-  if (!topPlayers || !Array.isArray(topPlayers) || topPlayers.length === 0) {
-    return <NoTopPlayersData date={date} t={t} />;
-  }
-
-  return (
-    <div
-      className={`my-3 flex flex-col gap-4 rounded-lg px-3 py-4 transition-all duration-base sm:px-5 bg-zinc-900/60`}>
-      <SeasonHeader
-        seasonName={seasonName}
-        daysLeftInSeason={daysLeftInSeason}
-        date={date}
-        t={t}
-      />
-
-      <ol className='flex flex-col gap-1'>
-        {topPlayers.map((player, index) => (
-          <RankRow
-            key={player.uid}
-            place={index + 1}
-            nick={player.displayName}
-            avatarUrl={player.avatar}
-            profileId={player.uid}
-            isCurrentUser={player.uid === currentUserId}
-            score={player.points}
-            scoreLabel={t("feed:points_short")}
-            density='compact'
-            surface='bare'
-          />
-        ))}
-      </ol>
-    </div>
-  );
-};
 const FirebaseLogsGuildLevelItem = ({
   log,
 }: {
   log: FirebaseLogsGuildLevelInterface;
 }) => {
   const { t } = useTranslation("feed");
-  const date = new Date(log.data);
-  const accentHex = findCosmetic(log.guildBadge?.accent)?.hex ?? "#fbbf24";
   const unlisted = (log.questsCleared ?? 0) - (log.quests?.length ?? 0);
 
   return (
-    <div
-      className={`my-3 flex flex-col gap-3 rounded-lg px-3 py-3 transition-all duration-base sm:px-5 sm:py-4 bg-zinc-900/60`}>
-      <div className='flex flex-wrap items-center gap-3'>
-        <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10'>
-          <Shield size={16} className='text-amber-400' />
-        </div>
-        <div className='min-w-0 flex-1'>
-          <p className='flex items-center gap-2 text-xs font-semibold text-amber-400'>
-            {t("guild_level_up")}
-            <GuildTagBadge badge={log.guildBadge} />
-          </p>
-          <h3 className='text-sm font-bold text-white sm:text-base'>
-            {t("guild_reached_level", {
-              guild: log.guildName,
-              level: log.level,
-            })}
-          </h3>
-        </div>
-        <span className='ml-auto shrink-0 text-[11px] text-zinc-400'>
-          {date.toLocaleDateString()} {addZeroToTime(date.getHours())}:
-          {addZeroToTime(date.getMinutes())}
-        </span>
-      </div>
-
+    <FeedNoticeCard
+      tile={<Shield className='h-4 w-4 text-amber-400 sm:h-5 sm:w-5' />}
+      label={
+        <>
+          {t("guild_level_up")}
+          <GuildTagBadge badge={log.guildBadge} />
+        </>
+      }
+      labelClassName='text-amber-400'
+      at={log.data}
+      title={t("guild_reached_level", {
+        guild: log.guildName,
+        level: log.level,
+      })}>
       {log.quests?.length > 0 && (
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='text-sm text-zinc-400'>{t("cleared")}</span>
-          {log.quests.map((name) => (
-            <Chip
-              key={name}
-              color='custom'
-              style={getChipCustomStyle(accentHex)}>
-              {name}
-            </Chip>
-          ))}
-          {unlisted > 0 && (
-            <span className='text-sm text-zinc-400'>
-              {t("and_more", { count: unlisted })}
-            </span>
-          )}
-        </div>
+        <p>
+          {t("cleared")}{" "}
+          <span className='text-zinc-200'>{log.quests.join(", ")}</span>
+          {unlisted > 0 && <> {t("and_more", { count: unlisted })}</>}
+        </p>
       )}
-    </div>
+    </FeedNoticeCard>
   );
 };
 
@@ -755,20 +665,23 @@ const MAX_VISIBLE_LOGS = 3;
 
 /** The square a feed row leads with when it has a real thing to show: an item, a new level. */
 const FeedThumb = ({ children }: { children: React.ReactNode }) => (
-  <span
-    // Solid already — a bannered row's underlay has nothing to add here.
-    data-opaque
-    className='flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-800'>
+  <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-700/60'>
     {children}
   </span>
 );
 
-/** A number a feed row reports, under the name of what it measures. */
-type FeedStat =
-  | { label: string; value: React.ReactNode }
-  | false
-  | null
-  | undefined;
+/**
+ * Column widths of a run table on a phone once the points have left it. Not equal shares: the
+ * score and the longest word for "accuracy" need more than a tempo does.
+ */
+const PHONE_RUN_COLUMN: Record<FeedStatKind, string> = {
+  points: "",
+  time: "w-[19%]",
+  score: "w-[23%]",
+  accuracy: "w-[24%]",
+  tempo: "w-[16%]",
+  place: "w-[18%]",
+};
 
 /** Rows a table of runs shows before the rest fold behind "Show more". */
 const VISIBLE_RUN_ROWS = 3;
@@ -777,23 +690,16 @@ const VISIBLE_RUN_ROWS = 3;
  * The runs of one exercise as a table: each named number once at the top, then a row per run in
  * the same fixed-width columns a single run uses. A column is there when any run has the number;
  * a run without it shows a quiet dash. Only the newest few rows show until the player asks for
- * the rest; the columns come from every run, so opening the list doesn't shift them.
+ * the rest; the columns come from every run, so opening the list doesn't shift them. On a phone a
+ * full table gives up its points column (see getFeedRunColumns) — the row sums them up instead.
  */
 const FeedRunTable = ({ runs }: { runs: FeedStat[][] }) => {
   const { t } = useTranslation("feed");
   const [isExpanded, setIsExpanded] = useState(false);
   const shownRuns = isExpanded ? runs : runs.slice(0, VISIBLE_RUN_ROWS);
   const hiddenRuns = runs.length - shownRuns.length;
-  const slotCount = Math.max(...runs.map((run) => run.length));
-  const columns: { slot: number; label: string }[] = [];
-  for (let slot = 0; slot < slotCount; slot += 1) {
-    const named = runs
-      .map((run) => run[slot])
-      .find((stat): stat is { label: string; value: React.ReactNode } =>
-        Boolean(stat),
-      );
-    if (named) columns.push({ slot, label: named.label });
-  }
+  const { columns, foldsPoints } = getFeedRunColumns(runs);
+  const isFolded = (kind?: FeedStatKind) => foldsPoints && kind === "points";
 
   return (
     <>
@@ -804,8 +710,20 @@ const FeedRunTable = ({ runs }: { runs: FeedStat[][] }) => {
               <th
                 key={column.slot}
                 scope='col'
-                className='truncate pb-0.5 text-left text-xs font-normal text-zinc-400 sm:w-[100px]'>
-                {column.label}
+                className={cn(
+                  "truncate pb-0.5 text-left text-xs font-normal text-zinc-400 sm:w-[100px]",
+                  foldsPoints && column.kind && PHONE_RUN_COLUMN[column.kind],
+                  isFolded(column.kind) && "hidden sm:table-cell",
+                )}>
+                {column.kind === "tempo" ? (
+                  // The unit goes up here on a phone: "60 BPM" broke in two in the cell.
+                  <>
+                    <span className='sm:hidden'>BPM</span>
+                    <span className='hidden sm:inline'>{column.label}</span>
+                  </>
+                ) : (
+                  column.label
+                )}
               </th>
             ))}
           </tr>
@@ -816,9 +734,19 @@ const FeedRunTable = ({ runs }: { runs: FeedStat[][] }) => {
               {columns.map((column) => {
                 const stat = run[column.slot];
                 return (
-                  <td key={column.slot} className='p-0'>
+                  <td
+                    key={column.slot}
+                    className={cn(
+                      "p-0",
+                      isFolded(column.kind) && "hidden sm:table-cell",
+                    )}>
                     {stat ? (
-                      <span className='flex items-center gap-1 text-[13px] font-semibold tabular-nums text-zinc-100 sm:text-sm'>
+                      <span
+                        className={cn(
+                          "flex items-center gap-1 whitespace-nowrap text-[13px] font-semibold tabular-nums text-zinc-100 sm:text-sm",
+                          column.kind === "tempo" &&
+                            "[&_[data-unit]]:hidden sm:[&_[data-unit]]:inline",
+                        )}>
                         {stat.value}
                       </span>
                     ) : (
@@ -835,7 +763,7 @@ const FeedRunTable = ({ runs }: { runs: FeedStat[][] }) => {
         <button
           type='button'
           onClick={() => setIsExpanded(true)}
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "mt-2")}>
+          className={cn(FEED_CARD_KEY, "mt-2")}>
           {t("show_more_count", { count: hiddenRuns })}
         </button>
       )}
@@ -856,12 +784,15 @@ const FeedRunTable = ({ runs }: { runs: FeedStat[][] }) => {
 const FeedRow = ({
   thumb,
   title,
+  media,
   facts = [],
   stats = [],
   runs,
 }: {
   thumb?: React.ReactNode;
   title: React.ReactNode;
+  /** What the sentence is about, shown under it at the row's width: a video, a set of songs. */
+  media?: React.ReactNode;
   /** Short qualifiers that trail the sentence. Falsy entries are skipped. */
   facts?: React.ReactNode[];
   /** Named numbers under the sentence. Falsy entries are skipped. */
@@ -877,17 +808,20 @@ const FeedRow = ({
       fact !== null && fact !== undefined && fact !== false && fact !== "",
   );
   const shownStats = stats.filter(
-    (stat): stat is { label: string; value: React.ReactNode } => Boolean(stat),
+    (stat): stat is FeedStatItem => Boolean(stat),
   );
 
   return (
     <div className='min-w-0'>
         <p className='break-words text-sm leading-snug text-zinc-400 first-letter:uppercase sm:text-[15px]'>
           {title}
+          {/* The gap before the qualifiers is a wide space, not a margin: when they drop to the
+              next line it stays behind, and they start on the card's left edge. */}
+          {shownFacts.length > 0 && <span className='[word-spacing:4px]'> </span>}
           {shownFacts.length > 0 && (
             // inline-block: on a narrow card the qualifiers drop to the next line together
             // instead of breaking between "Lv" and the number.
-            <span className='ml-2 inline-block text-[13px] tabular-nums text-zinc-400'>
+            <span className='inline-block text-[13px] tabular-nums text-zinc-400'>
               {shownFacts.map((fact, index) => (
                 <Fragment key={index}>
                   {index > 0 && (
@@ -901,10 +835,11 @@ const FeedRow = ({
             </span>
           )}
         </p>
+      {media && <div className='mt-3 empty:hidden'>{media}</div>}
       {runs && runs.length > 1 ? (
         <FeedRunTable runs={runs} />
       ) : (thumb || shownStats.length > 0) && (
-        <div className='mt-2 flex items-center gap-4'>
+        <div className={cn("flex items-center gap-4", media ? "mt-4" : "mt-2")}>
           {thumb}
           {shownStats.length > 0 && (
             // Fixed widths, not content widths: with those, Accuracy and
@@ -928,6 +863,7 @@ const FeedRow = ({
 
 /** Points a row paid — always its first stat. */
 const pointsStat = (points: number, label: string): FeedStat => ({
+  kind: "points",
   label,
   value: (
     <>
@@ -955,132 +891,6 @@ const priceStat = (price: number, label: string): FeedStat => ({
   ),
 });
 
-const DuelName = ({
-  player,
-  isWinner,
-  isMe,
-}: {
-  player: FirebaseLogsDuelPlayer;
-  isWinner: boolean;
-  isMe: boolean;
-}) => (
-  <Link
-    href={`/user/${player.userId}`}
-    className={cn(
-      TOUCH_TARGET,
-      "font-bold transition-colors hover:underline",
-      isMe ? "text-cyan-300" : isWinner ? "text-white" : "text-zinc-300",
-    )}>
-    {player.displayName}
-  </Link>
-);
-
-/**
- * A settled duel: who beat whom, on what, by how much. Nobody owns the row, so
- * there is nothing to motivate — the two names link to the players instead.
- */
-const FirebaseLogsDuelResultItem = ({
-  log,
-  currentUserId,
-}: {
-  log: FirebaseLogsDuelResultInterface;
-  currentUserId: string;
-}) => {
-  const { t } = useTranslation(["feed", "duels"]);
-  const intlLocale = useIntlLocale();
-  const dateLocale = useDateFnsLocale();
-  const date = new Date(log.data);
-  const [first, second] = log.players;
-  const isDraw = log.kind === "draw";
-  const delta = first.ratingAfter - first.ratingBefore;
-  const score = (value: number) => value.toLocaleString(intlLocale);
-
-  return (
-    <div
-      className={`my-3 flex flex-col gap-3 rounded-lg px-4 py-4 transition-all duration-base sm:px-5 bg-zinc-900/60`}>
-      {/* Same shape as a player's card: who on top, one row underneath. */}
-      <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-        <span className='flex shrink-0 -space-x-2' aria-hidden='true'>
-          <Avatar
-            avatarURL={first.avatar || undefined}
-            name={first.displayName}
-            size='xs'
-            className='relative z-10 rounded-full ring-2 ring-zinc-900'
-          />
-          <Avatar
-            avatarURL={second.avatar || undefined}
-            name={second.displayName}
-            size='xs'
-            className='rounded-full ring-2 ring-zinc-900'
-          />
-        </span>
-        <h3 className='min-w-0 text-[15px] text-zinc-400'>
-          <Interpolate
-            text={t(`duels:feed.${log.kind}`)}
-            values={{
-              winner: (
-                <DuelName
-                  player={first}
-                  isWinner={!isDraw}
-                  isMe={first.userId === currentUserId}
-                />
-              ),
-              loser: (
-                <DuelName
-                  player={second}
-                  isWinner={false}
-                  isMe={second.userId === currentUserId}
-                />
-              ),
-            }}
-          />
-        </h3>
-        <span className='shrink-0 text-xs text-zinc-400'>
-          {formatLogTime(date, new Date(), {
-            locale: dateLocale,
-            justNow: t("feed:just_now"),
-          })}
-        </span>
-      </div>
-
-      <div className='sm:pl-[68px]'>
-        <FeedRow
-          title={<span className={FEED_OBJECT}>{log.exerciseTitle}</span>}
-          facts={[
-            log.friendly
-              ? t("feed:duel_friendly_finished")
-              : t("feed:duel_finished"),
-          ]}
-          stats={[
-            {
-              label: t("feed:stat.score"),
-              value: (
-                <>
-                  {score(first.bestScore)}
-                  <span className='text-zinc-600'>:</span>
-                  <span className={isDraw ? undefined : "text-zinc-500"}>
-                    {score(second.bestScore)}
-                  </span>
-                </>
-              ),
-            },
-            // A friendly duel moved no rating — a "+0" would read as a result.
-            !(isDraw || log.friendly) && {
-              label: t("feed:stat.rating"),
-              value: (
-                <span
-                  className={delta > 0 ? "text-emerald-400" : "text-zinc-500"}>
-                  {formatRatingDelta(delta)}
-                </span>
-              ),
-            },
-          ]}
-        />
-      </div>
-    </div>
-  );
-};
-
 /**
  * Somebody is waiting in the duel queue. Says that, not who — a duel stays
  * anonymous until it is settled. Joining lives on /duels, where the mic note and
@@ -1093,48 +903,45 @@ const FirebaseLogsDuelWaitingItem = ({
   log: FirebaseLogsDuelWaitingInterface;
 }) => {
   const { t } = useTranslation(["feed", "duels"]);
-  const date = new Date(log.data);
   // The league and a narrowed pick say what the duel will be, so nobody joins in for one they won't be paired into.
   const pickParts = [
     ...(log.league ? [t(`duels:league.name.${log.league}`)] : []),
     ...(log.categories ?? []).map((category) => t(`duels:pool.${category}`)),
   ];
-  const categories = pickParts.length > 0 ? pickParts.join(" · ") : null;
 
   return (
-    <div
-      className={`my-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg px-4 py-4 transition-all duration-base sm:px-5 bg-zinc-900/60`}>
-      <span className='flex w-8 shrink-0 justify-center'>
-        <SearchingDots />
-      </span>
-
-      <div className='min-w-0 flex-[1_1_14rem]'>
-        <p className='text-xs font-semibold text-zinc-400'>
-          {t("duel_waiting_label")}
-        </p>
-        <h3 className='text-sm font-bold text-white sm:text-base'>
-          {t("duel_waiting_title")}
-        </h3>
-        {categories && (
-          <p className='mt-1 text-xs font-medium text-zinc-300'>{categories}</p>
-        )}
-        <p className='mt-1 text-xs text-zinc-400'>{t("duel_waiting_hint")}</p>
-      </div>
-
-      <Link
-        href='/duels'
-        onClick={() => useCommunityDrawer.getState().setOpen(false)}
-        className={cn(buttonVariants(), "shrink-0")}>
-        {t("duel_waiting_join")}
-      </Link>
-
-      <span className='ml-auto shrink-0 text-[11px] text-zinc-400'>
-        {date.toLocaleDateString()} {addZeroToTime(date.getHours())}:
-        {addZeroToTime(date.getMinutes())}
-      </span>
-    </div>
+    <FeedNoticeCard
+      tile={<SearchingDots />}
+      label={t("duel_waiting_label")}
+      labelClassName='text-zinc-300'
+      at={log.data}
+      title={t("duel_waiting_title")}
+      action={
+        <Link
+          href='/duels'
+          onClick={() => useCommunityDrawer.getState().setOpen(false)}
+          className={cn(
+            buttonVariants({ size: "touch" }),
+            "w-full sm:w-auto sm:min-w-[146px]",
+          )}>
+          {t("duel_waiting_join")}
+        </Link>
+      }>
+      {pickParts.length > 0 && <p>{pickParts.join(" · ")}</p>}
+    </FeedNoticeCard>
   );
 };
+
+/** The warm pattern behind every card about backing the project. */
+const SupportBackdrop = () => (
+  <>
+    <HeroPattern
+      className='light-hide opacity-[0.1]'
+      maskImage='linear-gradient(to right, black 0%, transparent 60%)'
+    />
+    <div className='pointer-events-none absolute inset-0 light-hide bg-gradient-to-r from-orange-500/15 via-transparent to-transparent' />
+  </>
+);
 
 const FirebaseLogsSupportAskItem = ({
   log,
@@ -1142,7 +949,6 @@ const FirebaseLogsSupportAskItem = ({
   log: FirebaseLogsSupportAskInterface;
 }) => {
   const { t } = useTranslation("feed");
-  const date = new Date(log.data);
   const copy = getSupportVariantCopy(
     log.variant,
     {
@@ -1159,46 +965,34 @@ const FirebaseLogsSupportAskItem = ({
   );
 
   return (
-    <div
-      className={`force-dark support-warm relative my-3 flex flex-col overflow-hidden rounded-lg transition-all duration-base bg-zinc-900/60`}>
-      {/* Same tiled icon pattern and warm glow as the "Help build Riff Quest" banner
-          (feature/dashboard/components/SupportBanner.tsx), so the funding story looks
-          the same wherever it shows up. */}
-      <HeroPattern
-        className='light-hide opacity-[0.08]'
-        maskImage='linear-gradient(to right, black 0%, transparent 55%)'
-      />
-      <div className='pointer-events-none absolute inset-0 light-hide bg-gradient-to-r from-orange-500/10 via-transparent to-transparent' />
-      <div className='relative z-10 flex flex-wrap items-center gap-3 px-3 py-3 sm:px-5 sm:py-4'>
-        <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/10'>
-          <Heart size={16} className='text-orange-400' fill='currentColor' />
-        </div>
-        <div className='min-w-0 flex-1'>
-          <p className='text-xs font-semibold text-orange-400/80'>
-            {copy.eyebrow}
-          </p>
-          <h3 className='text-sm font-bold text-white sm:text-base'>
-            {copy.headline}
-          </h3>
-        </div>
-        <span className='ml-auto shrink-0 text-[11px] text-zinc-400'>
-          {date.toLocaleDateString()} {addZeroToTime(date.getHours())}:
-          {addZeroToTime(date.getMinutes())}
-        </span>
-      </div>
-
-      <div className='relative z-10 px-3 pb-4 sm:px-5'>
-        <p className='text-sm text-zinc-400'>{copy.body}</p>
+    <FeedNoticeCard
+      className='force-dark support-warm'
+      // Same tiled icon pattern and warm glow as the "Help build Riff Quest" banner
+      // (feature/dashboard/components/SupportBanner.tsx), so the funding story looks
+      // the same wherever it shows up.
+      backdrop={<SupportBackdrop />}
+      tile={
+        <Heart className='h-4 w-4 fill-current text-orange-400 sm:h-5 sm:w-5' />
+      }
+      label={copy.eyebrow}
+      labelClassName='text-orange-400'
+      at={log.data}
+      title={copy.headline}
+      action={
         <a
           href={BMC_URL}
           target='_blank'
           rel='noopener noreferrer'
-          className='mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 transition-all hover:bg-amber-400 sm:text-sm'>
-          <Coffee size={14} />
+          className={cn(
+            buttonVariants({ size: "touch" }),
+            "w-full border-b-amber-700 bg-amber-400 text-zinc-950 hover:bg-amber-300 sm:w-auto",
+          )}>
+          <Coffee />
           {t("support_riff_quest")}
         </a>
-      </div>
-    </div>
+      }>
+      <p>{copy.body}</p>
+    </FeedNoticeCard>
   );
 };
 
@@ -1219,7 +1013,22 @@ const getDonationName = (
   return userName || t("someone");
 };
 
-/** The sentence the card leads with — the day's whole support when there was more than one. */
+/** What the donor did, for the card that already has their name on top. */
+const getDonationSentence = (
+  logs: FirebaseLogsDonationInterface[],
+  t: Translate,
+): string => {
+  const [newest] = logs;
+
+  if (logs.length > 1) return t("donation_row.times", { count: logs.length });
+
+  if (newest.kind !== "recurring")
+    return t("donation_row.coffee", { amount: newest.amount });
+
+  return t(newest.renewal ? "donation_row.renewed" : "donation_row.monthly");
+};
+
+/** The same with the name in it, for a donation with no account behind it. */
 const getDonationHeadline = (
   logs: FirebaseLogsDonationInterface[],
   t: Translate,
@@ -1259,11 +1068,11 @@ const DonationLine = ({ log }: { log: FirebaseLogsDonationInterface }) => {
 };
 
 /**
- * A donation card. When the address Buy Me a Coffee sent matches an account, the card names that
- * player and can be motivated like any other activity — the donor keeps the Fame the feed hands
- * out, and a second coffee the same day stacks onto the same amount instead of opening a second
- * card. With no account behind the donation there is nobody to pay, so the card stays the plain
- * announcement it has always been.
+ * A donation card. When the address Buy Me a Coffee sent matches an account, the card is that
+ * player's, built like every other one — name, time and Motivate on top, what they did under it —
+ * on a warm background. The donor keeps the Fame the feed hands out, and a second coffee the same
+ * day stacks onto the same amount instead of opening a second card. With no account behind the
+ * donation there is nobody to link or to pay, so the card stays a plain announcement.
  */
 const FirebaseLogsDonationItem = ({
   logs,
@@ -1276,74 +1085,77 @@ const FirebaseLogsDonationItem = ({
 }) => {
   const { t } = useTranslation("feed");
   const newest = logs[0];
-  const date = new Date(newest.data);
-  const { uid, userName, avatarUrl, guildBadge } = newest;
+  const { uid, avatarUrl, guildBadge } = newest;
+  const name = getDonationName(newest, t);
 
   const fameAmount = calculateGroupFame({ logs });
   const reactionLogId = getGroupReactionAnchor({ logs })?.id;
   const reactors = getGroupReactors({ logs });
   const awardedFame = getGroupAwardedFame({ logs }, fameAmount);
 
+  const meta = (
+    <>
+      <span className='font-semibold text-orange-400'>
+        {logs.some((log) => log.renewal)
+          ? t("monthly_supporter")
+          : t("new_supporter")}
+      </span>
+      <span className='ml-2'>
+        <FeedTime at={newest.data} />
+      </span>
+    </>
+  );
+  const donationLines = logs.length > 1 && (
+    <div className='mt-3 flex flex-col gap-2'>
+      {logs.map((log, index) => (
+        <DonationLine key={log.id ?? `${log.data}-${index}`} log={log} />
+      ))}
+    </div>
+  );
+
   return (
     <div
-      className={`force-dark support-warm relative my-3 flex flex-col overflow-hidden rounded-lg transition-all duration-base bg-zinc-900/60`}>
-      <HeroPattern
-        className='light-hide opacity-[0.1]'
-        maskImage='linear-gradient(to right, black 0%, transparent 60%)'
-      />
-      <div className='pointer-events-none absolute inset-0 light-hide bg-gradient-to-r from-orange-500/15 via-transparent to-transparent' />
-      <div className='relative z-10 flex flex-wrap items-center gap-3 px-3 py-3 sm:px-5 sm:py-4'>
-        <div className='min-w-0 flex-1'>
-          <p className='text-xs font-semibold text-orange-400'>
-            {logs.some((log) => log.renewal)
-              ? t("monthly_supporter")
-              : t("new_supporter")}
-          </p>
-          <h3 className='text-sm font-bold text-white sm:text-base'>
+      className={cn(
+        FEED_CARD,
+        "force-dark support-warm relative overflow-hidden px-4 py-4 sm:px-6 sm:py-5",
+      )}>
+      <SupportBackdrop />
+
+      {uid ? (
+        <div className='relative z-10 grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3'>
+          <FeedPlayer
+            uid={uid}
+            userName={name}
+            avatarUrl={avatarUrl}
+            guildBadge={guildBadge}
+            meta={meta}
+          />
+          {reactionLogId && (
+            <LogReaction
+              logId={reactionLogId}
+              reactions={reactors}
+              currentUserId={currentUserId}
+              disabled={uid === currentUserId}
+              fameAmount={fameAmount}
+              awardedFame={awardedFame}
+              recipientName={name}
+              showHint={showMotivateHint}
+            />
+          )}
+          <div className='col-span-2 min-w-0 sm:pl-14'>
+            <h3 className='text-[15px] font-bold leading-snug text-white first-letter:uppercase sm:text-base'>
+              {getDonationSentence(logs, t)}
+            </h3>
+            {donationLines}
+          </div>
+        </div>
+      ) : (
+        <div className='relative z-10'>
+          <p className='text-xs text-zinc-400'>{meta}</p>
+          <h3 className='mt-1 text-[15px] font-bold leading-snug text-white sm:text-base'>
             {getDonationHeadline(logs, t)}
           </h3>
-        </div>
-        <span className='ml-auto shrink-0 text-[11px] text-zinc-400'>
-          {date.toLocaleDateString()} {addZeroToTime(date.getHours())}:
-          {addZeroToTime(date.getMinutes())}
-        </span>
-      </div>
-
-      {logs.length > 1 && (
-        <div className='relative z-10 flex flex-col gap-2 px-3 pb-4 sm:px-5'>
-          {logs.map((log, index) => (
-            <DonationLine key={log.id ?? `${log.data}-${index}`} log={log} />
-          ))}
-        </div>
-      )}
-
-      {uid && (
-        <div className='relative z-10 flex items-center gap-2 px-3 pb-4 sm:gap-2.5 sm:px-5'>
-          <span className='inline-flex min-w-0 items-center gap-2 font-semibold text-zinc-200'>
-            <UserLink
-              uid={uid}
-              userName={userName ?? getDonationName(newest, t)}
-              avatarUrl={avatarUrl ?? undefined}
-              guildBadge={guildBadge}
-              avatarClassName={AVATAR_SHRINK}
-              nameClassName='text-[15px] text-zinc-100 sm:ml-2'
-              guildBadgeClassName='hidden sm:inline-flex'
-            />
-          </span>
-          {reactionLogId && (
-            <div className='ml-auto shrink-0'>
-              <LogReaction
-                logId={reactionLogId}
-                reactions={reactors}
-                currentUserId={currentUserId}
-                disabled={uid === currentUserId}
-                fameAmount={fameAmount}
-                awardedFame={awardedFame}
-                recipientName={userName ?? getDonationName(newest, t)}
-                showHint={showMotivateHint}
-              />
-            </div>
-          )}
+          {donationLines}
         </div>
       )}
     </div>
@@ -1539,6 +1351,7 @@ const GroupedLogLine = ({
   onOpenLeaderboard: (exerciseId: string, exerciseTitle: string) => void;
 }) => {
   const { t } = useTranslation(["common", "exercises", "feed"]);
+  const intlLocale = useIntlLocale();
 
   if (type === "song") {
     const songLog = log as FirebaseLogsSongsInterface;
@@ -1611,6 +1424,16 @@ const GroupedLogLine = ({
         facts={[
           recLog.songTitle && `${recLog.songArtist} - ${recLog.songTitle}`,
         ]}
+        media={
+          <RecordingThumb
+            videoUrl={recLog.videoUrl}
+            onOpen={
+              recLog.recordingId
+                ? () => onViewRecording(recLog.recordingId as string)
+                : undefined
+            }
+          />
+        }
       />
     );
   }
@@ -1931,7 +1754,12 @@ const GroupedLogLine = ({
 
   // What the session was about. Usually one thing; a plan logged with a single
   // song names both, each on its own row.
-  const subjects: { title: React.ReactNode; facts?: React.ReactNode[] }[] = [];
+  const subjects: {
+    title: React.ReactNode;
+    facts?: React.ReactNode[];
+    thumb?: React.ReactNode;
+    media?: React.ReactNode;
+  }[] = [];
 
   if (bossTitle) {
     subjects.push({
@@ -2009,27 +1837,35 @@ const GroupedLogLine = ({
     );
   }
 
-  if (practicedSongs.length > 0 && !hidesPrimarySong) {
+  if (practicedSongs.length > 1 && !hidesPrimarySong) {
     subjects.push({
       title: (
         <Interpolate
-          text={t("common:song_status.practiced", {
-            count: practicedSongs.length,
-          })}
+          text={t("feed:practiced_item")}
           values={{
-            song: practicedSongs.map((song, index) => (
-              <Fragment
-                key={song.songId || `${song.songArtist}-${song.songTitle}`}>
-                {index > 0 && <span className='text-zinc-500'>, </span>}
-                <SongReference
-                  song={song}
-                  info={song.songId ? songTiers[song.songId] : undefined}
-                />
-              </Fragment>
-            )),
+            item: (
+              <span className={FEED_OBJECT}>
+                {t("feed:song_count_other", { count: practicedSongs.length })}
+              </span>
+            ),
           }}
         />
       ),
+      media: <FeedSongTiles songs={practicedSongs} infoById={songTiers} />,
+    });
+  } else if (practicedSongs.length === 1 && !hidesPrimarySong) {
+    const [song] = practicedSongs;
+    const info = song.songId ? songTiers[song.songId] : undefined;
+
+    subjects.push({
+      title: (
+        <Interpolate
+          text={t("common:song_status.practiced", { count: 1 })}
+          values={{ song: <SongReference song={song} info={info} /> }}
+        />
+      ),
+      // A song nobody found a cover for keeps its plain row: an empty square says nothing.
+      thumb: info?.coverUrl && <FeedSongCover coverUrl={info.coverUrl} />,
     });
   }
 
@@ -2060,14 +1896,33 @@ const GroupedLogLine = ({
   const scoreStat = (
     score: number,
     rank: number | null | undefined,
-  ): FeedStat => ({
-    label: t("feed:stat.score"),
-    value: rank != null ? score : ranked(score),
-  });
+  ): FeedStat => {
+    const shownScore = score.toLocaleString(intlLocale);
+    return {
+      kind: "score",
+      label: t("feed:stat.score"),
+      value: rank != null ? shownScore : ranked(shownScore),
+    };
+  };
   const placeStat = (rank: number | null | undefined): FeedStat =>
     rank != null && {
+      kind: "place",
       label: t("feed:stat.place"),
-      value: ranked(formatExercisePlace(rank), t("feed:leaderboard_place_hint")),
+      value: ranked(
+        isPodiumPlace(rank) ? (
+          // The leaderboard's own medal. Pulled in, so it doesn't make its row taller.
+          <span
+            className={cn(
+              placeKeyClass(rank, false),
+              "-my-0.5 h-6 w-7 rounded-md text-lg",
+            )}>
+            {rank}
+          </span>
+        ) : (
+          formatExercisePlace(rank)
+        ),
+        t("feed:leaderboard_place_hint"),
+      ),
     };
 
   // Always in this order, so the eye finds the same number in the same column on every card —
@@ -2087,6 +1942,7 @@ const GroupedLogLine = ({
     return [
       pointsStat(session.points, t("feed:stat.points")),
       sessionTimeMs > 0 && {
+        kind: "time",
         label: t("feed:stat.time"),
         value: (
           <span title={t("feed:session_time_hint")}>
@@ -2095,12 +1951,22 @@ const GroupedLogLine = ({
         ),
       },
       mic && scoreStat(mic.score, mic.rank),
-      mic && { label: t("feed:stat.accuracy"), value: `${mic.accuracy}%` },
+      mic && {
+        kind: "accuracy",
+        label: t("feed:stat.accuracy"),
+        value: `${mic.accuracy}%`,
+      },
       // Older logs and metronome-less exercises carry no tempo — say nothing rather than guess one.
       mic &&
         mic.bpm != null && {
+          kind: "tempo",
           label: t("feed:stat.tempo"),
-          value: `${mic.bpm} BPM`,
+          value: (
+            <span>
+              {mic.bpm}
+              <span data-unit> BPM</span>
+            </span>
+          ),
         },
       mic && placeStat(mic.rank),
       ear && scoreStat(ear.score, ear.rank),
@@ -2113,6 +1979,41 @@ const GroupedLogLine = ({
     runs && runs.length > 1
       ? runs.map((run) => statsFor(run as FirebaseLogsInterface))
       : undefined;
+  // What the runs paid together, for the phone's table that has no column for it.
+  const foldedPoints =
+    runs && runStats && getFeedRunColumns(runStats).foldsPoints
+      ? runs.reduce(
+          (sum, run) => sum + ((run as FirebaseLogsInterface).points ?? 0),
+          0,
+        )
+      : null;
+
+  // A boss's exercise is generated for the fight, so a best on it says nothing.
+  const hasNewBest =
+    !bossTitle &&
+    (runs ?? [log]).some((run) => isNewBest(run as FirebaseLogsInterface));
+  const sessionFacts = [
+    runStats && (
+      <>
+        ×{runStats.length}
+        {foldedPoints !== null && (
+          <span className='ml-2 inline-flex items-center gap-1 font-semibold text-zinc-300 sm:hidden'>
+            {foldedPoints}
+            <img
+              src='/images/tokens/pick.png'
+              alt={t("feed:stat.points")}
+              className='h-3.5 w-3.5 object-contain'
+            />
+          </span>
+        )}
+      </>
+    ),
+    hasNewBest && (
+      <span className='font-semibold text-emerald-400'>
+        {t("feed:new_best")}
+      </span>
+    ),
+  ];
 
   return (
     <>
@@ -2120,63 +2021,26 @@ const GroupedLogLine = ({
         <FeedRow
           key={index}
           title={subject.title}
-          facts={
-            index === 0 && runStats
-              ? [...(subject.facts ?? []), `×${runStats.length}`]
-              : subject.facts
-          }
+          media={subject.media}
           // The session's points, time and score belong to its first row.
-          stats={index === 0 ? sessionStats : undefined}
-          runs={index === 0 ? runStats : undefined}
+          {...(index === 0
+            ? {
+                thumb: subject.thumb,
+                facts: [...(subject.facts ?? []), ...sessionFacts],
+                stats: sessionStats,
+                runs: runStats,
+              }
+            : { facts: subject.facts })}
         />
       ))}
 
-      {genericLog.newLevel?.isNewLevel && (
-        <FeedRow
-          title={
-            <Interpolate
-              text={t("feed:reached_level")}
-              values={{
-                level: (
-                  <span className={FEED_OBJECT}>
-                    {genericLog.newLevel.level}
-                  </span>
-                ),
-              }}
-            />
-          }
-        />
-      )}
-
-      {!!genericLog.streakMilestone && (
-        <FeedRow
-          title={
-            <Interpolate
-              text={t("feed:reached_streak")}
-              values={{
-                days: (
-                  <span className={FEED_OBJECT}>
-                    {genericLog.streakMilestone}
-                  </span>
-                ),
-              }}
-            />
-          }
-        />
-      )}
-
-      {genericLog.newAchievements?.length > 0 && (
-        <FeedRow
-          title={
-            <span className='inline-flex flex-wrap items-center gap-2'>
-              {t("common:logsBox.achievements")}
-              {genericLog.newAchievements.map((achievement, index) => (
-                <AchievementIcon key={index} id={achievement} />
-              ))}
-            </span>
-          }
-        />
-      )}
+      <FeedMilestones
+        level={
+          genericLog.newLevel?.isNewLevel ? genericLog.newLevel.level : undefined
+        }
+        streakDays={genericLog.streakMilestone}
+        achievements={genericLog.newAchievements}
+      />
     </>
   );
 };
@@ -2199,10 +2063,8 @@ const GroupedLogItem = ({
   onOpenLeaderboard: (exerciseId: string, exerciseTitle: string) => void;
 }) => {
   const { t } = useTranslation("feed");
-  const dateLocale = useDateFnsLocale();
   const [isExpanded, setIsExpanded] = useState(false);
   const representative = group.logs[0] as FirebaseLogsInterface;
-  const date = new Date(getLogTimestampMs(group.logs[0]));
   const fameAmount = calculateGroupFame(group);
   const { uid, userName, avatarUrl, guildBadge } =
     representative;
@@ -2229,29 +2091,14 @@ const GroupedLogItem = ({
           width, so what a row paid always lands on the same right edge. From `sm` up the rows start
           where the name does, leaving the avatar a column of its own. */}
       <div className='grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3'>
-        <div className='flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1'>
-          <span className='inline-flex min-w-0 items-center gap-2 font-semibold text-zinc-200'>
-            <UserLink
-              uid={uid}
-              userName={userName}
-              avatarUrl={avatarUrl ?? undefined}
-              guildBadge={guildBadge}
-              avatarEffect={worn.avatar}
-              avatarClassName={AVATAR_SHRINK}
-              nameClassName='text-[15px] text-zinc-100 sm:ml-2'
-              guildBadgeClassName='hidden sm:inline-flex'
-            />
-          </span>
-          <span className='flex shrink-0 items-center gap-1.5 text-xs text-zinc-400'>
-            <span className='hidden sm:inline'>
-              {formatLogTime(date, new Date(), {
-                locale: dateLocale,
-                justNow: t("just_now"),
-                short: true,
-              })}
-            </span>
-          </span>
-        </div>
+        <FeedPlayer
+          uid={uid}
+          userName={userName}
+          avatarUrl={avatarUrl}
+          guildBadge={guildBadge}
+          avatarEffect={worn.avatar}
+          meta={<FeedTime at={getLogTimestampMs(group.logs[0])} />}
+        />
 
         {reactionLogId && (
           <LogReaction
@@ -2286,10 +2133,7 @@ const GroupedLogItem = ({
             <button
               type='button'
               onClick={() => setIsExpanded(true)}
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "self-start",
-              )}>
+              className={cn(FEED_CARD_KEY, "self-start")}>
               {t("show_more_count", { count: hiddenCount })}
             </button>
           )}
@@ -2305,7 +2149,7 @@ const Logs = ({
   hasOlderLogs,
   hasMoreLogs,
   onLoadMoreLogs,
-  showHighlights = false,
+  contained = false,
 }: LogsBoxLayoutProps) => {
   const { t } = useTranslation("feed");
   const isMobile = useResponsiveStore((state) => state.isMobile);
@@ -2349,7 +2193,7 @@ const Logs = ({
 
   // Where each calendar day starts in the feed. Pinned donations sit above the stream out of
   // order, so they get no heading and don't count as the day before the first real one.
-  const intlLocale = useIntlLocale();
+  const wordLocale = useIntlWordLocale();
   const dayHeadings = useMemo(
     () =>
       getFeedDayHeadings(
@@ -2357,9 +2201,9 @@ const Logs = ({
           index < pinnedCount ? null : getLogTimestampMs(group.logs[0]),
         ),
         now,
-        intlLocale,
+        wordLocale,
       ),
-    [groups, pinnedCount, now, intlLocale],
+    [groups, pinnedCount, now, wordLocale],
   );
 
   const songIds = useMemo(
@@ -2401,9 +2245,9 @@ const Logs = ({
 
   return (
     <>
-      <div className='mb-2 mt-4 flex flex-wrap items-center gap-x-8 gap-y-2 px-3 empty:hidden lg:flex-nowrap lg:items-stretch'>
-        <OnlineUsers onOpenActivity={setPreview} />
-        {showHighlights && !isMobile && (
+      <div className='mb-2 mt-4 flex flex-wrap items-center gap-x-8 gap-y-2 px-1 empty:hidden sm:px-3 lg:flex-nowrap lg:items-stretch'>
+        <OnlineUsers onOpenActivity={setPreview} contained={contained} />
+        {!contained && !isMobile && (
           <CommunityHighlights
             logs={logs}
             currentUserId={currentUserId}
@@ -2421,14 +2265,14 @@ const Logs = ({
           "topPlayers";
 
         return (
-          <div key={key} className='mr-2'>
+          <div key={key} className={cn(contained && "mr-2")}>
             {dayHeadings[groupIndex] && (
               <h3 className='mb-1 mt-6 px-1 text-[13px] font-semibold text-zinc-400 first-letter:uppercase'>
                 {dayHeadings[groupIndex]}
               </h3>
             )}
             {group.type === "topPlayers" ? (
-              <FirebaseLogsTopPlayersItem
+              <SeasonRankingCard
                 log={representative as FirebaseLogsTopPlayersInterface}
                 currentUserId={currentUserId}
               />
@@ -2437,7 +2281,7 @@ const Logs = ({
                 log={representative as FirebaseLogsGuildLevelInterface}
               />
             ) : group.type === "duelResult" ? (
-              <FirebaseLogsDuelResultItem
+              <DuelResultCard
                 log={representative as FirebaseLogsDuelResultInterface}
                 currentUserId={currentUserId}
               />

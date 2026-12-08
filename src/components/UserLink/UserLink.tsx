@@ -39,6 +39,8 @@ interface UserLinkProps {
   avatarClassName?: string;
   /** e.g. `hidden sm:inline-flex` where a phone row has no room for the tag. */
   guildBadgeClassName?: string;
+  /** A quiet line under the name, on phones only — where a wide row puts it beside the name. */
+  phoneSubline?: React.ReactNode;
 }
 
 /**
@@ -58,6 +60,7 @@ export const UserLink = ({
   nameClassName,
   avatarClassName,
   guildBadgeClassName,
+  phoneSubline,
 }: UserLinkProps) => {
   const { getSupportMember } = useSupportTeam();
 
@@ -73,6 +76,21 @@ export const UserLink = ({
       avatarURL={avatarUrl || undefined}
       className={avatarClassName}
     />
+  );
+
+  const name = (
+    <>
+      {showName && (
+        <span className={cn("truncate", nameClassName)}>{userName}</span>
+      )}
+      {/* Not a link of its own: this whole row already is one, and an anchor
+          inside an anchor is markup the browser silently rearranges. */}
+      <GuildTagBadge
+        badge={guildBadge}
+        linked={false}
+        className={guildBadgeClassName}
+      />
+    </>
   );
 
   return (
@@ -94,16 +112,16 @@ export const UserLink = ({
             )}
           </AvatarDecoration>
         </div>
-        {showName && (
-          <span className={cn("truncate", nameClassName)}>{userName}</span>
+        {phoneSubline ? (
+          <span className='ml-1 flex min-w-0 flex-col sm:ml-0'>
+            <span className='flex min-w-0 items-center gap-2'>{name}</span>
+            <span className='truncate text-xs font-normal text-zinc-400 sm:hidden'>
+              {phoneSubline}
+            </span>
+          </span>
+        ) : (
+          name
         )}
-        {/* Not a link of its own: this whole row already is one, and an anchor
-            inside an anchor is markup the browser silently rearranges. */}
-        <GuildTagBadge
-          badge={guildBadge}
-          linked={false}
-          className={guildBadgeClassName}
-        />
       </Link>
     </UserTooltip>
   );

@@ -218,6 +218,8 @@ export const LogReaction = ({
             className={cn(
               PRESSABLE,
               "group relative flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs transition-[color,background-color,transform] duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 sm:gap-2 sm:px-3 sm:text-[13px]",
+              // One width for +4 and +30, so the keys line up down the feed.
+              "sm:min-w-[146px]",
               // Both faces are opaque: the button also sits on players' banners, where a tinted,
               // see-through face lost its colour and the two states read as the same dark key.
               // A motivated row is solid gold; one still waiting for you is a neutral key.
@@ -225,7 +227,7 @@ export const LogReaction = ({
               // motivating is one-way and there is nothing left to press.
               isReacted
                 ? "cursor-default border-b-0 border-t-[3px] border-t-amber-700 bg-amber-400 font-bold text-zinc-950 active:[clip-path:none] active:[translate:none]"
-                : "cursor-pointer border-b-zinc-950 bg-zinc-800 text-zinc-100 hover:bg-zinc-700",
+                : "cursor-pointer border-b-zinc-950 bg-zinc-700 text-zinc-100 hover:bg-zinc-600",
               showHint && !isReacted && "ring-1 ring-amber-400/40",
             )}>
             {showHint && !isReacted && (

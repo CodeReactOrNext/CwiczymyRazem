@@ -28,10 +28,11 @@ const LogsBoxButton = ({
     onClick={onClick}
     aria-pressed={active}
     aria-label={title}
-    className={cn(tabNavItemClass(active), "relative px-3 sm:px-4")}>
-    <Icon size='1em' className='shrink-0 text-base' />
-    {/* Phones get the icons alone, so four tabs still fit on one rail. */}
-    <span className='hidden sm:inline'>{title}</span>
+    className={cn(tabNavItemClass(active), "relative px-2.5 sm:px-4")}>
+    {/* Phones get the names alone: four bare icons had to be guessed, and without
+        them four names fit on one rail. */}
+    <Icon size='1em' className='hidden shrink-0 text-base sm:block' />
+    <span>{title}</span>
     {hasNewMessages && (
       // Inline next to the label rather than pinned to a corner; no cap, as before.
       <CountBadge

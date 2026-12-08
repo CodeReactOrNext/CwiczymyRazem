@@ -3,6 +3,7 @@ import {
   MOBILE_PANEL_SCROLL_CLASS,
   PANEL_SCROLL_CLASS,
   panelHeightClass,
+  panelSurfaceClass,
 } from "layouts/LogsBoxLayout/logsBoxPanel";
 import { describe, expect, it } from "vitest";
 
@@ -33,6 +34,21 @@ describe("panelHeightClass", () => {
     for (const tab of ["logs", "chat", "guild", "changelog"] as const) {
       expect(panelHeightClass({ tab, hasOwnHeight: true })).toBe("");
     }
+  });
+});
+
+describe("panelSurfaceClass", () => {
+  it("drops the panel under the cards on a phone's page, and keeps it from sm up", () => {
+    const classes = panelSurfaceClass(false).split(" ");
+
+    expect(classes).toEqual(
+      expect.arrayContaining(["bg-transparent", "p-0", "sm:bg-zinc-800/40"]),
+    );
+  });
+
+  it("keeps the drawer's padding on a phone, where nothing else holds the edges off", () => {
+    expect(panelSurfaceClass(true)).toContain("xs:p-5");
+    expect(panelSurfaceClass(true)).not.toContain("feed-on-page");
   });
 });
 

@@ -28,7 +28,8 @@ export const CosmeticBanner = ({ item, className }: CosmeticBannerProps) => {
         aria-hidden
         className={cn(
           "pointer-events-none absolute inset-0 overflow-hidden",
-          styles.phoneBand,
+          // The analyser stands on its bottom edge, so it needs a shorter box, not a fade.
+          item.drawn === "led" ? styles.ledBand : styles.phoneBand,
           className,
         )}>
         <DrawnBanner look={item.drawn} />

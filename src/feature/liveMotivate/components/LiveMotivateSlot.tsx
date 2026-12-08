@@ -25,6 +25,8 @@ interface LiveMotivateSlotProps {
   sessionKey: number;
   /** The avatar, exactly as the Live Now row draws it. */
   children: ReactNode;
+  /** The player's name beside the avatar, where the row has room. The key slides out in its place. */
+  label?: ReactNode;
 }
 
 /**
@@ -33,7 +35,7 @@ interface LiveMotivateSlotProps {
  * second tap on the avatar still goes to the profile. Once used, the key is gone for the rest of
  * that session and the row marks the avatar instead.
  */
-export const LiveMotivateSlot = ({ recipientId, recipientName, sessionKey, children }: LiveMotivateSlotProps) => {
+export const LiveMotivateSlot = ({ recipientId, recipientName, sessionKey, children, label }: LiveMotivateSlotProps) => {
   const { t } = useTranslation("feed");
   const dispatch = useAppDispatch();
   const sentKey = liveSentKey(recipientId, sessionKey);
@@ -154,9 +156,30 @@ export const LiveMotivateSlot = ({ recipientId, recipientName, sessionKey, child
           </span>
         </button>
       )}
+
+      {label && (
+        <div
+          data-state={shown}
+          className={cn(
+            "ml-3.5 max-w-28 overflow-hidden transition-[max-width,opacity,margin] duration-base",
+            !isSent &&
+              "group-hover/live:ml-0 group-hover/live:max-w-0 group-hover/live:opacity-0 data-[state=open]:ml-0 data-[state=open]:max-w-0 data-[state=open]:opacity-0",
+          )}>
+          {label}
+        </div>
+      )}
     </div>
   );
 };
+
+/** What a practicing avatar wears while it can still be motivated: the coin it would get. */
+export const LiveMotivateCoin = ({ className }: { className?: string }) => (
+  <img
+    src='/images/tokens/coin.png'
+    alt=''
+    className={cn("h-5 w-5 rounded-full bg-zinc-950 object-contain p-px", className)}
+  />
+);
 
 /** What a motivated avatar wears in place of its corner mark until that session ends. */
 export const LiveMotivatedMark = ({ className }: { className?: string }) => (

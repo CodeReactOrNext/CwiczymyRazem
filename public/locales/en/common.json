@@ -75,12 +75,10 @@
     "lvl_up": "Lvl up to",
     "lvl": "lvl",
     "achievement": "Achievement",
-    "achievements": "Achievements:",
     "got_points": "got {{points}}",
     "points": "pt",
     "top_players": "Season Ranking",
-    "level": "Level",
-    "days_left": "days left"
+    "level": "Level"
   },
   "calendar": {
     "title": "Activity Calendar",

@@ -75,6 +75,13 @@ export interface FirebaseUserExceriseLog {
   songs?: ReportSongEntry[];
 }
 
+export interface LoggedScoreRecord {
+  exerciseTitle: string;
+  score: number;
+  /** The score it beat: 0 on a first run of the exercise. Absent on older logs. */
+  previousScore?: number;
+}
+
 export interface FirebaseLogsInterface {
   timestamp: string | number | Date;
   uid: string;
@@ -131,9 +138,11 @@ export interface FirebaseLogsInterface {
     maxStreak?: boolean;
     newLevel?: boolean;
   };
+  /** Personal bests the session set, one per way of scoring. */
   exerciseRecords?: {
-    micHighScore?: { exerciseTitle: string; score: number; accuracy: number };
-    earTrainingHighScore?: { exerciseTitle: string; score: number };
+    micHighScore?: LoggedScoreRecord & { accuracy: number };
+    earTrainingHighScore?: LoggedScoreRecord;
+    clickHighScore?: LoggedScoreRecord & { accuracy: number };
   };
   micPerformance?: {
     score: number;
@@ -165,24 +174,6 @@ export interface FirebaseLogsInterface {
 export interface LoggedBossRun {
   bossId: string;
   phase: number;
-}
-
-interface FirebaseLogsAchievementsInterface {
-  uid: string;
-  userName: string;
-  achievements: AchievementList[];
-  timestamp: string | number | Date;
-  data?: string;
-  avatarUrl: string | null;
-}
-
-interface FirebaseLogsLvlInterface {
-  uid: string;
-  userName: string;
-  lvl: number;
-  timestamp: string | number | Date;
-  data?: string;
-  avatarUrl: string | null;
 }
 
 export interface FirebaseLogsTopPlayersInterface {

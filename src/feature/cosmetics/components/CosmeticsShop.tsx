@@ -135,7 +135,7 @@ export const CosmeticsShop = ({
               "relative overflow-hidden rounded-xl px-4 py-4",
               bannerNeedsDarkCard(item)
                 ? "force-dark bg-zinc-900"
-                : "bg-zinc-900/60",
+                : "feed-card",
             )}>
             <CosmeticBanner item={item} />
             <div className='relative z-10 flex flex-col gap-3'>

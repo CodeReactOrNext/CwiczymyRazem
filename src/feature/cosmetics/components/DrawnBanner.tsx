@@ -30,21 +30,35 @@ const Canvas = ({ setup, style }: { setup: CanvasSetup; style?: CSSProperties })
   return <canvas ref={ref} aria-hidden className='absolute inset-0 h-full w-full' style={style} />;
 };
 
-/** Spectrum analyser in LEDs, falling away towards the text. Steps ten times a second. */
+/** A card is never this low, so a canvas that is must be the band a phone gets. */
+const LED_BAND_MAX_HEIGHT = 90;
+
+/**
+ * Spectrum analyser in LEDs, falling away towards the text. Steps ten times a second.
+ *
+ * The bars stand on the canvas' bottom edge. On a phone that canvas is only the band behind the
+ * player's name (`.ledBand`): with the whole card for a canvas the bars stood under the fade that
+ * keeps the lines below readable, and all that was left to see was the unlit dots. The band gets
+ * finer dots, and its loudest bars in the middle — the right end is behind the Motivate key.
+ */
 const ledSetup =
   (dark: boolean): CanvasSetup =>
   (g, width, height) => {
-    const pitch = 10;
-    const dot = 2.6;
+    const isBand = height < LED_BAND_MAX_HEIGHT;
+    const pitch = isBand ? 7 : 10;
+    const dot = isBand ? 1.9 : 2.6;
+    const floor = isBand ? 2 : 6;
+    const peak = isBand ? 9 : 11;
+    const [green, amber] = isBand ? [4, 6] : [5, 8];
     const columns = Math.ceil((width * 0.6) / pitch);
-    const rows = Math.floor((height - 6) / pitch);
+    const rows = Math.floor((height - floor) / pitch);
     const random = seeded(5);
     const cols = Array.from({ length: columns }, () => ({ p: random() * 9, q: random() * 9 }));
     const off = dark ? "rgba(255,255,255,0.07)" : "rgba(24,24,27,0.08)";
     const lit = (row: number) =>
-      row < 5
+      row < green
         ? dark ? "#34d399" : "#10b981"
-        : row < 8
+        : row < amber
           ? dark ? "#fbbf24" : "#f59e0b"
           : dark ? "#fb7185" : "#f43f5e";
     let last = -1;
@@ -58,19 +72,21 @@ const ledSetup =
 
       cols.forEach((c, i) => {
         const k = i / columns;
-        const env = Math.pow(1 - k, 0.75) * (0.72 + 0.28 * Math.sin(i * 0.33 + 1.2));
+        const env = isBand
+          ? 0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, k * 1.15))
+          : Math.pow(1 - k, 0.75) * (0.72 + 0.28 * Math.sin(i * 0.33 + 1.2));
         const v =
           0.62 +
           0.24 * Math.sin(s * 2.1 + c.p + i * 0.5) +
           0.2 * Math.sin(s * 5.3 + c.q) +
           0.1 * Math.sin(s * 9.7 + i);
-        const on = Math.max(1, Math.round(Math.max(0, v) * env * 11));
+        const on = Math.max(1, Math.round(Math.max(0, v) * env * peak));
         const x = width - 9 - i * pitch - pitch / 2;
         // Fades in from the left of the analyser, like every other look.
         g.globalAlpha = Math.min(1, (1 - k) * 2.2);
 
         for (let r = 0; r < rows; r++) {
-          const y = height - 6 - r * pitch - pitch / 2;
+          const y = height - floor - r * pitch - pitch / 2;
           g.fillStyle = r < on ? lit(r) : off;
           g.beginPath();
           g.arc(x, y, dot, 0, Math.PI * 2);

@@ -57,6 +57,11 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 4.5rem, transparent 8.5rem);
     mask-image: linear-gradient(to bottom, #000 4.5rem, transparent 8.5rem);
   }
+
+  /* As deep as the row with the name and the Motivate key: the sentence starts under it. */
+  .ledBand {
+    height: 4.375rem;
+  }
 }
 
 .bannerArt {

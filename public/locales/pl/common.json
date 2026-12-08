@@ -71,12 +71,10 @@
     "lvl_up": "Awans na",
     "lvl": "poz.",
     "achievement": "Osiągnięcie",
-    "achievements": "Osiągnięcia:",
     "got_points": "zdobył {{points}}",
     "points": "pkt",
     "top_players": "Ranking sezonu",
-    "level": "Poziom",
-    "days_left": "dni do końca"
+    "level": "Poziom"
   },
   "calendar": {
     "title": "Kalendarz aktywności",

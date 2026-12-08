@@ -44,7 +44,7 @@ Es lo más parecido a unos ingresos que tiene la app. Publica una vez los ejerci
 
 Hay una cosa por la que te pagan por hacerla tú mismo: **valorar la dificultad de una canción** paga 3 de Fame la primera vez que valoras una canción dada. Poco, pero te cuesta cinco segundos y las valoraciones son lo que hace útiles los niveles de dificultad para todos los demás.
 
-**Motivar a alguien mientras toca** os paga a los dos. Pasa el ratón en Live Now sobre un jugador con el avatar latiendo y pulsa Motivar: recibe 15 de Fama al momento, con una burbuja en su sesión, y tú recibes 3. Una vez por jugador y sesión, hasta 10 al día. Si tres jugadores motivan a la misma persona en un minuto, es un Hype y recibe 10 más.
+**Motivar a alguien mientras toca** os paga a los dos. Encima de la actividad, en el grupo de quienes están practicando, pasa el ratón sobre un jugador con una moneda en el avatar y pulsa Motivar: recibe 15 de Fama al momento, con una burbuja en su sesión, y tú recibes 3. Una vez por jugador y sesión, hasta 10 al día. Si tres jugadores motivan a la misma persona en un minuto, es un Hype y recibe 10 más.
 
 ## Y vender
 

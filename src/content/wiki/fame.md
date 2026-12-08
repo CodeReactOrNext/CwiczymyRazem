@@ -44,7 +44,7 @@ This is the closest thing to income the app has. Publish the exercises you write
 
 There's one thing you get paid for doing yourself: **rating a song's difficulty** pays 3 Fame the first time you rate a given song. Small, but it costs you five seconds and the ratings are what make the difficulty tiers useful for everyone else.
 
-**Motivating someone while they play** pays both of you. Hover over a player in Live Now whose avatar is pulsing and press Motivate: they get 15 Fame on the spot, with a bubble in their session, and you get 3. One per player per session, up to 10 a day. When three players motivate the same person within a minute, that's a Hype, and it adds 10 more for them.
+**Motivating someone while they play** pays both of you. Hover over a player marked with a coin, in the practicing group above the activity feed, and press Motivate: they get 15 Fame on the spot, with a bubble in their session, and you get 3. One per player per session, up to 10 a day. When three players motivate the same person within a minute, that's a Hype, and it adds 10 more for them.
 
 ## And selling
 

@@ -44,7 +44,7 @@ To najbliższa dochodowi rzecz, jaką ma aplikacja. Opublikuj raz napisane ćwic
 
 Jest jedna rzecz, za którą dostajesz zapłatę, robiąc ją sam: **ocena trudności utworu** płaci 3 Fame za pierwszym razem, gdy oceniasz dany utwór. Mało, ale kosztuje pięć sekund, a oceny sprawiają, że poziomy trudności są użyteczne dla wszystkich innych.
 
-**Motywowanie kogoś w trakcie grania** płaci wam obojgu. Najedź w Live Now na gracza z pulsującym avatarem i naciśnij Motywuj: dostaje od razu 15 Fame i dymek w swojej sesji, a ty 3. Raz na gracza w jednej sesji, do 10 dziennie. Gdy trzech graczy zmotywuje tę samą osobę w ciągu minuty, robi się Hype i dostaje ona jeszcze 10.
+**Motywowanie kogoś w trakcie grania** płaci wam obojgu. Nad listą aktywności, w grupie ćwiczących, najedź na gracza z monetą przy avatarze i naciśnij Motywuj: dostaje od razu 15 Fame i dymek w swojej sesji, a ty 3. Raz na gracza w jednej sesji, do 10 dziennie. Gdy trzech graczy zmotywuje tę samą osobę w ciągu minuty, robi się Hype i dostaje ona jeszcze 10.
 
 ## I sprzedaż
 

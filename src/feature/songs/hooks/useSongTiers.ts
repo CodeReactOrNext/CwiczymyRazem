@@ -5,7 +5,7 @@ import { collection, documentId, query, where } from "firebase/firestore";
 import { db } from "utils/firebase/client/firebase.utils";
 import { trackedGetDocs } from "utils/firebase/client/firestoreTracking";
 
-export type SongTierInfo = Pick<Song, "tier" | "avgDifficulty">;
+export type SongTierInfo = Pick<Song, "tier" | "avgDifficulty" | "coverUrl">;
 
 /** Firestore `in` queries accept at most 10 ids per query. */
 const CHUNK_SIZE = 10;
@@ -31,7 +31,11 @@ const getSongTiersByIds = async (
       const data = docSnap.data() as Song;
       const avgDifficulty =
         data.avgDifficulty ?? calculateAverageDifficulty(data.difficulties || []);
-      tiers[docSnap.id] = { tier: data.tier, avgDifficulty };
+      tiers[docSnap.id] = {
+        tier: data.tier,
+        avgDifficulty,
+        coverUrl: data.coverUrl,
+      };
     });
   });
 
@@ -39,7 +43,7 @@ const getSongTiersByIds = async (
 };
 
 /**
- * Tier/difficulty lookup for songs referenced by id (e.g. activity-feed log
+ * Tier, difficulty and cover lookup for songs referenced by id (e.g. activity-feed log
  * entries, which only carry title/artist/id). Missing ids are simply absent
  * from the returned map (deleted songs, legacy logs).
  */

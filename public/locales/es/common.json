@@ -71,12 +71,10 @@
     "lvl_up": "Sube al nivel",
     "lvl": "nv.",
     "achievement": "Logro",
-    "achievements": "Logros:",
     "got_points": "obtuvo {{points}}",
     "points": "pts",
     "top_players": "Clasificación de la temporada",
-    "level": "Nivel",
-    "days_left": "días restantes"
+    "level": "Nivel"
   },
   "calendar": {
     "title": "Calendario de actividad",

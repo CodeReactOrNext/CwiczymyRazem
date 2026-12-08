@@ -25,8 +25,7 @@ export const DiscordPromoCard = ({
   return (
     <div
       className={cn(
-        "relative my-3 overflow-hidden rounded-xl transition-colors duration-base",
-        "bg-zinc-900/60",
+        "feed-card relative my-4 overflow-hidden rounded-[14px]",
       )}>
       <HeroPattern
         variant='community'

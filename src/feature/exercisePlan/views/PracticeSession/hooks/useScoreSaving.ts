@@ -95,9 +95,9 @@ export interface RunStanding {
 }
 
 export interface ScoreRecords {
-  micHighScore?:         { exerciseTitle: string; score: number; accuracy: number };
-  earTrainingHighScore?: { exerciseTitle: string; score: number };
-  clickHighScore?:       { exerciseTitle: string; score: number; accuracy: number };
+  micHighScore?:         { exerciseTitle: string; score: number; accuracy: number; previousScore: number };
+  earTrainingHighScore?: { exerciseTitle: string; score: number; previousScore: number };
+  clickHighScore?:       { exerciseTitle: string; score: number; accuracy: number; previousScore: number };
 }
 
 export function useScoreSaving({
@@ -290,7 +290,7 @@ export function useScoreSaving({
       if (result.isNewRecord) {
         exerciseRecordsRef.current = {
           ...exerciseRecordsRef.current,
-          micHighScore: { exerciseTitle: exTitle, score: snap.score, accuracy: snap.accuracy },
+          micHighScore: { exerciseTitle: exTitle, score: snap.score, accuracy: snap.accuracy, previousScore: result.previousScore },
         };
       }
     }
@@ -313,7 +313,7 @@ export function useScoreSaving({
       if (result.isNewRecord) {
         exerciseRecordsRef.current = {
           ...exerciseRecordsRef.current,
-          earTrainingHighScore: { exerciseTitle: exTitle, score: earTrainingScore },
+          earTrainingHighScore: { exerciseTitle: exTitle, score: earTrainingScore, previousScore: result.previousScore },
         };
       }
     }
@@ -326,7 +326,7 @@ export function useScoreSaving({
       if (result.isNewRecord) {
         exerciseRecordsRef.current = {
           ...exerciseRecordsRef.current,
-          clickHighScore: { exerciseTitle: exTitle, score: snap.score, accuracy: snap.accuracy },
+          clickHighScore: { exerciseTitle: exTitle, score: snap.score, accuracy: snap.accuracy, previousScore: result.previousScore },
         };
       }
     }

@@ -48,12 +48,10 @@
     "lvl_up": "レベルアップ：",
     "lvl": "Lv",
     "achievement": "実績",
-    "achievements": "実績：",
     "got_points": "{{points}}獲得",
     "points": "pt",
     "top_players": "シーズンランキング",
-    "level": "レベル",
-    "days_left": "日残り"
+    "level": "レベル"
   },
   "calendar": {
     "title": "アクティビティカレンダー",

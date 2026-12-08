@@ -31,3 +31,22 @@ export const useIntlLocale = (): string | undefined => {
   const locale = useActiveLocale();
   return locale === "en" ? undefined : locale;
 };
+
+/**
+ * The same for `Intl` output that is words — a weekday, a month, "yesterday". Those must be in the
+ * app's language, so English takes the browser's region only when the browser is English itself:
+ * on a Polish one `useIntlLocale` put "Wczoraj" in an English feed.
+ */
+export const getIntlWordLocale = (
+  locale: AppLocale,
+  browserLanguage: string | undefined,
+): string =>
+  locale === "en" && browserLanguage && /^en(-|$)/i.test(browserLanguage)
+    ? browserLanguage
+    : locale;
+
+export const useIntlWordLocale = (): string =>
+  getIntlWordLocale(
+    useActiveLocale(),
+    typeof navigator === "undefined" ? undefined : navigator.language,
+  );
