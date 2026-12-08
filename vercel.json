@@ -48,6 +48,10 @@
     {
       "path": "/api/cron/duels",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/feedback-discord",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

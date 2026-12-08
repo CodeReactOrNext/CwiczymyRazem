@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  DISCORD_EMPTY_BODY,
   escapeMaskedLinks,
   feedbackChannelId,
   isFeedbackDiscordConfigured,
   isNewerSnowflake,
   matchFeedbackTag,
   nextStatusTags,
+  pickDiscordFeedbackPosts,
+  snowflakeDate,
+  toDiscordFeedbackPost,
   toFeedbackReplies,
 } from "./feedbackDiscord";
 
@@ -203,5 +207,84 @@ describe("toFeedbackReplies", () => {
 
   it("has no cursor for an empty page", () => {
     expect(toFeedbackReplies([])).toEqual({ replies: [], newestId: null });
+  });
+});
+
+describe("snowflakeDate", () => {
+  it("reads the creation time out of a Discord id", () => {
+    expect(snowflakeDate("175928847299117063").toISOString()).toBe(
+      "2016-04-30T11:18:25.796Z",
+    );
+  });
+});
+
+describe("pickDiscordFeedbackPosts", () => {
+  const post = (id: string, parent: string, owner = "player") => ({
+    id,
+    guild_id: "g",
+    parent_id: parent,
+    owner_id: owner,
+    name: `Post ${id}`,
+  });
+
+  it("keeps people's posts in the feedback forums, oldest first, labelled by forum", () => {
+    const picked = pickDiscordFeedbackPosts(
+      [
+        post("300", "1523265954799419547"),
+        post("200", "1510298339470741615"),
+        post("250", "999"), // another channel
+        post("100", "1518320809100316782", "bot"), // the site's own post
+      ],
+      "bot",
+    );
+
+    expect(picked.map((entry) => [entry.post.id, entry.kind])).toEqual([
+      ["200", "bug"],
+      ["300", "feedback"],
+    ]);
+  });
+});
+
+describe("toDiscordFeedbackPost", () => {
+  const post = {
+    id: "175928847299117063",
+    guild_id: "g",
+    parent_id: "1510298339470741615",
+    owner_id: "u",
+    name: "  Tuner jumps  ",
+  };
+
+  it("takes the title from the post and the body from its opening message", () => {
+    expect(
+      toDiscordFeedbackPost(post, "bug", {
+        id: post.id,
+        type: 0,
+        content: "  It jumps on low E.  ",
+        timestamp: "2026-12-08T10:00:00.000Z",
+        author: { id: "u", username: "ola", global_name: "Ola", avatar: "abc" },
+        attachments: [{ url: "https://cdn/x.png", filename: "x.png" }],
+      }),
+    ).toEqual({
+      threadId: post.id,
+      guildId: "g",
+      kind: "bug",
+      title: "Tuner jumps",
+      body: "It jumps on low E.\nhttps://cdn/x.png",
+      authorName: "Ola",
+      authorAvatar: "https://cdn.discordapp.com/avatars/u/abc.png?size=64",
+      createdAt: new Date("2026-12-08T10:00:00.000Z"),
+      byBot: false,
+    });
+  });
+
+  it("still makes a thread when the opening message can't be read", () => {
+    expect(toDiscordFeedbackPost(post, "bug", null)).toMatchObject({
+      title: "Tuner jumps",
+      body: DISCORD_EMPTY_BODY,
+      authorName: "Discord",
+      authorAvatar: null,
+      createdAt: snowflakeDate(post.id),
+      byBot: false,
+    });
   });
 });

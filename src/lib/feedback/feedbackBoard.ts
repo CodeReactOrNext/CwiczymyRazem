@@ -36,9 +36,12 @@ import {
   feedbackDiscordUrl,
   type FeedbackPostInput,
   isFeedbackDiscordConfigured,
+  linkImportedFeedbackPost,
+  listDiscordFeedbackPosts,
   openFeedbackPost,
   postFeedbackComment,
   postFeedbackStatus,
+  readDiscordFeedbackPost,
   readFeedbackReplies,
   retagFeedbackPost,
 } from "lib/feedback/feedbackDiscord";
@@ -77,6 +80,12 @@ const ENTRIES_LIMIT = 500;
 
 /** How often a thread being read asks Discord for new replies. */
 const DISCORD_SYNC_MS = 60_000;
+
+/** Posts opened on Discord taken onto the board per run; the rest wait for the next. */
+const IMPORT_PER_RUN = 10;
+
+/** Firestore's cap on the values of an `in` query. */
+const IN_QUERY_MAX = 30;
 
 const threadRef = (number: number): DocumentReference =>
   firestore.collection(THREADS).doc(String(number));
@@ -518,6 +527,115 @@ export async function createFeedbackThread(
   });
 
   return { number };
+}
+
+/** The Discord posts among `threadIds` that already have a thread on the board. */
+const knownDiscordThreads = async (
+  threadIds: string[],
+): Promise<Set<string>> => {
+  const known = new Set<string>();
+  for (let start = 0; start < threadIds.length; start += IN_QUERY_MAX) {
+    const snap = await firestore
+      .collection(THREADS)
+      .where(
+        "discordThreadId",
+        "in",
+        threadIds.slice(start, start + IN_QUERY_MAX),
+      )
+      .get();
+    for (const doc of snap.docs as Array<{ data: () => DocumentData }>) {
+      known.add(String(doc.data().discordThreadId));
+    }
+  }
+  return known;
+};
+
+/**
+ * Takes the posts people opened straight on Discord onto the board, so a
+ * report needs no second trip to the site. Run by a cron: it reads the open
+ * posts in the feedback forums, skips the bot's own (the site opened those)
+ * and any already on the board, and files the rest as threads under the label
+ * their forum stands for. The post then gets the board's number in its name
+ * and a link to the site; replies flow back the way they do for any thread.
+ *
+ * Safe to run twice at once: each thread is written in a transaction that
+ * looks for its post again first.
+ */
+export async function importDiscordFeedbackPosts(): Promise<{
+  imported: number[];
+  waiting: number;
+}> {
+  const listed = await listDiscordFeedbackPosts();
+  if (!listed?.length) return { imported: [], waiting: 0 };
+
+  const known = await knownDiscordThreads(listed.map(({ post }) => post.id));
+  const fresh = listed.filter(({ post }) => !known.has(post.id));
+  const imported: number[] = [];
+
+  for (const { post, kind } of fresh.slice(0, IMPORT_PER_RUN)) {
+    const read = await readDiscordFeedbackPost(post, kind);
+    if (read.byBot) continue;
+
+    const title = clip(read.title, FEEDBACK_TITLE_MAX);
+    const author: FeedbackAuthor = {
+      uid: null,
+      name: read.authorName,
+      avatar: read.authorAvatar,
+      isOwner: false,
+    };
+
+    const number = await firestore.runTransaction(async (tx: Transaction) => {
+      const [counter, existing] = await Promise.all([
+        tx.get(counterRef()),
+        tx.get(
+          firestore
+            .collection(THREADS)
+            .where("discordThreadId", "==", read.threadId)
+            .limit(1),
+        ),
+      ]);
+      if (!existing.empty) return null;
+
+      const next = Math.max(1, num(counter.data()?.next));
+      const createdAt = Timestamp.fromDate(read.createdAt);
+      tx.set(counterRef(), { next: next + 1 });
+      tx.set(threadRef(next), {
+        number: next,
+        title,
+        body: read.body.slice(0, FEEDBACK_BODY_MAX),
+        kind: read.kind,
+        status: "open",
+        closeReason: null,
+        closedByUid: null,
+        ...authorFields(author),
+        client: null,
+        source: "discord",
+        createdAt,
+        updatedAt: createdAt,
+        commentCount: 0,
+        voteCount: 0,
+        voterUids: [],
+        discordThreadId: read.threadId,
+        discordGuildId: read.guildId,
+        discordError: null,
+        discordLastMessageId: null,
+        discordSyncedAt: 0,
+      });
+      return next;
+    });
+    if (number === null) continue;
+
+    imported.push(number);
+    await linkImportedFeedbackPost(
+      { threadId: read.threadId, guildId: read.guildId },
+      { number, title },
+    );
+  }
+
+  return {
+    imported,
+    waiting: Math.max(0, fresh.length - IMPORT_PER_RUN),
+  };
 }
 
 export async function addFeedbackComment(

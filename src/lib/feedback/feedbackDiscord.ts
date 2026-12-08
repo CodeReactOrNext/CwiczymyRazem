@@ -142,7 +142,10 @@ export interface FeedbackPostInput {
   author: FeedbackAuthor;
 }
 
-const postName = ({ number, title }: FeedbackPostInput): string =>
+const postName = ({
+  number,
+  title,
+}: Pick<FeedbackPostInput, "number" | "title">): string =>
   clip(`#${number} · ${title}`, 100);
 
 const starterMessage = (input: FeedbackPostInput) => ({
@@ -173,6 +176,7 @@ interface ForumTag {
 
 interface ChannelInfo {
   type: number;
+  guild_id?: string;
   available_tags?: ForumTag[];
   /** Threads: the forum or channel the thread lives in, and its tags. */
   parent_id?: string | null;
@@ -435,6 +439,11 @@ interface DiscordMessage {
   attachments?: Array<{ url: string; filename: string }>;
 }
 
+const avatarUrl = (author: DiscordMessage["author"]): string | null =>
+  author.avatar
+    ? `https://cdn.discordapp.com/avatars/${author.id}/${author.avatar}.png?size=64`
+    : null;
+
 /** A reply somebody wrote on Discord, ready to become a comment. */
 export interface FeedbackDiscordReply {
   messageId: string;
@@ -476,9 +485,7 @@ export const toFeedbackReplies = (
         messageId: message.id,
         body,
         authorName: message.author.global_name || message.author.username,
-        authorAvatar: message.author.avatar
-          ? `https://cdn.discordapp.com/avatars/${message.author.id}/${message.author.avatar}.png?size=64`
-          : null,
+        authorAvatar: avatarUrl(message.author),
         createdAt: new Date(message.timestamp),
       };
     })
@@ -505,4 +512,152 @@ export const readFeedbackReplies = async (
   );
   if (!messages) return null;
   return toFeedbackReplies(messages);
+};
+
+/** Discord ids carry their own creation time: milliseconds since 2015 in the top bits. */
+export const snowflakeDate = (id: string): Date =>
+  new Date(Number(BigInt(id) >> BigInt(22)) + 1420070400000);
+
+const KIND_BY_CHANNEL = new Map<string, FeedbackKind>(
+  (Object.entries(FEEDBACK_CHANNELS) as Array<[FeedbackKind, string]>).map(
+    ([kind, channelId]) => [channelId, kind],
+  ),
+);
+
+/** A post as Discord lists it among a server's active threads. */
+export interface DiscordForumPost {
+  id: string;
+  guild_id: string;
+  parent_id?: string | null;
+  owner_id?: string;
+  name: string;
+}
+
+/**
+ * The posts in the feedback forums that people opened on Discord, oldest
+ * first, with the label their forum stands for. The bot's own posts — the
+ * ones the site opened — are left out: they are on the board already.
+ */
+export const pickDiscordFeedbackPosts = (
+  threads: DiscordForumPost[],
+  botId: string,
+): Array<{ post: DiscordForumPost; kind: FeedbackKind }> =>
+  threads
+    .filter((thread) => thread.owner_id !== botId)
+    .map((post) => ({ post, kind: KIND_BY_CHANNEL.get(post.parent_id ?? "") }))
+    .filter(
+      (entry): entry is { post: DiscordForumPost; kind: FeedbackKind } =>
+        entry.kind !== undefined,
+    )
+    .sort((a, b) =>
+      a.post.id === b.post.id
+        ? 0
+        : isNewerSnowflake(a.post.id, b.post.id)
+          ? 1
+          : -1,
+    );
+
+/**
+ * The open posts in the feedback forums that somebody other than the bot
+ * started. Null when Discord is off or refuses — the bot's own id included,
+ * since without it the site's own posts can't be told apart.
+ */
+export const listDiscordFeedbackPosts = async (): Promise<Array<{
+  post: DiscordForumPost;
+  kind: FeedbackKind;
+}> | null> => {
+  if (!isFeedbackDiscordConfigured()) return null;
+  const forum = await readChannel(FEEDBACK_CHANNELS.bug);
+  if (!forum?.guild_id) return null;
+
+  const [me, active] = await Promise.all([
+    discordCall<{ id: string }>("GET", "/users/@me"),
+    discordCall<{ threads: DiscordForumPost[] }>(
+      "GET",
+      `/guilds/${forum.guild_id}/threads/active`,
+    ),
+  ]);
+  if (!me || !active) return null;
+  return pickDiscordFeedbackPosts(active.threads, me.id);
+};
+
+/** A post somebody opened on Discord, ready to become a thread on the board. */
+export interface DiscordFeedbackPost {
+  threadId: string;
+  guildId: string;
+  kind: FeedbackKind;
+  title: string;
+  body: string;
+  authorName: string;
+  authorAvatar: string | null;
+  createdAt: Date;
+  /** The opening message came from a bot: not somebody's report. */
+  byBot: boolean;
+}
+
+/** What the board shows when Discord sent the opening message without its text. */
+export const DISCORD_EMPTY_BODY = "Posted on Discord.";
+
+/**
+ * A forum post and its opening message as one thread. The message may be
+ * missing (deleted) or empty (no Message Content intent): the post's name
+ * still makes the title, and the body says where it was written.
+ */
+export const toDiscordFeedbackPost = (
+  post: DiscordForumPost,
+  kind: FeedbackKind,
+  starter: DiscordMessage | null,
+): DiscordFeedbackPost => {
+  const files = (starter?.attachments ?? []).map((file) => file.url);
+  const body = [starter?.content.trim() ?? "", ...files]
+    .filter(Boolean)
+    .join("\n");
+  return {
+    threadId: post.id,
+    guildId: post.guild_id,
+    kind,
+    title: post.name.trim() || "Untitled",
+    body: body || DISCORD_EMPTY_BODY,
+    authorName: starter
+      ? starter.author.global_name || starter.author.username
+      : "Discord",
+    authorAvatar: starter ? avatarUrl(starter.author) : null,
+    createdAt: starter ? new Date(starter.timestamp) : snowflakeDate(post.id),
+    byBot: Boolean(starter?.author.bot),
+  };
+};
+
+/** Reads a post's opening message — its id is the post's own. */
+export const readDiscordFeedbackPost = async (
+  post: DiscordForumPost,
+  kind: FeedbackKind,
+): Promise<DiscordFeedbackPost> =>
+  toDiscordFeedbackPost(
+    post,
+    kind,
+    await discordCall<DiscordMessage>(
+      "GET",
+      `/channels/${post.id}/messages/${post.id}`,
+    ),
+  );
+
+/**
+ * Ties a post opened on Discord to the thread it became: the board's number
+ * in front of its name, as the site's own posts have, and a link to the site.
+ */
+export const linkImportedFeedbackPost = async (
+  discord: FeedbackDiscordThread,
+  thread: { number: number; title: string },
+): Promise<void> => {
+  if (!isFeedbackDiscordConfigured()) return;
+  await discordCall("PATCH", `/channels/${discord.threadId}`, {
+    name: postName(thread),
+  });
+  await discordCall("POST", `/channels/${discord.threadId}/messages`, {
+    content: `📌 This is now **#${thread.number}** on the riff.quest feedback board — replies here show up there too.`,
+    components: linkButtons([
+      { label: "Open on riff.quest", url: feedbackThreadUrl(thread.number) },
+    ]),
+    allowed_mentions: { parse: [] },
+  });
 };
