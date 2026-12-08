@@ -14,19 +14,29 @@ const thread = (
 ) => ({ number, voteCount, discordLikeCount, commentCount });
 
 describe("feedbackPopularity", () => {
-  it("counts site +1s, Discord reactions and replies alike", () => {
+  it("counts a like as one and a reply as a tenth", () => {
     expect(feedbackLikes(thread(1, 2, 3, 4))).toBe(5);
-    expect(feedbackPopularity(thread(1, 2, 3, 4))).toBe(9);
+    expect(feedbackPopularity(thread(1, 2, 3, 10))).toBe(6);
   });
 
-  it("puts the most popular first and the newer of two equals on top", () => {
+  it("puts likes first: one like outweighs nine replies", () => {
     const sorted = [
-      thread(1, 0, 0, 1),
-      thread(2, 1, 4, 0),
+      thread(1, 0, 0, 9),
+      thread(2, 1, 0, 0),
       thread(3, 0, 0, 0),
-      thread(4, 0, 1, 0),
+      thread(4, 0, 0, 3),
     ].sort(byPopularity);
 
-    expect(sorted.map((entry) => entry.number)).toEqual([2, 4, 1, 3]);
+    expect(sorted.map((entry) => entry.number)).toEqual([2, 1, 4, 3]);
+  });
+
+  it("lets replies break a tie in likes, and the newer thread a full tie", () => {
+    const sorted = [
+      thread(1, 2, 0, 0),
+      thread(2, 0, 2, 5),
+      thread(3, 1, 1, 0),
+    ].sort(byPopularity);
+
+    expect(sorted.map((entry) => entry.number)).toEqual([2, 3, 1]);
   });
 });
