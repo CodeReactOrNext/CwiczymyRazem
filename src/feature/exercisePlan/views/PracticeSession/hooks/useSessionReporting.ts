@@ -236,7 +236,9 @@ export const useSessionReporting = ({ plan, avatar, completedExercises }: UseSes
         });
         toolQuests.forEach((event) => dispatch(updateQuestProgress(event)));
         // Not awaited: the board may need a read, and nothing below waits on a quest.
-        void playedChallengeSong(queryClient, sessionSongIds).then((played) => {
+        // A play-along run carries its song on `plan.challenge`, not on `plan.song`.
+        const challengeSongIds = plan.challenge ? [...sessionSongIds, plan.challenge.songId] : sessionSongIds;
+        void playedChallengeSong(queryClient, challengeSongIds).then((played) => {
           if (played) dispatch(updateQuestProgress({ type: 'challenge_play' }));
         });
 
