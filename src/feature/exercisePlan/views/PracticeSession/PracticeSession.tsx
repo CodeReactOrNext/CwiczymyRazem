@@ -398,10 +398,15 @@ const PracticeSessionInner = ({
   // ── Playback settings (Reducer) ──────────────────────────────────────────
 
   const {
-    isAudioMuted, isMetronomeMuted, speedMultiplier, showAlphaTabScore: wantsAlphaTabScore, selectedGpTrackIdx,
+    isAudioMuted: wantsAudioMuted, isMetronomeMuted: wantsMetronomeMuted, speedMultiplier,
+    showAlphaTabScore: wantsAlphaTabScore, selectedGpTrackIdx,
     setIsAudioMuted, setIsMetronomeMuted, setSpeedMultiplier, setSelectedGpTrackIdx,
     setShowAlphaTabScore, toggleAlphaTabScore, resetForExercise
   } = usePlaybackReducer();
+  // A challenge run is played to its YouTube recording and nothing else: no tab
+  // guitar, no click (the count-in is only shown), whatever the player saved.
+  const isAudioMuted = !!challengeRun || wantsAudioMuted;
+  const isMetronomeMuted = !!challengeRun || wantsMetronomeMuted;
   // A song package times its notes in seconds and has no note values, so what
   // the tab holds for it cannot be written out as sheet music. The view menu
   // does not offer notation there (see DesktopSessionView); this covers a
@@ -664,7 +669,10 @@ const PracticeSessionInner = ({
 
   // Master volume boosts the Guitar Pro (MIDI) playback above its normal 100% level —
   // a device-wide preference, so it's lazily restored from storage on the first render.
-  const [masterVolume, setMasterVolume] = useState(() => loadGlobalMasterVolume() ?? 1);
+  const [savedMasterVolume, setMasterVolume] = useState(() => loadGlobalMasterVolume() ?? 1);
+  // Zero under a challenge's video: AlphaTab plays every track of the file, and the
+  // guitar's own mute reaches only one of them. The saved level is left as it was.
+  const masterVolume = challengeRun ? 0 : savedMasterVolume;
 
   // ── Instrument + tuning (pitch detection + background guitar match the player's own) ──
   // Until the player picks a Guitar Pro track, a bass player — or the song's
@@ -1187,8 +1195,8 @@ const PracticeSessionInner = ({
 
   // Master volume is a device-wide preference — persist it independently of the exercise.
   useEffect(() => {
-    saveGlobalMasterVolume(masterVolume);
-  }, [masterVolume]);
+    saveGlobalMasterVolume(savedMasterVolume);
+  }, [savedMasterVolume]);
 
   // ── Note matching ─────────────────────────────────────────────────────────
 

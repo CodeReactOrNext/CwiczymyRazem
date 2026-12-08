@@ -45,6 +45,8 @@ interface MediaControlsToolbarProps {
    *  Omit (together with the setter) to hide the control — it only affects Guitar Pro playback. */
   masterVolume?: number;
   onMasterVolumeChange?: (v: number) => void;
+  /** A challenge's video is the only sound: no keys for the tab, the click or their levels. */
+  soundLocked?: boolean;
   /** Metronome click volume — omit to hide that section of the volume popover. */
   metronome?: { volume?: number; setVolume?: (v: number) => void };
   isMetronomeMuted?: boolean;
@@ -93,6 +95,7 @@ export const MediaControlsToolbar = memo(function MediaControlsToolbar({
   metronome,
   isMetronomeMuted,
   setIsMetronomeMuted,
+  soundLocked = false,
   audioTracks,
   setTrackConfigs,
   frequencyRef,
@@ -126,8 +129,10 @@ export const MediaControlsToolbar = memo(function MediaControlsToolbar({
   // The speed button can be lifted out (mobile island) while the metronome
   // volume slider below still needs to know the exercise isn't in exam mode.
   const showSpeedControl = showSpeed && !hideSpeed;
-  const showBacking = !examMode || showBackingInExam;
-  const showMasterVolume = masterVolume !== undefined && !!onMasterVolumeChange;
+  const showBacking = !soundLocked && (!examMode || showBackingInExam);
+  const showMetronomeVolume = !soundLocked && hasMetronome && showSpeed;
+  const showMasterVolume =
+    !soundLocked && masterVolume !== undefined && !!onMasterVolumeChange;
   // Hearing your own guitar: the browser's input only, and only while it is open.
   const showGuitarMonitor =
     hasMicControls &&
@@ -135,7 +140,7 @@ export const MediaControlsToolbar = memo(function MediaControlsToolbar({
     typeof window !== "undefined" &&
     !window.nativeAudio;
   const showVolumeButton =
-    (hasMetronome && showSpeed && !!metronome && !!setIsMetronomeMuted) ||
+    (showMetronomeVolume && !!metronome && !!setIsMetronomeMuted) ||
     showMasterVolume ||
     showGuitarMonitor ||
     (showBacking &&
@@ -241,13 +246,15 @@ export const MediaControlsToolbar = memo(function MediaControlsToolbar({
           {showVolumeButton && (
             <VolumeButton
               mobile
-              metronome={hasMetronome && showSpeed ? metronome : undefined}
+              metronome={showMetronomeVolume ? metronome : undefined}
               isMetronomeMuted={isMetronomeMuted}
               setIsMetronomeMuted={
-                hasMetronome && showSpeed ? setIsMetronomeMuted : undefined
+                showMetronomeVolume ? setIsMetronomeMuted : undefined
               }
               masterVolume={masterVolume}
-              onMasterVolumeChange={onMasterVolumeChange}
+              onMasterVolumeChange={
+                showMasterVolume ? onMasterVolumeChange : undefined
+              }
               audioTracks={
                 showBacking && hasAudioTrack ? audioTracks : undefined
               }
@@ -381,13 +388,15 @@ export const MediaControlsToolbar = memo(function MediaControlsToolbar({
           {showVolumeButton && (
             <VolumeButton
               compact
-              metronome={hasMetronome && showSpeed ? metronome : undefined}
+              metronome={showMetronomeVolume ? metronome : undefined}
               isMetronomeMuted={isMetronomeMuted}
               setIsMetronomeMuted={
-                hasMetronome && showSpeed ? setIsMetronomeMuted : undefined
+                showMetronomeVolume ? setIsMetronomeMuted : undefined
               }
               masterVolume={masterVolume}
-              onMasterVolumeChange={onMasterVolumeChange}
+              onMasterVolumeChange={
+                showMasterVolume ? onMasterVolumeChange : undefined
+              }
               audioTracks={
                 showBacking && hasAudioTrack ? audioTracks : undefined
               }
@@ -563,13 +572,15 @@ export const MediaControlsToolbar = memo(function MediaControlsToolbar({
             <VolumeButton
               h={desktopH}
               labelled
-              metronome={hasMetronome && showSpeed ? metronome : undefined}
+              metronome={showMetronomeVolume ? metronome : undefined}
               isMetronomeMuted={isMetronomeMuted}
               setIsMetronomeMuted={
-                hasMetronome && showSpeed ? setIsMetronomeMuted : undefined
+                showMetronomeVolume ? setIsMetronomeMuted : undefined
               }
               masterVolume={masterVolume}
-              onMasterVolumeChange={onMasterVolumeChange}
+              onMasterVolumeChange={
+                showMasterVolume ? onMasterVolumeChange : undefined
+              }
               audioTracks={
                 showBacking && hasAudioTrack ? audioTracks : undefined
               }

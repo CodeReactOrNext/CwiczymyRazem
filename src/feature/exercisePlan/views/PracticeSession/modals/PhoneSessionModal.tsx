@@ -335,6 +335,7 @@ export function PhoneSessionModal({
               audioTracks={audioTracks} setTrackConfigs={setTrackConfigs}
               masterVolume={currentExercise.gpFileUrl ? masterVolume : undefined}
               onMasterVolumeChange={currentExercise.gpFileUrl ? setMasterVolume : undefined}
+              soundLocked={!!plan.challenge}
               mobile
               dense
             />

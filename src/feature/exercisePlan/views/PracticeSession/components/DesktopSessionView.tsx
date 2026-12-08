@@ -264,6 +264,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
         // Master volume only boosts the AlphaTab (Guitar Pro) synth — no GP file, no control.
         masterVolume={p.effectiveRawGpFile ? p.masterVolume : undefined}
         onMasterVolumeChange={p.effectiveRawGpFile ? p.setMasterVolume : undefined}
+        soundLocked={!!p.plan.challenge}
         metronome={p.metronome} isMetronomeMuted={p.isMetronomeMuted} setIsMetronomeMuted={p.setIsMetronomeMuted}
         audioTracks={p.audioTracks} setTrackConfigs={p.setTrackConfigs}
         frequencyRef={p.frequencyRef} volumeRef={p.volumeRef}
