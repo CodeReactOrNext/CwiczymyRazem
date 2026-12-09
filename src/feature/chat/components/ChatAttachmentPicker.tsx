@@ -13,17 +13,28 @@ import { useUserArsenal } from "feature/arsenal/hooks/useUserArsenal";
 import type { ChatAttachment } from "feature/chat/types/chat.types";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
+import { userPlansQueryKey } from "feature/exercisePlan/hooks/useExercisePlans";
+import { getUserExercisePlans } from "feature/exercisePlan/services/getUserExercisePlans";
+import type { ExercisePlan } from "feature/exercisePlan/types/exercise.types";
 import { fetchFeedbackBoard } from "feature/feedbackBoard/services/feedbackBoard.service";
 import { getRecordings } from "feature/recordings/services/getRecordings";
 import { getUserSongs } from "feature/songs/services/getUserSongs";
 import { useTranslation } from "hooks/useTranslation";
 import { useMemo, useState } from "react";
 
-type PickerTab = "exercise" | "plan" | "song" | "recording" | "item" | "feedback";
+type PickerTab =
+  | "exercise"
+  | "plan"
+  | "my_plans"
+  | "song"
+  | "recording"
+  | "item"
+  | "feedback";
 
 const TABS: { id: PickerTab; label: string }[] = [
   { id: "exercise", label: "Exercise" },
   { id: "plan", label: "Plan" },
+  { id: "my_plans", label: "My plans" },
   { id: "song", label: "My songs" },
   { id: "recording", label: "My recordings" },
   { id: "item", label: "My gear" },
@@ -50,6 +61,12 @@ const matches = (query: string, ...fields: (string | null | undefined)[]) => {
 };
 
 const minutes = (value: number) => `${Math.round(value)} min`;
+
+/** "Beginner · 25 min" — the line under a plan, catalog or the player's own. */
+const planSubtitle = (plan: ExercisePlan) =>
+  `${plan.difficulty} · ${minutes(
+    plan.exercises.reduce((sum, ex) => sum + ex.timeInMinutes, 0),
+  )}`;
 
 /**
  * Picks something from the app to drop into the chat as a card. Exercises and
@@ -87,6 +104,14 @@ export const ChatAttachmentPicker = ({
 
   const arsenalQuery = useUserArsenal(userId, open && tab === "item");
 
+  // Same key as /timer/plans, so a plan made public there shows up here at once.
+  const myPlansQuery = useQuery({
+    queryKey: userPlansQueryKey(userId),
+    queryFn: () => getUserExercisePlans(userId!),
+    enabled: open && tab === "my_plans" && Boolean(userId),
+    staleTime: 60_000,
+  });
+
   // Open threads only: those are the ones still worth pointing people at.
   const feedbackQuery = useQuery({
     queryKey: ["chat-attach", "feedback"],
@@ -113,9 +138,20 @@ export const ChatAttachmentPicker = ({
         return defaultPlans
           .filter((plan) => matches(query, plan.title, plan.category))
           .map((plan) => {
-            const subtitle = `${plan.difficulty} · ${minutes(
-              plan.exercises.reduce((sum, ex) => sum + ex.timeInMinutes, 0),
-            )}`;
+            const subtitle = planSubtitle(plan);
+            return {
+              key: plan.id,
+              title: plan.title,
+              subtitle,
+              attachment: { kind: "plan", id: plan.id, title: plan.title, subtitle },
+            };
+          });
+      case "my_plans":
+        // Public ones only: anybody in the room has to be able to open the card.
+        return (myPlansQuery.data ?? [])
+          .filter((plan) => plan.isPublic && matches(query, plan.title, plan.category))
+          .map((plan) => {
+            const subtitle = planSubtitle(plan);
             return {
               key: plan.id,
               title: plan.title,
@@ -241,6 +277,7 @@ export const ChatAttachmentPicker = ({
     recordingsQuery.data,
     arsenalQuery.data,
     feedbackQuery.data,
+    myPlansQuery.data,
     t,
   ]);
 
@@ -248,6 +285,7 @@ export const ChatAttachmentPicker = ({
     (tab === "song" && songsQuery.isLoading) ||
     (tab === "recording" && recordingsQuery.isLoading) ||
     (tab === "item" && arsenalQuery.isLoading) ||
+    (tab === "my_plans" && myPlansQuery.isLoading) ||
     (tab === "feedback" && feedbackQuery.isLoading);
 
   return (
@@ -291,7 +329,9 @@ export const ChatAttachmentPicker = ({
             <p className='py-10 text-center text-sm text-zinc-500'>{t("attachment.loading")}</p>
           ) : rows.length === 0 ? (
             <p className='py-10 text-center text-sm text-zinc-500'>
-              {t("attachment.empty")}
+              {tab === "my_plans" && !query.trim()
+                ? t("attachment.my_plans_empty")
+                : t("attachment.empty")}
             </p>
           ) : (
             <div className='flex flex-col gap-1'>

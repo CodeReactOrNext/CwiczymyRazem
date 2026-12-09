@@ -62,6 +62,7 @@
     "tabs": {
       "exercise": "Ćwiczenie",
       "plan": "Plan",
+      "my_plans": "Moje plany",
       "song": "Moje utwory",
       "recording": "Moje nagrania",
       "item": "Mój sprzęt",
@@ -78,7 +79,9 @@
     "feedback_status": {
       "open": "Otwarty",
       "closed": "Zamknięty"
-    }
+    },
+    "my_plans_empty": "Udostępnić można tylko publiczne plany. Ustaw plan jako publiczny w Moich planach.",
+    "plan_unavailable": "Ten plan nie jest już publiczny."
   },
   "composer": {
     "replying_to": "Odpowiadasz:",

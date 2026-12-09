@@ -60,6 +60,7 @@
     "tabs": {
       "exercise": "Ejercicio",
       "plan": "Plan",
+      "my_plans": "Mis planes",
       "song": "Mis canciones",
       "recording": "Mis grabaciones",
       "item": "Mi equipo",
@@ -76,7 +77,9 @@
     "feedback_status": {
       "open": "Abierto",
       "closed": "Cerrado"
-    }
+    },
+    "my_plans_empty": "Solo se pueden compartir planes públicos. Haz público uno en Mis planes.",
+    "plan_unavailable": "Este plan ya no es público."
   },
   "composer": {
     "replying_to": "Respondiendo a",

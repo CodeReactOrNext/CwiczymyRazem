@@ -9,6 +9,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { ChatAttachmentPicker } from "feature/chat/components/ChatAttachmentPicker";
+import { getUserExercisePlans } from "feature/exercisePlan/services/getUserExercisePlans";
+import type { ExercisePlan } from "feature/exercisePlan/types/exercise.types";
 import { fetchFeedbackBoard } from "feature/feedbackBoard/services/feedbackBoard.service";
 import type {
   FeedbackStatus,
@@ -18,6 +20,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("feature/feedbackBoard/services/feedbackBoard.service", () => ({
   fetchFeedbackBoard: vi.fn(),
+}));
+vi.mock("feature/exercisePlan/services/getUserExercisePlans", () => ({
+  getUserExercisePlans: vi.fn(),
 }));
 vi.mock("feature/songs/services/getUserSongs", () => ({
   getUserSongs: vi.fn(),
@@ -115,5 +120,61 @@ describe("ChatAttachmentPicker — feedback threads", () => {
       expect(screen.queryByText("Dark mode for tabs")).toBeNull(),
     );
     expect(screen.getByText("Attach feedback in chat")).toBeTruthy();
+  });
+});
+
+describe("ChatAttachmentPicker — my plans", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  const plan = (id: string, title: string, isPublic: boolean) =>
+    ({
+      id,
+      title,
+      description: "",
+      difficulty: "medium",
+      category: "mixed",
+      exercises: [{ timeInMinutes: 10 }, { timeInMinutes: 5 }],
+      isPublic,
+      userId: "me",
+    }) as unknown as ExercisePlan;
+
+  it("offers only the player's public plans", async () => {
+    vi.mocked(getUserExercisePlans).mockResolvedValue([
+      plan("p1", "Morning chops", true),
+      plan("p2", "Secret drills", false),
+    ]);
+    const onPick = renderPicker();
+
+    fireEvent.click(screen.getByRole("button", { name: "My plans" }));
+
+    const row = await screen.findByText("Morning chops");
+    expect(screen.queryByText("Secret drills")).toBeNull();
+    expect(getUserExercisePlans).toHaveBeenCalledWith("me");
+
+    fireEvent.click(row);
+    expect(onPick).toHaveBeenCalledWith({
+      kind: "plan",
+      id: "p1",
+      title: "Morning chops",
+      subtitle: "medium · 15 min",
+    });
+  });
+
+  it("says why the list is empty when no plan is public", async () => {
+    vi.mocked(getUserExercisePlans).mockResolvedValue([
+      plan("p2", "Secret drills", false),
+    ]);
+    renderPicker();
+
+    fireEvent.click(screen.getByRole("button", { name: "My plans" }));
+
+    expect(
+      await screen.findByText(
+        "Only public plans can be shared. Make one public in My plans.",
+      ),
+    ).toBeTruthy();
   });
 });

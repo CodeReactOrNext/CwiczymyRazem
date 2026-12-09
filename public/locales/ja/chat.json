@@ -59,6 +59,7 @@
     "tabs": {
       "exercise": "エクササイズ",
       "plan": "プラン",
+      "my_plans": "自分のプラン",
       "song": "自分の曲",
       "recording": "自分の録音",
       "item": "自分の機材",
@@ -75,7 +76,9 @@
     "feedback_status": {
       "open": "オープン",
       "closed": "クローズ"
-    }
+    },
+    "my_plans_empty": "共有できるのは公開プランだけです。「自分のプラン」で公開に設定してください。",
+    "plan_unavailable": "このプランは公開されなくなりました。"
   },
   "composer": {
     "replying_to": "返信先",

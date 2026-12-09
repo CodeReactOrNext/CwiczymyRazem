@@ -1,7 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "assets/lib/utils";
 import type { ChatAttachment } from "feature/chat/types/chat.types";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
+import { publicPlansQueryKey } from "feature/exercisePlan/hooks/useExercisePlans";
+import { getPublicExercisePlans } from "feature/exercisePlan/services/getPublicExercisePlans";
 import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
 import { useCommunityDrawer } from "feature/logsBox/hooks/useCommunityDrawer";
 import { useTranslation } from "hooks/useTranslation";
@@ -20,6 +23,8 @@ import {
   Video,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-500/60";
@@ -84,6 +89,56 @@ const cardClass = cn(
 );
 
 /**
+ * A player's own plan, shared while it was public. It is not in the catalog, so
+ * the click looks it up among the community plans — the list /timer/plans reads
+ * too — and opens the same "start this" preview a catalog plan does.
+ */
+const CommunityPlanCard = ({
+  attachment,
+  onOpenActivity,
+}: {
+  attachment: Extract<ChatAttachment, { kind: "plan" }>;
+  onOpenActivity: (preview: ActivityPreview) => void;
+}) => {
+  const { t } = useTranslation("chat");
+  const queryClient = useQueryClient();
+  const [isOpening, setIsOpening] = useState(false);
+
+  const open = async () => {
+    setIsOpening(true);
+    try {
+      const plans = await queryClient.fetchQuery({
+        queryKey: publicPlansQueryKey,
+        queryFn: getPublicExercisePlans,
+        staleTime: 5 * 60 * 1000,
+      });
+      const plan = plans.find((p) => p.id === attachment.id);
+      // Made private or deleted since it was shared.
+      if (plan) onOpenActivity({ kind: "plan", plan });
+      else toast(t("attachment.plan_unavailable"));
+    } finally {
+      setIsOpening(false);
+    }
+  };
+
+  return (
+    <button
+      type='button'
+      disabled={isOpening}
+      aria-busy={isOpening}
+      onClick={open}
+      className={cardClass}>
+      <CardBody
+        kind='plan'
+        title={attachment.title}
+        subtitle={attachment.subtitle}
+        action={t("attachment.play")}
+      />
+    </button>
+  );
+};
+
+/**
  * Something from the app shared into the room. Exercises and plans open the
  * same "start this" preview the activity feed uses, so seeing it in chat is one
  * click from playing it too.
@@ -120,11 +175,18 @@ export const ChatAttachmentCard = ({
     }
     case "plan": {
       const plan = defaultPlans.find((p) => p.id === attachment.id);
+      if (!plan) {
+        return (
+          <CommunityPlanCard
+            attachment={attachment}
+            onOpenActivity={onOpenActivity}
+          />
+        );
+      }
       return (
         <button
           type='button'
-          disabled={!plan}
-          onClick={() => plan && onOpenActivity({ kind: "plan", plan })}
+          onClick={() => onOpenActivity({ kind: "plan", plan })}
           className={cardClass}>
           <CardBody
             kind='plan'
