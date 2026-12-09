@@ -248,8 +248,8 @@
     "players_many": "{{count}} graczy",
     "lvl": "Poz. {{lvl}}",
     "title": "Ludzie, którzy finansują riff.quest",
-    "body": "Gracze, dzięki którym aplikacja wciąż powstaje: {{count}}. Każda gitara, każde ćwiczenie i każdy tydzień w aplikacji zostały opłacone tutaj.",
-    "body_one": "1 gracz sprawia, że ta aplikacja wciąż powstaje. Każda gitara, każde ćwiczenie i każdy tydzień w aplikacji zostały opłacone tutaj.",
+    "body": "Gracze, dzięki którym aplikacja wciąż powstaje: {{count}}. Każda gitara i każde ćwiczenie w aplikacji zostały opłacone tutaj.",
+    "body_one": "1 gracz sprawia, że ta aplikacja wciąż powstaje. Każda gitara i każde ćwiczenie w aplikacji zostały opłacone tutaj.",
     "body_empty": "Tu znajdziesz każdego, kto wspiera projekt, razem z poziomem, na którym gra.",
     "empty": "Nikogo jeszcze nie ma na ścianie — pierwsze miejsce wciąż jest wolne."
   },

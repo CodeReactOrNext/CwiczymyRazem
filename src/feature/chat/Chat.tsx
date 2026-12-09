@@ -47,6 +47,7 @@ import {
   chatDayKind,
 } from "feature/chat/utils/chatTimeline";
 import { GuildTagBadge } from "feature/guilds/components/GuildTagBadge";
+import { useCommunityDrawer } from "feature/logsBox/hooks/useCommunityDrawer";
 import { RecordingViewModal } from "feature/recordings/components/RecordingViewModal";
 import { SupportAvatarRing } from "feature/supportTeam/components/SupportAvatarRing";
 import { SupportBadge } from "feature/supportTeam/components/SupportBadge";
@@ -420,8 +421,15 @@ const EventRow = ({
   );
 };
 
-/** `chatPath` picks the room; omitted, it is the global one. */
-const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
+/**
+ * `chatPath` picks the room; omitted, it is the global one. `acceptsSharedCards`
+ * marks the drawer's global room: the one "Share to chat" elsewhere in the app
+ * drops its card into.
+ */
+const Chat = ({
+  chatPath = GLOBAL_CHAT_PATH,
+  acceptsSharedCards = false,
+}: { chatPath?: string; acceptsSharedCards?: boolean } = {}) => {
   const {
     error,
     messages,
@@ -762,6 +770,16 @@ const Chat = ({ chatPath = GLOBAL_CHAT_PATH }: { chatPath?: string } = {}) => {
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
     });
+
+  const pendingAttachment = useCommunityDrawer(
+    (state) => state.pendingAttachment,
+  );
+  useEffect(() => {
+    if (!acceptsSharedCards || !pendingAttachment) return;
+    setAttachment(pendingAttachment);
+    useCommunityDrawer.getState().clearPendingAttachment();
+    focusInput();
+  }, [acceptsSharedCards, pendingAttachment, setAttachment]);
 
   const greet = (message: ChatMessageType) => {
     startReply(message);

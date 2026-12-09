@@ -706,8 +706,8 @@
     "players_one": "1 player",
     "lvl": "Lvl {{lvl}}",
     "title": "The people funding riff.quest",
-    "body": "{{count}} players keep this app being built. Every guitar, exercise and week the app plays for was paid for here.",
-    "body_one": "1 player keeps this app being built. Every guitar, exercise and week the app plays for was paid for here.",
+    "body": "{{count}} players keep this app being built. Every guitar and exercise in the app was paid for here.",
+    "body_one": "1 player keeps this app being built. Every guitar and exercise in the app was paid for here.",
     "body_empty": "Everyone who supports the project is listed here, with the level they play at.",
     "empty": "Nobody on the wall yet — the first name here is still free."
   },

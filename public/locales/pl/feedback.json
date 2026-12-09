@@ -156,7 +156,8 @@
       "delete_thread_title": "Usunąć wątek #{{number}}?",
       "delete_thread_body": "Wątek, jego komentarze i post na Discordzie znikną na zawsze.",
       "gone_body": "Mógł zostać usunięty albo link jest błędny.",
-      "load_failed": "Wątek się nie wczytał. Spróbuj za chwilę."
+      "load_failed": "Wątek się nie wczytał. Spróbuj za chwilę.",
+      "share_to_chat": "Udostępnij na czacie"
     },
     "new": {
       "title": "Nowy wątek",

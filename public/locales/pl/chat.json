@@ -50,7 +50,8 @@
       "exercise": "Ćwiczenie",
       "plan": "Plan",
       "song": "Utwór",
-      "recording": "Nagranie"
+      "recording": "Nagranie",
+      "feedback": "Feedback"
     },
     "play": "Graj",
     "open": "Otwórz",
@@ -63,11 +64,21 @@
       "plan": "Plan",
       "song": "Moje utwory",
       "recording": "Moje nagrania",
-      "item": "Mój sprzęt"
+      "item": "Mój sprzęt",
+      "feedback": "Feedback"
     },
     "search": "Szukaj…",
     "loading": "Ładowanie…",
-    "empty": "Nie ma tu jeszcze nic do udostępnienia."
+    "empty": "Nie ma tu jeszcze nic do udostępnienia.",
+    "feedback_labels": {
+      "bug": "Błąd",
+      "question": "Pytanie",
+      "feedback": "Feedback"
+    },
+    "feedback_status": {
+      "open": "Otwarty",
+      "closed": "Zamknięty"
+    }
   },
   "composer": {
     "replying_to": "Odpowiadasz:",

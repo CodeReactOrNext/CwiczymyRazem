@@ -8,7 +8,7 @@ import { accuracyToStars, EXAM_STAR_ACCURACY, nextStarGaps } from "feature/journ
 import { animate, AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
 import { Interpolate } from "lib/i18n/Interpolate";
-import { Check, Flame, Star, Target } from "lucide-react";
+import { Check, Flame, RotateCcw, Star, Target } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
@@ -490,14 +490,17 @@ export const ExerciseSuccessView = ({
                 {t("session:verdict.drill", { bar: weakMeasure + 1 })}
               </Button>
             )}
+            {/* A failed exam's way forward is another go: the main key, on the
+                right after Back to Menu. */}
             {((isExam && !isPassed) || offerRestart) && onRestart && (
               <Button
-                variant='secondary'
+                variant={isExam && !isPassed ? 'default' : 'secondary'}
                 size='lg'
                 onClick={onRestart}
                 disabled={isBusy}
-                className="flex-1">
-                {t("session:timing.try_again")}
+                className={cn("flex-1", isExam && !isPassed && "order-last")}>
+                {isExam && <RotateCcw />}
+                <span>{isExam ? t("session:success.retake") : t("session:timing.try_again")}</span>
               </Button>
             )}
             {/* Not `disabled` while busy: that would dim the one thing on screen

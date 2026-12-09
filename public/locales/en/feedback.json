@@ -157,7 +157,8 @@
       "delete_thread_title": "Delete thread #{{number}}?",
       "delete_thread_body": "The thread, its comments and its Discord post are removed for good.",
       "gone_body": "It may have been deleted, or the link is wrong.",
-      "load_failed": "The thread didn't load. Try again in a moment."
+      "load_failed": "The thread didn't load. Try again in a moment.",
+      "share_to_chat": "Share to chat"
     },
     "new": {
       "title": "New thread",

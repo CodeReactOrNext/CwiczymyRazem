@@ -2,6 +2,10 @@ import type {
   EffectInventoryItem,
   InventoryItem,
 } from "feature/arsenal/types/arsenal.types";
+import type {
+  FeedbackKind,
+  FeedbackStatus,
+} from "feature/feedbackBoard/types/feedbackBoard.types";
 import type { GuildBadge } from "feature/guilds/types/guild.types";
 
 /** The reactions a message can collect. Order is the order the picker shows them in. */
@@ -47,6 +51,14 @@ export type ChatAttachment =
   | { kind: "plan"; id: string; title: string; subtitle?: string }
   | { kind: "song"; id: string; title: string; artist: string }
   | { kind: "recording"; id: string; title: string; subtitle?: string }
+  | {
+      /** A thread from the feedback board. Label and status are as they were when shared. */
+      kind: "feedback";
+      number: number;
+      title: string;
+      label: FeedbackKind;
+      status: FeedbackStatus;
+    }
   | {
       kind: "item";
       itemType: "guitar" | "effect";

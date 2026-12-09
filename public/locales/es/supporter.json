@@ -240,8 +240,8 @@
     "players_one": "1 jugador",
     "lvl": "Nv. {{lvl}}",
     "title": "La gente que financia riff.quest",
-    "body": "{{count}} jugadores hacen que esta app siga construyéndose. Cada guitarra, cada ejercicio y cada semana que juega la app se pagaron aquí.",
-    "body_one": "1 jugador hace que esta app siga construyéndose. Cada guitarra, cada ejercicio y cada semana que juega la app se pagaron aquí.",
+    "body": "{{count}} jugadores hacen que esta app siga construyéndose. Cada guitarra y cada ejercicio de la app se pagaron aquí.",
+    "body_one": "1 jugador hace que esta app siga construyéndose. Cada guitarra y cada ejercicio de la app se pagaron aquí.",
     "body_empty": "Aquí aparece todo el que apoya el proyecto, con el nivel al que toca.",
     "empty": "Todavía no hay nadie en el muro — el primer nombre sigue libre."
   },

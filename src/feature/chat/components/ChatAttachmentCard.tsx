@@ -2,13 +2,23 @@ import { cn } from "assets/lib/utils";
 import type { ChatAttachment } from "feature/chat/types/chat.types";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
+import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
+import { useCommunityDrawer } from "feature/logsBox/hooks/useCommunityDrawer";
 import { useTranslation } from "hooks/useTranslation";
 import type { ActivityPreview } from "layouts/LogsBoxLayout/components/Logs/ActivityStartModal";
 import {
   ItemPill,
   resolveRolledItem,
 } from "layouts/LogsBoxLayout/components/Logs/Logs";
-import { Dumbbell, ListChecks, Music, Play, Video } from "lucide-react";
+import {
+  ArrowUpRight,
+  Dumbbell,
+  ListChecks,
+  type LucideIcon,
+  Music,
+  Play,
+  Video,
+} from "lucide-react";
 import Link from "next/link";
 
 const FOCUS_RING =
@@ -19,6 +29,7 @@ const KIND_META = {
   plan: { label: "Plan", Icon: ListChecks, tone: "text-cyan-400" },
   song: { label: "Song", Icon: Music, tone: "text-purple-400" },
   recording: { label: "Recording", Icon: Video, tone: "text-amber-400" },
+  feedback: { label: "Feedback", Icon: KIND_ICON.feedback, tone: "text-zinc-300" },
 } as const;
 
 /** The card body shared by everything but gear: kind, title, a line under it, and what clicking does. */
@@ -27,14 +38,23 @@ const CardBody = ({
   title,
   subtitle,
   action,
+  kindLabel,
+  icon,
+  ActionIcon = Play,
 }: {
   kind: keyof typeof KIND_META;
   title: string;
   subtitle?: string | null;
   action: string;
+  /** Overrides the kind's own label — a thread says "Feedback #93". */
+  kindLabel?: string;
+  /** Overrides the kind's own icon — a thread shows its label's. */
+  icon?: LucideIcon;
+  ActionIcon?: LucideIcon;
 }) => {
   const { t } = useTranslation("chat");
-  const { label, Icon, tone } = KIND_META[kind];
+  const { label, Icon: KindIcon, tone } = KIND_META[kind];
+  const Icon = icon ?? KindIcon;
 
   return (
     <>
@@ -42,7 +62,7 @@ const CardBody = ({
         <Icon className={cn("h-5 w-5", tone)} />
       </span>
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className={cn("text-[11px] font-semibold", tone)}>{t(`attachment.kinds.${kind}`, label)}</span>
+        <span className={cn("text-[11px] font-semibold", tone)}>{kindLabel ?? t(`attachment.kinds.${kind}`, label)}</span>
         <span className='truncate text-sm font-semibold text-zinc-100'>
           {title}
         </span>
@@ -51,7 +71,7 @@ const CardBody = ({
         )}
       </span>
       <span className='flex shrink-0 items-center gap-1 text-xs font-semibold text-zinc-300'>
-        <Play className='h-3.5 w-3.5' />
+        <ActionIcon className='h-3.5 w-3.5' />
         {action}
       </span>
     </>
@@ -141,6 +161,24 @@ export const ChatAttachmentCard = ({
             action={t("attachment.watch")}
           />
         </button>
+      );
+    case "feedback":
+      return (
+        <Link
+          href={`/feedback/${attachment.number}`}
+          // The thread opens as a page: the drawer would sit on top of it.
+          onClick={() => useCommunityDrawer.getState().setOpen(false)}
+          className={cardClass}>
+          <CardBody
+            kind='feedback'
+            icon={KIND_ICON[attachment.label]}
+            kindLabel={`${t("attachment.kinds.feedback")} #${attachment.number}`}
+            title={attachment.title}
+            subtitle={t(`attachment.feedback_status.${attachment.status}`)}
+            action={t("attachment.open")}
+            ActionIcon={ArrowUpRight}
+          />
+        </Link>
       );
     case "item": {
       const { rolledGuitar, rolledEffect, level } = resolveRolledItem(

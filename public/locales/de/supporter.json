@@ -240,8 +240,8 @@
     "players_one": "1 Spieler",
     "lvl": "Lvl {{lvl}}",
     "title": "Die Leute, die riff.quest finanzieren",
-    "body": "{{count}} Spieler sorgen dafür, dass diese App weitergebaut wird. Jede Gitarre, jede Übung und jede Woche, die die App spielt, wurde hier bezahlt.",
-    "body_one": "1 Spieler sorgt dafür, dass diese App weitergebaut wird. Jede Gitarre, jede Übung und jede Woche, die die App spielt, wurde hier bezahlt.",
+    "body": "{{count}} Spieler sorgen dafür, dass diese App weitergebaut wird. Jede Gitarre und jede Übung in der App wurde hier bezahlt.",
+    "body_one": "1 Spieler sorgt dafür, dass diese App weitergebaut wird. Jede Gitarre und jede Übung in der App wurde hier bezahlt.",
     "body_empty": "Hier steht jeder, der das Projekt unterstützt, mit dem Level, auf dem er spielt.",
     "empty": "Noch niemand an der Wand — der erste Platz ist noch frei."
   },

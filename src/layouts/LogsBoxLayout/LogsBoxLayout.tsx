@@ -213,7 +213,7 @@ const LogsBoxLayout = ({
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
             className={cn("mb-2 min-h-0 flex-1", tabSurfaceClass)}>
-            <Chat />
+            <Chat acceptsSharedCards={contained} />
           </m.div>
         )}
         {activeCategory === "guild" && guildPath && (

@@ -26,6 +26,7 @@ import {
   FeedbackEventRow,
 } from "feature/feedbackBoard/components/FeedbackEntryCard";
 import { FeedbackLikeButton } from "feature/feedbackBoard/components/FeedbackLikeButton";
+import { FeedbackShareButton } from "feature/feedbackBoard/components/FeedbackShareButton";
 import {
   FEEDBACK_COMMENT_MAX,
   FEEDBACK_DONE_REWARD_SINCE,
@@ -285,7 +286,10 @@ const ThreadBody = ({
               </span>
             </h1>
           )}
-          <FeedbackLikeButton thread={thread} />
+          <div className='flex shrink-0 flex-wrap justify-end gap-2'>
+            <FeedbackShareButton thread={thread} />
+            <FeedbackLikeButton thread={thread} />
+          </div>
         </div>
         <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-zinc-400'>
           <StatusBadge

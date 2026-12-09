@@ -13,12 +13,13 @@ import { useUserArsenal } from "feature/arsenal/hooks/useUserArsenal";
 import type { ChatAttachment } from "feature/chat/types/chat.types";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
+import { fetchFeedbackBoard } from "feature/feedbackBoard/services/feedbackBoard.service";
 import { getRecordings } from "feature/recordings/services/getRecordings";
 import { getUserSongs } from "feature/songs/services/getUserSongs";
 import { useTranslation } from "hooks/useTranslation";
 import { useMemo, useState } from "react";
 
-type PickerTab = "exercise" | "plan" | "song" | "recording" | "item";
+type PickerTab = "exercise" | "plan" | "song" | "recording" | "item" | "feedback";
 
 const TABS: { id: PickerTab; label: string }[] = [
   { id: "exercise", label: "Exercise" },
@@ -26,6 +27,7 @@ const TABS: { id: PickerTab; label: string }[] = [
   { id: "song", label: "My songs" },
   { id: "recording", label: "My recordings" },
   { id: "item", label: "My gear" },
+  { id: "feedback", label: "Feedback" },
 ];
 
 /** Enough to find something by typing; the rest is one more letter away. */
@@ -84,6 +86,14 @@ export const ChatAttachmentPicker = ({
   });
 
   const arsenalQuery = useUserArsenal(userId, open && tab === "item");
+
+  // Open threads only: those are the ones still worth pointing people at.
+  const feedbackQuery = useQuery({
+    queryKey: ["chat-attach", "feedback"],
+    queryFn: async () => (await fetchFeedbackBoard("open")).threads,
+    enabled: open && tab === "feedback" && Boolean(userId),
+    staleTime: 60_000,
+  });
 
   const rows = useMemo((): PickerRow[] => {
     switch (tab) {
@@ -199,13 +209,46 @@ export const ChatAttachmentPicker = ({
           matches(query, row.title, row.subtitle),
         );
       }
+      case "feedback": {
+        const needle = query.trim().replace(/^#/, "");
+        return (feedbackQuery.data ?? [])
+          .filter(
+            (thread) =>
+              matches(query, thread.title) ||
+              (needle !== "" && String(thread.number).startsWith(needle)),
+          )
+          .map((thread) => ({
+            key: String(thread.number),
+            title: thread.title,
+            subtitle: [
+              `#${thread.number}`,
+              t(`attachment.feedback_labels.${thread.kind}`),
+            ].join(" · "),
+            attachment: {
+              kind: "feedback",
+              number: thread.number,
+              title: thread.title,
+              label: thread.kind,
+              status: thread.status,
+            },
+          }));
+      }
     }
-  }, [tab, query, songsQuery.data, recordingsQuery.data, arsenalQuery.data, t]);
+  }, [
+    tab,
+    query,
+    songsQuery.data,
+    recordingsQuery.data,
+    arsenalQuery.data,
+    feedbackQuery.data,
+    t,
+  ]);
 
   const isLoading =
     (tab === "song" && songsQuery.isLoading) ||
     (tab === "recording" && recordingsQuery.isLoading) ||
-    (tab === "item" && arsenalQuery.isLoading);
+    (tab === "item" && arsenalQuery.isLoading) ||
+    (tab === "feedback" && feedbackQuery.isLoading);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

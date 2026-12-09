@@ -47,7 +47,8 @@
       "exercise": "エクササイズ",
       "plan": "プラン",
       "song": "曲",
-      "recording": "録音"
+      "recording": "録音",
+      "feedback": "フィードバック"
     },
     "play": "弾く",
     "open": "開く",
@@ -60,11 +61,21 @@
       "plan": "プラン",
       "song": "自分の曲",
       "recording": "自分の録音",
-      "item": "自分の機材"
+      "item": "自分の機材",
+      "feedback": "フィードバック"
     },
     "search": "検索…",
     "loading": "読み込み中…",
-    "empty": "ここで共有できるものはまだありません。"
+    "empty": "ここで共有できるものはまだありません。",
+    "feedback_labels": {
+      "bug": "バグ",
+      "question": "質問",
+      "feedback": "フィードバック"
+    },
+    "feedback_status": {
+      "open": "オープン",
+      "closed": "クローズ"
+    }
   },
   "composer": {
     "replying_to": "返信先",

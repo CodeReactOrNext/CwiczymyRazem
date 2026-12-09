@@ -5,17 +5,19 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "assets/components/ui/tooltip";
 import { useChat } from "feature/chat/hooks/useChat";
 import { stopChatReads } from "feature/chat/hooks/useChatReadMark";
+import type { ChatAttachment } from "feature/chat/types/chat.types";
+import { useCommunityDrawer } from "feature/logsBox/hooks/useCommunityDrawer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Chat from "../Chat";
 
 // The reaction tooltips and the support-team lookup behind the author avatars need
 // the same providers the app mounts in _app.tsx.
-const renderChat = (chatPath?: string) =>
+const renderChat = (chatPath?: string, acceptsSharedCards = false) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <Chat chatPath={chatPath} />
+        <Chat chatPath={chatPath} acceptsSharedCards={acceptsSharedCards} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -365,5 +367,40 @@ describe("Chat Component", () => {
     );
     expect(loadOlder).toHaveBeenCalledTimes(1);
     localStorage.clear();
+  });
+
+  describe("a card shared from elsewhere in the app", () => {
+    const card: ChatAttachment = {
+      kind: "feedback",
+      number: 93,
+      title: "Attach feedback in chat",
+      label: "feedback",
+      status: "open",
+    };
+
+    afterEach(() => useCommunityDrawer.getState().clearPendingAttachment());
+
+    it("lands in the drawer's composer once and is cleared from the drawer", () => {
+      const setAttachment = vi.fn();
+      (useChat as any).mockReturnValue(chatState({ setAttachment }));
+      useCommunityDrawer.getState().shareToChat(card);
+
+      renderChat(undefined, true);
+
+      expect(setAttachment).toHaveBeenCalledWith(card);
+      expect(useCommunityDrawer.getState().pendingAttachment).toBeNull();
+      expect(useCommunityDrawer.getState().tab).toBe("chat");
+    });
+
+    it("is left alone by a room that does not take shared cards", () => {
+      const setAttachment = vi.fn();
+      (useChat as any).mockReturnValue(chatState({ setAttachment }));
+      useCommunityDrawer.getState().shareToChat(card);
+
+      renderChat();
+
+      expect(setAttachment).not.toHaveBeenCalled();
+      expect(useCommunityDrawer.getState().pendingAttachment).toEqual(card);
+    });
   });
 });

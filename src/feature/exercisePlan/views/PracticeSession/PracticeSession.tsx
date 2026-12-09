@@ -1977,8 +1977,12 @@ const PracticeSessionInner = ({
               isEarTrainingRiddle ? { score: earTrainingScore, ...earTrainingStandingRef.current } : null);
             if (isExamMode) completeExam(examMistakeFailed ? 0 : examAccuracyOf(successSnapshot), successSnapshot.onTimePct ?? null);
           }}
-          onRestart={examMistakeFailed ? undefined : () => {
+          onRestart={() => {
             examAutoFinishedRef.current = false;
+            // An exam failed early (wrong clicks, a round run out) starts over
+            // too: no fail reason, no streak, a fresh round on a full clock.
+            setExamFailReason(null);
+            resetHuntStreak(); advanceHunt();
             rearmGoalVerdict();
             const usesMetronome = !!currentExercise.metronomeSpeed || currentExercise.riddleConfig?.mode === "sequenceRepeat";
             resetSuccessView(); resetTimer(); metronome.restartMetronome();
