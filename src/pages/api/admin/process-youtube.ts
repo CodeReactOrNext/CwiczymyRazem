@@ -3,20 +3,11 @@ import type {
   YouTubeLesson,
 } from "feature/aiCoach/types/youtubeLesson.types";
 import { DEFAULT_SCRAPER_CONFIG } from "feature/aiCoach/types/youtubeLesson.types";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  updateDoc,
-  where,
-} from "firebase/firestore";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { analyzeLesson, upsertLessonVector } from "lib/roadmaps/lessonIndexing";
 import { parseChapters } from "lib/roadmaps/lessonText";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 const LESSONS_COLLECTION = "youtubeLessons";
 const ADMIN_CONFIG_COLLECTION = "adminConfig";
@@ -50,16 +41,17 @@ export default async function handler(
   }
 
   // Load config for minQualityScore
-  const configRef = doc(db, ADMIN_CONFIG_COLLECTION, SCRAPER_CONFIG_DOC);
-  const configSnap = await getDoc(configRef);
-  const config: ScraperConfig = configSnap.exists()
+  const configSnap = await firestore
+    .collection(ADMIN_CONFIG_COLLECTION)
+    .doc(SCRAPER_CONFIG_DOC)
+    .get();
+  const config: ScraperConfig = configSnap.exists
     ? (configSnap.data() as ScraperConfig)
     : DEFAULT_SCRAPER_CONFIG;
 
   // Fetch batch of raw lessons
-  const lessonsRef = collection(db, LESSONS_COLLECTION);
-  const q = query(lessonsRef, where("status", "==", "raw"), limit(BATCH_SIZE));
-  const snap = await getDocs(q);
+  const lessonsRef = firestore.collection(LESSONS_COLLECTION);
+  const snap = await lessonsRef.where("status", "==", "raw").limit(BATCH_SIZE).get();
 
   if (snap.empty) {
     return res
@@ -71,7 +63,7 @@ export default async function handler(
       });
   }
 
-  const lessons = snap.docs.map((d) => d.data() as YouTubeLesson);
+  const lessons = snap.docs.map((d: QueryDocumentSnapshot) => d.data() as YouTubeLesson);
   let processed = 0;
   let indexed = 0;
   let rejected = 0;
@@ -98,7 +90,7 @@ export default async function handler(
       const processedAt = new Date().toISOString();
 
       if (qualityScore < config.minQualityScore) {
-        await updateDoc(doc(lessonsRef, lesson.videoId), {
+        await lessonsRef.doc(lesson.videoId).update({
           level: parsed.level ?? "all",
           topics: parsed.topics ?? [],
           guitarStyle: parsed.guitarStyle ?? [],
@@ -128,7 +120,7 @@ export default async function handler(
       await upsertLessonVector(lesson, parsed);
 
       // Step 4: Update Firestore
-      await updateDoc(doc(lessonsRef, lesson.videoId), {
+      await lessonsRef.doc(lesson.videoId).update({
         level: parsed.level ?? "all",
         topics: parsed.topics ?? [],
         guitarStyle: parsed.guitarStyle ?? [],

@@ -5,23 +5,14 @@ import {
 import { SeasonService } from "feature/discordBot/services/seasonService";
 import type { TopPlayerData } from "feature/discordBot/services/topPlayersService";
 import { logger } from "feature/logger/Logger";
+import { FieldValue } from "firebase-admin/firestore";
 import {
   assignSeasonalAchievements,
   awardSeasonFame,
-  hasSeasonalAchievement
-} from "feature/profile/services/seasonalAchievementsService";
-import {
-  addDoc,
-  collection,
-  doc,
-  getDocs,
-  query,
-  serverTimestamp,
-  setDoc,
-  where,
-} from "firebase/firestore";
+  hasSeasonalAchievement,
+} from "lib/seasons/seasonRewards";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 const removeUndefined = <T extends Record<string, any>>(obj: T): Partial<T> => {
   const result: Partial<T> = {};
@@ -38,9 +29,11 @@ const fetchUserDataByDisplayName = async (
   index: number
 ): Promise<TopPlayerData> => {
   try {
-    const usersRef = collection(db, "users");
-    const q = query(usersRef, where("displayName", "==", displayName));
-    const userSnapshot = await getDocs(q);
+    const userSnapshot = await firestore
+      .collection("users")
+      .where("displayName", "==", displayName)
+      .limit(1)
+      .get();
 
     if (!userSnapshot.empty) {
       const userDoc = userSnapshot.docs[0];
@@ -155,14 +148,14 @@ const checkSeasonEndAndAssignAchievements = async (
     .map((player, i) => ({ player, place: i + 1, fameAmount: SEASON_FAME_REWARDS[i] }))
     .filter(({ player }) => player.uid && !player.uid.startsWith("player-"))
     .map(({ player, place, fameAmount }) => {
-      return addDoc(collection(db, "notifications"), {
+      return firestore.collection("notifications").add({
         userId: player.uid,
         type: "season_reward",
         place,
         fameAwarded: fameAmount,
         seasonId,
         isRead: false,
-        timestamp: serverTimestamp(),
+        timestamp: FieldValue.serverTimestamp(),
       });
     });
 
@@ -178,6 +171,12 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
+  const authHeader = req.headers.authorization;
+  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    res.status(401).json({ message: "Unauthorized" });
+    return;
+  }
+
   try {
     const seasonService = new SeasonService();
     const seasonData = await seasonService.getSeasonData(5);
@@ -202,9 +201,9 @@ export default async function handler(
 
     await checkSeasonEndAndAssignAchievements(topPlayers, seasonData);
 
-    const logsDocRef = doc(collection(db, "logs"));
-    const logData = createLogData(topPlayers, seasonData.daysLeft);
-    await setDoc(logsDocRef, logData);
+    await firestore
+      .collection("logs")
+      .add(createLogData(topPlayers, seasonData.daysLeft));
 
     res.status(200).json({ message: "Daily top players update sent" });
   } catch (error) {

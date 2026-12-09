@@ -14,14 +14,10 @@ import { useAdminSongs } from "feature/admin/hooks/useAdminSongs";
 import { useDuplicateDetector } from "feature/admin/hooks/useDuplicateDetector";
 import { useExerciseMigration } from "feature/admin/hooks/useExerciseMigration";
 import AdminLayout from "feature/admin/layouts/AdminLayout";
-import { doc, getDoc } from "firebase/firestore";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useState } from "react";
 import { toast } from "sonner";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 const AdminDashboard = () => {
   const [selectedSongForCover, setSelectedSongForCover] = useState<{ id: string; artist: string; title: string } | null>(null);
@@ -232,40 +228,6 @@ const AdminDashboard = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-
-  if (!session || !session.user) {
-    return {
-      notFound: true,
-    };
-  }
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) {
-       console.error("No user ID in session");
-       return { notFound: true };
-    }
-    const userDocRef = doc(db, "users", userId);
-    const userSnapshot = await getDoc(userDocRef);
-    const userData = userSnapshot.data();
-
-    if (!userData || userData.role !== "admin") {
-      return {
-        notFound: true,
-      };
-    }
-
-    return {
-      props: {},
-    };
-  } catch (error) {
-    console.error("Admin check error:", error);
-    return {
-      notFound: true,
-    };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminDashboard;

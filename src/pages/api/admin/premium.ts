@@ -1,14 +1,6 @@
-import {
-  collection,
-  deleteField,
-  doc,
-  getDocs,
-  query,
-  updateDoc,
-  where,
-} from "firebase/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 function isAuthorized(req: NextApiRequest): boolean {
   const password = req.headers["x-admin-password"] ?? req.body?.password;
@@ -24,8 +16,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === "GET") {
     try {
       const [proSnap, masterSnap] = await Promise.all([
-        getDocs(query(collection(db, "users"), where("role", "==", "pro"))),
-        getDocs(query(collection(db, "users"), where("role", "==", "master"))),
+        firestore.collection("users").where("role", "==", "pro").get(),
+        firestore.collection("users").where("role", "==", "master").get(),
       ]);
       const users = [...proSnap.docs, ...masterSnap.docs].map((d) => ({
         id: d.id,
@@ -53,9 +45,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     try {
-      await updateDoc(doc(db, "users", userId), {
+      await firestore.collection("users").doc(userId).update({
         role: plan,
-        premiumUntil: premiumUntil || deleteField(),
+        premiumUntil: premiumUntil || FieldValue.delete(),
       });
       return res.status(200).json({ success: true });
     } catch (err: any) {
@@ -69,9 +61,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!userId) return res.status(400).json({ error: "userId required" });
 
     try {
-      await updateDoc(doc(db, "users", userId), {
+      await firestore.collection("users").doc(userId).update({
         role: "user",
-        premiumUntil: deleteField(),
+        premiumUntil: FieldValue.delete(),
       });
       return res.status(200).json({ success: true });
     } catch (err: any) {

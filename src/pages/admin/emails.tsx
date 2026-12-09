@@ -4,7 +4,6 @@ import { useAdminAuth } from "feature/admin/hooks/useAdminAuth";
 import type { AdminEmailType } from "feature/admin/hooks/useAdminEmails";
 import { useAdminEmails } from "feature/admin/hooks/useAdminEmails";
 import AdminLayout from "feature/admin/layouts/AdminLayout";
-import { doc, getDoc } from "firebase/firestore";
 import {
   AlertCircle,
   CalendarClock,
@@ -19,13 +18,10 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import type { ComponentType } from "react";
 import { useState } from "react";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 interface EmailTypeCfg {
   type: AdminEmailType;
@@ -382,22 +378,6 @@ const AdminEmailsPage = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-  if (!session?.user) return { notFound: true };
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) return { notFound: true };
-
-    const snap = await getDoc(doc(db, "users", userId));
-    const data = snap.data();
-    if (!data || data.role !== "admin") return { notFound: true };
-
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminEmailsPage;

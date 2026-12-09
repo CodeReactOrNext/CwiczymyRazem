@@ -28,6 +28,21 @@ export const getSeasonId = (now: Date): string =>
  */
 export const getCurrentSeasonId = (): string => getSeasonId(new Date());
 
+/** The document a season is opened with: the whole UTC calendar month. */
+export const buildSeasonData = (now: Date) => {
+  const seasonId = getSeasonId(now);
+  const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  // Day zero of the next month is the last day of this one.
+  const endDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
+  return {
+    seasonId,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    isActive: true,
+    name: `Season ${seasonId}`,
+  };
+};
+
 export const getCurrentSeason = async () => {
   try {
     const now = new Date();
@@ -37,21 +52,7 @@ export const getCurrentSeason = async () => {
     const seasonDoc = await getDoc(seasonRef);
 
     if (!seasonDoc.exists()) {
-      const startDate = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
-      );
-      // Day zero of the next month is the last day of this one.
-      const endDate = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0),
-      );
-
-      const seasonData = {
-        seasonId,
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        isActive: true,
-        name: `Season ${seasonId}`,
-      };
+      const seasonData = buildSeasonData(now);
 
       await setDoc(seasonRef, seasonData);
       return seasonData;

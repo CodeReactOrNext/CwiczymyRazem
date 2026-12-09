@@ -15,14 +15,10 @@ import type {
   SupportTeamMember,
 } from "feature/supportTeam/types/supportTeam.types";
 import { DEFAULT_SUPPORT_TITLE } from "feature/supportTeam/utils/supportTeam.utils";
-import { doc, getDoc } from "firebase/firestore";
 import { Clock, Heart, Trash2, User, Users } from "lucide-react";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useEffect, useState } from "react";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 // ─── Shared bits ──────────────────────────────────────────────────────────────
 
@@ -367,29 +363,6 @@ const AdminUsersPage = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-
-  if (!session || !session.user) {
-    return { notFound: true };
-  }
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) return { notFound: true };
-
-    const userDocRef = doc(db, "users", userId);
-    const userSnapshot = await getDoc(userDocRef);
-    const userData = userSnapshot.data();
-
-    if (!userData || userData.role !== "admin") {
-      return { notFound: true };
-    }
-
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminUsersPage;

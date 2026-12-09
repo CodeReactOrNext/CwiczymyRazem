@@ -1,16 +1,10 @@
 import { logger } from "feature/logger/Logger";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  orderBy,
-  query,
-} from "firebase/firestore";
-import { db } from "utils/firebase/client/firebase.utils";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 import type { SeasonData, SeasonPlayer } from "../types/season.types";
 
+/** Server-only (cron routes): reads the season ladder through the Admin SDK. */
 export class SeasonService {
   async getSeasonData(limit: number = 5): Promise<SeasonData | null> {
     const now = new Date();
@@ -61,11 +55,15 @@ export class SeasonService {
     limit: number
   ): Promise<SeasonPlayer[]> {
     try {
-      const seasonalUsersRef = collection(db, "seasons", seasonId, "users");
-      const q = query(seasonalUsersRef, orderBy("points", "desc"));
-      const snapshot = await getDocs(q);
+      const snapshot = await firestore
+        .collection("seasons")
+        .doc(seasonId)
+        .collection("users")
+        .orderBy("points", "desc")
+        .limit(limit)
+        .get();
 
-      return snapshot.docs.slice(0, limit).map((doc) => ({
+      return snapshot.docs.map((doc: QueryDocumentSnapshot) => ({
         displayName: doc.data().displayName,
         points: doc.data().points,
       }));
@@ -79,17 +77,16 @@ export class SeasonService {
 
   private async getSeasonEndDate(seasonId: string): Promise<Date | null> {
     try {
-      const seasonDocRef = doc(db, "seasons", seasonId);
-      const seasonDoc = await getDoc(seasonDocRef);
+      const seasonDoc = await firestore.collection("seasons").doc(seasonId).get();
 
-      if (!seasonDoc.exists()) {
+      if (!seasonDoc.exists) {
         logger.warn(`Season ${seasonId} not found`, {
           context: "SeasonService.getSeasonEndDate" 
         });
         return null;
       }
 
-      const endDate = seasonDoc.data().endDate;
+      const endDate = seasonDoc.data()?.endDate;
       return new Date(endDate);
     } catch (error) {
       logger.error(error, { 

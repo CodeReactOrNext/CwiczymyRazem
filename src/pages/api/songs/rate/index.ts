@@ -1,10 +1,9 @@
-import { firebaseAddSongsLog } from "feature/logs/services/addSongsLog.service";
+import { announceSongLog, buildSongLog } from "feature/logs/services/addSongsLog.service";
 import { RATE_SONG_FAME_REWARD } from "feature/songs/constants/rating.constants";
 import type { Song } from "feature/songs/types/songs.type";
-import { doc, getDoc, increment, Timestamp, updateDoc } from "firebase/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { auth } from "utils/firebase/api/firebase.config";
-import { db } from "utils/firebase/client/firebase.utils";
+import { auth, firestore } from "utils/firebase/api/firebase.config";
 
 export interface RateSongInput {
   songId: string;
@@ -45,10 +44,17 @@ export default async function handler(
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const songRef = doc(db, "songs", songId);
-    const songDoc = await getDoc(songRef);
+    if (typeof songId !== "string" || !songId) {
+      return res.status(400).json({ message: "Missing songId" });
+    }
+    if (typeof rating !== "number" || !Number.isFinite(rating) || rating < 1 || rating > 10) {
+      return res.status(400).json({ message: "Invalid rating" });
+    }
 
-    if (!songDoc.exists()) {
+    const songRef = firestore.collection("songs").doc(songId);
+    const songDoc = await songRef.get();
+
+    if (!songDoc.exists) {
       return res.status(404).json({ message: "Song not found" });
     }
 
@@ -98,7 +104,7 @@ export default async function handler(
     const finalTier = getTierFromDifficulty(avgDifficulty);
 
     // Update Song
-    await updateDoc(songRef, {
+    await songRef.update({
       difficulties: newDifficulties,
       avgDifficulty,
       tier: finalTier
@@ -107,24 +113,31 @@ export default async function handler(
     // Award Fame ONLY if new rating
     let addedFame = 0;
     if (isNewRating) {
-      const userRef = doc(db, "users", userId);
-      await updateDoc(userRef, {
-        "statistics.fame": increment(RATE_SONG_FAME_REWARD)
+      await firestore.collection("users").doc(userId).update({
+        "statistics.fame": FieldValue.increment(RATE_SONG_FAME_REWARD)
       });
       addedFame = RATE_SONG_FAME_REWARD;
     }
 
     // Add Log ...
-    await firebaseAddSongsLog(
-      userId,
-      new Date().toISOString(),
-      title,
-      artist,
-      "difficulty_rate",
-      avatarUrl,
-      rating,
-      songId
-    );
+    // "difficulty_rate" stays off the Activity feed (see isFeedSongStatus), so
+    // the rating is only announced on Discord.
+    const userData = (await firestore.collection("users").doc(userId).get()).data();
+    if (userData) {
+      await announceSongLog(
+        buildSongLog(userData, {
+          uid: userId,
+          data: new Date().toISOString(),
+          songTitle: title,
+          songArtist: artist,
+          songId,
+          status: "difficulty_rate",
+          avatarUrl,
+          difficulty_rate: rating,
+        }),
+        rating
+      );
+    }
 
     return res.status(200).json({
       success: true,

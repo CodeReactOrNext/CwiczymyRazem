@@ -3,86 +3,287 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The keys an update touches (top-level: a write to "statistics.fame"
+    // shows up as "statistics").
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // An array field moved by exactly the caller's own uid — added or taken
+    // away, nobody else's (likes, practicingUsers).
+    function onlyOwnUidToggled(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after.difference(before).hasOnly([request.auth.uid])
+        && before.difference(after).hasOnly([request.auth.uid]);
+    }
+
+    // A counter moved by at most `step` either way.
+    function counterMovedBy(field, step) {
+      let delta = request.resource.data.get(field, 0) - resource.data.get(field, 0);
+      return delta >= -step && delta <= step;
+    }
+
     // ─── Users ────────────────────────────────────────────────────────────────
     match /users/{userId} {
 
-      // User can read their own document
-      allow read: if request.auth != null && request.auth.uid == userId;
-
-      // User can write their own document, but cannot change role, support or stripe fields
-      allow write: if request.auth != null
-        && request.auth.uid == userId
-        && !("role"                 in request.resource.data.diff(resource.data).affectedKeys())
-        && !("isSupport"            in request.resource.data.diff(resource.data).affectedKeys())
-        && !("supportTitle"         in request.resource.data.diff(resource.data).affectedKeys())
-        && !("supportTotal"         in request.resource.data.diff(resource.data).affectedKeys())
-        && !("supporterTokens"      in request.resource.data.diff(resource.data).affectedKeys())
-        && !("communityGoalClaims"  in request.resource.data.diff(resource.data).affectedKeys())
-        // Which rewards have been collected — badges and finished scale trees
-        // alike — and how many free cases are unspent. Paid out by
-        // /api/rewards/* and spent by /api/arsenal/open-case (Admin SDK). A
-        // client able to write here could re-collect something it has already
-        // been paid for, or mint itself free Elite cases outright.
-        && !("rewards"              in request.resource.data.diff(resource.data).affectedKeys())
-        // Case pity counters. Written only by /api/arsenal/open-case: a counter
-        // the client could set would be a guaranteed Mythic on demand.
-        && !("casePity"             in request.resource.data.diff(resource.data).affectedKeys())
-        && !("guildId"              in request.resource.data.diff(resource.data).affectedKeys())
-        // Denormalised copy of the guild's tag and cosmetics, so the leaderboard
-        // can draw a member's badge without reading /guilds (which is closed to
-        // clients). Server-written for the same reason guildId is: a client able
-        // to set it could wear any guild's tag, or one it was never let into.
-        && !("guildBadge"           in request.resource.data.diff(resource.data).affectedKeys())
-        && !("stripeCustomerId"     in request.resource.data.diff(resource.data).affectedKeys())
-        && !("stripeSubscriptionId" in request.resource.data.diff(resource.data).affectedKeys())
-        && !("premiumUntil"         in request.resource.data.diff(resource.data).affectedKeys());
-
-      // role / stripe fields are written only by the backend (Firebase Admin SDK)
-      // Admin SDK bypasses these rules entirely — no extra rule needed
-
-      // Uploaded Guitar Pro files (gp-tabs library) — owner only
-      match /gpFiles/{fileId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      // User fields only the backend (Admin SDK) writes:
+      //  - role / premiumUntil / stripe* — paid access;
+      //  - isSupport, supportTitle, supportTotal, supporterTokens,
+      //    communityGoalClaims — support status and what it bought;
+      //  - rewards (collected badges, finished scale trees, unspent free cases)
+      //    and casePity (case pity counters) — paid out by /api/rewards/* and
+      //    /api/arsenal/open-case; a client could re-collect or mint them;
+      //  - guildId / guildBadge — membership, also the key to a guild's chat;
+      //  - email — Buy Me a Coffee donations are matched to an account by it,
+      //    so a client able to set it could claim someone else's donation.
+      function serverFields() {
+        return ['role', 'isSupport', 'supportTitle', 'supportTotal',
+          'supporterTokens', 'communityGoalClaims', 'rewards', 'casePity',
+          'guildId', 'guildBadge', 'stripeCustomerId', 'stripeSubscriptionId',
+          'premiumUntil', 'email'];
       }
 
-      // Folders organizing the gp-tabs library — owner only
-      match /gpFolders/{folderId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Leaderboards, profiles, tooltips and the feed show other players, so
+      // any signed-in player reads a user document. Nothing in it may be
+      // private: anything that is belongs in a subcollection only the owner
+      // reads. Signed-out visitors read nothing — public pages are rendered
+      // server-side through the Admin SDK.
+      allow read: if signedIn();
+
+      // The document is created by /api/user/getUserData (Admin SDK); a
+      // client may only fill in its own, and never with a server field.
+      allow create: if isUser(userId)
+        && !request.resource.data.keys().hasAny(serverFields());
+
+      // The owner edits their own document, server fields aside. Anybody else
+      // may move only statistics.fame, by a small step: liking or saving a
+      // player's playlist, liking or commenting on their recording pays them
+      // Fame from the actor's browser (at most 20, a playlist save).
+      // TODO: move those payouts to the API like /api/logs/react, then drop
+      // the second branch.
+      allow update: if (
+          isUser(userId)
+          && !changedKeys().hasAny(serverFields())
+        )
+        || (
+          signedIn()
+          && changedKeys().hasOnly(['statistics'])
+          && request.resource.data.statistics.diff(resource.data.statistics)
+              .affectedKeys().hasOnly(['fame'])
+          && request.resource.data.statistics.fame is number
+          && request.resource.data.statistics.fame
+              - resource.data.statistics.get('fame', 0) >= -20
+          && request.resource.data.statistics.fame
+              - resource.data.statistics.get('fame', 0) <= 20
+        );
+
+      allow delete: if false;
+
+      // ── Shown on other players' profiles: any signed-in player reads,
+      //    only the owner writes.
+
+      // Per-song user metadata (status, sections, practice notes, YouTube link)
+      match /userSongs/{songId} {
+        allow read:  if signedIn();
+        allow write: if isUser(userId);
       }
 
       // Per-song practice progress (play time, sessions, accuracy, attached GP
-      // file, marked parts: riff / solo / whole song) — owner only
+      // file, marked parts) — the profile's practice times read it.
       match /songProgress/{songId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read:  if signedIn();
+        allow write: if isUser(userId);
       }
 
-      // Per-song user metadata (sections, practice notes, YouTube link) — owner only
-      match /userSongs/{songId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Practice reports — the activity heatmap in the user tooltip.
+      match /exerciseData/{reportId} {
+        allow read:  if signedIn();
+        allow write: if isUser(userId);
+      }
+
+      // Season finishes, awarded by the daily-top-players cron (Admin SDK).
+      match /seasonalAchievements/{seasonId} {
+        allow read:  if signedIn();
+        allow write: if false; // Admin SDK only
+      }
+
+      // ── Owner only.
+
+      // Uploaded Guitar Pro files (gp-tabs library)
+      match /gpFiles/{fileId} {
+        allow read, write: if isUser(userId);
+      }
+
+      // Folders organizing the gp-tabs library
+      match /gpFolders/{folderId} {
+        allow read, write: if isUser(userId);
       }
 
       // Per-user preferences: the Home layout (`dashboard`), bought practice
       // milestone tiers (`practiceLevels`), AI summary prompt config
-      // (`promptConfig`). Nothing here is a role or a reward, so the owner
-      // reads and writes it directly.
+      // (`promptConfig`), chat read marks, calendar, rotation, boss records…
       match /settings/{settingId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isUser(userId);
       }
 
       // Exercise goals (target tempo + clean-run count) and the scored runs the
-      // goals panel charts — owner only. Goals carry no reward (the only side
-      // effect of reaching one is a feed log), so the client writes them directly.
+      // goals panel charts. Goals carry no reward (the only side effect of
+      // reaching one is a feed log), so the client writes them directly.
       match /exerciseGoals/{goalId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isUser(userId);
       }
       match /exerciseRuns/{exerciseId}/runs/{runId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isUser(userId);
+      }
+
+      // Best tempo per exercise (scale trees, What's next)
+      match /exerciseBpmProgress/{exerciseId} {
+        allow read, write: if isUser(userId);
+      }
+
+      // AI weekly/daily summaries and the player's ratings of them
+      match /aiSummaries/{summaryId} {
+        allow read, create, update: if isUser(userId);
+        allow delete: if false;
+      }
+      match /aiRatings/{ratingId} {
+        allow read, create, update: if isUser(userId);
+        allow delete: if false;
       }
 
       // Daily submission counters (e.g. community section-map sharing) — the
-      // owner may read their own counter, but only the backend (Admin SDK)
-      // may write it, otherwise a client could reset its own rate limit.
-    
+      // owner may read their own counter, but only the backend may write it,
+      // otherwise a client could reset its own rate limit.
+      match /rateLimits/{limitId} {
+        allow read:  if isUser(userId);
+        allow write: if false; // Admin SDK only
+      }
+    }
+
+    // ─── Song library ─────────────────────────────────────────────────────────
+    // The catalogue is public. A player may add a song (as themselves, with no
+    // ratings yet) and put themselves on or off its practicing list; covers,
+    // genres, ratings, edits and merges go through /api/songs/* and
+    // /api/admin/* (Admin SDK).
+    match /songs/{songId} {
+      allow read: if true;
+      allow create: if isUser(request.resource.data.createdBy)
+        && request.resource.data.get('difficulties', []).size() == 0
+        && request.resource.data.get('avgDifficulty', 0) == 0
+        && !('practicingUsers' in request.resource.data)
+        && !('popularity' in request.resource.data);
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['practicingUsers', 'popularity'])
+        && onlyOwnUidToggled('practicingUsers')
+        && counterMovedBy('popularity', 1);
+      allow delete: if false; // Admin SDK only
+    }
+
+    // The global genre list, kept by /api/songs/enrich.
+    match /metadata/{docId} {
+      allow read:  if true;
+      allow write: if false; // Admin SDK only
+    }
+
+    // ─── Seasons ──────────────────────────────────────────────────────────────
+    // The first player of a month opens its season (getCurrentSeason); after
+    // that the document never changes. Each player writes only their own row
+    // of the seasonal ladder.
+    match /seasons/{seasonId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.seasonId == seasonId
+        && request.resource.data.keys()
+            .hasOnly(['seasonId', 'startDate', 'endDate', 'isActive', 'name']);
+      allow update, delete: if false;
+
+      match /users/{userId} {
+        allow read:  if signedIn();
+        allow write: if isUser(userId);
+      }
+    }
+
+    // ─── Per-exercise tempo leaderboards ──────────────────────────────────────
+    match /exerciseLeaderboards/{exerciseId}/entries/{userId} {
+      allow read: if signedIn();
+      allow create, update: if isUser(userId);
+      allow delete: if false;
+    }
+
+    // ─── Journey progress ─────────────────────────────────────────────────────
+    match /journeyProgress/{userId} {
+      allow read, write: if isUser(userId);
+    }
+
+    // ─── Recordings ───────────────────────────────────────────────────────────
+    match /recordings/{recordingId} {
+      allow read: if signedIn();
+      allow create: if isUser(request.resource.data.userId);
+
+      // The author edits what they typed (never the author, likes or comment
+      // count). Anybody may like/unlike — only their own uid in `likes` — and
+      // a comment moves `commentCount` by one.
+      allow update: if (
+          isUser(resource.data.userId)
+          && !changedKeys().hasAny(['userId', 'likes', 'commentCount'])
+        )
+        || (
+          signedIn()
+          && changedKeys().hasOnly(['likes'])
+          && onlyOwnUidToggled('likes')
+        )
+        || (
+          signedIn()
+          && changedKeys().hasOnly(['commentCount'])
+          && counterMovedBy('commentCount', 1)
+        );
+
+      allow delete: if isUser(resource.data.userId);
+
+      match /comments/{commentId} {
+        allow read:   if signedIn();
+        allow create: if isUser(request.resource.data.userId);
+        allow delete: if isUser(resource.data.userId);
+      }
+    }
+
+    // ─── Notifications ────────────────────────────────────────────────────────
+    // A player reads and marks read only their own. A client may notify
+    // somebody else (a like, a comment, a playlist save) only in its own name;
+    // everything else — season rewards, mentions, feedback replies — is
+    // written by the backend.
+    match /notifications/{notificationId} {
+      allow read: if isUser(resource.data.userId);
+      allow create: if signedIn()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.userId != request.auth.uid
+        && request.resource.data.isRead == false;
+      allow update: if isUser(resource.data.userId)
+        && changedKeys().hasOnly(['isRead']);
+      allow delete: if false;
+    }
+
+    // ─── YouTube lessons (AI Coach) ───────────────────────────────────────────
+    // Scraped, scored and indexed by /api/admin/* (Admin SDK). Players read
+    // the lessons a roadmap links to; the admin panel reads the queue.
+    match /youtubeLessons/{lessonId} {
+      allow read:  if signedIn();
+      allow write: if false; // Admin SDK only
+    }
+
+    // Scraper settings — read by the admin panel, written by the backend.
+    match /adminConfig/{configId} {
+      allow read:  if signedIn();
+      allow write: if false; // Admin SDK only
     }
 
     // ─── Exercise plans ───────────────────────────────────────────────────────
@@ -275,18 +476,56 @@ service cloud.firestore {
       allow write: if false; // Admin SDK only
     }
 
-    // ─── Challenge nominations ────────────────────────────────────────────────
-    // Voting ballot for next month's challenge songs. Any signed-in user may
-    // read nominations or vote (modify voters array). Creating/nominating
-    // a song or managing carry-over is handled server-side via Admin SDK
-    // (/api/challenges/nominate for votes, /api/challenges/ensure-current
-    // for carry-over and auto-cleanup of stale nominations).
+    // ─── Monthly challenges ───────────────────────────────────────────────────
+    // The board itself is drawn server-side from the community ballot via
+    // /api/challenges/ensure-current (Admin SDK) — a client must never be able
+    // to pick the songs. Clients may only bump the two denormalised counters
+    // that a submission maintains.
+    match /challenges/{challengeId} {
+      allow read: if signedIn();
+      allow create, delete: if false; // Admin SDK only
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['submissionCount', 'finisherCount'])
+        && counterMovedBy('submissionCount', 1)
+        && counterMovedBy('finisherCount', 1);
+    }
+
+    // One recording per player per song of a board. The doc id is
+    // `${challengeId}__${uid}__${songId}`, so a player can only ever write into
+    // their own slot and can never claim the reward for the same song twice.
+    match /challengeSubmissions/{submissionId} {
+      allow read: if signedIn();
+      allow create: if isUser(request.resource.data.userId)
+        && submissionId == request.resource.data.challengeId
+             + '__' + request.auth.uid
+             + '__' + request.resource.data.songId;
+      // A run is final — it can be withdrawn, but never edited into another song.
+      allow update: if false;
+      allow delete: if isUser(resource.data.userId);
+    }
+
+    // Ballot for the next board. Anyone signed in may put a song up; everyone
+    // else may only add or withdraw a vote, and the vote count moves with the
+    // voters list.
     match /challengeNominations/{nominationId} {
-      allow read:  if request.auth != null;
-      allow create: if false; // Admin SDK only
-      // Any signed-in user may vote by modifying voters array (voteCount changes with it)
-      allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voters', 'voteCount']);
+      allow read: if signedIn();
+      allow create: if isUser(request.resource.data.nominatedBy)
+        && request.resource.data.voters.size() == 1
+        && request.resource.data.voteCount == 1
+        && nominationId == request.resource.data.challengeId
+             + '__' + request.resource.data.songId;
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['voters', 'voteCount'])
+        && (
+          (
+            request.resource.data.voters.size() == resource.data.voters.size() + 1
+            && request.resource.data.voteCount == resource.data.voteCount + 1
+          )
+          || (
+            request.resource.data.voters.size() == resource.data.voters.size() - 1
+            && request.resource.data.voteCount == resource.data.voteCount - 1
+          )
+        );
       allow delete: if false; // Admin SDK only (auto-cleanup via ensure-current)
     }
 

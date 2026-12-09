@@ -1,6 +1,5 @@
-import { doc, getDoc, setDoc } from "firebase/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
@@ -15,12 +14,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!q || typeof q !== "string") return res.status(400).json({ error: "Missing query" });
 
   const key = cacheKey(q);
-  const cacheRef = doc(db, "youtubeSearchCache", key);
+  const cacheRef = firestore.collection("youtubeSearchCache").doc(key);
 
   try {
-    const cached = await getDoc(cacheRef);
-    if (cached.exists()) {
-      const data = cached.data();
+    const cached = await cacheRef.get();
+    const data = cached.data();
+    if (data) {
       if (Date.now() - data.cachedAt < CACHE_TTL_MS) {
         return res.status(200).json({ videos: data.videos, fromCache: true });
       }
@@ -45,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       channel: item.snippet?.channelTitle ?? "",
     })).filter((v: any) => v.id);
 
-    setDoc(cacheRef, { videos, cachedAt: Date.now() }).catch(() => {});
+    cacheRef.set({ videos, cachedAt: Date.now() }).catch(() => {});
 
     return res.status(200).json({ videos });
   } catch {

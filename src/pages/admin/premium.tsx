@@ -3,7 +3,6 @@ import { useAdminAuth } from "feature/admin/hooks/useAdminAuth";
 import type { PremiumUser } from "feature/admin/hooks/useAdminPremium";
 import { useAdminPremium } from "feature/admin/hooks/useAdminPremium";
 import AdminLayout from "feature/admin/layouts/AdminLayout";
-import { doc, getDoc } from "firebase/firestore";
 import {
   CalendarDays,
   Clock,
@@ -14,12 +13,9 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useState } from "react";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -373,22 +369,6 @@ const AdminPremiumPage = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-  if (!session?.user) return { notFound: true };
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) return { notFound: true };
-
-    const snap = await getDoc(doc(db, "users", userId));
-    const data = snap.data();
-    if (!data || data.role !== "admin") return { notFound: true };
-
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminPremiumPage;
