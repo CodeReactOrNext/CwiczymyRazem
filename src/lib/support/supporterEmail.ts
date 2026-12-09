@@ -1,6 +1,6 @@
 /**
- * Buy Me a Coffee hands us the donor's email, accounts keep theirs on the user
- * document, and the two are typed by hand in different places — so every
+ * Buy Me a Coffee hands us the donor's email, accounts keep theirs in Firebase
+ * Auth, and the two are typed by hand in different places — so every
  * comparison between them goes through here first. Pure on purpose: the
  * matching rules are the part worth testing, the Firestore calls around them
  * live in `supporterGrant`.
@@ -34,10 +34,9 @@ export const emailFromPendingDocId = (docId: string): string => {
 };
 
 /**
- * Values to try in an equality query against `users.email`. Older documents
- * were written straight from the auth provider, so they can still carry the
- * capitalisation the person typed at sign-up — the normalised form alone would
- * walk straight past them.
+ * Values to try when looking an address up in Firebase Auth. Older accounts can
+ * still carry the capitalisation the person typed at sign-up, so the raw form
+ * is tried after the normalised one rather than walked straight past.
  */
 export const emailQueryVariants = (email?: string | null): string[] => {
   const normalized = normalizeEmail(email);

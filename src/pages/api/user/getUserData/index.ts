@@ -97,7 +97,6 @@ export default async function handler(
           displayName: user.displayName ?? null,
           avatar: user.photoURL ?? null,
           createdAt: new Date(),
-          email: user.email ?? null,
           statistics: statisticsInitial,
           rigLevel: 0,
           ...(signupConsent && { emailConsent: signupConsent }),
@@ -123,7 +122,10 @@ export default async function handler(
 
       if (userData) {
         const backfill: Record<string, unknown> = {};
-        if (!userData.email && user.email) backfill.email = user.email;
+        // The address lives in Firebase Auth only: every signed-in player can
+        // read this document (see lib/email/authEmails). Accounts created
+        // before that still carry one — it goes on their next login.
+        if ("email" in userData) backfill.email = FieldValue.delete();
         if (!userData.displayName && user.displayName)
           backfill.displayName = user.displayName;
         // The sign-up request can lose the race to an auto-login that created
