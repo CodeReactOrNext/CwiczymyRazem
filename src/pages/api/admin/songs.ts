@@ -1,7 +1,7 @@
 import { songSearchFields } from "feature/songs/utils/songSearchFields";
-import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { FieldValue, type Query, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 const getTierFromDifficulty = (difficulty: number): string => {
   if (difficulty >= 9) return "S";
@@ -30,16 +30,16 @@ export default async function handler(
       const limitNum = parseInt(limitVal as string);
       const searchTerm = (search as string).toLowerCase().trim();
 
-      const songsRef = collection(db, "songs");
+      const songsRef = firestore.collection("songs");
 
       // Base query for actual results
-      let resultsQuery = query(songsRef);
+      let resultsQuery: Query = songsRef;
       if (filterType === "unverified") {
-        resultsQuery = query(resultsQuery, where("isVerified", "==", false));
+        resultsQuery = resultsQuery.where("isVerified", "==", false);
       } else if (filterType === "no-cover") {
-        resultsQuery = query(resultsQuery, where("coverUrl", "==", null));
+        resultsQuery = resultsQuery.where("coverUrl", "==", null);
       } else if (filterType === "no-rating") {
-        resultsQuery = query(resultsQuery, where("avgDifficulty", "==", 0));
+        resultsQuery = resultsQuery.where("avgDifficulty", "==", 0);
       }
 
       // If search is provided, we need to handle it. 
@@ -47,24 +47,23 @@ export default async function handler(
       // If searchTerm is short, we might fetch a lot. 
       // Let's use a titles prefix search if it's purely a search request.
       // Get Global Stats (Cheap)
-      const countSnapshot = await getCountFromServer(songsRef);
+      const countSnapshot = await songsRef.count().get();
       const totalGlobal = countSnapshot.data().count;
 
-      const unverifiedSnapshot = await getCountFromServer(query(songsRef, where("isVerified", "==", false)));
+      const unverifiedSnapshot = await songsRef.where("isVerified", "==", false).count().get();
       const unverified = unverifiedSnapshot.data().count;
 
-      const noCoverSnapshot = await getCountFromServer(query(songsRef, where("coverUrl", "==", null)));
+      const noCoverSnapshot = await songsRef.where("coverUrl", "==", null).count().get();
       const noCover = noCoverSnapshot.data().count;
 
-      const noRatingSnapshot = await getCountFromServer(query(songsRef, where("avgDifficulty", "==", 0)));
+      const noRatingSnapshot = await songsRef.where("avgDifficulty", "==", 0).count().get();
       const noRating = noRatingSnapshot.data().count;
 
       // If we have a search term, we'll fetch a larger set and filter in memory
       // because Firestore doesn't support "contains" across multiple fields or combined with inequality filters well.
       if (searchTerm) {
         // Fetch up to 1000 items to filter (should be enough for admin purposes)
-        const qSearch = query(resultsQuery, orderBy("createdAt", "desc"), limit(1000));
-        const querySnapshot = await getDocs(qSearch);
+        const querySnapshot = await resultsQuery.orderBy("createdAt", "desc").limit(1000).get();
         let allFilteredSongs = querySnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
@@ -94,33 +93,26 @@ export default async function handler(
       }
 
       // NO SEARCH - standard paginated firestore query
-      const filteredCountSnapshot = await getCountFromServer(resultsQuery);
+      const filteredCountSnapshot = await resultsQuery.count().get();
       const totalFiltered = filteredCountSnapshot.data().count;
 
-      let q = query(
-        resultsQuery,
-        orderBy("createdAt", "desc"),
-        limit(limitNum)
-      );
+      let q = resultsQuery.orderBy("createdAt", "desc").limit(limitNum);
 
       if (pageNum > 1) {
         // To get the document to start after, we need to fetch the one just before it
         // In a real production app, we should pass the last document ID as a cursor,
         // but for this admin tool, we'll do a quick fetch of the previous items' last doc.
-        const prevQ = query(
-          resultsQuery,
-          orderBy("createdAt", "desc"),
-          limit((pageNum - 1) * limitNum)
-        );
-        const prevSnap = await getDocs(prevQ);
+        const prevSnap = await resultsQuery
+          .orderBy("createdAt", "desc")
+          .limit((pageNum - 1) * limitNum)
+          .get();
         const lastDoc = prevSnap.docs[prevSnap.docs.length - 1];
         if (lastDoc) {
-          const { startAfter } = require("firebase/firestore");
-          q = query(resultsQuery, orderBy("createdAt", "desc"), startAfter(lastDoc), limit(limitNum));
+          q = resultsQuery.orderBy("createdAt", "desc").startAfter(lastDoc).limit(limitNum);
         }
       }
 
-      const querySnapshot = await getDocs(q);
+      const querySnapshot = await q.get();
       const songs = querySnapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
@@ -145,8 +137,7 @@ export default async function handler(
         return res.status(400).json({ error: "Missing songId" });
       }
 
-      const songRef = doc(db, "songs", songId);
-      await deleteDoc(songRef);
+      await firestore.collection("songs").doc(songId).delete();
 
       return res.status(200).json({ success: true });
     }
@@ -155,7 +146,7 @@ export default async function handler(
       const { songId, data, bulkSongs } = req.body;
 
       if (bulkSongs && Array.isArray(bulkSongs)) {
-        const songsRef = collection(db, "songs");
+        const songsRef = firestore.collection("songs");
 
         // Extract unique artists to narrow down the search
         const artists = Array.from(new Set(bulkSongs.map(s => (s.artist || "").toLowerCase().trim())));
@@ -171,8 +162,8 @@ export default async function handler(
           // or just fetch all if it's too complex. 
           // Actually, let's fetch all for now but IMPROVE the check.
 
-          const existingSnapshot = await getDocs(songsRef);
-          existingSnapshot.docs.forEach(doc => {
+          const existingSnapshot = await songsRef.get();
+          existingSnapshot.docs.forEach((doc: QueryDocumentSnapshot) => {
             const data = doc.data();
             const key = `${(data.artist || "").toLowerCase().trim()}|${(data.title || "").toLowerCase().trim()}`;
             existingMap.add(key);
@@ -201,7 +192,7 @@ export default async function handler(
             title_lowercase: (s.title || "Unknown Title").toLowerCase(),
             artist_lowercase: (s.artist || "Unknown Artist").toLowerCase(),
             ...songSearchFields(s.title || "Unknown Title", s.artist || "Unknown Artist"),
-            createdAt: serverTimestamp(),
+            createdAt: FieldValue.serverTimestamp(),
             createdBy: "admin",
             isVerified: true,
             coverUrl: s.coverUrl || null,
@@ -218,7 +209,7 @@ export default async function handler(
           // Map update is synchronous so this protects within the same request
           existingMap.add(normalizedKey);
 
-          const docRef = await addDoc(songsRef, newSong);
+          const docRef = await songsRef.add(newSong);
           results.push({ id: docRef.id, ...newSong });
         }
 
@@ -235,7 +226,7 @@ export default async function handler(
         return res.status(400).json({ error: "Missing songId or data" });
       }
 
-      const songRef = doc(db, "songs", songId);
+      const songRef = firestore.collection("songs").doc(songId);
 
       // Automatically sync lowercase fields if title/artist are updated
       const updates: any = { ...data };
@@ -244,7 +235,7 @@ export default async function handler(
       // search_words and match_key need both names, so read whichever one
       // this update leaves as it was.
       if (data.title || data.artist) {
-        const current = (await getDoc(songRef)).data() ?? {};
+        const current = (await songRef.get()).data() ?? {};
         Object.assign(
           updates,
           songSearchFields(data.title ?? current.title ?? "", data.artist ?? current.artist ?? "")
@@ -253,9 +244,8 @@ export default async function handler(
 
       // If updating rating, also add to difficulties array as 'admin'
       if (typeof data.avgDifficulty === 'number') {
-        const songSnap = await getDoc(songRef);
-        if (songSnap.exists()) {
-          const songData = songSnap.data();
+        const songData = (await songRef.get()).data();
+        if (songData) {
           const currentDifficulties = Array.isArray(songData.difficulties) ? songData.difficulties : [];
 
           // Remove existing admin rating if any
@@ -276,7 +266,7 @@ export default async function handler(
         }
       }
 
-      await updateDoc(songRef, updates);
+      await songRef.update(updates);
 
       return res.status(200).json({ success: true });
     }

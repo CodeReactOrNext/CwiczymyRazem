@@ -7,12 +7,8 @@ import {
 } from "feature/aiCoach/services/youtubeLesson.service";
 import type { ScraperConfig, YouTubeLesson, YouTubeLessonStatus } from "feature/aiCoach/types/youtubeLesson.types";
 import { DEFAULT_SCRAPER_CONFIG } from "feature/aiCoach/types/youtubeLesson.types";
-import { doc, getDoc } from "firebase/firestore";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { db } from "utils/firebase/client/firebase.utils";
 
 const SCRAPER_CONFIG_KEY = "yt_scraper_config";
 
@@ -33,8 +29,8 @@ import { Button } from "assets/components/ui/button";
 import { Input } from "assets/components/ui/input";
 import { CheckCircle, ChevronLeft, ChevronRight, ListVideo,Loader2, Play, RefreshCw, Settings, XCircle } from "lucide-react";
 import { FaYoutube } from "react-icons/fa6";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 type LessonFilter = YouTubeLessonStatus | "all";
 
@@ -655,28 +651,6 @@ const YouTubeScraper = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-
-  if (!session || !session.user) {
-    return { notFound: true };
-  }
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) return { notFound: true };
-    const userDocRef = doc(db, "users", userId);
-    const userSnapshot = await getDoc(userDocRef);
-    const userData = userSnapshot.data();
-
-    if (!userData || userData.role !== "admin") {
-      return { notFound: true };
-    }
-
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default YouTubeScraper;

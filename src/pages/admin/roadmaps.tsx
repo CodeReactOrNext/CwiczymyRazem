@@ -3,7 +3,6 @@ import AdminLogin from "feature/admin/components/AdminLogin";
 import { useAdminAuth } from "feature/admin/hooks/useAdminAuth";
 import AdminLayout from "feature/admin/layouts/AdminLayout";
 import type { Roadmap, RoadmapPhase, StaticRoadmap } from "feature/aiCoach/types/roadmap.types";
-import { doc, getDoc } from "firebase/firestore";
 import type { QualityReport } from "lib/roadmaps/generation/qualityGate";
 import { checkRoadmapQuality } from "lib/roadmaps/generation/qualityGate";
 import type { GeneratedStructure } from "lib/roadmaps/generation/structure";
@@ -28,14 +27,11 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 import { v4 as uuidv4 } from "uuid";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 const LEVELS = ["Absolute Beginner", "Beginner", "Intermediate", "Advanced"] as const;
 type Level = (typeof LEVELS)[number];
@@ -660,20 +656,6 @@ const AdminRoadmapsPage = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-  if (!session || !session.user) return { notFound: true };
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) return { notFound: true };
-    const snap = await getDoc(doc(db, "users", userId));
-    const data = snap.data();
-    if (!data || data.role !== "admin") return { notFound: true };
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminRoadmapsPage;

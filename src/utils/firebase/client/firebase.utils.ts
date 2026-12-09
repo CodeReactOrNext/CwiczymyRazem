@@ -25,7 +25,6 @@ import {
   startAfter,
   Timestamp,
   updateDoc,
-  where,
 } from "firebase/firestore";
 import { getStorage, } from "firebase/storage";
 
@@ -135,16 +134,16 @@ export const firebaseGetUsersExerciseReport = async (
   }
 };
 
+/** Asked through the API: signup runs it before the account exists. */
 export const firebaseCheckUsersNameIsNotUnique = async (
   displayName: string
-) => {
-  const q = query(
-    collection(db, "users"),
-    where("displayName", "==", displayName),
-    limit(1)
+): Promise<boolean> => {
+  const response = await fetch(
+    `/api/user/display-name-taken?name=${encodeURIComponent(displayName)}`
   );
-  const snapshot = await trackedGetDocs(q);
-  return !snapshot.empty;
+  if (!response.ok) throw new Error("display-name-check-failed");
+  const { taken } = (await response.json()) as { taken: boolean };
+  return taken;
 };
 
 export const firebaseGetUserDocument = async (userAuth: string) => {

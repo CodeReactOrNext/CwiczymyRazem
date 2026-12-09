@@ -1,12 +1,6 @@
-import { 
-  deleteDoc, 
-  doc, 
-  getDoc, 
-  serverTimestamp, 
-  setDoc, 
-  updateDoc} from "firebase/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 export default async function handler(
   req: NextApiRequest,
@@ -34,15 +28,15 @@ export default async function handler(
   }
 
   try {
-    const sourceSongRef = doc(db, "songs", sourceId);
-    const targetSongRef = doc(db, "songs", targetId);
+    const sourceSongRef = firestore.collection("songs").doc(sourceId);
+    const targetSongRef = firestore.collection("songs").doc(targetId);
 
     const [sourceSnap, targetSnap] = await Promise.all([
-      getDoc(sourceSongRef),
-      getDoc(targetSongRef)
+      sourceSongRef.get(),
+      targetSongRef.get()
     ]);
 
-    if (!sourceSnap.exists() || !targetSnap.exists()) {
+    if (!sourceSnap.exists || !targetSnap.exists) {
       return res.status(404).json({ error: "One or both songs not found" });
     }
 
@@ -53,22 +47,22 @@ export default async function handler(
 
     // Process user assignment migration
     for (const userId of practicingUsers) {
-      const sourceUserSongRef = doc(db, "users", userId, "userSongs", sourceId);
-      const targetUserSongRef = doc(db, "users", userId, "userSongs", targetId);
+      const sourceUserSongRef = firestore.doc(`users/${userId}/userSongs/${sourceId}`);
+      const targetUserSongRef = firestore.doc(`users/${userId}/userSongs/${targetId}`);
 
       const [sUserSnap, tUserSnap] = await Promise.all([
-        getDoc(sourceUserSongRef),
-        getDoc(targetUserSongRef)
+        sourceUserSongRef.get(),
+        targetUserSongRef.get()
       ]);
 
-      if (sUserSnap.exists()) {
+      if (sUserSnap.exists) {
         const sData = sUserSnap.data();
         
-        if (!tUserSnap.exists()) {
-          await setDoc(targetUserSongRef, {
+        if (!tUserSnap.exists) {
+          await targetUserSongRef.set({
             ...sData,
             songId: targetId,
-            lastUpdated: serverTimestamp()
+            lastUpdated: FieldValue.serverTimestamp()
           });
         } 
         else {
@@ -78,14 +72,14 @@ export default async function handler(
           const tStatus = tData?.status as keyof typeof statusOrder || 'wantToLearn';
 
           if ((statusOrder[sStatus] || 0) > (statusOrder[tStatus] || 0)) {
-            await updateDoc(targetUserSongRef, {
+            await targetUserSongRef.update({
               status: sStatus,
-              lastUpdated: serverTimestamp()
+              lastUpdated: FieldValue.serverTimestamp()
             });
           }
         }
 
-        await deleteDoc(sourceUserSongRef);
+        await sourceUserSongRef.delete();
       }
     }
 
@@ -93,12 +87,12 @@ export default async function handler(
     const existingUsers = targetData.practicingUsers || [];
     const combinedUsers = Array.from(new Set([...existingUsers, ...practicingUsers]));
 
-    await updateDoc(targetSongRef, {
+    await targetSongRef.update({
       practicingUsers: combinedUsers,
       popularity: combinedUsers.length
     });
 
-    await deleteDoc(sourceSongRef);
+    await sourceSongRef.delete();
 
     return res.status(200).json({ 
       success: true, 

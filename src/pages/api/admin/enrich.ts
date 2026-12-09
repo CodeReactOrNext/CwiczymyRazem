@@ -1,7 +1,6 @@
-import { collection, doc, getDocs, query, updateDoc,where } from "firebase/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { fetchEnrichmentData } from "utils/enrichment/enrichment.util";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 export default async function handler(
   req: NextApiRequest,
@@ -18,23 +17,13 @@ export default async function handler(
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { onlyMissingSpotify } = req.body;
-
   try {
-    const songsRef = collection(db, "songs");
-    let q = query(songsRef);
-    
-    if (onlyMissingSpotify) {
-        // This is a bit tricky in Firestore (querying for undefined/null)
-        // For simplicity, we'll fetch all or verified and filter in memory if needed,
-        // or just let the script handle targetting better.
-        // For now, let's keep the isVerified check as the standard deep scan.
-        q = query(songsRef, where("isVerified", "!=", true));
-    } else {
-        q = query(songsRef, where("isVerified", "!=", true));
-    }
-    
-    const querySnapshot = await getDocs(q);
+    // Unverified songs only. (`onlyMissingSpotify` from the panel scanned the
+    // same set — Firestore can't query for a missing field.)
+    const querySnapshot = await firestore
+      .collection("songs")
+      .where("isVerified", "!=", true)
+      .get();
 
     if (querySnapshot.empty) {
       return res.status(200).json({ success: true, count: 0 });
@@ -48,7 +37,7 @@ export default async function handler(
         const songData = songDoc.data();
         const enrichment = await fetchEnrichmentData(songData.artist, songData.title);
 
-        await updateDoc(doc(db, "songs", songDoc.id), {
+        await songDoc.ref.update({
           coverUrl: enrichment.coverUrl || null,
           isVerified: !!enrichment.isVerified,
           coverAttempted: true,

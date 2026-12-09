@@ -1,7 +1,7 @@
-import { arrayUnion,doc, setDoc, updateDoc } from "firebase/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { fetchEnrichmentData } from "utils/enrichment/enrichment.util";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 export default async function handler(
   req: NextApiRequest,
@@ -20,11 +20,11 @@ export default async function handler(
   try {
     const data = await fetchEnrichmentData(artist, title);
 
-    // Perform database update on the server using Client SDK (consistent with other admin APIs)
-    const songRef = doc(db, "songs", songId);
+    // Song cover/genre fields are server-written (Admin SDK) — clients can't edit songs.
+    const songRef = firestore.collection("songs").doc(songId);
     const genres = data.genres || [];
 
-    await updateDoc(songRef, {
+    await songRef.update({
       coverUrl: data.coverUrl || null,
       isVerified: !!data.isVerified,
       coverAttempted: true,
@@ -34,10 +34,10 @@ export default async function handler(
 
     // Maintain global unique genres list
     if (genres.length > 0) {
-      const globalMetaRef = doc(db, "metadata", "global");
-      await setDoc(globalMetaRef, {
-        genres: arrayUnion(...genres)
-      }, { merge: true }).catch((err: any) => console.error("Error updating global genres:", err));
+      await firestore
+        .collection("metadata")
+        .doc("global")
+        .set({ genres: FieldValue.arrayUnion(...genres) }, { merge: true }).catch((err: any) => console.error("Error updating global genres:", err));
     }
 
     if (!data.isVerified && data.source === "none") {

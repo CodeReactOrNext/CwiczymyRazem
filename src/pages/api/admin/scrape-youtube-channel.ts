@@ -1,8 +1,7 @@
 import type { ScraperConfig, YouTubeLesson } from "feature/aiCoach/types/youtubeLesson.types";
 import { DEFAULT_SCRAPER_CONFIG } from "feature/aiCoach/types/youtubeLesson.types";
-import { collection, doc, getDoc, setDoc } from "firebase/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 const LESSONS_COLLECTION = "youtubeLessons";
 
@@ -93,7 +92,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const { minViewCount, minDurationSeconds, maxDurationSeconds, excludedChannels } = config;
     const lowerExcluded = excludedChannels.map((c) => c.toLowerCase());
-    const lessonsRef = collection(db, LESSONS_COLLECTION);
+    const lessonsRef = firestore.collection(LESSONS_COLLECTION);
 
     // Resolve channel ID
     const channelId = await resolveChannelId(channelInput, youtubeApiKey);
@@ -196,8 +195,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           continue;
         }
 
-        const existingSnap = await getDoc(doc(lessonsRef, videoId));
-        if (existingSnap.exists()) {
+        const existingSnap = await lessonsRef.doc(videoId).get();
+        if (existingSnap.exists) {
           logs.push({ videoId, title, channelName: vChannel, viewCount, duration, result: "skipped", skipReason: "Already in database" });
           totalSkipped++;
           continue;
@@ -215,7 +214,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           status: "raw",
         };
 
-        await setDoc(doc(lessonsRef, videoId), lesson);
+        await lessonsRef.doc(videoId).set(lesson);
         logs.push({ videoId, title, channelName: vChannel, viewCount, duration, result: "saved" });
         totalNew++;
       }

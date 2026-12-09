@@ -1,6 +1,5 @@
-import { collection, getCountFromServer } from "firebase/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 export default async function handler(
   req: NextApiRequest,
@@ -18,10 +17,8 @@ export default async function handler(
   }
 
   try {
-    const usersRef = collection(db, "users");
-
     // Get Total Users Count (Efficient Aggregation)
-    const totalSnapshot = await getCountFromServer(usersRef);
+    const totalSnapshot = await firestore.collection("users").count().get();
     const totalUsers = totalSnapshot.data().count;
 
     return res.status(200).json({

@@ -7,7 +7,6 @@ import {
   getRigTraitPayout,
 } from "feature/arsenal/data/traitEval";
 import { sanitizeCourseSession } from "feature/courses/utils/courseSession";
-import { getCurrentSeason } from "feature/leadboard/services/getCurrentSeason";
 import { firebaseAddLogReport } from "feature/logs/services/addLogReport.service";
 import { invalidateActivityLogsCache } from "feature/logs/services/getUserRaprotsLogs.service";
 import {
@@ -34,6 +33,7 @@ import {
 import { buildAchievementStatsUpdate } from "lib/achievements/achievementStatsUpdate";
 import { saveCourseSession } from "lib/courses/courseSessions";
 import { readRewardLedger } from "lib/rewards/rewardLedger";
+import { ensureCurrentSeason } from "lib/seasons/ensureCurrentSeason";
 import type { StatisticsDataInterface } from "types/api.types";
 import { firestore } from "utils/firebase/api/firebase.config";
 import { calculateSessionFame } from "utils/gameLogic/calculateSessionFame";
@@ -219,7 +219,7 @@ export async function submitPracticeReport(
   });
   const fameEarned = fameResult.fame;
 
-  const season = await getCurrentSeason();
+  const seasonId = await ensureCurrentSeason();
 
   // `songId`/`songTitle`/`songArtist` stay the session's primary song so every
   // older consumer keeps working; `songs` carries the full per-song breakdown.
@@ -319,7 +319,7 @@ export async function submitPracticeReport(
       report.currentUserStats,
       report.timeSummary,
       pointsGained,
-      season.seasonId,
+      seasonId,
       fameEarned,
       fameResult.fameDay,
     ),
@@ -332,7 +332,7 @@ export async function submitPracticeReport(
       inputData.reportTitle,
       report.isDateBackReport,
       report.timeSummary,
-      season.seasonId,
+      seasonId,
       inputData.planId ?? null,
       songDetails,
     ),

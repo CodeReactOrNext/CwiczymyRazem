@@ -17,14 +17,10 @@ import {
   shiftChallengeId,
 } from "feature/challenges/utils/challengeMonth";
 import { playAlongRunsToCsv, rankPlayAlongRuns } from "feature/challenges/utils/playAlong";
-import { doc, getDoc } from "firebase/firestore";
 import { ChevronLeft, ChevronRight, Download, RefreshCw, Trophy } from "lucide-react";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useEffect, useMemo, useState } from "react";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 const ALL_SONGS = "all";
 
@@ -195,20 +191,6 @@ const AdminChallengesPage = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-  if (!session || !session.user) return { notFound: true };
-
-  try {
-    const userId = (session.user as { id?: string }).id;
-    if (!userId) return { notFound: true };
-    const snap = await getDoc(doc(db, "users", userId));
-    const data = snap.data();
-    if (!data || data.role !== "admin") return { notFound: true };
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminChallengesPage;

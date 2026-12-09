@@ -4,14 +4,10 @@ import { useAdminAuth } from "feature/admin/hooks/useAdminAuth";
 import type { AdminSectionMapRow } from "feature/admin/hooks/useAdminSectionMaps";
 import { useAdminSectionMaps } from "feature/admin/hooks/useAdminSectionMaps";
 import AdminLayout from "feature/admin/layouts/AdminLayout";
-import { doc, getDoc } from "firebase/firestore";
 import { ChevronDown, ListMusic, RefreshCw, Users } from "lucide-react";
-import type { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
 import { useEffect, useState } from "react";
-import { db } from "utils/firebase/client/firebase.utils";
+import { requireAdminPage } from "utils/auth/adminPageAuth";
 
-import { authOptions } from "../api/auth/[...nextauth]";
 
 const STATUS_STYLES: Record<string, string> = {
   verified: "bg-emerald-500/15 text-emerald-300",
@@ -180,20 +176,6 @@ const AdminSectionMapsPage = () => {
   );
 };
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-  if (!session || !session.user) return { notFound: true };
-
-  try {
-    const userId = (session.user as any).id;
-    if (!userId) return { notFound: true };
-    const snap = await getDoc(doc(db, "users", userId));
-    const data = snap.data();
-    if (!data || data.role !== "admin") return { notFound: true };
-    return { props: {} };
-  } catch {
-    return { notFound: true };
-  }
-};
+export const getServerSideProps = requireAdminPage;
 
 export default AdminSectionMapsPage;

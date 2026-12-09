@@ -1,17 +1,8 @@
 import { Index } from "@upstash/vector";
 import type { YouTubeLesson, YouTubeLessonStatus } from "feature/aiCoach/types/youtubeLesson.types";
-import {
-  collection,
-  doc,
-  getCountFromServer,
-  getDocs,
-  limit,
-  query,
-  updateDoc,
-  where,
-} from "firebase/firestore";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 const LESSONS_COLLECTION = "youtubeLessons";
 const PAGE_SIZE = 20;
@@ -22,7 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const lessonsRef = collection(db, LESSONS_COLLECTION);
+  const lessonsRef = firestore.collection(LESSONS_COLLECTION);
 
   // GET – list lessons with optional status filter + stats
   if (req.method === "GET") {
@@ -32,9 +23,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       // Stats
       const [rawCount, indexedCount, rejectedCount] = await Promise.all([
-        getCountFromServer(query(lessonsRef, where("status", "==", "raw"))),
-        getCountFromServer(query(lessonsRef, where("status", "==", "indexed"))),
-        getCountFromServer(query(lessonsRef, where("status", "==", "rejected"))),
+        lessonsRef.where("status", "==", "raw").count().get(),
+        lessonsRef.where("status", "==", "indexed").count().get(),
+        lessonsRef.where("status", "==", "rejected").count().get(),
       ]);
 
       const stats = {
@@ -45,15 +36,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       };
 
       // Lessons
-      let q;
-      if (statusFilter && statusFilter !== "all") {
-        q = query(lessonsRef, where("status", "==", statusFilter), limit(pageLimit));
-      } else {
-        q = query(lessonsRef, limit(pageLimit));
-      }
+      const q =
+        statusFilter && statusFilter !== "all"
+          ? lessonsRef.where("status", "==", statusFilter).limit(pageLimit)
+          : lessonsRef.limit(pageLimit);
 
-      const snap = await getDocs(q);
-      const lessons = snap.docs.map((d) => d.data() as YouTubeLesson);
+      const snap = await q.get();
+      const lessons = snap.docs.map((d: QueryDocumentSnapshot) => d.data() as YouTubeLesson);
 
       return res.status(200).json({ lessons, stats });
     } catch (err: any) {
@@ -70,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     try {
-      await updateDoc(doc(lessonsRef, videoId), { status });
+      await lessonsRef.doc(videoId).update({ status });
 
       // If rejecting an indexed lesson, also remove from Upstash
       if (status === "rejected") {
