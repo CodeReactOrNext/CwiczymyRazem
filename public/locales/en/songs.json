@@ -374,12 +374,14 @@
     "sections": {
       "learning": "Currently learning",
       "wantToLearn": "Want to learn",
-      "learned": "Mastered songs"
+      "learned": "Mastered songs",
+      "all": "All songs"
     },
     "sections_short": {
       "learning": "Learning",
       "wantToLearn": "Want",
-      "learned": "Mastered"
+      "learned": "Mastered",
+      "all": "All"
     },
     "add_songs": "Add songs",
     "no_match": "No songs match “{{query}}”",
@@ -391,11 +393,23 @@
     "board_empty_hint": "Add songs from the library to practice them and track your progress here.",
     "explore_library": "Explore library",
     "filter_by_tier": "Filter by Tier",
-    "search_library": "Search by song or artist"
+    "search_library": "Search by song or artist",
+    "filter_by_tuning": "Filter by tuning",
+    "any_tuning": "Any tuning",
+    "no_tuning": "No tuning set"
   },
   "points_delta": "({{points}} pts)",
   "pagination": {
     "previous": "Previous",
     "next": "Next"
+  },
+  "tuning": {
+    "label": "Tuning",
+    "title": "Song tuning",
+    "change_aria": "Tuning: {{tuning}}. Change",
+    "strings": "Strings",
+    "string_count": "{{count}}-string",
+    "save_failed": "Couldn't save the tuning. Try again.",
+    "set": "Set tuning"
   }
 }

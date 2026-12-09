@@ -5,6 +5,7 @@ import {
   recordPracticeSession,
   updateArrangementParts,
   updateSongParts,
+  updateSongTuning,
   type UserSongProgress,
 } from "feature/songs/services/userSongProgress.service";
 import type { SongArrangement, SongPart } from "feature/songs/types/songs.type";
@@ -23,6 +24,11 @@ interface UseUserSongProgressReturn {
   ) => Promise<void>;
   /** Without `arrangement` the song-level marks change; with it, only that arrangement's. */
   setSongParts: (songId: string, parts: SongPart[], arrangement?: SongArrangement | null) => Promise<void>;
+  /**
+   * The player's own tuning for a song (null = the song's shared one).
+   * `saved` skips the write when the server already stored it (a vote does).
+   */
+  setSongTuning: (songId: string, tuningId: string | null, options?: { saved?: boolean }) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -33,6 +39,7 @@ const EMPTY: UseUserSongProgressReturn = {
   detachGpFile: async () => {},
   recordSession: async () => {},
   setSongParts: async () => {},
+  setSongTuning: async () => {},
   refresh: async () => {},
 };
 
@@ -49,6 +56,7 @@ const emptyProgress = (songId: string): UserSongProgress => ({
   parts: [],
   arrangements: {},
   lastArrangement: null,
+  tuningId: null,
   updatedAt: new Date(),
 });
 
@@ -196,7 +204,35 @@ export const useUserSongProgress = (
     [userId, load]
   );
 
+  const setSongTuning = useCallback(
+    async (songId: string, tuningId: string | null, options?: { saved?: boolean }) => {
+      if (!userId) return;
+      setProgressMap((prev) => ({
+        ...prev,
+        [songId]: { ...(prev[songId] ?? emptyProgress(songId)), tuningId },
+      }));
+      if (options?.saved) return;
+      try {
+        await updateSongTuning(userId, songId, tuningId);
+      } catch (error) {
+        console.error("Error saving song tuning:", error);
+        await load();
+        throw error;
+      }
+    },
+    [userId, load]
+  );
+
   if (!userId) return EMPTY;
 
-  return { progressMap, isLoading, attachGpFile, detachGpFile, recordSession, setSongParts, refresh: load };
+  return {
+    progressMap,
+    isLoading,
+    attachGpFile,
+    detachGpFile,
+    recordSession,
+    setSongParts,
+    setSongTuning,
+    refresh: load,
+  };
 };

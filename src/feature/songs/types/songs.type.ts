@@ -54,6 +54,10 @@ export interface Song {
   durationLookedUp?: boolean;
   masteryProgress?: number;
   totalSections?: number;
+  /** The tuning most players voted the song is in (feature/songs/utils/songTuning). Unset = standard. Written by `/api/songs/tuning`. */
+  tuning?: string;
+  /** Votes per tuning id behind `tuning`. Written by `/api/songs/tuning`. */
+  tuningVotes?: Record<string, number>;
 }
 
 interface UserSongStatus {

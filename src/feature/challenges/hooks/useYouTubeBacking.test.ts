@@ -5,7 +5,8 @@ import {
   isYouTubePlayerAlive,
   readFromYouTube,
   sendToYouTube,
-  youtubeCountInStart,
+  YOUTUBE_RESUME_LEAD_SEC,
+  youtubeCountInPlan,
   youtubeNeedsSeek,
 } from "./useYouTubeBacking";
 
@@ -28,21 +29,35 @@ describe("youtubeNeedsSeek", () => {
   });
 });
 
-describe("youtubeCountInStart", () => {
+describe("youtubeCountInPlan", () => {
   // Beat 0 of the tab sits 2 s into the video, which runs at 120 BPM.
   const tempoMap = createRecordingTempoMap({ anchors: [], offsetMs: 2000, sourceBpm: 120 });
 
-  it("starts the video one count-in early, so beat 0 meets the first click", () => {
-    expect(youtubeCountInStart(tempoMap, 0, 4, 120)).toBeCloseTo(0);
+  it("from the top, plays the intro through the count-in so beat 0 meets the first click", () => {
+    const plan = youtubeCountInPlan(tempoMap, 0, 4, 120);
+    expect(plan.seekToSec).toBeCloseTo(0);
+    expect(plan.playAfterSec).toBeCloseTo(0);
   });
 
-  it("starts from the resume point mid-song", () => {
-    // Beat 8 is 4 s after beat 0 → 6 s into the video, minus a 2 s count-in.
-    expect(youtubeCountInStart(tempoMap, 8, 4, 120)).toBeCloseTo(4);
+  it("from the top, waits at 0 when the count-in is longer than the intro", () => {
+    const plan = youtubeCountInPlan(tempoMap, 0, 8, 120);
+    expect(plan.seekToSec).toBeCloseTo(0);
+    expect(plan.playAfterSec).toBeCloseTo(2);
   });
 
-  it("goes negative when the count-in is longer than the intro", () => {
-    expect(youtubeCountInStart(tempoMap, 0, 8, 120)).toBeCloseTo(-2);
+  it("mid-song, waits on the resume point until the count-in is nearly over", () => {
+    // Beat 8 is 4 s after beat 0 → 6 s into the video; the count-in lasts 2 s.
+    const plan = youtubeCountInPlan(tempoMap, 8, 4, 120);
+    expect(plan.seekToSec).toBeCloseTo(6 - YOUTUBE_RESUME_LEAD_SEC);
+    expect(plan.playAfterSec).toBeCloseTo(2 - YOUTUBE_RESUME_LEAD_SEC);
+  });
+
+  it("mid-song, before the video's 0:00, waits at 0 for as long as it takes", () => {
+    // Offset -3 s: beat 2 sits 2 s before the video starts.
+    const early = createRecordingTempoMap({ anchors: [], offsetMs: -3000, sourceBpm: 120 });
+    const plan = youtubeCountInPlan(early, 2, 4, 120);
+    expect(plan.seekToSec).toBe(0);
+    expect(plan.playAfterSec).toBeCloseTo(4);
   });
 });
 

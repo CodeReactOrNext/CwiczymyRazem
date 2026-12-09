@@ -15,7 +15,14 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { arrayMove,sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Button } from "assets/components/ui/button";
+import { Button, PRESSABLE } from "assets/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "assets/components/ui/select";
 import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
 import { PAGE_CONTENT } from "components/PageShell/PageShell";
@@ -41,9 +48,15 @@ import type { Song } from "feature/songs/types/songs.type";
 import type { SongStatus } from "feature/songs/types/songs.type";
 import { getGatedSkillPower } from "feature/songs/utils/difficulty.utils";
 import { getAllTiers,getSongTier } from "feature/songs/utils/getSongTier";
+import {
+  getEffectiveSongTuning,
+  SONG_TUNING_OPTIONS,
+  songTuningLabel,
+} from "feature/songs/utils/songTuning";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import {
+  Guitar,
   LayoutGrid,
   ListMusic,
   Music,
@@ -67,6 +80,9 @@ interface SongsViewProps {
 // A sensor with no activators never starts a drag. Swapped in for the real
 // ones on phones so DndContext always gets the same number of sensors —
 // it feeds them to a useEffect deps array, which must not change size.
+/** The tuning filter's value for songs nobody marked a tuning for. */
+const NO_TUNING = "none";
+
 class InertSensor implements SensorInstance {
   static activators: Activators<object> = [];
   autoScrollEnabled = false;
@@ -82,7 +98,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
   const [detailsTarget, setDetailsTarget] = useState<Song | null>(null);
   const [addSongQuery, setAddSongQuery] = useState("");
 
-  const { progressMap, attachGpFile, detachGpFile, setSongParts } = useUserSongProgress(
+  const { progressMap, attachGpFile, detachGpFile, setSongParts, setSongTuning } = useUserSongProgress(
     userAuth ?? null
   );
   const backingTabs = useSongBackingTabs(progressMap);
@@ -147,7 +163,24 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
   const [boardSearchQuery, setBoardSearchQuery] = useState("");
   // null = "not picked yet", so the board can open on the first tab that actually
   // has songs instead of a permanently empty "Currently learning".
-  const [boardTab, setBoardTab] = useState<SongStatus | null>(null);
+  const [boardTab, setBoardTab] = useState<SongStatus | "all" | null>(null);
+  // null = every tuning. Matches what the player plays each song in: their
+  // own tuning, else the song's shared one (see feature/songs/utils/songTuning).
+  const [boardTuning, setBoardTuning] = useState<string | null>(null);
+  // How many board songs sit in each tuning, in the picker's order.
+  const boardTuningCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    [...userSongs.learning, ...userSongs.wantToLearn, ...userSongs.learned].forEach((song) => {
+      // Songs nobody marked count under "none": no tuning is assumed for them.
+      const id = getEffectiveSongTuning(song, progressMap[song.id]) ?? NO_TUNING;
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    });
+    return counts;
+  }, [userSongs, progressMap]);
+  const boardTuningOptions = SONG_TUNING_OPTIONS.filter((option) => boardTuningCounts.has(option.id));
+  // A tuning no song is in any more (the player changed it) stops filtering.
+  const activeTuning =
+    boardTuning && boardTuningCounts.has(boardTuning) ? boardTuning : null;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 1024px)");
@@ -455,6 +488,7 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                   }}
                   onStatusChange={handleStatusChange}
                   onPartsChange={setSongParts}
+                  onTuningChange={setSongTuning}
                   onBack={closeDetails}
                   backLabel={
                     view === 'playlists' ? t('view.back_to_playlist') :
@@ -492,6 +526,47 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                         {totalSongsCount}
                       </span>
                     </div>
+                    <Select
+                      value={activeTuning ?? "any"}
+                      onValueChange={(value) => setBoardTuning(value === "any" ? null : value)}>
+                      <SelectTrigger
+                        aria-label={t("view.filter_by_tuning")}
+                        className={cn(
+                          PRESSABLE,
+                          // Icon, label, then the chevron pushed to the far edge.
+                          "h-10 w-auto shrink-0 justify-start gap-2 border-0 border-b-black/30 px-3 text-sm font-semibold sm:mr-auto sm:min-w-[11rem] [&>svg:last-child]:ml-auto",
+                          activeTuning ? "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20" : "text-zinc-200",
+                        )}>
+                        <Guitar size={15} aria-hidden className='shrink-0 opacity-70' />
+                        {/* Explicit label: Radix only knows an item's text once the menu has mounted. */}
+                        <SelectValue>
+                          {activeTuning === NO_TUNING
+                            ? t("view.no_tuning")
+                            : activeTuning
+                              ? songTuningLabel(activeTuning)
+                              : t("view.any_tuning")}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='any'>{t("view.any_tuning")}</SelectItem>
+                        {boardTuningOptions.map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {songTuningLabel(option.id)}
+                            <span className='ml-2 tabular-nums text-zinc-500'>
+                              {boardTuningCounts.get(option.id)}
+                            </span>
+                          </SelectItem>
+                        ))}
+                        {boardTuningCounts.has(NO_TUNING) && (
+                          <SelectItem value={NO_TUNING}>
+                            {t("view.no_tuning")}
+                            <span className='ml-2 tabular-nums text-zinc-500'>
+                              {boardTuningCounts.get(NO_TUNING)}
+                            </span>
+                          </SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
                     <Button
                       variant="subtle"
                       size="icon"
@@ -507,11 +582,13 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                   {totalSongsCount > 0 && (() => {
                     const query = boardSearchQuery.toLowerCase().trim();
                     const matchesQuery = (song: Song) =>
-                      !query ||
-                      song.title.toLowerCase().includes(query) ||
-                      song.artist.toLowerCase().includes(query);
+                      (!activeTuning ||
+                        (getEffectiveSongTuning(song, progressMap[song.id]) ?? NO_TUNING) === activeTuning) &&
+                      (!query ||
+                        song.title.toLowerCase().includes(query) ||
+                        song.artist.toLowerCase().includes(query));
 
-                    const sections = [
+                    const statusSections = [
                       {
                         key: "learning",
                         title: t("view.sections.learning"),
@@ -534,12 +611,22 @@ const SongsView = ({ view = "board", initialSongId = "" }: SongsViewProps) => {
                         songs: userSongs.learned.filter(matchesQuery),
                       },
                     ] as const;
+                    const sections = [
+                      {
+                        key: "all",
+                        title: t("view.sections.all"),
+                        short: t("view.sections_short.all"),
+                        icon: <ListMusic size={15} />,
+                        songs: statusSections.flatMap((section) => section.songs),
+                      },
+                      ...statusSections,
+                    ] as const;
 
-                    const visibleCount = sections.reduce((sum, s) => sum + s.songs.length, 0);
-                    // Fall back to the first tab that has matches so an empty
-                    // "Currently learning" never hides the rest of the board.
+                    const visibleCount = statusSections.reduce((sum, s) => sum + s.songs.length, 0);
+                    // Fall back to the first status tab that has matches so an
+                    // empty "Currently learning" never hides the rest of the board.
                     const activeTab =
-                      boardTab ?? (sections.find((s) => s.songs.length > 0)?.key ?? "learning");
+                      boardTab ?? (statusSections.find((s) => s.songs.length > 0)?.key ?? "learning");
                     const activeSection =
                       sections.find((s) => s.key === activeTab) ?? sections[0];
 

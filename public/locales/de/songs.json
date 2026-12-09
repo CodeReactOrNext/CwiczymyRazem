@@ -360,12 +360,14 @@
     "sections": {
       "learning": "Gerade am Lernen",
       "wantToLearn": "Will ich lernen",
-      "learned": "Gemeisterte Songs"
+      "learned": "Gemeisterte Songs",
+      "all": "Alle Songs"
     },
     "sections_short": {
       "learning": "Am Lernen",
       "wantToLearn": "Geplant",
-      "learned": "Gemeistert"
+      "learned": "Gemeistert",
+      "all": "Alle"
     },
     "add_songs": "Songs hinzufügen",
     "no_match": "Keine Songs passen zu „{{query}}“",
@@ -377,11 +379,23 @@
     "board_empty_hint": "Füge Songs aus der Bibliothek hinzu, um sie zu üben und hier deinen Fortschritt zu verfolgen.",
     "explore_library": "Bibliothek entdecken",
     "filter_by_tier": "Nach Stufe filtern",
-    "search_library": "Nach Song oder Interpret suchen"
+    "search_library": "Nach Song oder Interpret suchen",
+    "filter_by_tuning": "Nach Stimmung filtern",
+    "any_tuning": "Jede Stimmung",
+    "no_tuning": "Ohne Stimmung"
   },
   "points_delta": "({{points}} Pkt.)",
   "pagination": {
     "previous": "Zurück",
     "next": "Weiter"
+  },
+  "tuning": {
+    "label": "Stimmung",
+    "title": "Stimmung des Songs",
+    "change_aria": "Stimmung: {{tuning}}. Ändern",
+    "strings": "Saiten",
+    "string_count": "{{count}} Saiten",
+    "save_failed": "Die Stimmung konnte nicht gespeichert werden. Versuch es noch einmal.",
+    "set": "Stimmung festlegen"
   }
 }

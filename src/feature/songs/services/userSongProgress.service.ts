@@ -36,6 +36,8 @@ export interface UserSongProgress {
   arrangements: ArrangementProgressMap;
   /** The arrangement practised last — preselected next time. */
   lastArrangement: SongArrangement | null;
+  /** The tuning this player plays the song in; null = the song's shared tuning. */
+  tuningId: string | null;
   updatedAt: Date;
 }
 
@@ -55,6 +57,7 @@ const toProgress = (songId: string, data: Record<string, any>): UserSongProgress
   parts: data.parts ?? [],
   arrangements: toArrangementProgressMap(data.arrangements),
   lastArrangement: parseArrangement(data.lastArrangement) ?? null,
+  tuningId: typeof data.tuningId === "string" ? data.tuningId : null,
   updatedAt: data.updatedAt?.toDate?.() ?? new Date(),
 });
 
@@ -122,6 +125,19 @@ export const updateArrangementParts = async (
   await setDoc(
     progressRef(userId, songId),
     { songId, arrangements: { [arrangement]: { parts } }, updatedAt: serverTimestamp() },
+    { merge: true }
+  );
+};
+
+/** The player's own tuning for the song; null goes back to the song's shared one. */
+export const updateSongTuning = async (
+  userId: string,
+  songId: string,
+  tuningId: string | null
+): Promise<void> => {
+  await setDoc(
+    progressRef(userId, songId),
+    { songId, tuningId, updatedAt: serverTimestamp() },
     { merge: true }
   );
 };

@@ -93,16 +93,35 @@ export const youtubeNeedsSeek = (drifts: number[], msSinceLastSeek: number): boo
   drifts.length >= 3 && Math.abs(median(drifts)) > YOUTUBE_SEEK_THRESHOLD_SEC && msSinceLastSeek > SEEK_COOLDOWN_MS;
 
 /**
- * Where in the video playback must start so that the tab's `resumeBeat` (in the
- * map's own beats) lands on the first beat after the count-in. Negative: the count-in is longer than the
- * video's intro, and the video waits that long at 0.
+ * How long before the first beat a resumed video is set going. playVideo on a
+ * paused video takes a moment; started this early it is already playing when
+ * the tab moves, and the first check has no reason to seek. Short enough that
+ * the bar before the resume point isn't heard over the count-in.
  */
-export const youtubeCountInStart = (
+export const YOUTUBE_RESUME_LEAD_SEC = 0.25;
+
+/**
+ * What the video does during a count-in, so that the tab's `resumeBeat` (in the
+ * map's own beats) meets the first beat after it: where to wait, and how long
+ * after the count-in starts to press play.
+ *
+ * From the top the whole count-in is a pre-roll — what plays is the song's own
+ * intro. Mid-song the video waits on the resume point and only leads by a
+ * hair: a full pre-roll there plays the previous bar over the clicks.
+ */
+export const youtubeCountInPlan = (
   tempoMap: Pick<RecordingTempoMap, "secForBeat">,
   resumeBeat: number,
   countInBeats: number,
   effectiveBpm: number,
-): number => tempoMap.secForBeat(resumeBeat) - (countInBeats * 60) / effectiveBpm;
+): { seekToSec: number; playAfterSec: number } => {
+  const countInSec = (countInBeats * 60) / effectiveBpm;
+  const target = tempoMap.secForBeat(resumeBeat);
+  const lead = resumeBeat > 0 ? Math.min(countInSec, YOUTUBE_RESUME_LEAD_SEC) : countInSec;
+  // A resume point before the video's 0:00 (bars the band never played) waits at 0.
+  const seekToSec = Math.max(0, target - lead);
+  return { seekToSec, playAfterSec: Math.max(0, countInSec - target + seekToSec) };
+};
 
 interface UseYouTubeBackingOptions {
   player: YouTubeBackingPlayer | null;
@@ -133,9 +152,9 @@ interface UseYouTubeBackingOptions {
  * sped up by a fraction, so a challenge run is locked to the video's own tempo
  * and the video always plays at 1×; drift is answered with a seek, rarely.
  *
- * The count-in is used as a pre-roll: the video starts early enough to reach
- * the tab's first beat together with the click, instead of starting late and
- * seeking under the first bar.
+ * The video is set going during the count-in (youtubeCountInPlan), early
+ * enough to reach the tab's first beat together with the click, instead of
+ * starting late and seeking under the first bar.
  */
 export function useYouTubeBacking({
   player,
@@ -183,15 +202,17 @@ export function useYouTubeBacking({
     const resumeBeat = resume?.() ?? 0;
     const ruler = tempoRulerRef.current;
     const mapBeat = map.isConstant && ruler ? ruler.toWarped(resumeBeat) : resumeBeat;
-    const startAt = youtubeCountInStart(map, mapBeat, countInRef.current, bpm);
+    const { seekToSec, playAfterSec } = youtubeCountInPlan(map, mapBeat, countInRef.current, bpm);
     let timer: number | undefined;
-    if (startAt >= 0) {
-      sendToYouTube(player, (alive) => alive.seekTo(startAt, true));
+    if (playAfterSec <= 0) {
+      sendToYouTube(player, (alive) => alive.seekTo(seekToSec, true));
       sendToYouTube(player, (alive) => alive.playVideo());
     } else {
-      sendToYouTube(player, (alive) => alive.seekTo(0, true));
+      // Paused first: a video set going by its own play button (useVideoTransport)
+      // would otherwise run on through the count-in.
       sendToYouTube(player, (alive) => alive.pauseVideo());
-      timer = window.setTimeout(() => sendToYouTube(player, (alive) => alive.playVideo()), -startAt * 1000);
+      sendToYouTube(player, (alive) => alive.seekTo(seekToSec, true));
+      timer = window.setTimeout(() => sendToYouTube(player, (alive) => alive.playVideo()), playAfterSec * 1000);
     }
     return () => {
       if (timer !== undefined) window.clearTimeout(timer);

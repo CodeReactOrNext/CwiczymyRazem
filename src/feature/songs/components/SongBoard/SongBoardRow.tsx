@@ -18,6 +18,7 @@ import {
   getPracticedArrangements,
 } from "feature/songs/utils/arrangements.utils";
 import { songCoverLayoutId } from "feature/songs/utils/songCoverLayout";
+import { getEffectiveSongTuning, songTuningLabel } from "feature/songs/utils/songTuning";
 import { useTranslation } from "hooks/useTranslation";
 import { useDateFnsLocale } from "lib/i18n/dateLocale";
 import { useSharedElement } from "lib/motion/useSharedElement";
@@ -137,6 +138,7 @@ export const SongBoardRow = ({
   const hasPracticed = sessionCount > 0 || totalPracticeMs > 0;
   const practicedArrangements = getPracticedArrangements(progress?.arrangements);
   const { layoutDependency, runAfterSnapshot } = useSharedElement();
+  const tuningId = getEffectiveSongTuning(song, progress);
 
   const lastPracticeLabel = lastPracticedAt
     ? formatDistanceToNowStrict(lastPracticedAt, {
@@ -164,6 +166,10 @@ export const SongBoardRow = ({
         </p>
         <p translate='no' className={SONG_ARTIST_CLASS}>
           {song.artist}
+          {/* Set back from the artist so it never competes with the title. */}
+          {tuningId && (
+            <span className='text-zinc-500'> · {songTuningLabel(tuningId)}</span>
+          )}
         </p>
         <div className='mt-2 flex min-w-0 items-center gap-2'>
           {practicedArrangements.map(({ arrangement, progress: slice }) => (

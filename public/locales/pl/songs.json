@@ -373,12 +373,14 @@
     "sections": {
       "learning": "W trakcie nauki",
       "wantToLearn": "Chcę się nauczyć",
-      "learned": "Opanowane utwory"
+      "learned": "Opanowane utwory",
+      "all": "Wszystkie utwory"
     },
     "sections_short": {
       "learning": "Uczę się",
       "wantToLearn": "Chcę",
-      "learned": "Opanowane"
+      "learned": "Opanowane",
+      "all": "Wszystkie"
     },
     "add_songs": "Dodaj utwory",
     "no_match": "Brak utworów pasujących do „{{query}}”",
@@ -390,11 +392,23 @@
     "board_empty_hint": "Dodaj utwory z biblioteki, aby je ćwiczyć i śledzić tu swoje postępy.",
     "explore_library": "Przeglądaj bibliotekę",
     "filter_by_tier": "Filtruj po poziomie",
-    "search_library": "Szukaj utworu lub wykonawcy"
+    "search_library": "Szukaj utworu lub wykonawcy",
+    "filter_by_tuning": "Filtruj po stroju",
+    "any_tuning": "Każdy strój",
+    "no_tuning": "Bez stroju"
   },
   "points_delta": "({{points}} pkt)",
   "pagination": {
     "previous": "Poprzednia",
     "next": "Następna"
+  },
+  "tuning": {
+    "label": "Strój",
+    "title": "Strój utworu",
+    "change_aria": "Strój: {{tuning}}. Zmień",
+    "strings": "Struny",
+    "string_count": "{{count}} strun",
+    "save_failed": "Nie udało się zapisać stroju. Spróbuj ponownie.",
+    "set": "Ustaw strój"
   }
 }

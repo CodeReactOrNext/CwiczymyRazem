@@ -361,12 +361,14 @@
     "sections": {
       "learning": "練習中",
       "wantToLearn": "学びたい",
-      "learned": "マスター済み"
+      "learned": "マスター済み",
+      "all": "すべての曲"
     },
     "sections_short": {
       "learning": "練習中",
       "wantToLearn": "学びたい",
-      "learned": "マスター"
+      "learned": "マスター",
+      "all": "すべて"
     },
     "add_songs": "曲を追加",
     "no_match": "「{{query}}」に一致する曲はありません",
@@ -378,11 +380,23 @@
     "board_empty_hint": "ライブラリから曲を追加すると、ここで練習して進捗を記録できます。",
     "explore_library": "ライブラリを探す",
     "filter_by_tier": "ランクで絞り込み",
-    "search_library": "曲名やアーティストで検索"
+    "search_library": "曲名やアーティストで検索",
+    "filter_by_tuning": "チューニングで絞り込む",
+    "any_tuning": "すべてのチューニング",
+    "no_tuning": "チューニング未設定"
   },
   "points_delta": "（{{points}}ポイント）",
   "pagination": {
     "previous": "前へ",
     "next": "次へ"
+  },
+  "tuning": {
+    "label": "チューニング",
+    "title": "曲のチューニング",
+    "change_aria": "チューニング: {{tuning}}。変更",
+    "strings": "弦の数",
+    "string_count": "{{count}}弦",
+    "save_failed": "チューニングを保存できませんでした。もう一度お試しください。",
+    "set": "チューニングを設定"
   }
 }

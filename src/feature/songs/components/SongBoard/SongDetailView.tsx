@@ -18,6 +18,7 @@ import { SongRecordingsSection } from "feature/recordings/components/SongRecordi
 import { ArrangementStrip } from "feature/songs/components/Arrangements/ArrangementStrip";
 import { SongPartMarks } from "feature/songs/components/SongPartMarks/SongPartMarks";
 import { MasteryBadge } from "feature/songs/components/SongSections/MasteryBadge";
+import { SongTuningChip } from "feature/songs/components/SongTuning/SongTuningChip";
 import { STATUS_CONFIG } from "feature/songs/constants/statusConfig";
 import { useVerifiedSongSectionMaps } from "feature/songs/hooks/useVerifiedSongSectionMaps";
 import { getUserSongMeta, saveUserSongMeta } from "feature/songs/services/songSections.service";
@@ -76,6 +77,8 @@ interface SongDetailViewProps {
   onStatusChange: (songId: string, status: any, title: string, artist: string) => void;
   /** `arrangement` set = the marks of that arrangement; unset = the song-level marks. */
   onPartsChange?: (songId: string, parts: SongPart[], arrangement?: SongArrangement | null) => void;
+  /** The player's own tuning for the song (null = the song's shared one). Without it the tuning row is hidden. */
+  onTuningChange?: (songId: string, tuningId: string | null, options?: { saved?: boolean }) => Promise<void>;
   onBack?: () => void;
   /** Text on the back button. Defaults to the library context. */
   backLabel?: string;
@@ -133,7 +136,7 @@ const CardHeader = ({ icon: Icon, title, children }: { icon: LucideIcon; title: 
   </div>
 );
 
-export const SongDetailView = ({ song, progress, status, onPractice, onRemove, onStatusChange, onPartsChange, onBack, backLabel, showBackOnDesktop = false }: SongDetailViewProps) => {
+export const SongDetailView = ({ song, progress, status, onPractice, onRemove, onStatusChange, onPartsChange, onTuningChange, onBack, backLabel, showBackOnDesktop = false }: SongDetailViewProps) => {
   const { t } = useTranslation("songs");
   const intlLocale = useIntlLocale();
   const { layoutDependency, runAfterSnapshot } = useSharedElement();
@@ -354,9 +357,18 @@ export const SongDetailView = ({ song, progress, status, onPractice, onRemove, o
             </motion.div>
 
             <div className="flex min-w-0 flex-1 flex-col items-start gap-2 text-left">
-               <Chip color='gray' size='sm' className="capitalize">
-                 {song.genres?.[0] || t("detail.guitar_track")}
-               </Chip>
+               <div className="flex flex-wrap items-center gap-2">
+                 <Chip color='gray' size='sm' className="capitalize">
+                   {song.genres?.[0] || t("detail.guitar_track")}
+                 </Chip>
+                 {userAuth && onTuningChange && (
+                   <SongTuningChip
+                     song={song}
+                     ownTuningId={progress?.tuningId}
+                     onOwnTuningChange={(tuningId, options) => onTuningChange(song.id, tuningId, options)}
+                   />
+                 )}
+               </div>
                <div className="flex flex-col gap-1">
                  <h2 className="font-display text-xl font-extrabold leading-tight tracking-tight text-white sm:text-3xl md:text-4xl">{song.title}</h2>
                  <p className="text-sm font-semibold text-zinc-400 sm:text-lg">{song.artist}</p>
