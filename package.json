@@ -29,6 +29,7 @@
     "coverage": "vitest run --coverage",
     "postinstall": "node patch-aubio.js",
     "backfill-rig-level": "vitest run --mode backfill scripts/backfillRigLevel.test.ts",
+    "strip-user-emails": "vitest run --mode stripemails scripts/stripUserEmails.test.ts",
     "backfill-roadmap-popularity": "vitest run --mode backfill scripts/backfillRoadmapPopularity.test.ts",
     "publish-roadmap-exercises": "vitest run --mode publishexercises scripts/publishRoadmapExercises.test.ts",
     "grant-scrap-parts": "vitest run --mode grantparts scripts/grantScrapParts.test.ts",

@@ -79,6 +79,14 @@ vi.mock("utils/firebase/api/firebase.config", () => ({
       if (!user) throw new Error("no such user");
       return user;
     },
+    getUserByEmail: async (email: string) => {
+      for (const [uid, user] of authUsers) {
+        if (user.email === email) return { uid, ...user };
+      }
+      throw Object.assign(new Error("no such user"), {
+        code: "auth/user-not-found",
+      });
+    },
   },
 }));
 
@@ -110,10 +118,10 @@ describe("findDonorAccountByEmail", () => {
   it("returns what the Activity feed needs to name and pay the donor", async () => {
     store.set("users/u1", {
       displayName: "Ola",
-      email: "ola@gmail.com",
       avatar: "ola.png",
       statistics: { lvl: 7 },
     });
+    authUsers.set("u1", { email: "ola@gmail.com" });
 
     expect(await findDonorAccountByEmail("Ola@Gmail.com")).toEqual({
       uid: "u1",
@@ -127,11 +135,11 @@ describe("findDonorAccountByEmail", () => {
   it("carries the donor's guild badge along, so the feed can tag their name", async () => {
     store.set("users/u2", {
       displayName: "Bea",
-      email: "bea@gmail.com",
       avatar: "bea.png",
       statistics: { lvl: 3 },
       guildBadge: { guildId: "g1", tag: "RIF", accent: "gold", frame: "plain" },
     });
+    authUsers.set("u2", { email: "bea@gmail.com" });
 
     const donor = await findDonorAccountByEmail("bea@gmail.com");
     expect(donor?.guildBadge).toEqual({
@@ -153,7 +161,8 @@ describe("findDonorAccountByEmail", () => {
 
 describe("grantSupporterByEmail", () => {
   it("flags the account behind the donation and republishes the roster", async () => {
-    store.set("users/u1", { displayName: "Ola", email: "ola@gmail.com" });
+    store.set("users/u1", { displayName: "Ola" });
+    authUsers.set("u1", { email: "ola@gmail.com" });
 
     const outcome = await grantSupporterByEmail({ email: "Ola@Gmail.com" });
 
@@ -165,7 +174,8 @@ describe("grantSupporterByEmail", () => {
   });
 
   it("finds an account stored with the casing typed at sign-up", async () => {
-    store.set("users/u1", { displayName: "Ola", email: "Ola@Gmail.com" });
+    store.set("users/u1", { displayName: "Ola" });
+    authUsers.set("u1", { email: "Ola@Gmail.com" });
 
     expect(await grantSupporterByEmail({ email: "Ola@Gmail.com" })).toEqual({
       status: "granted",
@@ -176,10 +186,10 @@ describe("grantSupporterByEmail", () => {
   it("leaves a custom badge title alone on a repeat donation", async () => {
     store.set("users/u1", {
       displayName: "Ola",
-      email: "ola@gmail.com",
       isSupport: true,
       supportTitle: "Patron",
     });
+    authUsers.set("u1", { email: "ola@gmail.com" });
 
     expect(await grantSupporterByEmail({ email: "ola@gmail.com" })).toEqual({
       status: "already",
@@ -189,7 +199,8 @@ describe("grantSupporterByEmail", () => {
   });
 
   it("adds every donation to the lifetime total the panel spends", async () => {
-    store.set("users/u1", { displayName: "Ola", email: "ola@gmail.com" });
+    store.set("users/u1", { displayName: "Ola" });
+    authUsers.set("u1", { email: "ola@gmail.com" });
 
     await grantSupporterByEmail({ email: "ola@gmail.com", amount: 5 });
     await grantSupporterByEmail({ email: "ola@gmail.com", amount: 15 });
@@ -234,7 +245,7 @@ describe("claimPendingSupporter", () => {
       supporterName: "Ola",
       amount: 12,
     });
-    store.set("users/u1", { displayName: "Ola", email: "ola@gmail.com" });
+    store.set("users/u1", { displayName: "Ola" });
   });
 
   it("carries the parked amount onto the account", async () => {

@@ -1,3 +1,4 @@
+import { FieldValue } from "firebase-admin/firestore";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -85,7 +86,7 @@ describe("POST /api/user/getUserData", () => {
 
   it("reads the profile of the token's uid, never one named in the body", async () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
-    docGet.mockResolvedValue(existingDoc({ displayName: "Riffer", email: "a@b.c", statistics: { points: 5 } }));
+    docGet.mockResolvedValue(existingDoc({ displayName: "Riffer", statistics: { points: 5 } }));
 
     const res = await call({ idToken: "token", user: { uid: "victim" } });
 
@@ -98,7 +99,7 @@ describe("POST /api/user/getUserData", () => {
 
   it("still accepts the serialized Firebase user sent by older clients", async () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
-    docGet.mockResolvedValue(existingDoc({ email: "a@b.c" }));
+    docGet.mockResolvedValue(existingDoc({}));
 
     const res = await call({ user: { uid: "uid-1", stsTokenManager: { accessToken: "legacy" } } });
 
@@ -110,16 +111,37 @@ describe("POST /api/user/getUserData", () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "real@b.c" });
     docGet
       .mockResolvedValueOnce({ exists: false, data: () => undefined })
-      .mockResolvedValueOnce(existingDoc({ email: "real@b.c" }));
+      .mockResolvedValueOnce(existingDoc({}));
 
     await call({ idToken: "token", displayName: "NewNick", user: { email: "other@b.c" } });
 
     expect(docSet).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "real@b.c", displayName: "NewNick" }),
+      expect.objectContaining({ displayName: "NewNick" }),
     );
     expect(sendWelcomeEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "real@b.c" }),
     );
+  });
+
+  it("never puts the address on the document other players can read", async () => {
+    verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "real@b.c" });
+    docGet
+      .mockResolvedValueOnce({ exists: false, data: () => undefined })
+      .mockResolvedValueOnce(existingDoc({ displayName: "NewNick" }));
+
+    await call({ idToken: "token", displayName: "NewNick" });
+
+    expect(docSet.mock.calls[0][0]).not.toHaveProperty("email");
+    expect(docUpdate).not.toHaveBeenCalled();
+  });
+
+  it("takes the address off an account created before it moved to Auth", async () => {
+    verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
+    docGet.mockResolvedValue(existingDoc({ displayName: "Riffer", email: "a@b.c" }));
+
+    await call({ idToken: "token" });
+
+    expect(docUpdate).toHaveBeenCalledWith({ email: FieldValue.delete() });
   });
 
   it("stores the sign-up checkbox on the new account", async () => {
@@ -127,7 +149,7 @@ describe("POST /api/user/getUserData", () => {
     docGet
       .mockResolvedValueOnce({ exists: false, data: () => undefined })
       .mockResolvedValueOnce(
-        existingDoc({ email: "a@b.c", emailConsent: { granted: true, source: "signup" } }),
+        existingDoc({ emailConsent: { granted: true, source: "signup" } }),
       );
 
     const res = await call({ idToken: "token", displayName: "NewNick", emailConsent: true });
@@ -146,7 +168,7 @@ describe("POST /api/user/getUserData", () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
     docGet
       .mockResolvedValueOnce({ exists: false, data: () => undefined })
-      .mockResolvedValueOnce(existingDoc({ email: "a@b.c" }));
+      .mockResolvedValueOnce(existingDoc({}));
 
     const res = await call({ idToken: "token" });
 
@@ -158,7 +180,7 @@ describe("POST /api/user/getUserData", () => {
 
   it("adds the sign-up answer to a document an auto-login created first", async () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
-    docGet.mockResolvedValue(existingDoc({ email: "a@b.c", displayName: "Nick" }));
+    docGet.mockResolvedValue(existingDoc({ displayName: "Nick" }));
 
     await call({ idToken: "token", emailConsent: false });
 
@@ -171,7 +193,6 @@ describe("POST /api/user/getUserData", () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
     docGet.mockResolvedValue(
       existingDoc({
-        email: "a@b.c",
         displayName: "Nick",
         emailConsent: { granted: false, source: "prompt" },
       }),
@@ -187,7 +208,7 @@ describe("POST /api/user/getUserData", () => {
 
   it("claims a parked donation only when one is waiting", async () => {
     verifyIdToken.mockResolvedValue({ uid: "uid-1", email: "a@b.c" });
-    docGet.mockResolvedValue(existingDoc({ email: "a@b.c" }));
+    docGet.mockResolvedValue(existingDoc({}));
 
     await call({ idToken: "token" });
     expect(claimPendingSupporter).not.toHaveBeenCalled();

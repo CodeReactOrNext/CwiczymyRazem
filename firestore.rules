@@ -43,8 +43,9 @@ service cloud.firestore {
       //    and casePity (case pity counters) — paid out by /api/rewards/* and
       //    /api/arsenal/open-case; a client could re-collect or mint them;
       //  - guildId / guildBadge — membership, also the key to a guild's chat;
-      //  - email — Buy Me a Coffee donations are matched to an account by it,
-      //    so a client able to set it could claim someone else's donation.
+      //  - email — addresses live in Firebase Auth only, never here: every
+      //    signed-in player reads this document. Listed so nothing can put
+      //    one back (getUserData and scripts/stripUserEmails remove old ones).
       function serverFields() {
         return ['role', 'isSupport', 'supportTitle', 'supportTotal',
           'supporterTokens', 'communityGoalClaims', 'rewards', 'casePity',
@@ -54,8 +55,8 @@ service cloud.firestore {
 
       // Leaderboards, profiles, tooltips and the feed show other players, so
       // any signed-in player reads a user document. Nothing in it may be
-      // private: anything that is belongs in a subcollection only the owner
-      // reads. Signed-out visitors read nothing — public pages are rendered
+      // private (no email address — that stays in Firebase Auth): anything
+      // that is belongs in a subcollection only the owner reads. Signed-out visitors read nothing — public pages are rendered
       // server-side through the Admin SDK.
       allow read: if signedIn();
 

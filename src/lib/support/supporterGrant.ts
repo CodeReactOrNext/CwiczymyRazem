@@ -9,7 +9,8 @@ import type {
 } from "feature/supportTeam/types/supportTeam.types";
 import type { DocumentSnapshot } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
-import { auth, firestore } from "utils/firebase/api/firebase.config";
+import { findUidByEmail, getAuthEmail } from "lib/email/authEmails";
+import { firestore } from "utils/firebase/api/firebase.config";
 
 import {
   emailFromPendingDocId,
@@ -92,18 +93,20 @@ export async function rebuildSupportRoster(): Promise<SupportTeamMember[]> {
   return members;
 }
 
-/** First account whose stored email matches, trying both casings. */
+/**
+ * The user document of the account Firebase Auth has under this address,
+ * trying both casings. Addresses are not kept on user documents — every
+ * signed-in player can read those (see lib/email/authEmails).
+ */
 async function findUserByEmail(
   email?: string | null,
 ): Promise<DocumentSnapshot | null> {
   for (const variant of emailQueryVariants(email)) {
-    const snap = await firestore
-      .collection("users")
-      .where("email", "==", variant)
-      .limit(1)
-      .get();
+    const uid = await findUidByEmail(variant);
+    if (!uid) continue;
 
-    if (!snap.empty) return snap.docs[0] as DocumentSnapshot;
+    const snap = await firestore.collection("users").doc(uid).get();
+    return snap.exists ? (snap as DocumentSnapshot) : null;
   }
 
   return null;
@@ -199,12 +202,7 @@ export async function grantSupporterByEmail(donation: {
 
 /** The account's address according to Firebase Auth, not according to the caller. */
 async function getVerifiedEmail(uid: string): Promise<string | null> {
-  try {
-    const record = await auth.getUser(uid);
-    return normalizeEmail(record?.email);
-  } catch {
-    return null;
-  }
+  return normalizeEmail(await getAuthEmail(uid));
 }
 
 /**

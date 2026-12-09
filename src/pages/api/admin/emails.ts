@@ -2,6 +2,7 @@ import {
   getSeasonFameReward,
   SEASON_REWARD_PLACES,
 } from "constants/seasonRewards";
+import { getAuthEmails } from "lib/email/authEmails";
 import { canSendEmail } from "lib/email/consent";
 import { isOnEmailCooldown, todayKey } from "lib/email/cooldown";
 import {
@@ -124,12 +125,15 @@ async function getSeasonParticipants(seasonId: string): Promise<RankedParticipan
   const userRefs = ranked.map((p: RankedBase) =>
     firestore.collection("users").doc(p.uid)
   );
-  const userDocs = await firestore.getAll(...userRefs);
+  const [userDocs, emails] = await Promise.all([
+    firestore.getAll(...userRefs),
+    getAuthEmails(ranked.map((p) => p.uid)),
+  ]);
 
   return ranked
     .map((p: RankedBase, idx: number) => ({
       ...p,
-      email: (userDocs[idx].data()?.email as string) ?? "",
+      email: emails.get(p.uid) ?? "",
       // Kept on every participant (not filtered out here) so places and the
       // top-3 list shown in other users' emails stay accurate.
       seasonUpdates: canSendEmail(userDocs[idx].data(), "seasonUpdates"),
@@ -156,35 +160,35 @@ async function getStreakCandidates(diffTarget: 1 | 3): Promise<
   }[]
 > {
   const now = new Date();
-  const snap = await firestore.collection("users").where("email", "!=", null).get();
+  const snap = await firestore.collection("users").get();
 
-  const list: {
+  const due: {
     uid: string;
-    email: string;
     displayName: string;
     streakDays: number;
     hoursLeft: number | null;
   }[] = [];
   snap.docs.forEach((doc: any) => {
     const data = doc.data();
-    const email: string | undefined = data.email;
-    if (!email) return;
     // Same rule as the cron: only players who agreed and kept reminders on.
     if (!canSendEmail(data, "streakReminders")) return;
 
     const target = evaluateStreakReminder(data.statistics, now);
     if (!target || target.daysSincePractice !== diffTarget) return;
 
-    list.push({
+    due.push({
       uid: doc.id,
-      email,
       displayName: data.displayName ?? "",
       streakDays: target.streakDays,
       hoursLeft: target.hoursLeft,
     });
   });
 
-  return list;
+  const emails = await getAuthEmails(due.map((u) => u.uid));
+  return due.flatMap((u) => {
+    const email = emails.get(u.uid);
+    return email ? [{ ...u, email }] : [];
+  });
 }
 
 async function buildRecipientsResponse(type: AdminEmailType): Promise<RecipientsResponse> {
@@ -299,16 +303,17 @@ async function buildRecipientsResponse(type: AdminEmailType): Promise<Recipients
   }
 
   if (type === "welcome") {
-    const snap = await firestore.collection("users").where("email", "!=", null).get();
+    const snap = await firestore.collection("users").get();
     type Row = { uid: string; email: string; displayName: string };
+    const emails = await getAuthEmails(snap.docs.map((doc: any) => doc.id as string));
     const all: Row[] = [];
     snap.docs.forEach((doc: any) => {
-      const data = doc.data();
-      if (!data.email) return;
+      const email = emails.get(doc.id);
+      if (!email) return;
       all.push({
         uid: doc.id,
-        email: data.email,
-        displayName: data.displayName ?? "",
+        email,
+        displayName: doc.data().displayName ?? "",
       });
     });
     const cooldowns = await fetchCooldownsMap(all.map((u) => u.uid));

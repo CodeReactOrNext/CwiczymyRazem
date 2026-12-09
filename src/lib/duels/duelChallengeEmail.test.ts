@@ -1,7 +1,7 @@
 import { isOnEmailCooldown } from "lib/email/cooldown";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("utils/firebase/api/firebase.config", () => ({ firestore: {} }));
+vi.mock("utils/firebase/api/firebase.config", () => ({ firestore: {}, auth: {} }));
 vi.mock("lib/email/send", () => ({ sendDuelChallengeEmail: vi.fn() }));
 
 const {

@@ -2,6 +2,7 @@ import { normalizeDuelLeague } from "feature/duels/data/duelLeagues";
 import type { DuelInvite } from "feature/duels/types/duel.types";
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
+import { getAuthEmail } from "lib/email/authEmails";
 import { canSendEmail } from "lib/email/consent";
 import {
   EMAIL_COOLDOWNS_COLLECTION,
@@ -50,8 +51,9 @@ export async function emailDuelChallenge(
   try {
     const userSnap = await firestore.collection("users").doc(toUserId).get();
     const user = userSnap.data();
-    const email: string | undefined = user?.email;
-    if (!email || !canSendEmail(user, "duelChallenges")) return "no_consent";
+    if (!canSendEmail(user, "duelChallenges")) return "no_consent";
+    const email = await getAuthEmail(toUserId);
+    if (!email) return "no_consent";
 
     // Claim the day's slot first, in a transaction, so two challenges sent at
     // once cannot both pass the check.

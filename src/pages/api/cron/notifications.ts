@@ -3,6 +3,7 @@ import {
   SEASON_REWARD_PLACES,
 } from "constants/seasonRewards";
 import { DEFAULT_REMINDER_HOUR_UTC } from "constants/streakReminder";
+import { getAuthEmails } from "lib/email/authEmails";
 import { canSendEmail } from "lib/email/consent";
 import { isOnEmailCooldown, todayKey } from "lib/email/cooldown";
 import {
@@ -51,12 +52,15 @@ async function getSeasonParticipants(seasonId: string): Promise<RankedParticipan
   const userRefs = ranked.map((p: RankedBase) =>
     firestore.collection("users").doc(p.uid)
   );
-  const userDocs = await firestore.getAll(...userRefs);
+  const [userDocs, emails] = await Promise.all([
+    firestore.getAll(...userRefs),
+    getAuthEmails(ranked.map((p) => p.uid)),
+  ]);
 
   return ranked
     .map((p: RankedBase, idx: number) => ({
       ...p,
-      email: (userDocs[idx].data()?.email as string) ?? "",
+      email: emails.get(p.uid) ?? "",
       // Only for players who agreed to email and kept season emails on.
       // Kept on every participant (not filtered out here) so places and the
       // top-3 list shown in other users' emails stay accurate.
@@ -223,27 +227,31 @@ export default async function handler(
       variant: "d1" | "d3";
       type: StreakEmailType;
     }
-    const candidates: StreakCandidate[] = [];
+    const due: Omit<StreakCandidate, "email">[] = [];
 
     docsByUid.forEach((data, uid) => {
-      const email: string | null = data.email ?? null;
-      if (!email) return;
-
       // Only for players who agreed to email and kept reminders on.
       if (!canSendEmail(data, "streakReminders")) return;
 
       const target = evaluateStreakReminder(data.statistics, now);
       if (!target) return;
 
-      candidates.push({
+      due.push({
         uid,
-        email,
         displayName: data.displayName ?? "",
         streakDays: target.streakDays,
         hoursLeft: target.hoursLeft,
         variant: target.variant,
         type: target.type,
       });
+    });
+
+    // Addresses come from Firebase Auth, never from the user document (see
+    // lib/email/authEmails) — and only for the players actually due a mail.
+    const emails = await getAuthEmails(due.map((c) => c.uid));
+    const candidates: StreakCandidate[] = due.flatMap((c) => {
+      const email = emails.get(c.uid);
+      return email ? [{ ...c, email }] : [];
     });
 
     const cooldowns = await fetchCooldownsMap(candidates.map((c) => c.uid));
