@@ -49,7 +49,16 @@
     "filters": {
       "status": "Stan wątku",
       "kind": "Etykieta",
-      "all": "Wszystkie"
+      "all": "Wszystkie",
+      "author": "Autor",
+      "everyone": "Wszyscy",
+      "mine": "Moje"
+    },
+    "sort": {
+      "label": "Sortuj wątki",
+      "popular": "Popularne",
+      "newest": "Najnowsze",
+      "active": "Ostatnio aktywne"
     },
     "status": {
       "open": "Otwarte",
@@ -115,7 +124,7 @@
       "opened_by": "Otwarty {{time}} przez {{name}}",
       "comment_count": "Komentarze: {{count}}",
       "comment_count_one": "1 komentarz",
-      "vote": "+1",
+      "like": "Polub",
       "more": "Więcej",
       "comment": "Skomentuj",
       "comment_placeholder": "Napisz komentarz",

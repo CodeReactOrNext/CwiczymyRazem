@@ -67,6 +67,7 @@ vi.mock("components/UserLink/UserLink", () => ({
 const api = vi.hoisted(() => ({
   fetchFeedbackBoard: vi.fn(),
   fetchFeedbackThread: vi.fn(),
+  toggleFeedbackVote: vi.fn(),
 }));
 vi.mock(
   "feature/feedbackBoard/services/feedbackBoard.service",
@@ -119,6 +120,9 @@ const renderBoard = () =>
 
 const row = (title: string) =>
   screen.findByRole("link", { name: new RegExp(title) });
+
+/** The titles down the list, top to bottom. */
+const order = () => screen.getAllByRole("link").map((link) => link.textContent);
 
 describe("FeedbackBoardView", () => {
   beforeEach(() => {
@@ -206,6 +210,48 @@ describe("FeedbackBoardView", () => {
     expect(takenOver).toBe(false);
     expect(nav.replace).not.toHaveBeenCalled();
     expect(link.getAttribute("href")).toBe("/feedback/86");
+  });
+
+  it("likes a thread from its row without opening it or moving it", async () => {
+    api.toggleFeedbackVote.mockResolvedValue({ voteCount: 1, hasMyVote: true });
+    renderBoard();
+
+    const louder = (await row("Louder click")).closest("[data-thread]");
+    expect(order()).toEqual(["Split view", "Louder click"]);
+    const like = within(louder as HTMLElement).getByRole("button", {
+      name: /^Like/,
+    });
+    fireEvent.click(like);
+
+    await waitFor(() => expect(like.getAttribute("aria-pressed")).toBe("true"));
+    expect(api.toggleFeedbackVote).toHaveBeenCalledWith(85);
+    expect(nav.replace).not.toHaveBeenCalled();
+    // More liked now, but it stays where it was clicked.
+    expect(order()).toEqual(["Split view", "Louder click"]);
+  });
+
+  it("sorts by date and narrows to the viewer's own threads", async () => {
+    api.fetchFeedbackBoard.mockResolvedValue({
+      threads: [
+        { ...summary(86, "Split view"), voteCount: 4 },
+        { ...summary(85, "Louder click"), createdAt: "2026-12-05T10:00:00Z" },
+        {
+          ...summary(84, "Mine to fix"),
+          createdAt: "2026-12-03T10:00:00Z",
+          author: { uid: "me", name: "Me", avatar: null, isOwner: false },
+        },
+      ],
+      counts: { open: 3, closed: 0 },
+    });
+    nav.query = { sort: "newest" };
+    renderBoard();
+
+    await row("Split view");
+    expect(order()).toEqual(["Louder click", "Mine to fix", "Split view"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Mine/ }));
+    await waitFor(() => expect(order()).toEqual(["Mine to fix"]));
+    expect(nav.query).toEqual({ sort: "newest", mine: "1" });
   });
 
   it("sends a split-view link opened on a narrow screen to the thread's page", async () => {

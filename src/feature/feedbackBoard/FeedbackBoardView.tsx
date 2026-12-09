@@ -1,4 +1,11 @@
 import { Button } from "assets/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "assets/components/ui/select";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
@@ -11,8 +18,10 @@ import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
 import { FeedbackThreadPanel } from "feature/feedbackBoard/components/FeedbackThreadPanel";
 import { FeedbackThreadRow } from "feature/feedbackBoard/components/FeedbackThreadRow";
 import { useFeedbackBoard } from "feature/feedbackBoard/hooks/useFeedbackBoard";
-import { FEEDBACK_KINDS } from "feature/feedbackBoard/types/feedbackBoard.types";
-import { byPopularity } from "feature/feedbackBoard/utils/feedbackPopularity";
+import {
+  FEEDBACK_KINDS,
+  type FeedbackThreadSummary,
+} from "feature/feedbackBoard/types/feedbackBoard.types";
 import type {
   FeedbackBoardState,
   FeedbackKindFilter,
@@ -21,10 +30,22 @@ import {
   readBoardQuery,
   writeBoardQuery,
 } from "feature/feedbackBoard/utils/feedbackQuery";
+import {
+  FEEDBACK_SORTS,
+  type FeedbackSort,
+  isFeedbackSort,
+  rankFeedbackThreads,
+} from "feature/feedbackBoard/utils/feedbackSort";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { useTranslation } from "hooks/useTranslation";
-import { CircleCheck, CircleDot, Plus } from "lucide-react";
+import {
+  ArrowUpDown,
+  CircleCheck,
+  CircleDot,
+  Plus,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -41,6 +62,57 @@ const ListSkeleton = () => (
   </div>
 );
 
+const SortSelect = ({
+  value,
+  onChange,
+}: {
+  value: FeedbackSort;
+  onChange: (sort: FeedbackSort) => void;
+}) => {
+  const { t } = useTranslation("feedback");
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => isFeedbackSort(next) && onChange(next)}>
+      <SelectTrigger
+        aria-label={t("board.sort.label")}
+        className='h-10 w-full gap-2 px-3 text-sm font-semibold text-zinc-200 sm:w-48'>
+        <span className='flex items-center text-zinc-500'>
+          <ArrowUpDown size={14} aria-hidden />
+        </span>
+        <SelectValue>{t(`board.sort.${value}`)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {FEEDBACK_SORTS.map((sort) => (
+          <SelectItem key={sort} value={sort}>
+            {t(`board.sort.${sort}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+};
+
+/**
+ * Each thread's place in the list, settled until the order or the set of
+ * threads changes, not on every count: a like given from the list must not
+ * send its row somewhere else under the pointer.
+ */
+const useSettledRank = (
+  threads: FeedbackThreadSummary[],
+  sort: FeedbackSort,
+): Map<number, number> => {
+  const key = `${sort}:${threads.map((thread) => thread.number).join(",")}`;
+  const [settled, setSettled] = useState(() => ({
+    key,
+    rank: rankFeedbackThreads(threads, sort),
+  }));
+  if (settled.key === key) return settled.rank;
+  const next = { key, rank: rankFeedbackThreads(threads, sort) };
+  setSettled(next);
+  return next.rank;
+};
+
 /**
  * /feedback — the board: every bug report, question and idea, open or closed,
  * filed by players and answered in the open. GitHub Issues is the model: two
@@ -55,7 +127,7 @@ export const FeedbackBoardView = () => {
   // State, label and the open thread live in the URL, so a reload or coming
   // back from a thread's page lands on the same view.
   const view = readBoardQuery(router.query);
-  const { status, kind, thread: selected } = view;
+  const { status, kind, sort, mine, thread: selected } = view;
   const [search, setSearch] = useState("");
   const canSplit = useMediaQuery(SPLIT_QUERY);
   const isSplit = canSplit && selected !== null;
@@ -95,9 +167,13 @@ export const FeedbackBoardView = () => {
     );
     row?.scrollIntoView({ block: "nearest" });
     // The close button is gone, so the keyboard goes back to the list.
-    if (selected === null) row?.focus({ preventScroll: true });
+    if (selected === null) {
+      row?.querySelector("a")?.focus({ preventScroll: true });
+    }
   }, [selected, isSplit, hasBoard]);
 
+  const allThreads = useMemo(() => board?.threads ?? [], [board]);
+  // Each control counts what it would leave on the list with the other one as it is.
   const kindCounts = useMemo(() => {
     const counts: Record<FeedbackKindFilter, number> = {
       all: 0,
@@ -105,25 +181,41 @@ export const FeedbackBoardView = () => {
       question: 0,
       feedback: 0,
     };
-    for (const thread of board?.threads ?? []) {
+    for (const thread of allThreads) {
+      if (mine && thread.author.uid !== userAuth) continue;
       counts.all += 1;
       counts[thread.kind] += 1;
     }
     return counts;
-  }, [board]);
+  }, [allThreads, mine, userAuth]);
+
+  const authorCounts = useMemo(() => {
+    const ofKind = allThreads.filter(
+      (thread) => kind === "all" || thread.kind === kind,
+    );
+    return {
+      everyone: ofKind.length,
+      mine: ofKind.filter((thread) => thread.author.uid === userAuth).length,
+    };
+  }, [allThreads, kind, userAuth]);
+
+  const rank = useSettledRank(allThreads, sort);
 
   const threads = useMemo(() => {
     const term = search.trim().toLowerCase().replace(/^#/, "");
-    return (board?.threads ?? [])
+    return allThreads
       .filter((thread) => kind === "all" || thread.kind === kind)
+      .filter((thread) => !mine || thread.author.uid === userAuth)
       .filter(
         (thread) =>
           !term ||
           thread.title.toLowerCase().includes(term) ||
           String(thread.number) === term,
       )
-      .sort(byPopularity);
-  }, [board, kind, search]);
+      .sort((a, b) => (rank.get(a.number) ?? 0) - (rank.get(b.number) ?? 0));
+  }, [allThreads, kind, mine, userAuth, search, rank]);
+
+  const isFiltered = !!search || kind !== "all" || mine;
 
   const newHref =
     kind === "all" ? "/feedback/new" : `/feedback/new?kind=${kind}`;
@@ -190,6 +282,24 @@ export const FeedbackBoardView = () => {
                 }),
               ]}
             />
+            <SegmentedControl
+              label={t("board.filters.author")}
+              selected={[mine ? "mine" : "everyone"]}
+              onSelect={(next) => setQuery({ mine: next === "mine" })}
+              options={[
+                {
+                  value: "everyone",
+                  label: t("board.filters.everyone"),
+                  count: board ? authorCounts.everyone : undefined,
+                },
+                {
+                  value: "mine",
+                  label: t("board.filters.mine"),
+                  icon: <UserRound className='h-3.5 w-3.5' aria-hidden />,
+                  count: board ? authorCounts.mine : undefined,
+                },
+              ]}
+            />
           </div>
 
           <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
@@ -201,6 +311,10 @@ export const FeedbackBoardView = () => {
               placeholder={t("board.search")}
               aria-label={t("board.search")}
               containerClassName='sm:w-64'
+            />
+            <SortSelect
+              value={sort}
+              onChange={(next) => setQuery({ sort: next })}
             />
           </div>
         </div>
@@ -217,12 +331,12 @@ export const FeedbackBoardView = () => {
               {threads.length === 0 ? (
                 <EmptyState
                   title={
-                    search || kind !== "all"
+                    isFiltered
                       ? t("board.empty.filtered_title")
                       : t(`board.empty.${status}_title`)
                   }
                   description={
-                    search || kind !== "all"
+                    isFiltered
                       ? t("board.empty.filtered_body")
                       : t(`board.empty.${status}_body`)
                   }

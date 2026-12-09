@@ -4,10 +4,10 @@ import {
   StatusIcon,
   useTimeAgo,
 } from "feature/feedbackBoard/components/FeedbackBits";
+import { FeedbackLikeButton } from "feature/feedbackBoard/components/FeedbackLikeButton";
 import type { FeedbackThreadSummary } from "feature/feedbackBoard/types/feedbackBoard.types";
-import { feedbackLikes } from "feature/feedbackBoard/utils/feedbackPopularity";
 import { useTranslation } from "hooks/useTranslation";
-import { MessageSquare, ThumbsUp } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 import type { MouseEvent } from "react";
 
@@ -31,8 +31,9 @@ const isPlainClick = (event: MouseEvent) =>
 
 /**
  * One line of the board, as GitHub draws an issue: the state, the title and
- * its label, who opened it and when, and on the right the two numbers that
- * say how much it matters — likes (site +1s and Discord reactions) and replies.
+ * its label, who opened it and when, and on the right the like key and the
+ * number of replies. The whole row opens the thread: the title's link
+ * stretches over it, so the like key can sit beside the link, not inside it.
  */
 export const FeedbackThreadRow = ({
   thread,
@@ -42,7 +43,6 @@ export const FeedbackThreadRow = ({
 }: FeedbackThreadRowProps) => {
   const { t } = useTranslation("feedback");
   const timeAgo = useTimeAgo();
-  const likes = feedbackLikes(thread);
 
   const numbers = (
     <div
@@ -50,17 +50,8 @@ export const FeedbackThreadRow = ({
         "flex shrink-0 items-center gap-4 text-sm tabular-nums text-zinc-400",
         selected && "text-zinc-300",
       )}>
-      {likes > 0 && (
-        <span
-          className={cn(
-            "flex items-center gap-1.5",
-            thread.hasMyVote && "text-emerald-400",
-          )}
-          aria-label={t("board.row.votes", { count: likes })}>
-          <ThumbsUp className='h-4 w-4' aria-hidden />
-          {likes}
-        </span>
-      )}
+      {/* Above the stretched link, or the click would open the thread. */}
+      <FeedbackLikeButton thread={thread} compact className='z-10' />
       {thread.commentCount > 0 && (
         <span
           className='flex items-center gap-1.5'
@@ -75,17 +66,10 @@ export const FeedbackThreadRow = ({
   );
 
   return (
-    <Link
-      href={`/feedback/${thread.number}`}
+    <div
       data-thread={thread.number}
-      aria-current={selected || undefined}
-      onClick={(event) => {
-        if (!onSelect || !isPlainClick(event)) return;
-        event.preventDefault();
-        onSelect(thread.number);
-      }}
       className={cn(
-        "flex scroll-my-4 items-start gap-3 rounded-lg px-4 py-4 transition-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:gap-4 sm:px-5",
+        "relative flex scroll-my-4 items-start gap-3 rounded-lg px-4 py-4 transition-background sm:gap-4 sm:px-5",
         selected ? "bg-zinc-700/60" : "bg-zinc-900/40 hover:bg-zinc-800/50",
       )}>
       <StatusIcon
@@ -96,9 +80,17 @@ export const FeedbackThreadRow = ({
 
       <div className='min-w-0 flex-1'>
         <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5'>
-          <span className='min-w-0 break-words text-[15px] font-semibold leading-snug text-zinc-100'>
+          <Link
+            href={`/feedback/${thread.number}`}
+            aria-current={selected || undefined}
+            onClick={(event) => {
+              if (!onSelect || !isPlainClick(event)) return;
+              event.preventDefault();
+              onSelect(thread.number);
+            }}
+            className='min-w-0 break-words text-[15px] font-semibold leading-snug text-zinc-100 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring'>
             {thread.title}
-          </span>
+          </Link>
           {!narrow && <KindChip kind={thread.kind} />}
         </div>
         <p
@@ -126,7 +118,7 @@ export const FeedbackThreadRow = ({
         )}
       </div>
 
-      {!narrow && <div className='pt-0.5'>{numbers}</div>}
-    </Link>
+      {!narrow && <div className='self-center'>{numbers}</div>}
+    </div>
   );
 };

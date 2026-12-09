@@ -61,7 +61,7 @@ interface FeedbackEntryCardProps {
   /** Written by whoever opened the thread — GitHub's "Author" tag. */
   isThreadAuthor: boolean;
   onDelete?: () => void;
-  /** Under the opening post: the thumbs-up and where the app was running. */
+  /** Under the opening post: where the app was running. */
   footer?: ReactNode;
 }
 

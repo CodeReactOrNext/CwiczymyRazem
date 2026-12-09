@@ -232,7 +232,6 @@
   },
   "panel": {
     "title": "Supporter panel",
-    "subtitle": "Pick what gets built next, and set the week the whole app plays.",
     "eyebrow": "Supporters",
     "tabs": {
       "gear": "Gear",

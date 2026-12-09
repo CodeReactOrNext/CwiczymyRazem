@@ -247,7 +247,6 @@
   },
   "panel": {
     "title": "Supporter-Panel",
-    "subtitle": "Wähl, was als Nächstes gebaut wird, und bestimm die Woche, die die ganze App spielt.",
     "eyebrow": "Supporter",
     "tabs": {
       "gear": "Equipment",

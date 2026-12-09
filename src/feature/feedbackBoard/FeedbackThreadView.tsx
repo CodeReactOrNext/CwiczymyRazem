@@ -25,6 +25,7 @@ import {
   FeedbackEntryCard,
   FeedbackEventRow,
 } from "feature/feedbackBoard/components/FeedbackEntryCard";
+import { FeedbackLikeButton } from "feature/feedbackBoard/components/FeedbackLikeButton";
 import {
   FEEDBACK_COMMENT_MAX,
   FEEDBACK_DONE_REWARD_SINCE,
@@ -33,7 +34,6 @@ import {
 import {
   useFeedbackThread,
   useFeedbackThreadActions,
-  useFeedbackVote,
 } from "feature/feedbackBoard/hooks/useFeedbackBoard";
 import { feedbackErrorCode } from "feature/feedbackBoard/services/feedbackBoard.service";
 import type {
@@ -53,7 +53,6 @@ import {
   CircleCheck,
   Monitor,
   RotateCcw,
-  ThumbsUp,
   Trash2,
 } from "lucide-react";
 import { useRouter } from "next/router";
@@ -258,7 +257,6 @@ const ThreadBody = ({
   const { t } = useTranslation("feedback");
   const userAuth = useAppSelector(selectUserAuth);
   const timeAgo = useTimeAgo();
-  const vote = useFeedbackVote();
   const { relabel, removeComment, removeThread } = useFeedbackThreadActions(
     thread.number,
   );
@@ -273,17 +271,22 @@ const ThreadBody = ({
     <div
       className={cn("flex flex-col", layout === "panel" ? "gap-6" : "gap-8")}>
       <header>
-        {layout === "panel" ? (
-          // The page has its own h1, and the panel's bar already has the number.
-          <h2 className='break-words text-xl font-semibold leading-tight text-zinc-100 2xl:text-2xl'>
-            {thread.title}
-          </h2>
-        ) : (
-          <h1 className='break-words text-2xl font-semibold leading-tight text-zinc-100 sm:text-3xl'>
-            {thread.title}{" "}
-            <span className='font-normal text-zinc-500'>#{thread.number}</span>
-          </h1>
-        )}
+        <div className='flex items-start gap-4'>
+          {layout === "panel" ? (
+            // The page has its own h1, and the panel's bar already has the number.
+            <h2 className='min-w-0 flex-1 break-words text-xl font-semibold leading-tight text-zinc-100 2xl:text-2xl'>
+              {thread.title}
+            </h2>
+          ) : (
+            <h1 className='min-w-0 flex-1 break-words text-2xl font-semibold leading-tight text-zinc-100 sm:text-3xl'>
+              {thread.title}{" "}
+              <span className='font-normal text-zinc-500'>
+                #{thread.number}
+              </span>
+            </h1>
+          )}
+          <FeedbackLikeButton thread={thread} />
+        </div>
         <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-zinc-400'>
           <StatusBadge
             status={thread.status}
@@ -309,29 +312,12 @@ const ThreadBody = ({
             source='site'
             isThreadAuthor
             footer={
-              <>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  aria-pressed={thread.hasMyVote}
-                  aria-label={t("board.thread.vote")}
-                  loading={vote.isPending}
-                  onClick={() => vote.mutate(thread.number)}
-                  className={cn(
-                    "tabular-nums",
-                    thread.hasMyVote &&
-                      "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20",
-                  )}>
-                  {!vote.isPending && <ThumbsUp />}
-                  {likes > 0 ? likes : t("board.thread.vote")}
-                </Button>
-                {thread.client && (
-                  <span className='flex items-center gap-1.5 text-xs text-zinc-400'>
-                    <Monitor className='h-3.5 w-3.5' aria-hidden />
-                    {thread.client}
-                  </span>
-                )}
-              </>
+              thread.client && (
+                <span className='flex items-center gap-1.5 text-xs text-zinc-400'>
+                  <Monitor className='h-3.5 w-3.5' aria-hidden />
+                  {thread.client}
+                </span>
+              )
             }
           />
 

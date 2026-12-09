@@ -49,7 +49,16 @@
     "filters": {
       "status": "Thread state",
       "kind": "Label",
-      "all": "All"
+      "all": "All",
+      "author": "Author",
+      "everyone": "Everyone",
+      "mine": "Mine"
+    },
+    "sort": {
+      "label": "Sort threads",
+      "popular": "Popular",
+      "newest": "Newest",
+      "active": "Recently active"
     },
     "status": {
       "open": "Open",
@@ -115,7 +124,7 @@
       "opened_by": "{{name}} opened this {{time}}",
       "comment_count": "{{count}} comments",
       "comment_count_one": "1 comment",
-      "vote": "+1",
+      "like": "Like",
       "more": "More",
       "comment": "Comment",
       "comment_placeholder": "Leave a comment",

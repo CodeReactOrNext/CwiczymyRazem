@@ -98,7 +98,6 @@ export const SupporterPanelView = () => {
     <div className='flex w-full flex-col'>
       <HeroBanner
         title={t("panel.title")}
-        subtitle={t("panel.subtitle")}
         eyebrow={t("panel.eyebrow")}
         eyebrowClassName='text-amber-400/80'
         backgroundContent={<HeroPattern variant='heart' />}
