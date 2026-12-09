@@ -2,16 +2,16 @@ import type {
   ReportDataInterface,
   ReportSongEntry,
 } from "feature/user/view/ReportView/ReportView.types";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { firestore } from "utils/firebase/api/firebase.config";
 
-import { db } from "../../../utils/firebase/client/firebase.utils";
+// Server-only: called by `submitPracticeReport` (the report route and the MCP
+// server), which has no Firebase sign-in — so the Admin SDK, never the client
+// one, whose reads and writes the rules refuse for a signed-out caller.
 
 export const firebaseGetUserData = async (userAuth: string) => {
-  const userDocRef = doc(db, "users", userAuth);
-  const userSnapshot = await getDoc(userDocRef);
+  const userSnapshot = await firestore.collection("users").doc(userAuth).get();
   return userSnapshot.data();
 };
-
 
 export const firebaseSetUserExerciseRaprot = async (
   userAuth: string,
@@ -42,11 +42,13 @@ export const firebaseSetUserExerciseRaprot = async (
     isDateBackReport,
     seasonId,
     ...(planId !== undefined && { planId }),
-    ...songDetails
+    ...songDetails,
   };
 
-  const userDocRef = doc(db, "users", userAuth, "exerciseData", raport.reportDate.toISOString());
-
-
-  await setDoc(userDocRef, dataRaport);
+  await firestore
+    .collection("users")
+    .doc(userAuth)
+    .collection("exerciseData")
+    .doc(raport.reportDate.toISOString())
+    .set(dataRaport);
 };

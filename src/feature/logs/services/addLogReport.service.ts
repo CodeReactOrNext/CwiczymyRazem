@@ -4,13 +4,13 @@ import { sendDiscordMessage } from "feature/discordBot/utils/discord.utils";
 import { logger } from "feature/logger/Logger";
 import type { LoggedBossRun } from "feature/logs/types/logs.type";
 import type { ReportSongEntry } from "feature/user/view/ReportView/ReportView.types";
-import {
-  collection,
-  doc,
-} from "firebase/firestore";
-import { db } from "utils/firebase/client/firebase.utils";
-import { trackedGetDoc, trackedSetDoc } from "utils/firebase/client/firestoreTracking";
+import { firestore } from "utils/firebase/api/firebase.config";
 
+/**
+ * The feed entry for a filed practice report. Server-only — written by
+ * `submitPracticeReport` on the Admin SDK, since the route has no Firebase
+ * sign-in and the rules refuse a signed-out caller's reads and writes.
+ */
 export const firebaseAddLogReport = async (
   uid: string,
   data: string,
@@ -55,9 +55,8 @@ export const firebaseAddLogReport = async (
   /** The feed streak milestone this session reached, when it reached one. */
   streakMilestone?: number | null
 ) => {
-  const logsDocRef = doc(collection(db, "logs"));
-  const userDocRef = doc(db, "users", uid);
-  const userSnapshot = await trackedGetDoc(userDocRef);
+  const logsDocRef = firestore.collection("logs").doc();
+  const userSnapshot = await firestore.collection("users").doc(uid).get();
   const userData = userSnapshot.data();
   if (!userData) return;
   const userName = userData.displayName;
@@ -90,7 +89,7 @@ export const firebaseAddLogReport = async (
     ...(exerciseRecords && { exerciseRecords }),
   };
 
-  await trackedSetDoc(logsDocRef, logData);
+  await logsDocRef.set(logData);
 
   try {
     const discordMessage = await formatDiscordMessage(logData, "PL");

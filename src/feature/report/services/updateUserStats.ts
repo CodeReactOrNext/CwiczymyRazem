@@ -1,10 +1,10 @@
 import { updateSeasonalStats } from "feature/report/services/updateSeasonalStats";
-import { doc, increment, updateDoc } from "firebase/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import type { StatisticsDataInterface } from "types/api.types";
-import { db } from "utils/firebase/client/firebase.utils";
+import { firestore } from "utils/firebase/api/firebase.config";
 import type { FameDayState } from "utils/gameLogic/calculateSessionFame";
 
-
+// Server-only, on the Admin SDK — see `firebaseSetUserExerciseRaprot`.
 export const firebaseUpdateUserStats = async (
   userAuth: string,
   statistics: StatisticsDataInterface,
@@ -20,12 +20,12 @@ export const firebaseUpdateUserStats = async (
   fameEarned: number = 0,
   fameDay?: FameDayState
 ) => {
-  const userDocRef = doc(db, "users", userAuth);
+  const userDocRef = firestore.collection("users").doc(userAuth);
 
   // Use dot-notation to update only report-related fields.
-  // This prevents overwriting skills and other fields that may be 
+  // This prevents overwriting skills and other fields that may be
   // concurrently modified.
-  const updates: Record<string, any> = {
+  const updates: Record<string, unknown> = {
     "statistics.time": statistics.time,
     "statistics.lvl": statistics.lvl,
     "statistics.currentLevelMaxPoints": statistics.currentLevelMaxPoints,
@@ -51,12 +51,14 @@ export const firebaseUpdateUserStats = async (
       "statistics.reminderHourUtc": statistics.reminderHourUtc,
     }),
     "skills": statistics.skills,
-    ...(fameEarned > 0 && { "statistics.fame": increment(fameEarned) }),
+    ...(fameEarned > 0 && {
+      "statistics.fame": FieldValue.increment(fameEarned),
+    }),
     ...(fameDay && { "statistics.fameDay": fameDay }),
   };
 
   await Promise.all([
-    updateDoc(userDocRef, updates),
+    userDocRef.update(updates),
     updateSeasonalStats(userAuth, statistics, sessionTime, pointsGained, seasonId),
   ]);
 };

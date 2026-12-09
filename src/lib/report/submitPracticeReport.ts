@@ -20,7 +20,6 @@ import {
 } from "feature/report/services/setUserExerciseRaport";
 import { firebaseUpdateUserStats } from "feature/report/services/updateUserStats";
 import { buildLastPracticedUpdate } from "feature/rotation/utils/lastPracticed";
-import { getUserSongs } from "feature/songs/services/getUserSongs";
 import type {
   ReportFormikInterface,
   ReportSongEntry,
@@ -32,6 +31,7 @@ import {
 } from "lib/achievements/achievementStats";
 import { buildAchievementStatsUpdate } from "lib/achievements/achievementStatsUpdate";
 import { saveCourseSession } from "lib/courses/courseSessions";
+import { getUserSongListsAdmin } from "lib/report/userSongLists";
 import { readRewardLedger } from "lib/rewards/rewardLedger";
 import { ensureCurrentSeason } from "lib/seasons/ensureCurrentSeason";
 import type { StatisticsDataInterface } from "types/api.types";
@@ -116,7 +116,7 @@ export async function submitPracticeReport(
   inputData: ReportFormikInterface,
 ) {
   const userData = await firebaseGetUserData(uid);
-  const userSongLists = await getUserSongs(uid);
+  const currentUserSongLists = await getUserSongListsAdmin(uid);
 
   const currentUserStats: StatisticsDataInterface = {
     lvl: 1,
@@ -140,11 +140,6 @@ export async function submitPracticeReport(
     ...(userData?.statistics || {}),
     skills: userData?.skills || { unlockedSkills: {} },
   };
-  const currentUserSongLists = (userSongLists || {
-    wantToLearn: [],
-    learned: [],
-    learning: [],
-  }) as unknown as SongListInterface;
 
   let report;
   try {
@@ -244,9 +239,8 @@ export async function submitPracticeReport(
   // Keep `config/achievementStats` live, so the collection screen can show
   // how many players hold each badge without counting accounts per request.
   //
-  // Written with the Admin SDK rather than through `firebaseUpdateUserStats`,
-  // which still goes out over the client SDK: a counter every visitor could
-  // write is a counter nobody can trust. Increments rather than absolute
+  // Its own write rather than part of `firebaseUpdateUserStats`: a lost count
+  // must never cost a player their session. Increments rather than absolute
   // writes, so two players finishing at once cannot clobber each other.
   //
   // Drifts over time — a failed write here, a badge granted by hand — which

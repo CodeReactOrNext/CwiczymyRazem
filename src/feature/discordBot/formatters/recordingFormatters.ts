@@ -4,8 +4,7 @@ import { getUserDisplayName } from "../utils/userUtils";
 
 export class RecordingAddedFormatter {
   async format(log: FirebaseLogsRecordingsInterface, lang: "PL" | "EN" = "PL") {
-    // Ideally fetch fresh display name, but log.userName is also available
-    const displayName = await getUserDisplayName(log.uid) || log.userName;
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isPl = lang === "PL";
     const title = isPl ? "Nowe Nagranie!" : "New Recording!";
     const description = isPl

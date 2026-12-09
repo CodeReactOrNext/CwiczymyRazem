@@ -8,7 +8,7 @@ import { getUserDisplayName } from "../utils/userUtils";
 
 export class ActivityLogFormatter implements GeneralLogFormatter {
   async format(log: FirebaseLogsInterface, lang: "PL" | "EN" = "PL") {
-    const displayName = await getUserDisplayName(log.uid);
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isEn = lang === "EN";
     const randomMessage =
       lang === "PL"

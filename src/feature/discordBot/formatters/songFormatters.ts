@@ -11,7 +11,7 @@ const getStars = (rate: number) => {
 
 export class LearnedSongFormatter implements SongFormatter {
   async format(log: FirebaseLogsSongsInterface, lang: "PL" | "EN" = "PL") {
-    const displayName = await getUserDisplayName(log.uid);
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isEn = lang === "EN";
     return {
       embeds: [
@@ -37,7 +37,7 @@ export class LearnedSongFormatter implements SongFormatter {
 
 export class WantToLearnSongFormatter implements SongFormatter {
   async format(log: FirebaseLogsSongsInterface, lang: "PL" | "EN" = "PL") {
-    const displayName = await getUserDisplayName(log.uid);
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isEn = lang === "EN";
     return {
       embeds: [
@@ -63,7 +63,7 @@ export class WantToLearnSongFormatter implements SongFormatter {
 
 export class LearningSongFormatter implements SongFormatter {
   async format(log: FirebaseLogsSongsInterface, lang: "PL" | "EN" = "PL") {
-    const displayName = await getUserDisplayName(log.uid);
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isEn = lang === "EN";
     return {
       embeds: [
@@ -89,7 +89,7 @@ export class LearningSongFormatter implements SongFormatter {
 
 export class AddedSongFormatter implements SongFormatter {
   async format(log: FirebaseLogsSongsInterface, lang: "PL" | "EN" = "PL") {
-    const displayName = await getUserDisplayName(log.uid);
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isEn = lang === "EN";
     return {
       embeds: [
@@ -112,7 +112,7 @@ export class AddedSongFormatter implements SongFormatter {
 
 export class DifficultyRateSongFormatter implements SongFormatter {
   async format(log: FirebaseLogsSongsInterface, lang: "PL" | "EN" = "PL") {
-    const displayName = await getUserDisplayName(log.uid);
+    const displayName = await getUserDisplayName(log.uid, log.userName);
     const isEn = lang === "EN";
     return {
       embeds: [
