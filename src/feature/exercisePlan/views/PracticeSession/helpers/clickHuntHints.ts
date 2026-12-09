@@ -1,7 +1,8 @@
 /**
  * When a click hunt's hints come up, counted from the round's start or its last
- * find. An exam round lasts EXAM_CLICK_ROTATE_SECONDS and an unanswered one ends
- * the exam, so both have to land well inside it; practice rounds run far longer.
+ * find. An exam round lasts at least EXAM_CLICK_ROTATE_SECONDS (more on a wide
+ * window, see examClickRotateSeconds) and an unanswered one ends the exam, so
+ * both have to land well inside the shortest; practice rounds run far longer.
  */
 export const EXAM_HINT_MS = [3000, 6000] as const;
 export const PRACTICE_HINT_MS = [6000, 12000] as const;

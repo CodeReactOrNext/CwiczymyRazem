@@ -13,6 +13,18 @@ describe("examClickRotateSeconds", () => {
     expect(examClickRotateSeconds("intervalClick")).toBe(15);
     expect(examClickRotateSeconds("click")).toBe(EXAM_CLICK_ROTATE_SECONDS);
   });
+
+  it("keeps a string or a box at 10 s and gives the whole neck 3 s a spot", () => {
+    expect(examClickRotateSeconds("click", 1)).toBe(10);
+    expect(examClickRotateSeconds("click", 3)).toBe(10);
+    expect(examClickRotateSeconds("click", 4)).toBe(12);
+    expect(examClickRotateSeconds("click", 6)).toBe(18);
+    expect(examClickRotateSeconds("click", 8)).toBe(24);
+  });
+
+  it("leaves an interval-click round at 15 s whatever the count", () => {
+    expect(examClickRotateSeconds("intervalClick", 8)).toBe(15);
+  });
 });
 
 describe("intervalClickExamMinRounds", () => {

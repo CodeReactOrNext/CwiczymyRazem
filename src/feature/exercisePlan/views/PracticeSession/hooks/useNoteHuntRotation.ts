@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Exercise, HuntPrompt } from "../../../types/exercise.types";
 import { isClickAnsweredMode } from "../../../utils/huntModes";
 import { examClickRotateSeconds } from "../helpers/clickExamGrade";
+import { computeClickTargets } from "../helpers/clickTargets";
 
 export interface HuntTarget {
   goal: string;
@@ -99,14 +100,35 @@ export function useNoteHuntRotation(
   verdictAllowed = true,
 ): NoteHuntRotation {
   const configuredRotateSeconds = exercise.noteHuntConfig?.rotateSeconds ?? 0;
-  const isExamClickHunt = isExamMode && isClickAnsweredMode(exercise.noteHuntConfig?.mode);
-  const rotateSeconds = isExamClickHunt && configuredRotateSeconds > 0
-    ? examClickRotateSeconds(exercise.noteHuntConfig?.mode)
-    : configuredRotateSeconds;
+  const huntMode = exercise.noteHuntConfig?.mode;
+  const isExamClickHunt = isExamMode && isClickAnsweredMode(huntMode);
+  const usesExamRounds = isExamClickHunt && configuredRotateSeconds > 0;
   // Drills that wait for an answer carry no countdown at all, so they are enabled
   // by the flag rather than by a rotation length they don't have.
   const waitsForAnswer = exercise.noteHuntConfig?.advanceOn === "solved";
-  const enabled = (rotateSeconds > 0 || waitsForAnswer) && typeof exercise.rollHuntTarget === "function";
+  const enabled = (configuredRotateSeconds > 0 || waitsForAnswer) && typeof exercise.rollHuntTarget === "function";
+
+  // An exam click round lasts as long as its target needs: the whole neck has
+  // far more spots to find than one string. Counted over the same window and
+  // strings the board is scored on (PracticeSession → NoteMatchingProvider).
+  const fallbackStart = exercise.customGoalRegion?.startFret;
+  const fallbackEnd = exercise.customGoalRegion?.endFret;
+  const fallbackStringsKey = exercise.customGoalStrings?.join(",") ?? "";
+  const secondsFor = useCallback(
+    (next: HuntTarget | null): number => {
+      if (!usesExamRounds) return configuredRotateSeconds;
+      if (huntMode !== "click" || !next) return examClickRotateSeconds(huntMode);
+      const strings = next.strings ?? (fallbackStringsKey ? fallbackStringsKey.split(",").map(Number) : undefined);
+      const count = computeClickTargets(
+        next.goal,
+        next.region?.startFret ?? fallbackStart ?? 0,
+        next.region?.endFret ?? fallbackEnd ?? 12,
+        strings,
+      ).length;
+      return examClickRotateSeconds(huntMode, count);
+    },
+    [usesExamRounds, configuredRotateSeconds, huntMode, fallbackStart, fallbackEnd, fallbackStringsKey],
+  );
 
   // Bar pacing only engages while the click is actually running. With it stopped
   // the drill falls back to `rotateSeconds`, so turning the metronome off slows
@@ -147,40 +169,53 @@ export function useNoteHuntRotation(
   const [target, setTarget] = useState<HuntTarget | null>(() =>
     enabled && exercise.rollHuntTarget ? exercise.rollHuntTarget() : null,
   );
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(countsDown ? rotateSeconds : null);
-  const secondsRef = useRef(rotateSeconds);
+  // Length of the round on screen: a ref for the ticking clock, state for render.
+  const [roundSeconds, setRoundSeconds] = useState(() => secondsFor(target));
+  const roundSecondsRef = useRef(roundSeconds);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(countsDown ? roundSeconds : null);
+  const secondsRef = useRef(roundSeconds);
   // Whole seconds the round on screen has run. `secondsRef` can be cut short for
   // a solved goal; this is the time the round really has left if it turns out
   // not to be solved after all.
   const roundElapsedRef = useRef(0);
+
+  /** Puts `next` up with its own full clock; returns that round's length. */
+  const startRound = useCallback(
+    (next: HuntTarget | null): number => {
+      const seconds = secondsFor(next);
+      setTarget(next);
+      roundSecondsRef.current = seconds;
+      setRoundSeconds(seconds);
+      secondsRef.current = seconds;
+      roundElapsedRef.current = 0;
+      return seconds;
+    },
+    [secondsFor],
+  );
 
   // Re-roll + restart the countdown when a NEW exercise is entered (skip the very
   // first run — the initial target already came from the useState initializer).
   const firstRun = useRef(true);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
-    secondsRef.current = rotateSeconds;
-    roundElapsedRef.current = 0;
-    setTarget(enabled ? rollRef.current!() : null);
-    setSecondsLeft(countsDown ? rotateSeconds : null);
+    const seconds = startRound(enabled ? rollRef.current!() : null);
+    setSecondsLeft(countsDown ? seconds : null);
     isRoundOverRef.current = false;
     setRoundEnd(null);
     setStreak(0);
-  }, [exercise.id, enabled, countsDown, rotateSeconds]);
+  }, [exercise.id, enabled, countsDown, startRound]);
 
   // Jump to a fresh target immediately and restart the countdown.
   const advance = useCallback(() => {
     if (!enabled) return;
-    setTarget(rollRef.current!());
-    secondsRef.current = rotateSeconds;
-    roundElapsedRef.current = 0;
-    setSecondsLeft(countsDown ? rotateSeconds : null);
+    const seconds = startRound(rollRef.current!());
+    setSecondsLeft(countsDown ? seconds : null);
     settleUntilRef.current = Date.now() + SOLVED_SETTLE_MS;
     // Leaving a round that has no verdict yet is a skip.
     if (!roundEnd) setStreak(0);
     isRoundOverRef.current = false;
     setRoundEnd(null);
-  }, [enabled, countsDown, rotateSeconds, roundEnd]);
+  }, [enabled, countsDown, startRound, roundEnd]);
 
   const isRoundOver = roundEnd !== null;
   useEffect(() => {
@@ -189,18 +224,18 @@ export function useNoteHuntRotation(
       const solved = !!solvedRef?.current;
       // Cut short below for a solved goal, and that goal no longer reads as
       // solved: the round gets its time back before anything asks whether it ran out.
-      const realSecondsLeft = rotateSeconds - roundElapsedRef.current;
+      const realSecondsLeft = roundSecondsRef.current - roundElapsedRef.current;
       if (!solved && secondsRef.current < realSecondsLeft) secondsRef.current = realSecondsLeft;
       if (endsOnVerdict && secondsRef.current <= 1) {
         secondsRef.current = 0;
         setSecondsLeft(0);
-        endRound("timeUp", rotateSeconds);
+        endRound("timeUp", roundSecondsRef.current);
         return;
       }
       if (failsUnanswered && secondsRef.current <= 1 && !solved) {
         secondsRef.current = 0;
         setSecondsLeft(0);
-        endRound("timeUp", rotateSeconds);
+        endRound("timeUp", roundSecondsRef.current);
         return;
       }
       // Goal complete → hurry to the next target. Not off the answer to the last
@@ -213,9 +248,7 @@ export function useNoteHuntRotation(
         secondsRef.current = SOLVED_FASTFORWARD_SECONDS;
       }
       if (secondsRef.current <= 1) {
-        setTarget(rollRef.current!()); // new target object → always re-renders
-        secondsRef.current = rotateSeconds;
-        roundElapsedRef.current = 0;
+        startRound(rollRef.current!()); // new target object → always re-renders
         settleUntilRef.current = Date.now() + SOLVED_SETTLE_MS;
       } else {
         secondsRef.current -= 1;
@@ -224,7 +257,7 @@ export function useNoteHuntRotation(
       setSecondsLeft(secondsRef.current);
     }, 1000);
     return () => clearInterval(id);
-  }, [countsDown, isPlaying, isRoundOver, endsOnVerdict, failsUnanswered, endRound, rotateSeconds, solvedRef]);
+  }, [countsDown, isPlaying, isRoundOver, endsOnVerdict, failsUnanswered, endRound, startRound, solvedRef]);
 
   // Bar-locked pacing: the change lands on the bar line, and the countdown shows
   // the time left in the current group of bars.
@@ -283,7 +316,7 @@ export function useNoteHuntRotation(
     if (endsOnVerdict) {
       const id = setInterval(() => {
         if (!solvedRef?.current || Date.now() < settleUntilRef.current) return;
-        endRound("solved", Math.max(1, rotateSeconds - secondsRef.current));
+        endRound("solved", Math.max(1, roundSecondsRef.current - secondsRef.current));
       }, HEARD_POLL_MS);
       return () => clearInterval(id);
     }
@@ -296,9 +329,9 @@ export function useNoteHuntRotation(
       }, HEARD_HOLD_MS);
     }, HEARD_POLL_MS);
     return () => { clearInterval(id); if (hold) clearTimeout(hold); };
-  }, [advancesWhenHeard, isPlaying, isRoundOver, endsOnVerdict, endRound, rotateSeconds, solvedRef]);
+  }, [advancesWhenHeard, isPlaying, isRoundOver, endsOnVerdict, endRound, solvedRef]);
 
-  const secondsTotal = countsDown ? rotateSeconds : barLocked ? Math.max(1, Math.ceil(msPerChange / 1000)) : null;
+  const secondsTotal = countsDown ? roundSeconds : barLocked ? Math.max(1, Math.ceil(msPerChange / 1000)) : null;
 
   return {
     target: enabled ? target : null,

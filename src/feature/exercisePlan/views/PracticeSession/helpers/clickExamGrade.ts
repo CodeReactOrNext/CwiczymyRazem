@@ -2,19 +2,34 @@ import type { NoteHuntMode } from "feature/exercisePlan/utils/huntModes";
 import { EXAM_STAR_ACCURACY } from "feature/journey/utils/examStars";
 
 /**
- * How long a click-answered round stays up in an exam. Free practice runs much
- * longer rounds; in an exam the wide-open window let players brute-force every
- * cell on the board, and 10 s still allows a careful scan.
+ * The shortest a click-answered round stays up in an exam. Free practice runs
+ * much longer rounds; in an exam the wide-open window let players brute-force
+ * every cell on the board, and 10 s still allows a careful scan of a string or a
+ * box with a few spots to find.
  */
 export const EXAM_CLICK_ROTATE_SECONDS = 10;
+
+/**
+ * Time an exam click round gives each spot the note sits on. A flat 10 s was
+ * fair for a string or a box (one to four spots) but left ~1.3 s a spot on the
+ * whole neck, where a natural note sits six to eight times (reported as "10
+ * seconds for 8 notes"). Bigger windows now get the box's pace back.
+ */
+export const EXAM_CLICK_SECONDS_PER_TARGET = 3;
 
 /** An interval-click round asks for two clicks (the root, then the interval
  *  above it), so its exam round gets more time than a single "find the note". */
 export const EXAM_INTERVAL_CLICK_ROTATE_SECONDS = 15;
 
-/** Round length of a click-answered exam round in this hunt mode. */
-export const examClickRotateSeconds = (mode: NoteHuntMode | undefined): number =>
-  mode === "intervalClick" ? EXAM_INTERVAL_CLICK_ROTATE_SECONDS : EXAM_CLICK_ROTATE_SECONDS;
+/**
+ * Round length of a click-answered exam round in this hunt mode. A plain click
+ * round grows with the spots there are to find (`targetCount`), never below
+ * EXAM_CLICK_ROTATE_SECONDS; an interval round is always two clicks.
+ */
+export const examClickRotateSeconds = (mode: NoteHuntMode | undefined, targetCount = 0): number =>
+  mode === "intervalClick"
+    ? EXAM_INTERVAL_CLICK_ROTATE_SECONDS
+    : Math.max(EXAM_CLICK_ROTATE_SECONDS, EXAM_CLICK_SECONDS_PER_TARGET * targetCount);
 
 /**
  * Share of the exam's rounds that has to be solved, counting the rounds as if

@@ -9,7 +9,7 @@ import type { HuntBarClock } from "./useNoteHuntRotation";
 import { useNoteHuntRotation } from "./useNoteHuntRotation";
 
 /** Minimal exercise: rolls A, B, C, … so a changed target is visible by name. */
-const makeExercise = (noteHuntConfig: Exercise["noteHuntConfig"]): Exercise => {
+const makeExercise = (noteHuntConfig: Exercise["noteHuntConfig"], extra: Partial<Exercise> = {}): Exercise => {
   let n = 0;
   return {
     id: "test_hunt",
@@ -25,6 +25,7 @@ const makeExercise = (noteHuntConfig: Exercise["noteHuntConfig"]): Exercise => {
     customGoal: "A",
     rollHuntTarget: () => ({ goal: String.fromCharCode(65 + n++) }),
     noteHuntConfig,
+    ...extra,
   } as Exercise;
 };
 
@@ -90,6 +91,10 @@ describe("useNoteHuntRotation — timer pacing", () => {
     expect(result.current.rotation.target!.goal).toBe(first);
   });
 });
+
+// Low E, frets 0-12: every note sits there once or twice, so the round keeps the
+// exam's 10 s floor.
+const ONE_STRING: Partial<Exercise> = { customGoalRegion: { startFret: 0, endFret: 12 }, customGoalStrings: [6] };
 
 describe("useNoteHuntRotation — rounds that end on a verdict", () => {
   const verdictExercise = () => makeExercise({ rotateSeconds: 10, roundVerdict: true });
@@ -166,7 +171,7 @@ describe("useNoteHuntRotation — rounds that end on a verdict", () => {
   });
 
   it("ends an unanswered plain click round in an exam, after the exam's 10 s", () => {
-    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
+    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" }, ONE_STRING);
     const { result } = renderHook(() => {
       const solvedRef = useRef(false);
       return useNoteHuntRotation(exercise, true, solvedRef, true);
@@ -180,7 +185,7 @@ describe("useNoteHuntRotation — rounds that end on a verdict", () => {
   // round is moved on the last answer still reads as solved. A slow phone keeps
   // that moment long enough for the clock to tick inside it.
   const renderExamClick = () => {
-    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
+    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" }, ONE_STRING);
     return renderHook(() => {
       const solvedRef = useRef(false);
       return { rotation: useNoteHuntRotation(exercise, true, solvedRef, true), solvedRef };
@@ -222,7 +227,7 @@ describe("useNoteHuntRotation — rounds that end on a verdict", () => {
   });
 
   it("lets a solved plain click round rotate in an exam", () => {
-    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
+    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" }, ONE_STRING);
     const { result } = renderHook(() => {
       const solvedRef = useRef(true);
       return useNoteHuntRotation(exercise, true, solvedRef, true);
@@ -231,8 +236,36 @@ describe("useNoteHuntRotation — rounds that end on a verdict", () => {
     expect(result.current.roundEnd).toBeNull();
   });
 
+  it("gives a whole-neck exam click round 3 s for each spot of its note", () => {
+    // Rolls A, B, C: 7, 7 and 6 spots between frets 0 and 12 on all six strings.
+    const exercise = makeExercise({ rotateSeconds: 35, mode: "click" }, { customGoalRegion: { startFret: 0, endFret: 12 } });
+    const { result } = renderHook(() => {
+      const solvedRef = useRef(false);
+      return useNoteHuntRotation(exercise, true, solvedRef, true);
+    });
+    expect(result.current.target!.goal).toBe("A");
+    expect(result.current.secondsTotal).toBe(21);
+    expect(result.current.secondsLeft).toBe(21);
+
+    act(() => result.current.advance());
+    act(() => result.current.advance());
+    expect(result.current.target!.goal).toBe("C");
+    expect(result.current.secondsTotal).toBe(18);
+
+    act(() => void vi.advanceTimersByTime(17_000));
+    expect(result.current.roundEnd).toBeNull();
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(result.current.roundEnd).toEqual({ kind: "timeUp", seconds: 18 });
+  });
+
+  it("keeps the practice round length outside an exam", () => {
+    const exercise = makeExercise({ rotateSeconds: 35, mode: "click" }, { customGoalRegion: { startFret: 0, endFret: 12 } });
+    const { result } = renderRotation(exercise);
+    expect(result.current.rotation.secondsTotal).toBe(35);
+  });
+
   it("gives no plain click verdict once the exam's own clock is down", () => {
-    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" });
+    const exercise = makeExercise({ rotateSeconds: 25, mode: "click" }, ONE_STRING);
     const { result } = renderHook(() => {
       const solvedRef = useRef(false);
       return useNoteHuntRotation(exercise, true, solvedRef, true, undefined, false);
