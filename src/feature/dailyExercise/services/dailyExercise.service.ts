@@ -1,7 +1,9 @@
 import axios from "axios";
 import type {
+  DailyExerciseEntry,
   DailyExerciseLeaderboard,
   DailyExerciseSubmission,
+  DailyRunDetail,
 } from "feature/dailyExercise/types/dailyExercise.types";
 import { rememberDailyBoardExercise } from "feature/dailyExercise/utils/dailyExercise";
 import { auth } from "utils/firebase/client/firebase.utils";
@@ -19,6 +21,20 @@ export const fetchDailyLeaderboard = async (
   );
   // A session started from here banks its run by the board's exercise, not the draw.
   rememberDailyBoardExercise(data.dayKey, data.exerciseId);
+  return data;
+};
+
+/** `updatedAt` is part of the key and the address, so a better run is a new one. */
+export const dailyRunQueryKey = (dayKey: string, entry: DailyExerciseEntry) =>
+  ["daily-exercise-run", dayKey, entry.userId, entry.updatedAt] as const;
+
+export const fetchDailyRun = async (
+  dayKey: string,
+  entry: DailyExerciseEntry,
+): Promise<DailyRunDetail> => {
+  const { data } = await axios.get<DailyRunDetail>("/api/daily-exercise/run", {
+    params: { day: dayKey, uid: entry.userId, v: entry.updatedAt },
+  });
   return data;
 };
 

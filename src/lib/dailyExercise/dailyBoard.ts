@@ -1,4 +1,4 @@
-import type { DailyExerciseEntry } from "feature/dailyExercise/types/dailyExercise.types";
+import type { DailyExerciseEntry, DailyRun, DailyRunDetail } from "feature/dailyExercise/types/dailyExercise.types";
 import { boardExerciseId, isDailyBoardOpen } from "feature/dailyExercise/utils/dailyExercise";
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 import { firestore } from "utils/firebase/api/firebase.config";
@@ -28,6 +28,14 @@ export async function pinDailyExercise(dayKey: string, now: Date = new Date()): 
   });
 }
 
+const runRef = (dayKey: string, userId: string) =>
+  boardRef(dayKey).collection("runs").doc(userId) as DocumentReference;
+
+/** How a player's best run of `dayKey` was played, if it was kept. */
+export async function readDailyRun(dayKey: string, userId: string): Promise<DailyRunDetail | null> {
+  return ((await runRef(dayKey, userId).get()).data() as DailyRunDetail | undefined) ?? null;
+}
+
 export type DailyRunRejection = "BOARD_CLOSED" | "NOT_DAILY";
 
 export class DailyRunRejected extends Error {
@@ -40,12 +48,14 @@ export class DailyRunRejected extends Error {
  * Banks `entry` on `dayKey`'s board if it is a run of the board's exercise and
  * the player's best there. Returns whether it was a new best. The caller checks
  * that the board is still open; this guards what only the transaction can:
- * the board is not settled yet, and it is for this exercise.
+ * the board is not settled yet, and it is for this exercise. `run` is how it
+ * was played, kept beside the entry for whoever opens it.
  */
 export async function bankDailyRun(
   dayKey: string,
   exerciseId: string,
   entry: DailyExerciseEntry,
+  run: DailyRun | null = null,
 ): Promise<boolean> {
   const ref = boardRef(dayKey);
   const entryRef = ref.collection("entries").doc(entry.userId) as DocumentReference;
@@ -62,7 +72,12 @@ export async function bankDailyRun(
 
     if (board?.exerciseId !== exerciseId) tx.set(ref, { exerciseId }, { merge: true });
     if (existing.exists && (existing.data()?.score ?? 0) >= entry.score) return false;
-    tx.set(entryRef, entry);
+    tx.set(entryRef, run ? { ...entry, hasRun: true } : entry);
+    if (run) {
+      const { score, accuracy, bpm, updatedAt } = entry;
+      const detail: DailyRunDetail = { ...run, score, accuracy, ...(bpm !== undefined && { bpm }), updatedAt };
+      tx.set(runRef(dayKey, entry.userId), detail);
+    }
     return true;
   });
 }

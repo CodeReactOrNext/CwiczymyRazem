@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { PRESSABLE_KEY } from "assets/components/ui/button";
-import { chipVariants } from "assets/components/ui/chip";
+import { Button } from "assets/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -20,12 +19,12 @@ import {
   type SongTuningVotes,
 } from "feature/songs/utils/songTuning";
 import { useTranslation } from "hooks/useTranslation";
-import { Check, Guitar, Loader2, Plus } from "lucide-react";
+import { Check, Guitar, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { GUITAR_STRING_COUNTS } from "utils/audio/tunings";
 
-interface SongTuningChipProps {
+interface SongTuningButtonProps {
   song: Song;
   /** The tuning this player marked for the song; null = none, so the shared one (if any). */
   ownTuningId: string | null | undefined;
@@ -125,12 +124,13 @@ const TuningPicker = ({ song, effectiveId, ownId, onVoted, onDone }: TuningPicke
 };
 
 /**
- * The tuning chip in a song's header, beside its genre. Nothing asks for a
+ * The tuning key in a song's header, under the artist: the tuning's name and
+ * its strings, low to high. Nothing asks for a
  * tuning up front and none is assumed: a song shows the tuning most players
  * marked, or "Set tuning" until anyone does. Marking one here is a vote, and
  * the player sees their own pick from then on.
  */
-export const SongTuningChip = ({ song, ownTuningId, onOwnTuningChange }: SongTuningChipProps) => {
+export const SongTuningButton = ({ song, ownTuningId, onOwnTuningChange }: SongTuningButtonProps) => {
   const { t } = useTranslation("songs");
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
@@ -155,22 +155,23 @@ export const SongTuningChip = ({ song, ownTuningId, onOwnTuningChange }: SongTun
 
   return (
     <>
-      <button
-        type='button'
+      <Button
+        variant='ghost'
         onClick={() => setIsOpen(true)}
         aria-label={
           effectiveId
             ? t("tuning.change_aria", { tuning: songTuningLabel(effectiveId) })
             : t("tuning.set")
         }
-        className={cn(
-          PRESSABLE_KEY,
-          chipVariants({ color: effectiveId ? "amber" : "gray", size: "sm" }),
-          "border-b-2",
-        )}>
-        {effectiveId ? <Guitar className='h-3 w-3' aria-hidden /> : <Plus className='h-3 w-3' aria-hidden />}
+        className='bg-zinc-800 px-3.5 text-[13px] text-zinc-100 hover:bg-zinc-700'>
+        <Guitar className='text-zinc-400' aria-hidden />
         {effectiveId ? songTuningLabel(effectiveId) : t("tuning.set")}
-      </button>
+        {effectiveId && (
+          <span className='font-medium text-zinc-400'>
+            {getSongTuningPreset(effectiveId).notation}
+          </span>
+        )}
+      </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className='sm:max-w-md'>

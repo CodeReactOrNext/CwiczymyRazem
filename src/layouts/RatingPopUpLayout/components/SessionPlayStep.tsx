@@ -2,24 +2,21 @@ import { cn } from "assets/lib/utils";
 import type { ScoredRun } from "feature/exercisePlan/types/exercise.types";
 import { NoteDeviationChart } from "feature/exercisePlan/views/PracticeSession/components/NoteDeviationChart";
 import { ON_TIME_TEXT, PlanRunsTable } from "feature/exercisePlan/views/PracticeSession/components/PlanRunsTable";
-import { RunSummary } from "feature/exercisePlan/views/PracticeSession/components/RunSummaryPanel";
-import { leanLine } from "feature/exercisePlan/views/PracticeSession/components/SessionVerdict";
 import { TimingBreakdown } from "feature/exercisePlan/views/PracticeSession/components/TimingBreakdown";
 import type {
   PlanRun,
   SessionRun,
 } from "feature/exercisePlan/views/PracticeSession/utils/planRuns";
 import { onTimeTone } from "feature/exercisePlan/views/PracticeSession/utils/planRuns";
-import type { RunLean } from "feature/exercisePlan/views/PracticeSession/utils/runLean";
 import {
   barHits,
   weakestMeasure,
 } from "feature/exercisePlan/views/PracticeSession/utils/runVerdict";
 import { useTranslation } from "hooks/useTranslation";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 
 import { RecentRunsCard } from "./RecentRunsCard";
+import { LeanLine, RunDetail } from "./RunDetail";
 import { SessionLeaderboardCard } from "./SessionLeaderboardCard";
 
 /** One exercise of the session: how it was played, where it stands, or both. */
@@ -104,23 +101,6 @@ const Figure = ({
   </div>
 );
 
-/** Where the run leaned, in the words of the strip it ended on. */
-const LeanLine = ({ lean }: { lean: RunLean }) => {
-  const { t } = useTranslation("session");
-  const Icon =
-    lean.kind === "on_beat"
-      ? Check
-      : lean.side === "early"
-        ? ArrowLeft
-        : ArrowRight;
-  return (
-    <p className='flex items-center gap-2 text-sm text-zinc-300'>
-      <Icon className='h-4 w-4 shrink-0' aria-hidden />
-      {leanLine(t, lean)}
-    </p>
-  );
-};
-
 interface RunPaneProps {
   title: string;
   run: PlanRun;
@@ -185,44 +165,6 @@ const RunPane = ({ title, run, scored, wide }: RunPaneProps) => {
           notes={run.notes}
           chartClassName={wide ? "lg:h-[210px]" : undefined}
         />
-      </div>
-    </div>
-  );
-};
-
-interface RunDetailProps {
-  run: PlanRun;
-  scored: ScoredRun | null;
-}
-
-/**
- * The run picked in the table, the way the halfway panel opens one: its two
- * figures over its timing, then its tempo and score, where it leaned and the
- * bar that slipped.
- */
-const RunDetail = ({ run, scored }: RunDetailProps) => {
-  const { t } = useTranslation("session_summary");
-  const weak = weakestMeasure(run.notes);
-  const weakBar = weak !== null ? barHits(run.notes, weak) : null;
-  const score = (scored?.score ?? run.score).toLocaleString();
-  return (
-    <div className='flex min-w-0 flex-col gap-5 shortwide:gap-2'>
-      <RunSummary run={run} layout='top' />
-      <div className='flex flex-col gap-2 shortwide:gap-1'>
-        <p className='text-sm text-zinc-400 shortwide:text-xs'>
-          {scored?.bpm !== undefined && `${t("played.bpm", { bpm: scored.bpm })} · `}
-          {t("played.score_label")} {score}
-        </p>
-        {run.lean && <LeanLine lean={run.lean} />}
-        {weak !== null && weakBar && (
-          <p className='text-sm font-semibold text-orange-300'>
-            {t("played.weak_bar", {
-              bar: weak + 1,
-              hit: weakBar.hits,
-              total: weakBar.total,
-            })}
-          </p>
-        )}
       </div>
     </div>
   );
@@ -331,7 +273,11 @@ export const SessionPlayStep = ({
           key={selected.key}
           className='flex min-w-0 flex-col gap-4 self-center duration-slow animate-in fade-in'>
           {selected.run ? (
-            <RunDetail run={selected.run} scored={selected.scored} />
+            <RunDetail
+              run={selected.run}
+              score={selected.scored?.score ?? selected.run.score}
+              bpm={selected.scored?.bpm}
+            />
           ) : (
             // A placing with no run of its own: the standings take its place.
             <>

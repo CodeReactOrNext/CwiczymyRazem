@@ -17,7 +17,7 @@ interface RunNumberProps {
 }
 
 /** One figure of the run, big, with what it counts under it. */
-const RunNumber = ({ value, label, detail, className, size }: RunNumberProps) => (
+export const RunNumber = ({ value, label, detail, className, size }: RunNumberProps) => (
   <div className='flex min-w-0 flex-col'>
     {/* Teko's digits sit high in their line; the padding centres them. */}
     <span

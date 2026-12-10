@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { markExerciseCompleted, saveLeaderboardEntry, updateMicHighScore } from "../../../services/bpmProgressService";
 import type { Exercise } from "../../../types/exercise.types";
-import type { NoteMatchingHandle } from "../contexts/NoteMatchingContext";
+import type { NoteMatchingHandle, NoteMatchingSnapshot } from "../contexts/NoteMatchingContext";
 import { useScoreSaving } from "./useScoreSaving";
 
 vi.mock("../../../services/bpmProgressService", () => ({
@@ -63,8 +63,8 @@ const exercise = {
 /** An exercise the player can't set a tempo on, so no tempo is worth reporting. */
 const untimedExercise = { ...exercise, metronomeSpeed: undefined } as unknown as Exercise;
 
-const handleFor = (score: number, minScoredBpm?: number | null, runMs?: number, playbackLeak?: boolean) =>
-  ({ current: { snapshot: () => ({ score, accuracy: 99, minScoredBpm, runMs, playbackLeak }) } }) as unknown as {
+const handleFor = (score: number, minScoredBpm?: number | null, runMs?: number, playbackLeak?: boolean, played?: Partial<NoteMatchingSnapshot>) =>
+  ({ current: { snapshot: () => ({ score, accuracy: 99, minScoredBpm, runMs, playbackLeak, ...played }) } }) as unknown as {
     current: NoteMatchingHandle | null;
   };
 
@@ -78,6 +78,7 @@ const saveRun = async ({
   playbackLeak,
   duelId,
   songId,
+  played,
 }: {
   score: number;
   previousBest: number;
@@ -88,6 +89,7 @@ const saveRun = async ({
   playbackLeak?: boolean;
   duelId?: string;
   songId?: string;
+  played?: Partial<NoteMatchingSnapshot>;
 }) => {
   vi.mocked(updateMicHighScore).mockResolvedValue({
     isNewRecord: score > previousBest,
@@ -100,7 +102,7 @@ const saveRun = async ({
       currentExercise: activeExercise,
       isMicEnabled: true,
       earTrainingScore: 0,
-      noteMatchingHandle: handleFor(score, minScoredBpm, runMs, playbackLeak),
+      noteMatchingHandle: handleFor(score, minScoredBpm, runMs, playbackLeak, played),
       sessionBpm,
       duelId,
       songId,
@@ -216,6 +218,30 @@ describe("useScoreSaving daily board", () => {
       accuracy: 99,
       bpm: 90,
     });
+  });
+
+  it("sends how the run was played along with its score", async () => {
+    vi.mocked(findDailyDayKeyFor).mockReturnValue("2026-09-30");
+
+    await saveRun({
+      score: 21_375,
+      previousBest: 0,
+      played: {
+        maxCombo: 2,
+        onTimePct: 95,
+        timing: { 1: 0, 2: 0, 3: 2 },
+        noteLog: [
+          { hit: true, timingMs: 12.4, cents: null, measure: 0 },
+          { hit: false, timingMs: null, cents: null, measure: 1 },
+        ],
+      },
+    });
+
+    expect(submitDailyExerciseScore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        run: { streak: 2, onTimePct: 95, timing: { 1: 0, 2: 0, 3: 2 }, notes: "0,12;1,x" },
+      }),
+    );
   });
 
   it("leaves the daily board alone for any other exercise", async () => {

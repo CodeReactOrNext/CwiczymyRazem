@@ -249,6 +249,8 @@
     "your_best": "Tu mejor {{score}}",
     "gap_to_first": "{{gap}} para el #1",
     "leading": "Vas en cabeza",
-    "ahead_of_second": "{{gap}} por delante del #2"
+    "ahead_of_second": "{{gap}} por delante del #2",
+    "run_of": "Así tocó {{name}}",
+    "run_error": "No se pudo cargar esta interpretación."
   }
 }

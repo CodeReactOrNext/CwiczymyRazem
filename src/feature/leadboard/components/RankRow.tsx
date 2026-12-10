@@ -9,7 +9,7 @@ import {
   rankScoreClass,
 } from "feature/leadboard/components/rankRowStyles";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 export type RankRowDensity = "default" | "compact";
 
@@ -20,7 +20,8 @@ export const rankRowLineClass = (density: RankRowDensity = "default") =>
     density === "compact" ? "py-2.5" : "py-3",
   );
 
-interface RankRowProps {
+/** The rest goes to the row itself, so it can be a trigger for something (a tooltip). */
+interface RankRowProps extends Omit<ComponentProps<"li">, "children"> {
   place: number;
   nick: string;
   avatarUrl?: string | null;
@@ -64,6 +65,7 @@ export const RankRow = ({
   podium = true,
   surface = "card",
   className,
+  ...rowProps
 }: RankRowProps) => {
   const href = profileId ? `/user/${profileId}` : null;
   const avatar = (
@@ -76,7 +78,7 @@ export const RankRow = ({
 
   return (
     // Marked so a board can find the player's own row (scroll to it, watch it leave view).
-    <li className={cn("w-full", className)} data-current-user={isCurrentUser || undefined}>
+    <li {...rowProps} className={cn("w-full", className)} data-current-user={isCurrentUser || undefined}>
       <div className={rankCardClass(place, isCurrentUser, podium, surface)}>
         <div className={rankRowLineClass(density)}>
           <span

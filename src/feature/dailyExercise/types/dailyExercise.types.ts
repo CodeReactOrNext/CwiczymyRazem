@@ -1,4 +1,5 @@
 import type { PartId, PartTier } from "feature/arsenal/types/arsenal.types";
+import type { TimingCounts } from "feature/exercisePlan/views/PracticeSession/utils/timingGrade";
 
 /** One player's best run on one day's board. */
 export interface DailyExerciseEntry {
@@ -10,6 +11,33 @@ export interface DailyExerciseEntry {
   accuracy: number;
   bpm?: number;
   /** ms since epoch of the run that set this score. */
+  updatedAt: number;
+  /** The run was kept note by note too, so the board can open it. Absent on
+   *  runs from before 2026-12-10 and where nothing was heard note by note. */
+  hasRun?: boolean;
+}
+
+/**
+ * How a run on the board was played, as it is sent and stored. Kept in a
+ * document of its own beside the entry (dailyExerciseLeaderboards/{day}/runs/
+ * {uid}), so that loading the board doesn't load every run on it.
+ */
+export interface DailyRun {
+  /** The longest run of notes hit in a row. */
+  streak: number;
+  /** Timed notes that landed on time, 0–100; null where timing isn't judged. */
+  onTimePct: number | null;
+  /** Hits per timing grade. */
+  timing: TimingCounts | null;
+  /** Every note of the run, as encodeRunNotes writes them. */
+  notes: string;
+}
+
+/** A saved run, with what its entry says about it. */
+export interface DailyRunDetail extends DailyRun {
+  score: number;
+  accuracy: number;
+  bpm?: number;
   updatedAt: number;
 }
 
@@ -57,4 +85,5 @@ export interface DailyExerciseSubmission {
   score: number;
   accuracy: number;
   bpm?: number;
+  run?: DailyRun;
 }

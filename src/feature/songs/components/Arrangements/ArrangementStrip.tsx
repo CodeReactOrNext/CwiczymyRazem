@@ -1,50 +1,47 @@
-import { useTranslation } from "hooks/useTranslation";
 import { cn } from "assets/lib/utils";
 import type { UserSongProgress } from "feature/songs/services/userSongProgress.service";
 import type { SongArrangement } from "feature/songs/types/songs.type";
-import type { SongSection } from "feature/songs/types/songSection.type";
 import {
   ARRANGEMENT_META,
   ARRANGEMENT_ORDER,
   formatPlayTime,
-  getSectionsMasteryPct,
 } from "feature/songs/utils/arrangements.utils";
+import { useTranslation } from "hooks/useTranslation";
 
 interface ArrangementStripProps {
   progress: UserSongProgress | null;
-  sections: SongSection[];
   selected: SongArrangement | null;
   onSelect: (arrangement: SongArrangement | null) => void;
+  /** The panel these tabs switch; it sits right under them. */
+  panelId: string;
 }
 
-interface CardData {
+interface TabData {
   key: SongArrangement | null;
   label: string;
   dot?: string;
   playMs: number;
   sessions: number;
-  masteryPct: number | null;
 }
 
 /**
- * Arrangement cards: the whole song plus Lead / Rhythm / Bass,
- * each with its own play time, sessions and section mastery. Picking one scopes
- * the mastery panel below to that arrangement.
+ * Arrangement tabs: the whole song plus Lead / Rhythm / Bass, each with its own
+ * play time. The picked tab shares its face with the panel below, which shows
+ * that arrangement's numbers, marks and section mastery.
  */
 export const ArrangementStrip = ({
   progress,
-  sections,
   selected,
   onSelect,
+  panelId,
 }: ArrangementStripProps) => {
   const { t } = useTranslation("songs");
-  const cards: CardData[] = [
+  const tabs: TabData[] = [
     {
       key: null,
       label: t("arrangements.whole_song"),
       playMs: progress?.totalPracticeMs ?? 0,
       sessions: progress?.sessionCount ?? 0,
-      masteryPct: getSectionsMasteryPct(sections, null),
     },
     ...ARRANGEMENT_ORDER.map((arrangement) => {
       const slice = progress?.arrangements[arrangement];
@@ -54,87 +51,57 @@ export const ArrangementStrip = ({
         dot: ARRANGEMENT_META[arrangement].dot,
         playMs: slice?.totalPracticeMs ?? 0,
         sessions: slice?.sessionCount ?? 0,
-        masteryPct: getSectionsMasteryPct(sections, arrangement),
       };
     }),
   ];
 
   return (
-    <div className='space-y-3'>
-      <div className='flex flex-wrap items-baseline justify-between gap-2 px-1'>
-        <span className='text-sm font-semibold text-zinc-300'>{t("arrangements.title")}</span>
-        <span className='text-xs text-zinc-500'>
-          {t("arrangements.subtitle")}
-        </span>
-      </div>
-
-      <div
-        role='radiogroup'
-        aria-label={t("arrangements.aria")}
-        className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
-        {cards.map((card) => {
-          const isActive = selected === card.key;
-          const hasTime = card.playMs > 0 || card.sessions > 0;
-          return (
-            <button
-              key={card.key ?? "song"}
-              type='button'
-              role='radio'
-              aria-checked={isActive}
-              onClick={() => onSelect(card.key)}
-              className={cn(
-                "flex flex-col gap-3 rounded-lg p-4 text-left transition-background click-behavior focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                isActive ? "bg-zinc-800" : "bg-zinc-800/40 hover:bg-zinc-800/70"
-              )}>
-              <span className='flex items-center gap-2'>
-                {card.dot && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      card.dot,
-                      !isActive && !hasTime && "opacity-40"
-                    )}
-                  />
-                )}
+    <div
+      role='tablist'
+      aria-label={t("arrangements.title")}
+      className='grid grid-cols-4 gap-1'>
+      {tabs.map((tab) => {
+        const isActive = selected === tab.key;
+        const hasTime = tab.playMs > 0 || tab.sessions > 0;
+        return (
+          <button
+            key={tab.key ?? "song"}
+            type='button'
+            role='tab'
+            aria-selected={isActive}
+            aria-controls={panelId}
+            onClick={() => onSelect(tab.key)}
+            className={cn(
+              "flex min-w-0 flex-col justify-between gap-1 rounded-t-lg px-2 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring sm:px-6",
+              isActive
+                ? "bg-zinc-800/40"
+                : "bg-zinc-800/[0.15] hover:bg-zinc-800/25"
+            )}>
+            <span className='flex min-w-0 items-center gap-1.5 sm:gap-2'>
+              {tab.dot && (
                 <span
+                  aria-hidden
                   className={cn(
-                    "text-sm font-bold",
-                    isActive ? "text-zinc-100" : "text-zinc-300"
-                  )}>
-                  {card.label}
-                </span>
+                    "h-2 w-2 shrink-0 rounded-full",
+                    tab.dot,
+                    !isActive && !hasTime && "opacity-40"
+                  )}
+                />
+              )}
+              <span
+                className={cn(
+                  "min-w-0 break-words text-xs font-bold leading-tight sm:text-sm",
+                  isActive ? "text-zinc-100" : "text-zinc-400"
+                )}>
+                {tab.label}
               </span>
-
-              <span className='flex items-end justify-between gap-2'>
-                <span className='flex flex-col'>
-                  <span
-                    className={cn(
-                      "text-lg font-bold tabular-nums leading-tight",
-                      hasTime ? "text-zinc-100" : "text-zinc-500"
-                    )}>
-                    {hasTime ? formatPlayTime(card.playMs) : "—"}
-                  </span>
-                  <span className='text-xs text-zinc-400'>
-                    {card.sessions === 1
-  ? t("arrangements.session_one")
-  : t("arrangements.sessions", { count: card.sessions })}
-                  </span>
-                </span>
-                {card.masteryPct !== null && (
-                  <span
-                    className={cn(
-                      "text-sm font-bold tabular-nums",
-                      card.masteryPct === 100 ? "text-emerald-400" : "text-zinc-400"
-                    )}>
-                    {card.masteryPct}%
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+            </span>
+            <span className='whitespace-nowrap text-xs tabular-nums text-zinc-400'>
+              {hasTime ? formatPlayTime(tab.playMs) : "—"}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 };

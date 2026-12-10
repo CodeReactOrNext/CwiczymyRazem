@@ -247,6 +247,8 @@
     "your_best": "自己ベスト {{score}}",
     "gap_to_first": "1位まであと{{gap}}",
     "leading": "トップです",
-    "ahead_of_second": "2位と{{gap}}差"
+    "ahead_of_second": "2位と{{gap}}差",
+    "run_of": "{{name}}の演奏",
+    "run_error": "この演奏を読み込めませんでした。"
   }
 }

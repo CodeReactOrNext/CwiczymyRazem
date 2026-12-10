@@ -37,7 +37,7 @@ vi.mock("utils/firebase/api/firebase.config", () => ({
   },
 }));
 
-const { bankDailyRun, pinDailyExercise } = await import("./dailyBoard");
+const { bankDailyRun, pinDailyExercise, readDailyRun } = await import("./dailyBoard");
 const { DAILY_EXERCISE_POOL, getDailyExercise } = await import(
   "feature/dailyExercise/utils/dailyExercise"
 );
@@ -119,6 +119,31 @@ describe("bankDailyRun", () => {
 
     expect(await bankDailyRun(DAY, draw, entry("cookie", 900))).toBe(false);
     expect(entryOf("cookie")).toMatchObject({ score: 1000 });
+  });
+
+  it("keeps how the best run was played beside its entry, and opens it", async () => {
+    const run = { streak: 12, onTimePct: 90, timing: { 1: 0, 2: 1, 3: 9 }, notes: "0,12;0,x" };
+    await bankDailyRun(DAY, draw, entry("cookie", 1000), run);
+
+    expect(entryOf("cookie")).toMatchObject({ score: 1000, hasRun: true });
+    expect(entryOf("cookie")).not.toHaveProperty("notes");
+    expect(await readDailyRun(DAY, "cookie")).toEqual({ ...run, score: 1000, accuracy: 98, bpm: 150, updatedAt: 1 });
+    expect(await readDailyRun(DAY, "apoth")).toBeNull();
+  });
+
+  it("leaves the kept run alone when a worse one comes in", async () => {
+    const run = { streak: 12, onTimePct: 90, timing: null, notes: "0,12" };
+    await bankDailyRun(DAY, draw, entry("cookie", 1000), run);
+    await bankDailyRun(DAY, draw, entry("cookie", 900), { ...run, streak: 3 });
+
+    expect(await readDailyRun(DAY, "cookie")).toMatchObject({ streak: 12, score: 1000 });
+  });
+
+  it("offers no run to open when the new best came without one", async () => {
+    await bankDailyRun(DAY, draw, entry("cookie", 1000), { streak: 1, onTimePct: null, timing: null, notes: "" });
+    await bankDailyRun(DAY, draw, entry("cookie", 2000));
+
+    expect(entryOf("cookie")).not.toHaveProperty("hasRun");
   });
 
   it("takes no more runs once the board is settled", async () => {

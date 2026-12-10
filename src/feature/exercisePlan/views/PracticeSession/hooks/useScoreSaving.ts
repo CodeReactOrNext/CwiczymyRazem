@@ -3,6 +3,7 @@ import { playAlongRunsKey, submitPlayAlongRun, usePlayAlongStore } from "feature
 import { judgePlayAlongRun } from "feature/challenges/utils/playAlong";
 import { submitDailyExerciseScore } from "feature/dailyExercise/services/dailyExercise.service";
 import { findDailyDayKeyFor } from "feature/dailyExercise/utils/dailyExercise";
+import { packDailyRun } from "feature/dailyExercise/utils/dailyRun";
 import { duelScoreKind } from "feature/duels/data/duelPool";
 import { submitDuelRun } from "feature/duels/services/duels.service";
 import { recordPracticeRun } from "feature/exerciseGoals/services/exerciseGoals.service";
@@ -260,7 +261,8 @@ export function useScoreSaving({
       // Not awaited — a failed daily write must never hold up the report.
       const dailyDayKey = findDailyDayKeyFor(exId);
       if (dailyDayKey && isRanked) {
-        submitDailyExerciseScore({ dayKey: dailyDayKey, exerciseId: exId, score: snap.score, accuracy: snap.accuracy, bpm: runBpm })
+        const run = packDailyRun(snap);
+        submitDailyExerciseScore({ dayKey: dailyDayKey, exerciseId: exId, score: snap.score, accuracy: snap.accuracy, bpm: runBpm, ...(run && { run }) })
           .catch((error) => console.error("Daily exercise score was not saved", error));
       }
       // Every scored run goes into the exercise's run history, and an open goal

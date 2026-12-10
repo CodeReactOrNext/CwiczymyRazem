@@ -1,5 +1,6 @@
 import type { DailyExerciseEntry, DailyExerciseSubmission } from "feature/dailyExercise/types/dailyExercise.types";
 import { isDailyBoardOpen, isDailyDayKey } from "feature/dailyExercise/utils/dailyExercise";
+import { parseDailyRun } from "feature/dailyExercise/utils/dailyRun";
 import { bankDailyRun, DailyRunRejected } from "lib/dailyExercise/dailyBoard";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { auth, firestore } from "utils/firebase/api/firebase.config";
@@ -15,7 +16,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { idToken, dayKey, exerciseId, score, accuracy, bpm } = req.body as DailyExerciseSubmission & {
+  const { idToken, dayKey, exerciseId, score, accuracy, bpm, run } = req.body as DailyExerciseSubmission & {
     idToken?: string;
   };
 
@@ -51,7 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ...(Number.isFinite(bpm) ? { bpm: Math.round(bpm!) } : {}),
       updatedAt: Date.now(),
     };
-    const isNewBest = await bankDailyRun(dayKey, exerciseId, entry);
+    const isNewBest = await bankDailyRun(dayKey, exerciseId, entry, parseDailyRun(run));
 
     return res.status(200).json({ isNewBest });
   } catch (error) {

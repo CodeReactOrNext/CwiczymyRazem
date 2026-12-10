@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useAppSelector } from "store/hooks";
 
 import { DailyPrizeArt, DailyPrizeName } from "./DailyPrize";
+import { DailyRunPeek } from "./DailyRunPeek";
 
 const formatTimeLeft = (ms: number): string => {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
@@ -37,31 +38,55 @@ const formatScore = (score: number) => score.toLocaleString();
 const BOARD = "flex flex-col gap-1.5";
 
 const BoardRow = ({
+  dayKey,
   entry,
   place,
   isMe,
 }: {
+  dayKey: string;
   entry: DailyExerciseEntry;
   place: number;
   isMe: boolean;
-}) => (
-  <RankRow
-    place={place}
-    nick={entry.displayName}
-    avatarUrl={entry.avatar}
-    profileId={entry.userId}
-    isCurrentUser={isMe}
-    podium={false}
-    surface='bare'
-    density='compact'
-    score={formatScore(entry.score)}
-    meta={
-      <span className='tabular-nums'>
-        {entry.accuracy}%{entry.bpm ? ` · ${entry.bpm} BPM` : null}
-      </span>
-    }
-  />
-);
+}) => {
+  const { t } = useTranslation("dashboard");
+  const row = (
+    <RankRow
+      place={place}
+      nick={entry.displayName}
+      avatarUrl={entry.avatar}
+      profileId={entry.userId}
+      isCurrentUser={isMe}
+      podium={false}
+      surface='bare'
+      density='compact'
+      className={entry.hasRun ? "cursor-pointer" : undefined}
+      score={
+        entry.hasRun ? (
+          <button
+            type='button'
+            aria-label={`${formatScore(entry.score)}, ${t("daily_exercise.run_of", { name: entry.displayName })}`}>
+            {formatScore(entry.score)}
+          </button>
+        ) : (
+          formatScore(entry.score)
+        )
+      }
+      meta={
+        <span className='tabular-nums'>
+          {entry.accuracy}%{entry.bpm ? ` · ${entry.bpm} BPM` : null}
+        </span>
+      }
+    />
+  );
+
+  return entry.hasRun ? (
+    <DailyRunPeek dayKey={dayKey} entry={entry}>
+      {row}
+    </DailyRunPeek>
+  ) : (
+    row
+  );
+};
 
 const OpenRow = ({ place }: { place: number }) => {
   const { t } = useTranslation("dashboard");
@@ -149,7 +174,7 @@ export const DailyExerciseWidget = () => {
   const { t } = useTranslation("dashboard");
   const localizeExercise = useLocalizeExercise();
   const uid = useAppSelector(selectUserAuth) ?? null;
-  const { exercise, msLeft, leaderboard } = useDailyExercise(uid);
+  const { dayKey, exercise, msLeft, leaderboard } = useDailyExercise(uid);
   const board = leaderboard.data;
   const me = board?.me ?? null;
 
@@ -226,6 +251,7 @@ export const DailyExerciseWidget = () => {
                 slot ? (
                   <BoardRow
                     key={slot.entry.userId}
+                    dayKey={board?.dayKey ?? dayKey}
                     entry={slot.entry}
                     place={slot.place}
                     isMe={slot.entry.userId === uid}
