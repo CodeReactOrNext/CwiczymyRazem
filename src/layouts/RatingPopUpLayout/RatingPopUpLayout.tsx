@@ -508,7 +508,9 @@ const RatingPopUpLayout = ({
                      alone takes the middle. */
                   <div
                     className={cn(
-                      "grid w-full items-start gap-6 shortwide:gap-4",
+                      // grid-cols-1 = minmax(0,1fr): without it the implicit column takes the
+                      // max-content of a long song title and pushes the Toss buttons off a phone screen.
+                      "grid w-full grid-cols-1 items-start gap-6 shortwide:gap-4",
                       picksHere && noteCard
                         ? "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] shortwide:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
                         : "max-w-2xl",
