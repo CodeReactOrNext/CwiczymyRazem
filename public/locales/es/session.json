@@ -763,6 +763,7 @@
     "read": "Lee las instrucciones de abajo para empezar"
   },
   "progress": {
+    "break": "Pausa: {{time}}",
     "go_to": "Ir a {{label}}"
   },
   "controls": {
@@ -987,5 +988,18 @@
     "col_timing": "Tempo",
     "not_scored": "Sin puntuar",
     "next": "Siguiente"
+  },
+  "rests": {
+    "key": "Descansos",
+    "hint": "Toca por rondas con un descanso entre ellas",
+    "title": "Descanso",
+    "next_round": "Ahora la ronda {{round}} de {{rounds}}",
+    "skip": "Saltar",
+    "done": "Listo"
+  },
+  "break": {
+    "title": "Pausa",
+    "over": "Cuando quieras",
+    "more": "+1 min"
   }
 }

@@ -81,7 +81,8 @@
     "userNotFound": "ユーザーが見つかりません",
     "actual_streak": "連続記録",
     "fame_description": "Fameはもらった「いいね」とコミュニティでの活動で貯まります。",
-    "viewProfile": "プロフィールを見る"
+    "viewProfile": "プロフィールを見る",
+    "on_holiday": "休暇中 · {{back}}に復帰"
   },
   "song_status": {
     "move_to": "移動先",

@@ -46,6 +46,7 @@ beforeEach(() => {
     gain: 2,
     rigLevel: 0,
     items: [],
+    skipped: [],
   });
 });
 
@@ -153,12 +154,31 @@ describe("CasePackModal", () => {
 
     await waitFor(() => expect(mockedMerge).toHaveBeenCalledTimes(2));
     // A pack merge never throws Workshop work away — only a confirmed single merge does.
-    expect(mockedMerge).toHaveBeenCalledWith("guitar", ["g-dupe"], false);
-    expect(mockedMerge).toHaveBeenCalledWith("effect", ["e-dupe"], false);
+    expect(mockedMerge).toHaveBeenCalledWith("guitar", ["g-dupe"], false, undefined);
+    expect(mockedMerge).toHaveBeenCalledWith("effect", ["e-dupe"], false, undefined);
     // The first copy of a new model is never offered up.
     expect(
       mockedMerge.mock.calls.some(([, ids]) => ids.includes("g-new")),
     ).toBe(false);
+  });
+
+  it("leaves a duplicate with a trait to choose for the stash", async () => {
+    const traitDupe: OpenCaseResult = {
+      ...dupeGuitar,
+      newItem: { id: "g-trait" } as OpenCaseResult["newItem"],
+      merge: { ...dupeGuitar.merge!, traitChoice: { slots: 1, options: [] } },
+    };
+    renderModal(pack([dupeGuitar, traitDupe]));
+
+    expect(screen.getByText(/pick a trait in your stash/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Merge duplicates · \+2 lvl/ }),
+    );
+
+    await screen.findAllByText("Merged");
+    expect(mockedMerge).toHaveBeenCalledTimes(1);
+    expect(mockedMerge.mock.calls[0][1]).toEqual(["g-dupe"]);
+    expect(screen.getByText(/pick a trait in your stash/)).toBeTruthy();
   });
 
   it("marks the duplicates merged and disables the button afterwards", async () => {

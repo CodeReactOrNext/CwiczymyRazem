@@ -1,8 +1,9 @@
 import { cn } from "assets/lib/utils";
 import { useTranslation } from "hooks/useTranslation";
-import { memo } from "react";
+import { Fragment, memo } from "react";
 
 import type { ExercisePlan } from "../../../types/exercise.types";
+import { formatBreak, getBreakAfter } from "../../../utils/planBreaks";
 import { useTimerContext } from "../contexts/TimerContext";
 import { getExerciseFill } from "../utils/sessionProgress";
 
@@ -27,6 +28,17 @@ const Fill = ({ percent, slim }: { percent: number; slim?: boolean }) => (
     )}
   </div>
 );
+
+/** A break between two exercises: a short piece of the bar, full once it is behind the player. */
+const BreakPart = ({ minutes, isPast, slim }: { minutes: number; isPast: boolean; slim: boolean }) => {
+  const { t } = useTranslation(["session", "plans"]);
+  return (
+    <div
+      title={t("progress.break", { time: formatBreak(minutes, t("plans:min")) })}
+      className={cn("shrink-0", slim ? "h-1 w-1.5" : "h-3 w-4", isPast ? "bg-cyan-500" : "bg-zinc-700/60")}
+    />
+  );
+};
 
 /** The exercise on screen fills with its clock; reading it here keeps a tick to this one element. */
 const CurrentFill = ({ slim }: { slim?: boolean }) => {
@@ -75,24 +87,36 @@ export const ExerciseProgress = memo(function ExerciseProgress({
           </div>
         );
 
+        const breakMinutes = getBreakAfter(plan.exercises, idx);
+        const breakPart = breakMinutes !== null && (
+          <BreakPart minutes={breakMinutes} isPast={idx < currentExerciseIndex} slim={slim} />
+        );
+
         if (!onExerciseSelect || isSingle) {
-          return <div key={idx} className='flex-1'>{bar}</div>;
+          return (
+            <Fragment key={idx}>
+              <div className='flex-1'>{bar}</div>
+              {breakPart}
+            </Fragment>
+          );
         }
         return (
-          <button
-            key={idx}
-            type='button'
-            onClick={() => onExerciseSelect(idx)}
-            className='group relative flex h-full flex-1 items-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-            aria-current={isActive ? "step" : undefined}
-            aria-label={t("progress.go_to", { label: title })}>
-            {bar}
-            <span
-              translate={exercise.songData ? "no" : undefined}
-              className='tooltip-ink pointer-events-none absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 whitespace-nowrap rounded bg-white px-2 py-1 text-xs font-semibold text-black opacity-0 transition-opacity group-hover:opacity-100'>
-              {title}
-            </span>
-          </button>
+          <Fragment key={idx}>
+            <button
+              type='button'
+              onClick={() => onExerciseSelect(idx)}
+              className='group relative flex h-full flex-1 items-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+              aria-current={isActive ? "step" : undefined}
+              aria-label={t("progress.go_to", { label: title })}>
+              {bar}
+              <span
+                translate={exercise.songData ? "no" : undefined}
+                className='tooltip-ink pointer-events-none absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 whitespace-nowrap rounded bg-white px-2 py-1 text-xs font-semibold text-black opacity-0 transition-opacity group-hover:opacity-100'>
+                {title}
+              </span>
+            </button>
+            {breakPart}
+          </Fragment>
         );
       })}
     </div>

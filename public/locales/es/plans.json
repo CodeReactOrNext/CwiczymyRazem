@@ -186,5 +186,18 @@
     "exercise_added": "Ejercicio añadido",
     "pick_exercise": "Elegir este ejercicio",
     "added_minutes": "Añadido · {{time}}"
+  },
+  "break": {
+    "title": "Pausa",
+    "add": "Añadir pausa"
+  },
+  "rests": {
+    "title": "Descansos",
+    "hint": "Toca una ronda, descansa la mano y sigue",
+    "play": "Tocar",
+    "rest": "Descanso",
+    "total": "{{play}} tocando + {{rest}} de descanso",
+    "too_short": "Una ronda ocupa todo el tiempo, así que no hay descanso",
+    "summary": "{{play}} tocando, {{rest}} de descanso"
   }
 }

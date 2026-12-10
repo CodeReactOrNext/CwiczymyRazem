@@ -510,7 +510,9 @@
     "mods_pulled_one": "{{count}} mod pulled out and stashed",
     "mods_pulled": "{{count}} mods pulled out and stashed",
     "merge_all": "Merge {{count}} into your best copies",
-    "merge_detail": "Item Levels added to the copies you keep. No Fame, no parts."
+    "merge_detail": "Item Levels added to the copies you keep. No Fame, no parts.",
+    "merge_traits_one": "{{count}} with a trait to choose stays in your stash",
+    "merge_traits": "{{count}} with a trait to choose stay in your stash"
   },
   "equip": {
     "profile": "Profile",
@@ -1390,10 +1392,19 @@
     "close": "Close",
     "dup_gain": "Duplicate · +{{gain}} lvl",
     "dup_tag": "Duplicate",
+    "dup_trait": "Duplicate · pick a trait in your stash",
     "new_tag": "New",
     "merged_total": "Merged — +{{gain}} lvl",
     "opening": "Opening ×{{count}}...",
     "skip": "Skip"
+  },
+  "merge_traits": {
+    "title_one": "Which trait stays?",
+    "title_other": "Which traits stay?",
+    "body_one": "Both copies of {{name}} have traits. The merged one keeps {{count}}, the rest are lost for good.",
+    "body_other": "Both copies of {{name}} have traits. The merged one keeps {{count}}, the rest are lost for good.",
+    "on_best": "On your best copy",
+    "on_duplicate": "On the copy you're merging in"
   },
   "merge_anim": {
     "caption": "Folding the duplicate into your best {{name}}",

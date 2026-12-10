@@ -28,12 +28,21 @@ export interface ImprovTrackInfo {
   channel: string;
 }
 
+/** Somebody who voted for a pool track. */
+export interface ImprovVoter {
+  id: string;
+  name: string;
+  avatar: string;
+}
+
 /** A backing track waiting in the pool for votes. */
 export interface ImprovTrack extends ImprovTrackInfo {
   id: string;
   uploadedById: string;
   uploadedByName: string;
   voteCount: number;
+  /** In the order they voted. */
+  voters: ImprovVoter[];
   hasMyVote: boolean;
   createdAt: number;
 }

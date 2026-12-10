@@ -1,6 +1,7 @@
 import {
   getLongestStreakFromActivityLog,
   getStreakFromActivityLog,
+  type StreakRules,
 } from "./getStreakFromActivityLog";
 import { getLocalDayKey } from "./localDay";
 
@@ -41,17 +42,17 @@ const resolveTimeZone = (): string => {
 
 export const getClientReportContext = (
   reportDates: Array<Date | string | null | undefined>,
-  /** The player's rest-day setting (`statistics.streakRestDays`). */
-  restDays: boolean = true,
+  /** The player's streak rules (`getStreakRules(statistics)`). */
+  rules: StreakRules = {},
   now: Date = new Date()
 ): ClientReportContext => ({
   clientTodayISO: getLocalDayKey(now),
   clientNowISO: now.toISOString(),
   clientDisplayStreak: getStreakFromActivityLog(
     reportDates,
-    { includeToday: true, restDays },
+    { includeToday: true, ...rules },
     now
   ),
-  clientLongestStreak: getLongestStreakFromActivityLog(reportDates, { restDays }),
+  clientLongestStreak: getLongestStreakFromActivityLog(reportDates, rules),
   clientTimeZone: resolveTimeZone(),
 });

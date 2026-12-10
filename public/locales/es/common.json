@@ -104,7 +104,8 @@
     "userNotFound": "Usuario no encontrado",
     "actual_streak": "Racha",
     "fame_description": "Los puntos de Fame se obtienen por los «me gusta» recibidos y la actividad en la comunidad.",
-    "viewProfile": "Ver perfil"
+    "viewProfile": "Ver perfil",
+    "on_holiday": "De vacaciones · vuelve el {{back}}"
   },
   "song_status": {
     "move_to": "Mover a",

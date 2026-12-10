@@ -855,6 +855,7 @@
     "read": "Przeczytaj instrukcje poniżej, żeby zacząć"
   },
   "progress": {
+    "break": "Przerwa: {{time}}",
     "go_to": "Przejdź do: {{label}}"
   },
   "controls": {
@@ -1104,5 +1105,18 @@
     "col_timing": "Timing",
     "not_scored": "Bez oceny",
     "next": "Następne"
+  },
+  "rests": {
+    "key": "Odpoczynki",
+    "hint": "Graj rundami z odpoczynkiem pomiędzy",
+    "title": "Odpoczynek",
+    "next_round": "Teraz runda {{round}} z {{rounds}}",
+    "skip": "Pomiń",
+    "done": "Gotowe"
+  },
+  "break": {
+    "title": "Przerwa",
+    "over": "Możesz grać dalej",
+    "more": "+1 min"
   }
 }

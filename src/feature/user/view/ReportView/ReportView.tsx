@@ -68,7 +68,7 @@ import {
 import {
   getClientReportContext,
   getDailyStreakMultiplier,
-  hasRestDays,
+  getStreakRules,
 } from "utils/gameLogic";
 import { resolveInternalPath } from "utils/resolveInternalPath";
 import { i18n } from "utils/translation";
@@ -533,7 +533,7 @@ const ReportView = () => {
         }),
       ...getClientReportContext(
         (reportList ?? []).map((report: { date: Date | string }) => report.date),
-        hasRestDays(currentUserStats)
+        getStreakRules(currentUserStats)
       ),
     };
 

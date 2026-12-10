@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 
 import { MergeAnimation } from "../components/CaseOpeningModal/MergeAnimation";
+import { MergeTraitsDialog } from "../components/Traits/MergeTraitsDialog";
 import type {
   EffectDefinition,
   GuitarDefinition,
   MergeOffer,
+  MergeTraitRef,
   WorkshopKind,
 } from "../types/arsenal.types";
 import { useMergeDuplicates } from "./useMergeDuplicates";
@@ -27,7 +29,8 @@ interface UseMergeSceneOptions {
 }
 
 /**
- * Merges one duplicate and plays the scene while it does.
+ * Merges one duplicate and plays the scene while it does. When the two copies
+ * carry more traits than the merged one keeps, it first asks which stay.
  *
  * The request and the scene start together and finish independently: a fast
  * connection waits for the scene, a slow one waits for the server, and
@@ -44,6 +47,8 @@ export const useMergeScene = ({ onFinished }: UseMergeSceneOptions = {}) => {
   const [scene, setScene] = useState<Omit<MergeSceneRequest, "itemId"> | null>(
     null,
   );
+  /** A merge waiting for the player to pick the traits that stay. */
+  const [choosing, setChoosing] = useState<MergeSceneRequest | null>(null);
   const saved = useRef(false);
   const played = useRef(false);
 
@@ -55,18 +60,15 @@ export const useMergeScene = ({ onFinished }: UseMergeSceneOptions = {}) => {
     onFinished?.();
   };
 
-  const start = ({
-    kind,
-    itemId,
-    def,
-    offer,
-    discardBuilds,
-  }: MergeSceneRequest) => {
+  const play = (
+    { kind, itemId, def, offer, discardBuilds }: MergeSceneRequest,
+    keepTraits?: MergeTraitRef[],
+  ) => {
     saved.current = false;
     played.current = false;
     setScene({ kind, def, offer });
     mutate(
-      { kind, itemIds: [itemId], discardBuilds },
+      { kind, itemIds: [itemId], discardBuilds, keepTraits },
       {
         onSuccess: () => {
           saved.current = true;
@@ -77,7 +79,25 @@ export const useMergeScene = ({ onFinished }: UseMergeSceneOptions = {}) => {
     );
   };
 
-  const element = scene ? (
+  const start = (request: MergeSceneRequest) => {
+    if (request.offer.traitChoice) setChoosing(request);
+    else play(request);
+  };
+
+  const element = choosing?.offer.traitChoice ? (
+    <MergeTraitsDialog
+      // A fresh pick for every merge.
+      key={choosing.itemId}
+      itemName={choosing.def.name}
+      offer={choosing.offer}
+      choice={choosing.offer.traitChoice}
+      onCancel={() => setChoosing(null)}
+      onConfirm={(keepTraits) => {
+        setChoosing(null);
+        play(choosing, keepTraits);
+      }}
+    />
+  ) : scene ? (
     <MergeAnimation
       kind={scene.kind}
       def={scene.def}
@@ -89,5 +109,5 @@ export const useMergeScene = ({ onFinished }: UseMergeSceneOptions = {}) => {
     />
   ) : null;
 
-  return { start, element, isActive: scene !== null };
+  return { start, element, isActive: scene !== null || choosing !== null };
 };

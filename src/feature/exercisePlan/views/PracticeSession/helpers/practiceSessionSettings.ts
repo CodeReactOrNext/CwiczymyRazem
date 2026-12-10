@@ -1,3 +1,5 @@
+import type { RestSetting } from "../../../types/exercise.types";
+
 const STORAGE_KEY = "practice_session_settings";
 const GLOBAL_METRONOME_VOLUME_KEY = "practice_metronome_volume";
 const GLOBAL_MASTER_VOLUME_KEY = "practice_master_volume";
@@ -9,6 +11,8 @@ export interface PracticeSessionSettings {
   metronomeBpm?: number;
   speedMultiplier?: number;
   isMicEnabled?: boolean;
+  /** Played in rounds with a rest between them; null when switched off again. */
+  rests?: RestSetting | null;
 }
 
 type StoredSettings = Record<string, PracticeSessionSettings>;

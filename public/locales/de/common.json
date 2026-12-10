@@ -104,7 +104,8 @@
     "userNotFound": "Nutzer nicht gefunden",
     "actual_streak": "Serie",
     "fame_description": "Fame-Punkte bekommst du für erhaltene Likes und Aktivität in der Community.",
-    "viewProfile": "Profil ansehen"
+    "viewProfile": "Profil ansehen",
+    "on_holiday": "Im Urlaub · zurück am {{back}}"
   },
   "song_status": {
     "move_to": "Verschieben nach",

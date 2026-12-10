@@ -511,7 +511,9 @@
     "mods_pulled_one": "{{count}} mod extraído y guardado",
     "mods_pulled": "{{count}} mods extraídos y guardados",
     "merge_all": "Fusionar {{count}} con las mejores copias",
-    "merge_detail": "Niveles de objeto añadidos a las copias que conservas. Sin Fame, sin piezas."
+    "merge_detail": "Niveles de objeto añadidos a las copias que conservas. Sin Fame, sin piezas.",
+    "merge_traits_one": "{{count}} con un rasgo por elegir se queda en tu almacén",
+    "merge_traits": "{{count}} con un rasgo por elegir se quedan en tu almacén"
   },
   "equip": {
     "profile": "Perfil",
@@ -1391,10 +1393,19 @@
     "close": "Cerrar",
     "dup_gain": "Duplicado · +{{gain}} niv.",
     "dup_tag": "Duplicado",
+    "dup_trait": "Duplicado · elige un rasgo en tu almacén",
     "new_tag": "Nuevo",
     "merged_total": "Fusionado — +{{gain}} niv.",
     "opening": "Abriendo ×{{count}}...",
     "skip": "Saltar"
+  },
+  "merge_traits": {
+    "title_one": "¿Qué rasgo se queda?",
+    "title_other": "¿Qué rasgos se quedan?",
+    "body_one": "Las dos copias de {{name}} tienen rasgos. La fusionada conserva {{count}} y el resto se pierde para siempre.",
+    "body_other": "Las dos copias de {{name}} tienen rasgos. La fusionada conserva {{count}} y el resto se pierde para siempre.",
+    "on_best": "En tu mejor copia",
+    "on_duplicate": "En la copia que fusionas"
   },
   "merge_anim": {
     "caption": "Fusionando el duplicado con tu mejor copia: {{name}}",

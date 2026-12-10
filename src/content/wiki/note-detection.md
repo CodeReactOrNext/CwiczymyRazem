@@ -72,7 +72,7 @@ Next to the Pitch Detect button is a small chevron with the things you need occa
 
 ## Tuning matters more than you'd think
 
-Detection compares what it hears against what it expects, so it has to know how your guitar is tuned. The tuning button in the same row covers **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Open D**, **Open G** and **DADGAD**, and the targets shift to match, so playing where you'd naturally play still counts.
+Detection compares what it hears against what it expects, so it has to know how your guitar is tuned. The tuning button in the same row covers **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Drop B**, **Drop A#/Bb**, **Drop A**, **Drop G#/Ab**, **Open D**, **Open G** and **DADGAD**, and the targets shift to match, so playing where you'd naturally play still counts.
 
 <BlogAlert type="warning">
 Some exercises lock the tuning, because the drill only makes sense in the tuning it was written for. When it's locked the button says so instead of opening.

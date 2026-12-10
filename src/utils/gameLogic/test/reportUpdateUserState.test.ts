@@ -277,4 +277,40 @@ describe("reportHandler", () => {
     expect(result.isDateBackReport).toBe(3);
     expect(result.currentUserStats.sessionCount).toBe(1);
   });
+
+  describe("after a holiday", () => {
+    const back = (streakHolidays?: { from: string; to: string }[]) =>
+      reportUpdateUserStats({
+        currentUserStats: {
+          ...currentUserStats,
+          actualDayWithoutBreak: 10,
+          dayWithoutBreak: 10,
+          lastReportDate: "2026-12-20T00:00:00.000Z",
+          streakHolidays,
+        },
+        inputData: {
+          ...emptyInputData,
+          techniqueHours: "1",
+          clientTodayISO: "2027-01-04",
+        },
+        currentUserSongLists: { wantToLearn: [], learned: [], learning: [] },
+      });
+
+    it("pays the same streak bonus as before leaving and keeps the holiday", () => {
+      const holidays = [{ from: "2026-12-21", to: "2027-01-03" }];
+      const result = back(holidays);
+
+      expect(result.currentUserStats.actualDayWithoutBreak).toBe(11);
+      expect(result.raitingData.bonusPoints.multiplier).toBe(0.5);
+      expect(result.currentUserStats.streakHolidays).toEqual(holidays);
+    });
+
+    it("starts over when a day outside the holiday was missed", () => {
+      expect(
+        back([{ from: "2026-12-22", to: "2027-01-03" }]).currentUserStats
+          .actualDayWithoutBreak
+      ).toBe(1);
+      expect(back().currentUserStats.actualDayWithoutBreak).toBe(1);
+    });
+  });
 });

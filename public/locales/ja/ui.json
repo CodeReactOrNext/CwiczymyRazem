@@ -14,5 +14,10 @@
   "using_desktop_app": "デスクトップアプリを使用中",
   "free_cases": "無料ケース{{count}}個",
   "free_case": "無料ケース",
-  "daily_practice": "毎日の練習"
+  "daily_practice": "毎日の練習",
+  "voters": {
+    "title": "投票した人",
+    "you": "あなた",
+    "show": "投票した人を見る（{{count}}人）"
+  }
 }

@@ -14,5 +14,10 @@
   "using_desktop_app": "Usa la app de escritorio",
   "free_cases": "{{count}} cajas gratis",
   "free_case": "Caja gratis",
-  "daily_practice": "Práctica diaria"
+  "daily_practice": "Práctica diaria",
+  "voters": {
+    "title": "Votada por",
+    "you": "Tú",
+    "show": "Ver quién ha votado ({{count}})"
+  }
 }

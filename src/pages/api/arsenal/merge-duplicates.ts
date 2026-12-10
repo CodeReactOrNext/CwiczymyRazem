@@ -8,6 +8,7 @@ import type {
   EffectInventoryItem,
   InventoryItem,
   MergeDuplicatesResult,
+  MergeTraitRef,
 } from "feature/arsenal/types/arsenal.types";
 import { DEFAULT_RIG } from "feature/arsenal/types/arsenal.types";
 import { getItemUses } from "feature/arsenal/utils/inUse";
@@ -18,6 +19,12 @@ import { auth, firestore } from "utils/firebase/api/firebase.config";
 /** One request can fold this many copies in. A pack of ten never needs more. */
 const MAX_MERGE_BATCH = 50;
 
+const isTraitRef = (ref: unknown): ref is MergeTraitRef =>
+  typeof ref === "object" &&
+  ref !== null &&
+  typeof (ref as MergeTraitRef).itemId === "string" &&
+  typeof (ref as MergeTraitRef).traitId === "string";
+
 /**
  * Folds duplicates into the best copy of the same model.
  *
@@ -27,7 +34,8 @@ const MAX_MERGE_BATCH = 50;
  * whatever the folded copy had absorbed itself, both recomputed here from the
  * stored stash (`data/merge`). Copies that are in service or have nothing to
  * land on are skipped and stay where they are; so are copies with workshop
- * levels, unless `discardBuilds` says the player confirmed losing them.
+ * levels, unless `discardBuilds` says the player confirmed losing them, and
+ * copies whose traits would be lost, unless `keepTraits` says which stay.
  */
 export default async function handler(
   req: NextApiRequest,
@@ -37,14 +45,13 @@ export default async function handler(
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { idToken, kind, itemIds, discardBuilds } = req.body as {
+  const { idToken, kind, itemIds, discardBuilds, keepTraits } = req.body as {
     idToken: string;
     kind: "guitar" | "effect";
     itemIds: string[];
     discardBuilds?: boolean;
+    keepTraits?: unknown;
   };
-  // Only a literal `true` throws workshop work away — anything else is the safe default.
-  const rules = { discardBuilds: discardBuilds === true };
 
   if (!idToken) return res.status(401).json({ error: "Unauthorized" });
   if (kind !== "guitar" && kind !== "effect") {
@@ -58,6 +65,20 @@ export default async function handler(
   ) {
     return res.status(400).json({ error: "Invalid itemIds" });
   }
+  if (
+    keepTraits !== undefined &&
+    (!Array.isArray(keepTraits) ||
+      !keepTraits.every(isTraitRef) ||
+      itemIds.length !== 1)
+  ) {
+    return res.status(400).json({ error: "Invalid keepTraits" });
+  }
+
+  const rules = {
+    // Only a literal `true` throws workshop work away — anything else is the safe default.
+    discardBuilds: discardBuilds === true,
+    keepTraits,
+  };
 
   let userId: string;
   try {
@@ -108,7 +129,11 @@ export default async function handler(
             blocked,
             rules,
           );
-          if (plan.merged === 0) throw new Error("NOTHING_TO_MERGE");
+          if (plan.merged === 0) {
+            throw new Error(
+              plan.awaitingTraits.length > 0 ? "PICK_TRAITS" : "NOTHING_TO_MERGE",
+            );
+          }
 
           const rigLevel = getRigLevel({
             inventory: plan.items,
@@ -122,6 +147,7 @@ export default async function handler(
             gain: plan.gain,
             rigLevel,
             items: plan.raised,
+            skipped: plan.skipped,
           };
         }
 
@@ -132,7 +158,11 @@ export default async function handler(
           blocked,
           rules,
         );
-        if (plan.merged === 0) throw new Error("NOTHING_TO_MERGE");
+        if (plan.merged === 0) {
+          throw new Error(
+            plan.awaitingTraits.length > 0 ? "PICK_TRAITS" : "NOTHING_TO_MERGE",
+          );
+        }
 
         const rigLevel = getRigLevel({
           inventory,
@@ -146,6 +176,7 @@ export default async function handler(
           gain: plan.gain,
           rigLevel,
           items: plan.raised,
+          skipped: plan.skipped,
         };
       },
     );
@@ -155,6 +186,12 @@ export default async function handler(
     const code = error instanceof Error ? error.message : "";
     if (code === "USER_NOT_FOUND") {
       return res.status(404).json({ error: "User not found" });
+    }
+    if (code === "PICK_TRAITS") {
+      return res.status(409).json({
+        error:
+          "Both copies have traits — refresh and pick which to keep, then merge again",
+      });
     }
     if (code === "NOTHING_TO_MERGE") {
       return res.status(400).json({

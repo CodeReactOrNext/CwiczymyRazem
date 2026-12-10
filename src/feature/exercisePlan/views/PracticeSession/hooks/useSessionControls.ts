@@ -53,6 +53,8 @@ interface UseSessionControlsOptions {
   /** Moving on before the clock ran down is an early finish for that exercise:
    *  its scores are not saved. Left out, every exercise counts as played out. */
   isCurrentExercisePlayedOut?: () => boolean;
+  /** Called once the session has moved on to the next exercise. */
+  onMovedOn?:             () => void;
   noteMatchingHandle:     RefObject<NoteMatchingHandle | null>;
   loopsCompletedRef:      { current: number };
   tabRestartKey:          number;
@@ -72,7 +74,7 @@ export function useSessionControls({
   isMicEnabled, closeAudio, updateMicPersistence,
   isAudioMuted, setIsAudioMuted, hasBacking = false, speedMultiplier, setSpeedMultiplier,
   setEarTrainingScore, setIsRiddleGuessed, handleRevealRiddle,
-  saveCurrentScores, isCurrentExercisePlayedOut, noteMatchingHandle, loopsCompletedRef,
+  saveCurrentScores, isCurrentExercisePlayedOut, onMovedOn, noteMatchingHandle, loopsCompletedRef,
   tabRestartKey, setTabRestartKey,
   shortcutsDisabled = false,
   learnMode = false,
@@ -167,7 +169,8 @@ export function useSessionControls({
     stopTimer(); metronome.restartMetronome();
     if (playedOut) await saveCurrentScores();
     handleNextExercise(resetTimer);
-  }, [stopTimer, metronome, saveCurrentScores, isCurrentExercisePlayedOut, handleNextExercise, resetTimer]);
+    onMovedOn?.();
+  }, [stopTimer, metronome, saveCurrentScores, isCurrentExercisePlayedOut, handleNextExercise, resetTimer, onMovedOn]);
 
   const handleMicToggle = useCallback(async () => {
     if (isMicEnabled) { closeAudio(); updateMicPersistence(false); }
@@ -210,6 +213,8 @@ export function useSessionControls({
       // count-in and all, on top of whatever that screen does with the key.
       if (shortcutsDisabled) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Space on a key of a dialog over the session presses that key.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
       if (e.code === "Space") {
         e.preventDefault(); handleToggleTimer(); return;
       }

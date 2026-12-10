@@ -10,6 +10,7 @@ import { getReconciledStreak } from "./getReconciledStreak";
 import {
   getLongestStreakFromActivityLog,
   getStreakFromActivityLog,
+  getStreakRules,
   hasRestDays,
 } from "./getStreakFromActivityLog";
 import { getUpdatedActualDayWithoutBreak } from "./getUpdatedActualDayWithoutBreak";
@@ -38,6 +39,7 @@ export {
   getReconciledStreak,
   getReminderHourUtc,
   getStreakFromActivityLog,
+  getStreakRules,
   getUpdatedActualDayWithoutBreak,
   hasRestDays,
   isValidTimeZone,

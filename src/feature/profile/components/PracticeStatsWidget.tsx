@@ -19,7 +19,7 @@ import {
   YAxis,
 } from "recharts";
 import type { StatisticsDataInterface } from "types/api.types";
-import { getReconciledStreak, hasRestDays } from "utils/gameLogic";
+import { getReconciledStreak, getStreakRules } from "utils/gameLogic";
 
 interface ActivityDetail {
   title: string;
@@ -162,7 +162,7 @@ export const PracticeStatsWidget = ({
     actualDayWithoutBreak,
     lastReportDate,
     reportDates: reportList.map((r) => r.date),
-    restDays: hasRestDays(userStats),
+    ...getStreakRules(userStats),
   });
 
   const weekStart = startOfWeek(today, { weekStartsOn: 1 });

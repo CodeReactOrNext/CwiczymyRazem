@@ -201,7 +201,8 @@
     "practice_now": "Ćwicz teraz",
     "rest_free": "Dzień przerwy dostępny. Opuść jeden dzień w tym tygodniu, a seria zostanie.",
     "rest_used": "Dzień przerwy w tym tygodniu wykorzystany. Kolejny od poniedziałku.",
-    "rest_yesterday": "Wczoraj był Twój dzień przerwy. Zagraj dziś, żeby utrzymać serię."
+    "rest_yesterday": "Wczoraj był Twój dzień przerwy. Zagraj dziś, żeby utrzymać serię.",
+    "on_holiday": "Jesteś na urlopie. Seria poczeka, aż wrócisz."
   },
   "rank": {
     "title": "Twoja pozycja",

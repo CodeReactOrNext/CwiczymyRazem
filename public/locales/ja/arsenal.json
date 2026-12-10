@@ -510,7 +510,9 @@
     "mods_pulled_one": "モッド{{count}}個を外して収納しました",
     "mods_pulled": "モッド{{count}}個を外して収納しました",
     "merge_all": "{{count}}個をいちばん良いものに合成",
-    "merge_detail": "残すものにアイテムレベルが加わります。Fameもパーツもなし。"
+    "merge_detail": "残すものにアイテムレベルが加わります。Fameもパーツもなし。",
+    "merge_traits_one": "特性を選べる{{count}}個は収納に残ります",
+    "merge_traits": "特性を選べる{{count}}個は収納に残ります"
   },
   "equip": {
     "profile": "プロフィール",
@@ -1390,10 +1392,19 @@
     "close": "閉じる",
     "dup_gain": "ダブり · +{{gain}} Lv",
     "dup_tag": "ダブり",
+    "dup_trait": "ダブり · 収納で特性を選択",
     "new_tag": "新規",
     "merged_total": "合成しました — +{{gain}} Lv",
     "opening": "×{{count}}開封中...",
     "skip": "スキップ"
+  },
+  "merge_traits": {
+    "title_one": "どの特性を残しますか？",
+    "title_other": "どの特性を残しますか？",
+    "body_one": "{{name}}は両方に特性が付いています。合成後に残るのは{{count}}個で、ほかは永久に失われます。",
+    "body_other": "{{name}}は両方に特性が付いています。合成後に残るのは{{count}}個で、ほかは永久に失われます。",
+    "on_best": "いちばん良いものの特性",
+    "on_duplicate": "合成するダブりの特性"
   },
   "merge_anim": {
     "caption": "ダブりをいちばん良い{{name}}に合成しています",

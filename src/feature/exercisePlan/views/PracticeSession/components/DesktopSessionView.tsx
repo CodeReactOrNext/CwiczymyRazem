@@ -24,6 +24,7 @@ import { GpTrackSelector } from "./GpTrackSelector";
 import { LeaderboardButton } from "./LeaderboardButton";
 import { LearnModeButton } from "./LearnModeButton";
 import { MediaControlsToolbar } from "./MediaControlsToolbar";
+import { RestsButton } from "./RestsButton";
 import { SessionBottomBar } from "./SessionBottomBar";
 import type { SessionVerdictSlot, VerdictTone } from "./SessionVerdict";
 import { SpeedsMasteredButton } from "./SpeedsMasteredButton";
@@ -172,7 +173,10 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
     && !p.isExamMode && !learn?.enabled && !p.reportResult
     && p.currentExercise.riddleConfig?.mode !== "sequenceRepeat";
   // The end of a run is answered on the bottom bar, which the stage has put away.
-  const stageInterrupted = !stageAvailable || !!p.verdict || !!p.roundVerdict || p.isTimeUp;
+  // A rest isn't an end: the stage's own Play carries on from it.
+  const isResting = p.verdict?.kind === "rest";
+  const onBreak = p.verdict?.kind === "break";
+  const stageInterrupted = !stageAvailable || (!!p.verdict && !isResting) || !!p.roundVerdict || p.isTimeUp;
   const stage = stageRequested && !stageInterrupted;
   React.useEffect(() => {
     if (stageRequested && stageInterrupted) setStageRequested(false);
@@ -183,12 +187,12 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
   const exitStage = React.useCallback(() => setStageRequested(false), [setStageRequested]);
 
   const showStartGate = startGate.open && !isMobile && !learn?.enabled && !p.heroSlot && !stage
-    && !p.setupOpen && !p.reportResult
+    && !p.setupOpen && !p.reportResult && !onBreak
     // A riddle's tab is the answer — it only comes up to be read.
     && p.currentExercise.riddleConfig?.mode !== "sequenceRepeat";
 
   // A run that has ended keeps its score for the summary, whatever the playhead does after.
-  const runEnded = !!p.verdict || !!p.roundVerdict || p.isTimeUp;
+  const runEnded = (!!p.verdict && !isResting) || !!p.roundVerdict || p.isTimeUp;
   const { resetRunScore } = p;
   // Every seek made by hand comes through here: a click on the tab, "From the
   // start", the minimap. Each starts the run over, so a passage can't be played
@@ -292,6 +296,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
               />
             )}
             <SpeedsMasteredButton exercise={p.currentExercise} examMode={p.isExamMode} />
+            <RestsButton />
             {/* The exercise's board, with the player's place once they hold a score. */}
             <LeaderboardButton exercise={p.currentExercise} examMode={p.isExamMode} />
           </>
@@ -320,7 +325,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
       // Hides MobileBottomNav on tablets, see globals.css.
       data-desktop-session={isMobile === false ? "" : undefined}
       data-session-scroller
-      className={cn(" fixed inset-0 z-[999999] bg-zinc-950", stage ? "overflow-hidden" : "overflow-y-auto", isMobile !== false && "hidden")}>
+      className={cn(" fixed inset-0 z-[999999] bg-zinc-950", stage || onBreak ? "overflow-hidden" : "overflow-y-auto", isMobile !== false && "hidden")}>
       {showsContent && (<>
       <BackgroundAmbiance category={p.category as any} isPlayalong={p.currentExercise.isPlayalong} visible={!p.reportResult && !stage} />
       {stage && (
@@ -435,7 +440,8 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     stage={stage}
                     onEnterStage={stageAvailable ? enterStage : undefined}
                     obscured={p.setupOpen}
-                    runPanel={p.verdict?.panel}
+                    runPanel={onBreak ? undefined : p.verdict?.panel}
+                    isResting={isResting}
                     startGate={showStartGate ? (
                       <StartGate
                         onStart={p.handleToggleTimer}
@@ -449,6 +455,20 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     ) : undefined}
                   />
                 </div>
+
+                {/* The break takes the screen between the session's bar on top and its
+                    keys at the bottom; the next exercise stays mounted under it. */}
+                {onBreak && (
+                  <div className={cn("fixed inset-0 z-40 flex flex-col bg-zinc-950 pb-24 pt-4", isElectron && "pt-[56px]")}>
+                    <div className="mx-auto w-full max-w-[2400px] px-6">
+                      <ExerciseProgress
+                        plan={p.plan} currentExerciseIndex={p.currentExerciseIndex}
+                        completedExercises={p.completedExercises} exerciseTimes={p.exerciseTimes}
+                      />
+                    </div>
+                    <div className="relative min-h-0 flex-1">{p.verdict?.panel}</div>
+                  </div>
+                )}
 
                 {!p.reportResult && !stage && (
                   <SessionBottomBar

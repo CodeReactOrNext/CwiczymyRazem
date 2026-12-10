@@ -108,7 +108,8 @@
     "userNotFound": "User not found",
     "actual_streak": "Streak",
     "fame_description": "Fame points are awarded for likes received and community activity.",
-    "viewProfile": "View profile"
+    "viewProfile": "View profile",
+    "on_holiday": "On holiday · back {{back}}"
   },
   "song_status": {
     "move_to": "Move to",

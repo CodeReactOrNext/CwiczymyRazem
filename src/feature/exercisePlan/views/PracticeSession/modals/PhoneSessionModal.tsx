@@ -21,6 +21,7 @@ import { MediaControlsToolbar } from "../components/MediaControlsToolbar";
 import { MobileExerciseContent } from "../components/MobileExerciseContent";
 import { MobileInstructionsCard } from "../components/MobileInstructionsCard";
 import { MobileMicGameHud } from "../components/MobileMicGameHud";
+import { RestsButton } from "../components/RestsButton";
 import { type SessionVerdictSlot, VERDICT_GROUND, type VerdictTone } from "../components/SessionVerdict";
 import { StartGate, type StartGateMic, useGateIntro, useStartGate } from "../components/StartGate";
 import { QUARTER_TURN_STYLE } from "../components/tablatureDirection";
@@ -345,6 +346,7 @@ export function PhoneSessionModal({
               examMode={examMode}
               compact
             />
+            <RestsButton wide />
             <LeaderboardButton exercise={currentExercise} examMode={examMode} wide />
             <MobileInstructionsCard exercise={currentExercise} />
 
@@ -519,7 +521,7 @@ export function PhoneSessionModal({
 
                   {/* Stood down while the drawer is open — the drawer's own menus sit over
                       the tab, and the veil would bury them. Back when the drawer closes. */}
-                  {showStartGate && !isPanelExpanded && (
+                  {showStartGate && !isPanelExpanded && verdict?.kind !== "break" && (
                     <StartGate
                       onStart={handleToggleTimer}
                       onPreview={gateIntro ? undefined : startGate.dismiss}

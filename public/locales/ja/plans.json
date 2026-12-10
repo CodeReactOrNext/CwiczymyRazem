@@ -186,5 +186,18 @@
     "exercise_added": "エクササイズを追加しました",
     "pick_exercise": "このエクササイズを選ぶ",
     "added_minutes": "追加済み · {{time}}"
+  },
+  "break": {
+    "title": "休憩",
+    "add": "休憩を追加"
+  },
+  "rests": {
+    "title": "小休止",
+    "hint": "1ラウンド弾いて、手を休めて、また弾く",
+    "play": "弾く",
+    "rest": "休む",
+    "total": "演奏 {{play}} + 休み {{rest}}",
+    "too_short": "1ラウンドで時間いっぱいなので、休みは入りません",
+    "summary": "演奏 {{play}}・休み {{rest}}"
   }
 }

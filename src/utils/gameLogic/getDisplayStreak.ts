@@ -1,5 +1,6 @@
 import { checkIsPracticeToday } from "./checkIsPracticeToday";
 import { getUpdatedActualDayWithoutBreak } from "./getUpdatedActualDayWithoutBreak";
+import type { StreakHoliday } from "./streakHolidays";
 
 /**
  * Returns the user's local calendar date as a Date at UTC midnight.
@@ -20,6 +21,8 @@ const getLocalDateAsUtcMidnight = (now: Date = new Date()): Date => {
 interface DisplayStreakInput {
   actualDayWithoutBreak: number;
   lastReportDate: string;
+  /** Planned holidays (`statistics.streakHolidays`). */
+  holidays?: readonly StreakHoliday[];
 }
 
 interface DisplayStreak {
@@ -33,7 +36,7 @@ interface DisplayStreak {
  * local date so it stays consistent with how the server stores/updates it.
  */
 export const getDisplayStreak = (
-  { actualDayWithoutBreak, lastReportDate }: DisplayStreakInput,
+  { actualDayWithoutBreak, lastReportDate, holidays }: DisplayStreakInput,
   now: Date = new Date()
 ): DisplayStreak => {
   const baseDate = getLocalDateAsUtcMidnight(now);
@@ -44,7 +47,8 @@ export const getDisplayStreak = (
     actualDayWithoutBreak,
     userLastReportDate,
     didPracticeToday,
-    baseDate
+    baseDate,
+    holidays
   );
 
   const dayWithoutBreak =

@@ -128,7 +128,29 @@
     "subtitle": "Cómo se cuenta tu racha diaria.",
     "label": "Día de descanso",
     "description": "Saltarte un día a la semana (de lunes a domingo) no rompe tu racha, aunque tampoco la alarga. Dos días seguidos sin tocar siempre la rompen.",
-    "error": "No se pudo guardar. Inténtalo de nuevo."
+    "error": "No se pudo guardar. Inténtalo de nuevo.",
+    "holiday": {
+      "label": "Vacaciones",
+      "description": "¿Te vas sin la guitarra? Planifica hasta {{count}} días y tu racha te esperará.",
+      "upcoming": "{{from}} – {{to}}. Tu racha te espera; vuelves el {{back}}.",
+      "active": "De vacaciones hasta el {{to}}. Tu racha te espera; vuelves el {{back}}.",
+      "plan": "Planificar vacaciones",
+      "cancel": "Cancelar vacaciones",
+      "end": "Terminar vacaciones",
+      "dialog_title": "Planificar vacaciones",
+      "dialog_description": "Elige los días que estarás fuera, hasta {{count}} seguidos, desde hoy en adelante. No alargan tu racha, pero tampoco la rompen. Si tocas igualmente, el día cuenta como siempre.",
+      "pick": "Elige el primer y el último día fuera.",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "save": "Guardar vacaciones",
+      "errors": {
+        "past": "Las vacaciones solo pueden empezar hoy o más adelante.",
+        "order": "Elige el primer y el último día.",
+        "too_long": "Hasta {{count}} días seguidos.",
+        "overlap": "Se solapa con unas vacaciones ya planificadas.",
+        "year_cap": "Hasta {{count}} días de vacaciones al año."
+      }
+    }
   },
   "daily_goal": {
     "title": "Meta diaria",

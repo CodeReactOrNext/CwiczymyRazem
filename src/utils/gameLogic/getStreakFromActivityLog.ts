@@ -18,7 +18,17 @@
  *
  * The log is walked oldest first, so a rest day depends only on the days before
  * it: once the strip has shown one, a later miss can never move it elsewhere.
+ *
+ * Holidays (see streakHolidays.ts) bridge every missed day inside them the same
+ * way, without the weekly limit. They are read off `statistics.streakHolidays`.
  */
+import { getLocalDayKey } from "./localDay";
+import {
+  getStreakHolidays,
+  isHolidayDay,
+  type StreakHoliday,
+} from "./streakHolidays";
+
 
 /**
  * Only missed days from here on can be rest days. Without a start date the rule
@@ -48,8 +58,6 @@ const addDays = (day: Date, amount: number): Date => {
   result.setDate(result.getDate() + amount);
   return result;
 };
-
-const isSameLocalDay = (a: Date, b: Date) => localDayKey(a) === localDayKey(b);
 
 /**
  * Practiced days at local midnight, oldest first, one per day — so the walk
@@ -83,10 +91,59 @@ interface Run {
   restWeeks: Set<string>;
 }
 
-const canRestOn = (missed: Date, run: Run, restDays: boolean) =>
+/** How a player's streak treats days off — both read from their statistics. */
+export interface StreakRules {
+  /** The rest-day setting (`statistics.streakRestDays`), on by default. */
+  restDays?: boolean;
+  /** Planned holidays (`statistics.streakHolidays`). */
+  holidays?: readonly StreakHoliday[];
+}
+
+const canRestOn = (
+  missed: Date,
+  run: Run,
+  restDays: boolean,
+  takenWeeks: ReadonlySet<string> = run.restWeeks
+) =>
   restDays &&
   missed.getTime() >= REST_DAYS_SINCE.getTime() &&
-  !run.restWeeks.has(weekKey(missed));
+  !run.restWeeks.has(weekKey(missed)) &&
+  !takenWeeks.has(weekKey(missed));
+
+/**
+ * Whether the run carries over the missed days `first`..`last` (inclusive):
+ * holiday days always do; any other missed day needs its week's rest day, and
+ * two of those in a row end the run. Returns the rest days taken, or null when
+ * the gap breaks the run. The run itself is left untouched.
+ */
+const bridgeGap = (
+  run: Run,
+  first: Date,
+  last: Date,
+  { restDays = true, holidays }: StreakRules
+): Date[] | null => {
+  const rests: Date[] = [];
+  const weeks = new Set<string>();
+  let previousWasRest = false;
+  for (let day = first; day.getTime() <= last.getTime(); day = addDays(day, 1)) {
+    if (holidays?.length && isHolidayDay(getLocalDayKey(day), holidays)) {
+      previousWasRest = false;
+      continue;
+    }
+    if (previousWasRest || !canRestOn(day, run, restDays, weeks)) return null;
+    rests.push(day);
+    weeks.add(weekKey(day));
+    previousWasRest = true;
+  }
+  return rests;
+};
+
+const takeRests = (run: Run, rests: Date[]) => {
+  for (const rest of rests) {
+    run.restWeeks.add(weekKey(rest));
+    run.restDays.push(rest);
+  }
+};
 
 const startRun = (day: Date): Run => ({
   length: 1,
@@ -96,24 +153,17 @@ const startRun = (day: Date): Run => ({
 });
 
 /** Walks the days oldest first; returns the longest run and the last one. */
-const walkRuns = (days: Date[], restDays: boolean) => {
+const walkRuns = (days: Date[], rules: StreakRules) => {
   let longest = 0;
   let run: Run | null = null;
 
   for (const day of days) {
-    const next = run && addDays(run.end, 1);
-    if (run && next && isSameLocalDay(next, day)) {
-      run.length += 1;
-      run.end = day;
-    } else if (
-      run &&
-      next &&
-      isSameLocalDay(addDays(next, 1), day) &&
-      canRestOn(next, run, restDays)
-    ) {
-      // Exactly one missed day (`next`), and its week's rest day is free.
-      run.restWeeks.add(weekKey(next));
-      run.restDays.push(next);
+    const rests = run
+      ? bridgeGap(run, addDays(run.end, 1), addDays(day, -1), rules)
+      : null;
+    if (run && rests) {
+      // Next day, or a gap made of holiday days and free rest days.
+      takeRests(run, rests);
       run.length += 1;
       run.end = day;
     } else {
@@ -125,15 +175,13 @@ const walkRuns = (days: Date[], restDays: boolean) => {
   return { longest, last: run };
 };
 
-interface StreakFromLogOptions {
+interface StreakFromLogOptions extends StreakRules {
   /**
    * Force today to count as practiced even if the freshly-submitted report has
    * not yet been re-fetched into the log (the stored state updates instantly,
    * the cached log can lag). Pass `didPracticeToday` from the stored state here.
    */
   includeToday?: boolean;
-  /** The player's rest-day setting (`statistics.streakRestDays`), on by default. */
-  restDays?: boolean;
 }
 
 export interface StreakWalk {
@@ -144,7 +192,7 @@ export interface StreakWalk {
 
 export const getStreakWalk = (
   reportDates: Array<Date | string | null | undefined>,
-  { includeToday = false, restDays = true }: StreakFromLogOptions = {},
+  { includeToday = false, ...rules }: StreakFromLogOptions = {},
   now: Date = new Date()
 ): StreakWalk => {
   // Anchor on the user's local "today" at local midnight so the walk counts
@@ -154,25 +202,22 @@ export const getStreakWalk = (
     includeToday ? [...reportDates, today] : reportDates
   ).filter((day) => day.getTime() <= today.getTime());
 
-  const { last } = walkRuns(days, restDays);
+  const { last } = walkRuns(days, rules);
   if (!last) return { streak: 0, restDayDates: [] };
 
-  const yesterday = addDays(today, -1);
-  const restDayDates = [...last.restDays].reverse();
-
-  // Today is still open until midnight, so the streak is alive while the last
-  // practice was today or yesterday...
-  if (isSameLocalDay(last.end, today) || isSameLocalDay(last.end, yesterday)) {
-    return { streak: last.length, restDayDates };
-  }
-  // ...or the day before, with yesterday taken as the rest day.
-  if (
-    isSameLocalDay(last.end, addDays(yesterday, -1)) &&
-    canRestOn(yesterday, last, restDays)
-  ) {
-    return { streak: last.length, restDayDates: [yesterday, ...restDayDates] };
-  }
-  return { streak: 0, restDayDates: [] };
+  // Today is still open until midnight, so the streak is alive while every
+  // missed day since the last practice, up to yesterday, is carried over.
+  const tailRests = bridgeGap(
+    last,
+    addDays(last.end, 1),
+    addDays(today, -1),
+    rules
+  );
+  if (!tailRests) return { streak: 0, restDayDates: [] };
+  return {
+    streak: last.length,
+    restDayDates: [...last.restDays, ...tailRests].reverse(),
+  };
 };
 
 export const getStreakFromActivityLog = (
@@ -195,5 +240,16 @@ export const getStreakFromActivityLog = (
  */
 export const getLongestStreakFromActivityLog = (
   reportDates: Array<Date | string | null | undefined>,
-  { restDays = true }: Pick<StreakFromLogOptions, "restDays"> = {}
-): number => walkRuns(toPracticedDays(reportDates), restDays).longest;
+  rules: StreakRules = {}
+): number => walkRuns(toPracticedDays(reportDates), rules).longest;
+
+/** A player's streak rules, read off their statistics. */
+export const getStreakRules = (
+  statistics:
+    | { streakRestDays?: boolean; streakHolidays?: unknown }
+    | null
+    | undefined
+): Required<StreakRules> => ({
+  restDays: hasRestDays(statistics),
+  holidays: getStreakHolidays(statistics),
+});

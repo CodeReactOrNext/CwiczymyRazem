@@ -72,7 +72,7 @@ Neben der Tonerkennung-Schaltfläche sitzt ein kleiner Pfeil mit den Dingen, die
 
 ## Die Stimmung zählt mehr, als du denkst
 
-Die Erkennung vergleicht, was sie hört, mit dem, was sie erwartet, sie muss also wissen, wie deine Gitarre gestimmt ist. Die Stimmungs-Schaltfläche in derselben Reihe deckt **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Open D**, **Open G** und **DADGAD** ab, und die Ziele verschieben sich entsprechend, sodass Spielen dort, wo du ganz natürlich spielen würdest, weiter zählt.
+Die Erkennung vergleicht, was sie hört, mit dem, was sie erwartet, sie muss also wissen, wie deine Gitarre gestimmt ist. Die Stimmungs-Schaltfläche in derselben Reihe deckt **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Drop B**, **Drop A#/Bb**, **Drop A**, **Drop G#/Ab**, **Open D**, **Open G** und **DADGAD** ab, und die Ziele verschieben sich entsprechend, sodass Spielen dort, wo du ganz natürlich spielen würdest, weiter zählt.
 
 <BlogAlert type="warning">
 Manche Übungen sperren die Stimmung, weil die Übung nur in der Stimmung Sinn ergibt, für die sie geschrieben wurde. Ist sie gesperrt, sagt das die Schaltfläche, statt sich zu öffnen.

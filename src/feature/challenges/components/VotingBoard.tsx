@@ -5,14 +5,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "assets/components/ui/dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
 import { UserTooltip } from "components/UserTooltip/UserTooltip";
+import { VoterStack } from "components/VoterStack/VoterStack";
 import { SongPreviewDialog } from "feature/challenges/components/SongPreviewDialog";
 import { useChallengeMutations } from "feature/challenges/hooks/useChallenges";
 import type { ChallengeNomination } from "feature/challenges/types/challenge.types";
@@ -50,11 +46,13 @@ interface VotingBoardProps {
   nominations: ChallengeNomination[];
   currentUserId: string | null;
   userName: string;
+  userAvatar?: string | null;
 }
 
 interface NominationRowProps {
   nomination: ChallengeNomination;
   index: number;
+  currentUserId: string | null;
   hasVoted: boolean;
   canVote: boolean;
   isQualifying: boolean;
@@ -65,6 +63,7 @@ interface NominationRowProps {
 const NominationRow = ({
   nomination,
   index,
+  currentUserId,
   hasVoted,
   canVote,
   isQualifying,
@@ -138,44 +137,30 @@ const NominationRow = ({
 
       <TierPick tier={tier} className='hidden h-5 w-5 sm:block' />
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type='button'
-            onClick={onToggleVote}
-            disabled={!hasVoted && !canVote}
-            aria-pressed={hasVoted}
-            className={cn(
-              "relative z-10 flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-bold transition-all active:scale-95",
-              hasVoted
-                ? "bg-amber-400/15 text-amber-300 hover:bg-amber-400/25"
-                : canVote
-                  ? "bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white"
-                  : "bg-white/[0.02] text-zinc-600",
-            )}>
-            <ChevronUp className={cn("h-4 w-4", hasVoted && "fill-current")} />
-            <span className='tabular-nums'>{nomination.voteCount ?? 0}</span>
-          </button>
-        </TooltipTrigger>
-        {(nomination.voters?.length ?? 0) > 0 && (
-          <TooltipContent
-            side='left'
-            className='max-w-xs p-3'>
-            <div className='space-y-1'>
-              <p className='mb-1 text-xs font-semibold text-black/60'>
-                {t("ballot.voted_by")}
-              </p>
-              {nomination.voters?.map((voter) => (
-                <UserTooltip key={voter.id} userId={voter.id}>
-                  <div className='cursor-pointer text-[11px] text-black/70 hover:text-black'>
-                    {voter.name}
-                  </div>
-                </UserTooltip>
-              ))}
-            </div>
-          </TooltipContent>
-        )}
-      </Tooltip>
+      {/* A phone row has no room for the faces — there they are in the preview
+          the row opens. */}
+      <VoterStack
+        voters={nomination.voters ?? []}
+        currentUserId={currentUserId}
+        className='relative z-10 hidden sm:flex'
+      />
+
+      <button
+        type='button'
+        onClick={onToggleVote}
+        disabled={!hasVoted && !canVote}
+        aria-pressed={hasVoted}
+        className={cn(
+          "relative z-10 flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-bold transition-all active:scale-95",
+          hasVoted
+            ? "bg-amber-400/15 text-amber-300 hover:bg-amber-400/25"
+            : canVote
+              ? "bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white"
+              : "bg-white/[0.02] text-zinc-600",
+        )}>
+        <ChevronUp className={cn("h-4 w-4", hasVoted && "fill-current")} />
+        <span className='tabular-nums'>{nomination.voteCount ?? 0}</span>
+      </button>
     </div>
   );
 };
@@ -190,6 +175,7 @@ export const VotingBoard = ({
   nominations,
   currentUserId,
   userName,
+  userAvatar,
 }: VotingBoardProps) => {
   const { t } = useTranslation("challenges");
   const intlLocale = useIntlLocale();
@@ -221,7 +207,7 @@ export const VotingBoard = ({
       toast.error(t("ballot.out_of_votes", { count: VOTES_PER_USER }));
       return;
     }
-    toggleVote({ nomination, userId: currentUserId, userName });
+    toggleVote({ nomination, userId: currentUserId, userName, userAvatar });
   };
 
   const handleNominate = async (song: Song) => {
@@ -230,7 +216,7 @@ export const VotingBoard = ({
       toast.error(t("ballot.out_of_votes", { count: VOTES_PER_USER }));
       return;
     }
-    await nominate({ song, userId: currentUserId, userName });
+    await nominate({ song, userId: currentUserId, userName, userAvatar });
     setIsNominateOpen(false);
   };
 
@@ -291,6 +277,7 @@ export const VotingBoard = ({
               <NominationRow
                 nomination={nomination}
                 index={index}
+                currentUserId={currentUserId}
                 hasVoted={
                   !!currentUserId &&
                   (nomination.voters ?? []).some((v) => v.id === currentUserId)
@@ -312,6 +299,8 @@ export const VotingBoard = ({
           preview
             ? {
                 count: preview.voteCount ?? 0,
+                voters: preview.voters ?? [],
+                currentUserId,
                 hasVoted: previewHasVoted,
                 canVote: !!currentUserId && votesLeft > 0,
                 onToggle: () => handleToggleVote(preview),

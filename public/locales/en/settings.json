@@ -128,7 +128,29 @@
     "subtitle": "How your daily streak is counted.",
     "label": "Rest day",
     "description": "One missed day a week (Monday to Sunday) won't break your streak, though it won't add a day either. Two missed days in a row always end it.",
-    "error": "Couldn't save. Try again."
+    "error": "Couldn't save. Try again.",
+    "holiday": {
+      "label": "Holiday",
+      "description": "Away without a guitar? Plan up to {{count}} days and your streak waits for you.",
+      "upcoming": "{{from}} – {{to}}. Your streak waits; back on {{back}}.",
+      "active": "On holiday until {{to}}. Your streak waits; back on {{back}}.",
+      "plan": "Plan a holiday",
+      "cancel": "Cancel holiday",
+      "end": "End holiday",
+      "dialog_title": "Plan a holiday",
+      "dialog_description": "Pick the days you'll be away, up to {{count}} at a time, starting today or later. They won't add to your streak, but they won't break it either. Practise anyway and the day counts as usual.",
+      "pick": "Pick the first and last day away.",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "save": "Save holiday",
+      "errors": {
+        "past": "Holidays can only start today or later.",
+        "order": "Pick the first and last day.",
+        "too_long": "Up to {{count}} days at a time.",
+        "overlap": "That overlaps a holiday you already have.",
+        "year_cap": "Up to {{count}} holiday days a year."
+      }
+    }
   },
   "daily_goal": {
     "title": "Daily goal",

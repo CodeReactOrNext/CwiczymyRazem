@@ -16,9 +16,10 @@ import { firebaseGetUserRaprotsLogs } from "feature/logs/services/getUserRaprots
 import { useCommunityDrawer } from "feature/logsBox/hooks/useCommunityDrawer";
 import { SupportBadge } from "feature/supportTeam/components/SupportBadge";
 import { useSupportTeam } from "feature/supportTeam/hooks/useSupportTeam";
+import { useHolidayReturn } from "hooks/useHolidayReturn";
 import { useTranslation } from "hooks/useTranslation";
 import type { ActivityPreview } from "layouts/LogsBoxLayout/components/Logs/ActivityStartModal";
-import { Clock, ExternalLink, Flame, Leaf, Music, Trophy,X } from "lucide-react";
+import { Clock, ExternalLink, Flame, Leaf, Music, TreePalm, Trophy,X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -27,7 +28,7 @@ import type { CurrentActivityInterface } from "types/api.types";
 import { convertMsToHM } from "utils/converter";
 import type { UserTooltipData } from "utils/firebase/client/firebase.utils";
 import { firebaseGetUserTooltipData } from "utils/firebase/client/firebase.utils";
-import { getReconciledStreak, hasRestDays } from "utils/gameLogic";
+import { getReconciledStreak, getStreakRules } from "utils/gameLogic";
 
 const StatsBox = ({
   Icon,
@@ -78,6 +79,7 @@ export const UserTooltip = ({
   const [reconciledStreak, setReconciledStreak] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const { t } = useTranslation(["common", "ui"]);
+  const holidayBack = useHolidayReturn(userData?.statistics);
   const isMobile = useResponsiveStore((state) => state.isMobile);
   const [open, setOpen] = useState(false);
   // Where the phone card is portalled. Inside an open Radix dialog (the Community drawer) the
@@ -114,7 +116,7 @@ export const UserTooltip = ({
           const { dayWithoutBreak } = getReconciledStreak({
             actualDayWithoutBreak: data.statistics.actualDayWithoutBreak,
             lastReportDate: data.statistics.lastReportDate,
-            restDays: hasRestDays(data.statistics),
+            ...getStreakRules(data.statistics),
             reportDates: logs.map((log) =>
               log?.reportDate?.seconds
                 ? new Date(log.reportDate.seconds * 1000)
@@ -274,6 +276,13 @@ export const UserTooltip = ({
                   value={userData.statistics.habitCount}
                 />
               </div>
+
+              {holidayBack && (
+                <p className='relative z-10 flex items-center gap-1.5 text-xs font-medium text-black/60'>
+                  <TreePalm size={12} className='shrink-0' />
+                  {t("tooltip.on_holiday", { back: holidayBack })}
+                </p>
+              )}
 
               <Link
                 href={`/user/${userId}`}

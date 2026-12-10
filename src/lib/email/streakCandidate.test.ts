@@ -113,3 +113,26 @@ describe("evaluateStreakReminder", () => {
     ).toBeNull();
   });
 });
+
+describe("evaluateStreakReminder on holiday", () => {
+  it("sends nothing while the player is away", () => {
+    const stats = {
+      streakDays: 30,
+      lastPracticeLocalDay: "2026-08-15",
+      timeZone: "Europe/Warsaw",
+    };
+
+    expect(
+      evaluateStreakReminder(
+        { ...stats, streakHolidays: [{ from: "2026-08-16", to: "2026-08-20" }] },
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      evaluateStreakReminder(
+        { ...stats, streakHolidays: [{ from: "2026-08-17", to: "2026-08-20" }] },
+        NOW,
+      )?.variant,
+    ).toBe("d1");
+  });
+});

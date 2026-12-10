@@ -2,6 +2,7 @@ import { Button } from "assets/components/ui/button";
 import { Card } from "assets/components/ui/card";
 import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
+import { VoterStack } from "components/VoterStack/VoterStack";
 import { TrackPlayer } from "feature/improv/components/TrackPlayer";
 import {
   useRemoveImprovTrack,
@@ -70,6 +71,7 @@ const PoolRow = ({
       </div>
 
       <div className='ml-auto flex items-center gap-2'>
+        <VoterStack voters={track.voters} currentUserId={uid} />
         {canRemove && (
           <Button
             type='button'

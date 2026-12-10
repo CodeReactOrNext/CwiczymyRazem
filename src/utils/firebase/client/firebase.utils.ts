@@ -27,6 +27,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { getStorage, } from "firebase/storage";
+import type { StreakHoliday } from "utils/gameLogic/streakHolidays";
 
 import { firebaseApp } from "./firebase.config";
 import type {
@@ -238,6 +239,7 @@ export interface UserTooltipData {
     habitCount: number;
     lastReportDate: string;
     streakRestDays?: boolean;
+    streakHolidays?: StreakHoliday[];
     lvl: number;
     maxPoints: number;
     points: number;
@@ -285,6 +287,7 @@ export const firebaseGetUserTooltipData = async (
         habitCount: userData.statistics.habitsCount || 0,
         lastReportDate: userData.statistics.lastReportDate || "",
         streakRestDays: userData.statistics.streakRestDays,
+        streakHolidays: userData.statistics.streakHolidays,
         lvl: userData.statistics.lvl || 0,
         maxPoints: userData.statistics.maxPoints || 0,
         points: userData.statistics.points || 0,

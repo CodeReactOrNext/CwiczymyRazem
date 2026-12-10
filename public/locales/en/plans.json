@@ -186,5 +186,18 @@
     "exercise_added": "Exercise added",
     "pick_exercise": "Pick this exercise",
     "added_minutes": "Added · {{time}}"
+  },
+  "break": {
+    "title": "Break",
+    "add": "Add break"
+  },
+  "rests": {
+    "title": "Rests",
+    "hint": "Play a round, rest your hand, play on",
+    "play": "Play",
+    "rest": "Rest",
+    "total": "{{play}} of playing + {{rest}} of rest",
+    "too_short": "One round fills the whole time, so there is no rest",
+    "summary": "{{play}} on, {{rest}} off"
   }
 }

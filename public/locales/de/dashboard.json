@@ -197,7 +197,8 @@
     "practice_now": "Jetzt üben",
     "rest_free": "Ruhetag verfügbar. Lass diese Woche einen Tag aus, und deine Serie bleibt.",
     "rest_used": "Der Ruhetag dieser Woche ist verbraucht. Der nächste kommt am Montag.",
-    "rest_yesterday": "Gestern war dein Ruhetag. Spiel heute, damit die Serie hält."
+    "rest_yesterday": "Gestern war dein Ruhetag. Spiel heute, damit die Serie hält.",
+    "on_holiday": "Du bist im Urlaub. Deine Serie wartet, bis du zurück bist."
   },
   "rank": {
     "title": "Dein Rang",

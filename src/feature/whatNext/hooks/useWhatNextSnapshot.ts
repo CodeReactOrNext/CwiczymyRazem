@@ -76,7 +76,7 @@ import type {
 import { useRewardLedger } from "hooks/useRewardLedger";
 import { useEffect, useMemo, useState } from "react";
 import { useAppSelector } from "store/hooks";
-import { getReconciledStreak, hasRestDays } from "utils/gameLogic";
+import { getReconciledStreak, getStreakRules } from "utils/gameLogic";
 import {
   getLocalDayEnd,
   getServerMonthEnd,
@@ -305,7 +305,7 @@ export const useWhatNextSnapshot = (
             actualDayWithoutBreak: stats.actualDayWithoutBreak ?? 0,
             lastReportDate: stats.lastReportDate ?? "",
             reportDates: logs.map(logDate),
-            restDays: hasRestDays(stats),
+            ...getStreakRules(stats),
           });
           return {
             dayWithoutBreak: reconciled.dayWithoutBreak,

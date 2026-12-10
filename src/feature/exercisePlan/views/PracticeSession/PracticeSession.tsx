@@ -45,9 +45,11 @@ import { useDeviceMetronome } from "../../components/Metronome/hooks/useDeviceMe
 import { DEFAULT_ACCENT_PATTERN, stepsPerBeat } from "../../components/Metronome/utils/accentPattern";
 import { getCountInDurationMs } from "../../components/Metronome/utils/countInDuration";
 import { deriveMetronomeGrid } from "../../components/Metronome/utils/meterGrid";
-import type { ExercisePlan } from "../../types/exercise.types";
+import type { ExercisePlan, RestSetting } from "../../types/exercise.types";
 import { hasLeaderboard } from "../../utils/hasLeaderboard";
 import { isClickAnsweredMode, isWholeNeckHunt } from "../../utils/huntModes";
+import { getBreakAfter } from "../../utils/planBreaks";
+import { supportsRests } from "../../utils/rests";
 import { SONG_TAB_METRONOME_SPEED } from "../../utils/songToExercise";
 import { DesktopSessionView } from "./components/DesktopSessionView";
 import { EarRiddleStrip } from "./components/EarRiddleStrip";
@@ -61,7 +63,8 @@ import { PracticeLoadingScreen } from "./components/PracticeLoadingScreen";
 import { PlanHalfwayPanel, RunSummaryPanel } from "./components/RunSummaryPanel";
 import { SessionDialogs } from "./components/SessionDialogs";
 import { gpLoadingSteps, isStillLoading } from "./components/SessionLoadingSteps";
-import { BarDrillStrip, getVerdictTone, RunVerdictStrip } from "./components/SessionVerdict";
+import { BreakPanel, BreakStrip, RestPanel, RestStrip } from "./components/SessionPauses";
+import { BarDrillStrip, getVerdictTone, RunVerdictStrip, type SessionVerdictSlot } from "./components/SessionVerdict";
 import { SongSectionMapPanel } from "./components/SongSectionMapPanel";
 import type { StartGateMic } from "./components/StartGate";
 import { useTablatureSettings } from "./components/tablatureSettings";
@@ -73,6 +76,7 @@ import { BpmProgressProvider } from "./contexts/BpmProgressContext";
 import { GuitarTuningProvider } from "./contexts/GuitarTuningContext";
 import type { NoteMatchingHandle, NoteMatchingSnapshot } from "./contexts/NoteMatchingContext";
 import { CLICK_EXAM_MISTAKE_LIMIT, NoteMatchingProvider } from "./contexts/NoteMatchingContext";
+import { RestsProvider } from "./contexts/RestsContext";
 import { SessionUIProvider } from "./contexts/SessionUIContext";
 import { TabOverlayProvider } from "./contexts/TabOverlayContext";
 import { TimerProvider, useTimerContext } from "./contexts/TimerContext";
@@ -110,6 +114,7 @@ import type { NoteJudgement } from "./hooks/useNoteMatching";
 import { usePlaybackLeakGuard } from "./hooks/usePlaybackLeakGuard";
 import { usePlaybackReducer } from "./hooks/usePlaybackReducer";
 import { usePracticeSessionState } from "./hooks/usePracticeSessionState";
+import { useRestCycle } from "./hooks/useRestCycle";
 import { useRiddleSequenceMatcher } from "./hooks/useRiddleSequenceMatcher";
 import { useScoreSaving } from "./hooks/useScoreSaving";
 import { useSessionAudio } from "./hooks/useSessionAudio";
@@ -125,6 +130,7 @@ import type { FreePlayFrame } from "./utils/freePlay";
 import { buildLearnSteps } from "./utils/learnSteps";
 import type { PlanRun, SessionRun } from "./utils/planRuns";
 import { toPlanRun } from "./utils/planRuns";
+import { restCut } from "./utils/restCut";
 import { getRunVerdict, isPlanHalfway } from "./utils/runVerdict";
 import { retuneTabPitch, shiftTabPitch } from "./utils/shiftTabPitch";
 import { tabPlayUntil } from "./utils/tabPlayUntil";
@@ -872,6 +878,39 @@ const PracticeSessionInner = ({
     syncsGuitar: !isExamMode && !isEarTrainingRiddle,
   });
 
+  // ── Rests ─────────────────────────────────────────────────────────────────
+  // The exercise played in rounds with a rest between them. The plan's own
+  // setting opens it; without one, the player's last choice for the exercise.
+  const canRest = supportsRests(activeExercise) && !freeMode && exerciseDurationSeconds > 0
+    && !isExamMode && !isGoalMode && !plan.duel && !plan.recording && !challengeRun;
+  const [pickedRests, setPickedRests] = useState<Record<string, RestSetting | null>>({});
+  const openingRests = useMemo(
+    () => planExercise.rests ?? loadPracticeSessionSettings(currentExercise.id)?.rests ?? null,
+    [planExercise.rests, currentExercise.id],
+  );
+  const pickedHere = pickedRests[currentExercise.id];
+  const restSetting = pickedHere === undefined ? openingRests : pickedHere;
+  const changeRests = useCallback((next: RestSetting | null) => {
+    setPickedRests((picked) => ({ ...picked, [currentExercise.id]: next }));
+    // A routine's rests belong to the routine; switched off here, they are off for today.
+    if (!planExercise.rests) savePracticeSessionSettings(currentExercise.id, { rests: next });
+  }, [currentExercise.id, planExercise.rests]);
+  const restsValue = useMemo(
+    () => (canRest ? { setting: restSetting, onChange: changeRests, minutes: exerciseDurationSeconds / 60 } : null),
+    [canRest, restSetting, changeRests, exerciseDurationSeconds],
+  );
+  const resumeRunRef = useRef(() => {});
+  const rest = useRestCycle({
+    setting: canRest && !isDrilling && !showSuccessView && !isSubmittingReport && !reportResult ? restSetting : null,
+    exerciseId: currentExercise.id,
+    durationSeconds: exerciseDurationSeconds,
+    timer,
+    isPlaying,
+    onRest: () => { stopTimer(); metronome.stopMetronome(); },
+    onResume: () => resumeRunRef.current(),
+  });
+  const { restAt, barLineRef: restBarLineRef } = rest;
+
   // ── The tab ends with the time ────────────────────────────────────────────
   // A looping tab used to run straight into the time-up, so the last bars on
   // the board were ones nobody could finish. Each time playback starts, the
@@ -893,6 +932,7 @@ const PracticeSessionInner = ({
     ? examBackingDurationSec
     : null;
   useEffect(() => {
+    restBarLineRef.current = null;
     const ctx = metronome.audioContext;
     if ((!cutsTabAtTimeUp && examBackingEndSec == null) || !isAudioPlaying || !ctx || effectiveAudioStartTime == null) {
       setTabPlayUntil(null);
@@ -909,12 +949,24 @@ const PracticeSessionInner = ({
     }
     // Both clocks are read at the same moment, so the answer is right whenever
     // this runs — at the first beat, after a resume, after a re-anchor.
-    const remainingSec = exerciseDurationSeconds - timer.getTime() / 1000;
-    const endSec = ctx.currentTime - effectiveAudioStartTime + remainingSec;
+    const elapsedSec = timer.getTime() / 1000;
+    const playedSec = ctx.currentTime - effectiveAudioStartTime;
+    // A rest comes sooner: the tab stops on the bar line it starts at.
+    if (restAt !== null) {
+      const cut = restCut(activeTablature, sessionTempoRuler, effectiveBpm, playedSec + restAt - elapsedSec);
+      const cutSec = cut ? (cut.warped * 60) / effectiveBpm : 0;
+      if (cut && cutSec > playedSec + 1) {
+        setTabPlayUntil(cut);
+        restBarLineRef.current = () => ctx.currentTime - effectiveAudioStartTime >= cutSec;
+        return;
+      }
+    }
+    const endSec = playedSec + exerciseDurationSeconds - elapsedSec;
     setTabPlayUntil(tabPlayUntil(activeTablature, sessionTempoRuler, effectiveBpm, endSec));
   }, [
     cutsTabAtTimeUp, examBackingEndSec, isAudioPlaying, metronome.audioContext, effectiveAudioStartTime,
     exerciseDurationSeconds, timer, activeTablature, sessionTempoRuler, effectiveBpm, setTabPlayUntil,
+    restAt, restBarLineRef,
   ]);
   useEffect(() => () => setTabPlayUntil(null), [setTabPlayUntil]);
 
@@ -1478,6 +1530,20 @@ const PracticeSessionInner = ({
 
   // ── Controls & handlers ───────────────────────────────────────────────────
 
+  // ── The break between two exercises ───────────────────────────────────────
+  // Taken on the way out of an exercise that was really practised. The next one
+  // is already on screen under it, and waits for the player.
+  const [breakState, setBreakState] = useState<{ index: number; endsAt: number } | null>(null);
+  const takeBreak = useCallback(() => {
+    const minutes = isExamMode || !completedExercises.includes(currentExerciseIndex)
+      ? null
+      : getBreakAfter(plan.exercises, currentExerciseIndex);
+    if (minutes) setBreakState({ index: currentExerciseIndex + 1, endsAt: Date.now() + minutes * 60_000 });
+  }, [isExamMode, completedExercises, currentExerciseIndex, plan.exercises]);
+  const activeBreak = breakState?.index === currentExerciseIndex && !isWrappingUp ? breakState : null;
+  // Gone to another exercise, or started playing: that break is over.
+  if (breakState && (isPlaying || breakState.index !== currentExerciseIndex)) setBreakState(null);
+
   // A challenge run stays at full speed, so the speed picker changes nothing there.
   const ignoreSpeedChange = useCallback<typeof setSpeedMultiplier>(() => {}, []);
 
@@ -1491,7 +1557,7 @@ const PracticeSessionInner = ({
     // A verdict holds the focus on Continue (Finish), so Space is its.
     shortcutsDisabled: !!bossFight?.isOver || !!bossFight?.isHolding
       || (sessionPhase !== "ready" && !(sessionPhase === "mic_prompt" && micAskedOnGate))
-      || (showsVerdict && !isDrilling) || isQuizVerdictShown,
+      || (showsVerdict && !isDrilling) || isQuizVerdictShown || !!activeBreak,
     isPlaying: isRunning, stopTimer: stopRun, startTimer, resetTimer, metronome,
     currentExercise, currentExerciseIndex, isLastExercise, jumpToExercise,
     handleNextExercise, restartFullSession,
@@ -1499,11 +1565,12 @@ const PracticeSessionInner = ({
     isAudioMuted, setIsAudioMuted, hasBacking, speedMultiplier,
     setSpeedMultiplier: challengeRun ? ignoreSpeedChange : setSpeedMultiplier,
     setEarTrainingScore, setIsRiddleGuessed, handleRevealRiddle,
-    saveCurrentScores, isCurrentExercisePlayedOut, noteMatchingHandle, loopsCompletedRef,
+    saveCurrentScores, isCurrentExercisePlayedOut, onMovedOn: takeBreak, noteMatchingHandle, loopsCompletedRef,
     tabRestartKey, setTabRestartKey,
     learnMode: learnEnabled,
     startHold: challengeRun ? videoStartHold : null,
   });
+  useEffect(() => { resumeRunRef.current = handleToggleTimer; }, [handleToggleTimer]);
   const { onVideoPaused, onVideoPlay } = useVideoTransport({
     player: challengeVideo,
     isRunning,
@@ -1656,7 +1723,24 @@ const PracticeSessionInner = ({
         )
       : currentRun ? <RunSummaryPanel run={currentRun} /> : undefined;
 
-  const sessionVerdict = drill
+  const sessionVerdict: SessionVerdictSlot | undefined = activeBreak
+    ? {
+        kind: "break",
+        tone: "plain",
+        strip: (
+          <BreakStrip
+            nextTitle={currentExercise.songData?.title ?? currentExercise.title}
+            onMoreTime={() => setBreakState({
+              ...activeBreak,
+              // A minute from now, once it has run out.
+              endsAt: Math.max(activeBreak.endsAt, Date.now()) + 60_000,
+            })}
+            onContinue={() => setBreakState(null)}
+          />
+        ),
+        panel: <BreakPanel endsAt={activeBreak.endsAt} />,
+      }
+    : drill
     ? {
         tone: drill.passes >= DRILL_PASSES ? "good" as const : "plain" as const,
         strip: (
@@ -1690,7 +1774,14 @@ const PracticeSessionInner = ({
           ),
           panel: runPanel,
         }
-      : undefined;
+      : rest.endsAt !== null
+        ? {
+            kind: "rest",
+            tone: "plain",
+            strip: <RestStrip round={rest.nextRound} rounds={rest.rounds} onSkip={rest.resume} />,
+            panel: <RestPanel endsAt={rest.endsAt} />,
+          }
+        : undefined;
 
   // ── Boss fight ────────────────────────────────────────────────────────────
 
@@ -1901,6 +1992,7 @@ const PracticeSessionInner = ({
     <BpmProgressProvider exercise={currentExercise}>
     <SessionUIProvider onOpenMicSetup={handleRecalibrate} onQuizContinue={continueQuiz}>
     <TabOverlayProvider value={tabOverlayValue}>
+    <RestsProvider value={restsValue}>
     <>
       {/* Intro splash that always plays on session mount, then parts open
           (door-reveal) to show the session beneath. */}
@@ -2165,6 +2257,7 @@ const PracticeSessionInner = ({
       <TuningSettingsModal />
       <OutputStalledNotice />
     </>
+    </RestsProvider>
     </TabOverlayProvider>
     </SessionUIProvider>
     </BpmProgressProvider>

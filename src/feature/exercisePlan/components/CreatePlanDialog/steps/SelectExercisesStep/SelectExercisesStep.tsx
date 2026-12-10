@@ -19,7 +19,8 @@ import {
   communityExerciseId,
   communityToExercise,
 } from "feature/communityExercises/utils/communityToExercise";
-import type { Exercise, SongPracticeMode } from "feature/exercisePlan/types/exercise.types";
+import type { Exercise, RestSetting, SongPracticeMode } from "feature/exercisePlan/types/exercise.types";
+import { keepPlanSettings } from "feature/exercisePlan/utils/planBreaks";
 import { songToExercise } from "feature/exercisePlan/utils/songToExercise";
 import { ChordSelectionDialog } from "feature/exercisePlan/views/PracticeSession/components/ChordSelectionDialog";
 import { ScaleSelectionDialog } from "feature/exercisePlan/views/PracticeSession/components/ScaleSelectionDialog";
@@ -206,19 +207,24 @@ export const SelectExercisesStep = ({
     }
   };
 
-  const handleTimeConfirm = (exercise: Exercise, timeInMinutes: number) => {
+  /** A plan item in its new version, keeping the break after it and its rests. */
+  const replaceExercise = (id: string, next: Exercise) =>
+    onExercisesSelect(selectedExercises.map((e) => (e.id === id ? keepPlanSettings(e, next) : e)));
+
+  const handleTimeConfirm = (exercise: Exercise, timeInMinutes: number, rests: RestSetting | null) => {
     const isAlreadySelected = selectedExercises.some((e) => e.id === exercise.id);
+    const settings = { timeInMinutes, rests: rests ?? undefined };
     if (isAlreadySelected) {
-      onExercisesSelect(selectedExercises.map((e) => (e.id === exercise.id ? { ...e, timeInMinutes } : e)));
+      onExercisesSelect(selectedExercises.map((e) => (e.id === exercise.id ? { ...e, ...settings } : e)));
     } else {
-      onExercisesSelect([...selectedExercises, { ...exercise, timeInMinutes }]);
+      onExercisesSelect([...selectedExercises, { ...exercise, ...settings }]);
     }
     setPendingExercise(undefined);
   };
 
   const handleCustomExerciseCreate = (exercise: Exercise) => {
     if (customExerciseMode === "edit") {
-        onExercisesSelect(selectedExercises.map(e => e.id === exercise.id ? exercise : e));
+        replaceExercise(exercise.id, exercise);
     } else {
         onExercisesSelect([...selectedExercises, exercise]);
     }
@@ -262,7 +268,7 @@ export const SelectExercisesStep = ({
 
   const handleScaleGenerated = (generatedExercise: Exercise) => {
       if (editingBuiltinExercise) {
-         onExercisesSelect(selectedExercises.map(e => e.id === editingBuiltinExercise.id ? generatedExercise : e));
+         replaceExercise(editingBuiltinExercise.id, generatedExercise);
       } else {
          onExercisesSelect([...selectedExercises, generatedExercise]);
       }
@@ -305,12 +311,8 @@ export const SelectExercisesStep = ({
   const handleSongConfirm = (timeInMinutes: number, mode: SongPracticeMode) => {
     if (!pendingSong) return;
     const item = songToExercise(pendingSong, timeInMinutes, mode);
-    const isAlreadySelected = selectedExercises.some((e) => e.id === item.id);
-    onExercisesSelect(
-      isAlreadySelected
-        ? selectedExercises.map((e) => (e.id === item.id ? item : e))
-        : [...selectedExercises, item]
-    );
+    if (selectedExercises.some((e) => e.id === item.id)) replaceExercise(item.id, item);
+    else onExercisesSelect([...selectedExercises, item]);
     setPendingSong(null);
   };
 
@@ -333,7 +335,7 @@ export const SelectExercisesStep = ({
 
   const handleChordGenerated = (generatedExercise: Exercise) => {
       if (editingBuiltinExercise) {
-         onExercisesSelect(selectedExercises.map(e => e.id === editingBuiltinExercise.id ? generatedExercise : e));
+         replaceExercise(editingBuiltinExercise.id, generatedExercise);
       } else {
          onExercisesSelect([...selectedExercises, generatedExercise]);
       }

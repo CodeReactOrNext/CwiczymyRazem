@@ -521,7 +521,11 @@
     "mods_pulled_many": "{{count}} modów wyjętych i odłożonych do schowka",
     "mods_pulled": "Wyjęte mody: {{count}}, odłożone do schowka",
     "merge_all": "Scal {{count}} z najlepszymi kopiami",
-    "merge_detail": "Poziomy przedmiotu dodane do kopii, które zostają. Bez Fame, bez części."
+    "merge_detail": "Poziomy przedmiotu dodane do kopii, które zostają. Bez Fame, bez części.",
+    "merge_traits_one": "{{count}} z cechą do wyboru zostaje w schowku",
+    "merge_traits_few": "{{count}} z cechą do wyboru zostają w schowku",
+    "merge_traits_many": "{{count}} z cechą do wyboru zostaje w schowku",
+    "merge_traits": "{{count}} z cechą do wyboru zostaje w schowku"
   },
   "equip": {
     "profile": "Profil",
@@ -1425,10 +1429,23 @@
     "close": "Zamknij",
     "dup_gain": "Duplikat · +{{gain}} lvl",
     "dup_tag": "Duplikat",
+    "dup_trait": "Duplikat · wybierz cechę w schowku",
     "new_tag": "Nowość",
     "merged_total": "Scalono — +{{gain}} lvl",
     "opening": "Otwieranie ×{{count}}...",
     "skip": "Pomiń"
+  },
+  "merge_traits": {
+    "title_one": "Która cecha zostaje?",
+    "title_few": "Które cechy zostają?",
+    "title_many": "Które cechy zostają?",
+    "title_other": "Które cechy zostają?",
+    "body_one": "Obie kopie ({{name}}) mają cechy. Na scalonej zostanie {{count}} cecha, reszta przepadnie na zawsze.",
+    "body_few": "Obie kopie ({{name}}) mają cechy. Na scalonej zostaną {{count}} cechy, reszta przepadnie na zawsze.",
+    "body_many": "Obie kopie ({{name}}) mają cechy. Na scalonej zostanie {{count}} cech, reszta przepadnie na zawsze.",
+    "body_other": "Obie kopie ({{name}}) mają cechy. Na scalonej zostanie {{count}} cechy, reszta przepadnie na zawsze.",
+    "on_best": "Na najlepszej kopii",
+    "on_duplicate": "Na kopii, którą scalasz"
   },
   "merge_anim": {
     "caption": "Scalam duplikat z twoją najlepszą kopią: {{name}}",

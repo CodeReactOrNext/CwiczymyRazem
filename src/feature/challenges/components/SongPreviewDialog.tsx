@@ -7,6 +7,8 @@ import {
 } from "assets/components/ui/dialog";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
+import { VoterStack } from "components/VoterStack/VoterStack";
+import type { ChallengeVoter } from "feature/challenges/types/challenge.types";
 import { TierPick } from "feature/songs/components/SongsGrid/TierBadge";
 import { SpotifyPlayer } from "feature/songs/components/SpotifyPlayer";
 import { useSong } from "feature/songs/hooks/useSong";
@@ -34,6 +36,8 @@ interface SongPreviewDialogProps {
    */
   vote?: {
     count: number;
+    voters: ChallengeVoter[];
+    currentUserId: string | null;
     hasVoted: boolean;
     canVote: boolean;
     onToggle: () => void;
@@ -114,6 +118,17 @@ export const SongPreviewDialog = ({
                 <ExternalLink className='h-4 w-4 shrink-0' />
                 {t("preview.no_spotify")}
               </a>
+            )}
+
+            {vote && vote.voters.length > 0 && (
+              <div className='flex items-center justify-between gap-3'>
+                <p className='text-sm text-zinc-400'>{t("ballot.voted_by")}</p>
+                <VoterStack
+                  voters={vote.voters}
+                  currentUserId={vote.currentUserId}
+                  max={6}
+                />
+              </div>
             )}
 
             <div className='flex items-center gap-3'>

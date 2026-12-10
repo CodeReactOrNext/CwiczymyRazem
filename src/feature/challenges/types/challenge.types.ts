@@ -123,6 +123,12 @@ export interface ChallengeSubmission {
   createdAt: Timestamp;
 }
 
+export interface ChallengeVoter {
+  id: string;
+  name: string;
+  avatar?: string | null;
+}
+
 export interface ChallengeNomination {
   /** `${challengeId}__${songId}` — one nomination per song per cycle. */
   id: string;
@@ -137,7 +143,8 @@ export interface ChallengeNomination {
   nominatedBy: string;
   nominatedByName: string;
   voteCount: number;
-  voters: Array<{ id: string; name: string }>;
+  /** In the order they voted. Votes cast before 2026-12-10 carry no avatar. */
+  voters: ChallengeVoter[];
   createdAt: Timestamp;
   /** How many consecutive months this song didn't make the board. Increments each month it's not in top 5. Auto-cleaned at 3. */
   monthsWithoutBoardEntry?: number;

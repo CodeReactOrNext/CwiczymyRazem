@@ -123,6 +123,8 @@ interface BulkDuplicatesDialogProps {
    */
   mergeGain?: number;
   mergeCount?: number;
+  /** Copies a merge leaves in the stash, because the player picks their traits. */
+  mergeTraitCount?: number;
   onSell: () => void;
   onScrap?: () => void;
   onMerge?: () => void;
@@ -150,6 +152,7 @@ export const BulkDuplicatesDialog = ({
   salvagedCount = 0,
   mergeGain = 0,
   mergeCount = 0,
+  mergeTraitCount = 0,
   onSell,
   onScrap,
   onMerge,
@@ -303,9 +306,16 @@ export const BulkDuplicatesDialog = ({
                   : t("bulk.merge_all", { count: mergeCount })
               }
               detail={
-                <span className='text-xs text-zinc-400'>
-                  {t("bulk.merge_detail")}
-                </span>
+                <>
+                  <span className='text-xs text-zinc-400'>
+                    {t("bulk.merge_detail")}
+                  </span>
+                  {mergeTraitCount > 0 && (
+                    <span className='text-xs text-emerald-300/90'>
+                      {t("bulk.merge_traits", { count: mergeTraitCount })}
+                    </span>
+                  )}
+                </>
               }
               amount={mergeGain}
               mark={<Merge size={16} style={{ color: MERGE_COLOR }} />}

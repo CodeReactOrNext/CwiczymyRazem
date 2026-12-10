@@ -72,7 +72,7 @@ Obok przycisku Wykrywanie jest mała strzałka z rzeczami, których potrzebujesz
 
 ## Strojenie ma większe znaczenie, niż myślisz
 
-Wykrywanie porównuje to, co słyszy, z tym, czego oczekuje, więc musi wiedzieć, jak twoja gitara jest nastrojona. Przycisk strojenia w tym samym rzędzie obejmuje **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Open D**, **Open G** i **DADGAD**, a cele przesuwają się odpowiednio, więc granie tam, gdzie naturalnie byś grał, nadal się liczy.
+Wykrywanie porównuje to, co słyszy, z tym, czego oczekuje, więc musi wiedzieć, jak twoja gitara jest nastrojona. Przycisk strojenia w tym samym rzędzie obejmuje **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Drop B**, **Drop A#/Bb**, **Drop A**, **Drop G#/Ab**, **Open D**, **Open G** i **DADGAD**, a cele przesuwają się odpowiednio, więc granie tam, gdzie naturalnie byś grał, nadal się liczy.
 
 <BlogAlert type="warning">
 Niektóre ćwiczenia blokują strojenie, bo ćwiczenie ma sens tylko w stroju, dla którego zostało napisane. Gdy jest zablokowane, przycisk mówi o tym zamiast się otwierać.

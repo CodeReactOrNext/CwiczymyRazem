@@ -7,9 +7,11 @@ import { ArrowRight, Coffee } from "lucide-react";
 import Link from "next/link";
 import {
   getDailyStreakMultiplier,
+  getLocalDayKey,
   getReconciledStreak,
-  hasRestDays,
+  getStreakRules,
 } from "utils/gameLogic";
+import { getCurrentHoliday } from "utils/gameLogic/streakHolidays";
 
 import { WidgetHeader } from "./WidgetHeader";
 
@@ -23,13 +25,14 @@ export const StreakWidget = () => {
 
   // Same reconciliation as the This Week card: the activity log is the
   // timezone-correct source, the stored counter only fills in until it loads.
-  const restDays = hasRestDays(userStats);
+  const { restDays, holidays } = getStreakRules(userStats);
   const { dayWithoutBreak, didPracticeToday, restDayDates } =
     getReconciledStreak({
       actualDayWithoutBreak: userStats.actualDayWithoutBreak ?? 0,
       lastReportDate: userStats.lastReportDate ?? "",
       reportDates: activity.reportList.map((report) => report.date),
       restDays,
+      holidays,
     });
   const multiplier = getDailyStreakMultiplier(dayWithoutBreak);
 
@@ -37,6 +40,9 @@ export const StreakWidget = () => {
   // whether this week's is still free — and, the morning after one was taken,
   // that today has to count.
   const now = new Date();
+  const todayKey = getLocalDayKey(now);
+  const holiday = getCurrentHoliday(holidays, todayKey);
+  const onHoliday = !!holiday && holiday.from <= todayKey;
   const restedYesterday = restDayDates.some((day) => isYesterday(day));
   const restUsedThisWeek = restDayDates.some((day) =>
     isSameWeek(day, now, { weekStartsOn: 1 }),
@@ -71,13 +77,16 @@ export const StreakWidget = () => {
       <p className='mt-4 text-sm text-zinc-400'>
         {didPracticeToday
           ? t("streak.done_today")
-          : restedYesterday
-            ? t("streak.rest_yesterday")
-            : t("streak.not_yet")}
+          : onHoliday
+            ? t("streak.on_holiday")
+            : restedYesterday
+              ? t("streak.rest_yesterday")
+              : t("streak.not_yet")}
       </p>
 
       {/* The morning after a rest day the line above already says it. */}
       {restDays &&
+        !onHoliday &&
         dayWithoutBreak > 0 &&
         !(restedYesterday && !didPracticeToday) && (
           <p className='mt-2 flex items-start gap-1.5 text-xs text-zinc-500'>

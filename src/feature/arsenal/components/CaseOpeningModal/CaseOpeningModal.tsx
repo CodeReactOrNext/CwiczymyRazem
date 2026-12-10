@@ -279,7 +279,8 @@ export const CaseOpeningModal = ({
   useEffect(() => {
     if (!showReward) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isBusy) onClose();
+      // defaultPrevented: a dialog on top (the trait pick) took this Escape.
+      if (event.key === "Escape" && !event.defaultPrevented && !isBusy) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

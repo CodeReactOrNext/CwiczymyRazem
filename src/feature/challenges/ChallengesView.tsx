@@ -23,7 +23,7 @@ import {
   votingChallengeId,
 } from "feature/challenges/utils/challengeMonth";
 import { canEditPlayAlong } from "feature/challenges/utils/playAlongEditors";
-import { selectUserAuth, selectUserInfo, selectUserName } from "feature/user/store/userSlice";
+import { selectUserAuth, selectUserAvatar, selectUserInfo, selectUserName } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import { useIntlLocale } from "lib/i18n/dateLocale";
 import { History, Swords, Vote } from "lucide-react";
@@ -60,6 +60,7 @@ export const ChallengesView = () => {
 
   const userId = useAppSelector(selectUserAuth);
   const userName = useAppSelector(selectUserName) ?? "Player";
+  const userAvatar = useAppSelector(selectUserAvatar);
   const isAdmin = canEditPlayAlong(userId, useAppSelector(selectUserInfo)?.role);
 
   const { data: currentChallenge, isLoading: isLoadingChallenge } =
@@ -165,6 +166,7 @@ export const ChallengesView = () => {
               nominations={nominations}
               currentUserId={userId ?? null}
               userName={userName}
+              userAvatar={userAvatar}
             />
           )}
 

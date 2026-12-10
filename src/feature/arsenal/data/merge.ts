@@ -2,12 +2,15 @@ import type {
   EffectInventoryItem,
   GuitarRarity,
   InventoryItem,
+  ItemTrait,
   MergeOffer,
+  MergeTraitRef,
 } from "../types/arsenal.types";
 import { EFFECTS_BY_ID } from "./effectDefinitions";
 import { getEffectLevel } from "./effectStats";
 import { GUITARS_BY_ID } from "./guitarDefinitions";
 import { getItemLevel, RARITY_BUILD_GAIN } from "./itemStats";
+import { getMergeTraitChoice, resolveMergeTraits } from "./mergeTraits";
 
 /**
  * Duplicates level the copy you already own.
@@ -46,8 +49,13 @@ import { getItemLevel, RARITY_BUILD_GAIN } from "./itemStats";
  * ─── What can be folded away ────────────────────────────────────────────────
  *
  * The source is consumed, so it must not be in service, and it is never a Guitar
- * Builder guitar. Mods and traits on it are lost — a merge is not a teardown,
- * and scrapping is still the way to keep a mod.
+ * Builder guitar. Mods on it are lost — a merge is not a teardown, and scrapping
+ * is still the way to keep a mod.
+ *
+ * Traits are not lost quietly. When the two copies carry more of them than the
+ * merged one has room for, the player picks which stay (`data/mergeTraits`): a
+ * single merge passes that pick as `keepTraits`, and the sweep over every
+ * duplicate leaves such copies where they are.
  *
  * Workshop build levels are lost with it too, so a built copy only goes when the
  * player has said so: a single merge from the stash asks first and then passes
@@ -79,6 +87,7 @@ interface Mergeable {
   buildLevel?: number;
   mergeBonus?: number;
   mergeCount?: number;
+  traits?: ItemTrait[];
 }
 
 /** What a merge may consume beyond a plain copy. */
@@ -88,6 +97,11 @@ export interface MergeRules {
    * only a merge the player confirmed for that copy sets it.
    */
   discardBuilds?: boolean;
+  /**
+   * The traits the merged copy keeps, where the two carry more than fit. Only a
+   * merge of one copy can say; without it such a copy is left alone.
+   */
+  keepTraits?: readonly MergeTraitRef[];
 }
 
 /** Workshop build levels on this copy — what merging it away would throw out. */
@@ -193,11 +207,13 @@ export const getMergeOffer = <T extends Mergeable>(
   if (!target) return null;
 
   const levelBefore = kind.levelOf(target);
+  const traitChoice = getMergeTraitChoice(target, source);
   return {
     targetId: target.id,
     gain,
     levelBefore,
     levelAfter: levelBefore + gain,
+    ...(traitChoice ? { traitChoice } : {}),
   };
 };
 
@@ -212,6 +228,8 @@ export interface MergePlan<T extends Mergeable> {
   raised: T[];
   /** Sources that were left alone, and so are still in the stash. */
   skipped: string[];
+  /** The skipped ones that only wait for the player to pick a trait. */
+  awaitingTraits: string[];
 }
 
 /**
@@ -233,6 +251,7 @@ export const planMerge = <T extends Mergeable>(
   const sources = new Set(sourceIds);
   let list = [...items];
   const skipped: string[] = [];
+  const awaitingTraits: string[] = [];
   const raisedIds = new Set<string>();
   let merged = 0;
   let gained = 0;
@@ -256,6 +275,13 @@ export const planMerge = <T extends Mergeable>(
       continue;
     }
 
+    const traits = resolveMergeTraits(target, source, rules.keepTraits);
+    if (!traits) {
+      skipped.push(id);
+      awaitingTraits.push(id);
+      continue;
+    }
+
     list = list
       .filter((item) => item.id !== id)
       .map((item) =>
@@ -265,6 +291,8 @@ export const planMerge = <T extends Mergeable>(
               mergeBonus: (item.mergeBonus ?? 0) + gain,
               mergeCount:
                 (item.mergeCount ?? 0) + 1 + (source.mergeCount ?? 0),
+              // Only when there are any: Firestore refuses an undefined field.
+              ...(item.traits || traits.length > 0 ? { traits } : {}),
             }
           : item,
       );
@@ -279,6 +307,7 @@ export const planMerge = <T extends Mergeable>(
     gain: gained,
     raised: list.filter((item) => raisedIds.has(item.id)),
     skipped,
+    awaitingTraits,
   };
 };
 

@@ -3,7 +3,7 @@ import { useTranslation } from "hooks/useTranslation";
 import { toast } from "sonner";
 
 import { mergeDuplicates } from "../services/arsenal.service";
-import type { WorkshopKind } from "../types/arsenal.types";
+import type { MergeTraitRef, WorkshopKind } from "../types/arsenal.types";
 import { ARSENAL_QUERY_KEY } from "./useArsenalData";
 
 export interface MergeDuplicatesInput {
@@ -11,6 +11,8 @@ export interface MergeDuplicatesInput {
   itemIds: string[];
   /** Workshop levels on the copies may go — the player confirmed it. */
   discardBuilds?: boolean;
+  /** The traits the player picked to keep. Only for a merge of one copy. */
+  keepTraits?: MergeTraitRef[];
 }
 
 /**
@@ -25,8 +27,13 @@ export const useMergeDuplicates = ({ silent = false } = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ kind, itemIds, discardBuilds }: MergeDuplicatesInput) =>
-      mergeDuplicates(kind, itemIds, discardBuilds === true),
+    mutationFn: ({
+      kind,
+      itemIds,
+      discardBuilds,
+      keepTraits,
+    }: MergeDuplicatesInput) =>
+      mergeDuplicates(kind, itemIds, discardBuilds === true, keepTraits),
     onSuccess: (result) => {
       if (!silent) {
         toast.success(

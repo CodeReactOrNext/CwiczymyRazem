@@ -18,6 +18,7 @@ import {
   makeRatingData,
 } from "./index";
 import { getReminderHourUtc, isValidTimeZone } from "./localDay";
+import { getStreakHolidays } from "./streakHolidays";
 
 /**
  * Adds a report's per-skill time to the stored totals. The payload comes from
@@ -105,7 +106,8 @@ export const reportUpdateUserStats = ({
     actualDayWithoutBreak,
     userLastReportDate,
     didPracticeToday,
-    clientToday
+    clientToday,
+    getStreakHolidays(currentUserStats)
   );
 
   // Handle back-dated reports: update streak and lastReportDate when appropriate

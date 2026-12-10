@@ -543,8 +543,8 @@ export const StashInventory = ({
     [effectInventory, pedalboardItemIds],
   );
   // What folding every duplicate would do, worked out the way the server will.
-  // Copies that carry workshop levels are skipped there, so
-  // the figure the dialog quotes is the one that will actually be paid.
+  // Copies that carry workshop levels, or traits to choose from, are skipped
+  // there, so the figure the dialog quotes is the one that will actually be paid.
   const guitarMergePlan = useMemo(
     () => planMerge(data.inventory, guitarDuplicates.ids, GUITAR_MERGE),
     [data.inventory, guitarDuplicates.ids],
@@ -1924,6 +1924,10 @@ export const StashInventory = ({
         }
         mergeCount={
           bulk === "effect" ? effectMergePlan.merged : guitarMergePlan.merged
+        }
+        mergeTraitCount={
+          (bulk === "effect" ? effectMergePlan : guitarMergePlan)
+            .awaitingTraits.length
         }
         onSell={confirmBulkSell}
         onScrap={confirmBulkScrap}

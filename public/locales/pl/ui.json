@@ -14,5 +14,10 @@
   "using_desktop_app": "Korzysta z aplikacji na komputer",
   "free_cases": "Darmowe skrzynki: {{count}}",
   "free_case": "Darmowa skrzynka",
-  "daily_practice": "Codzienne ćwiczenia"
+  "daily_practice": "Codzienne ćwiczenia",
+  "voters": {
+    "title": "Głosowali",
+    "you": "Ty",
+    "show": "Pokaż, kto głosował ({{count}})"
+  }
 }

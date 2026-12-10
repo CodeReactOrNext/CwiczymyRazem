@@ -57,6 +57,7 @@ vi.mock("components/ActivityLog/hooks/useActivityLog", () => ({
   useActivityLog: () => ({ reportList: [] }),
 }));
 vi.mock("feature/user/store/userSlice", () => ({
+  selectCurrentUserStats: () => null,
   selectUserAuth: () => null,
   selectUserAvatar: () => null,
   setActivity: (payload: unknown) => ({ type: "setActivity", payload }),
@@ -70,7 +71,10 @@ vi.mock("feature/user/store/userSlice.questActions", () => ({
     payload,
   }),
 }));
-vi.mock("utils/gameLogic", () => ({ getClientReportContext: () => ({}) }));
+vi.mock("utils/gameLogic", () => ({
+  getClientReportContext: () => ({}),
+  getStreakRules: () => ({ restDays: false, holidays: [] }),
+}));
 
 const renderModal = () => {
   const onClose = vi.fn();

@@ -128,7 +128,29 @@
     "subtitle": "Wie deine Tagesserie gezählt wird.",
     "label": "Ruhetag",
     "description": "Ein verpasster Tag pro Woche (Montag bis Sonntag) beendet deine Serie nicht, verlängert sie aber auch nicht. Zwei verpasste Tage hintereinander beenden sie immer.",
-    "error": "Speichern fehlgeschlagen. Versuch es noch einmal."
+    "error": "Speichern fehlgeschlagen. Versuch es noch einmal.",
+    "holiday": {
+      "label": "Urlaub",
+      "description": "Unterwegs ohne Gitarre? Plane bis zu {{count}} Tage, und deine Serie wartet auf dich.",
+      "upcoming": "{{from}} – {{to}}. Deine Serie wartet; zurück am {{back}}.",
+      "active": "Im Urlaub bis {{to}}. Deine Serie wartet; zurück am {{back}}.",
+      "plan": "Urlaub planen",
+      "cancel": "Urlaub absagen",
+      "end": "Urlaub beenden",
+      "dialog_title": "Urlaub planen",
+      "dialog_description": "Wähle die Tage, an denen du weg bist, bis zu {{count}} am Stück, ab heute. Sie verlängern deine Serie nicht, beenden sie aber auch nicht. Spielst du trotzdem, zählt der Tag wie immer.",
+      "pick": "Wähle den ersten und den letzten Tag.",
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage",
+      "save": "Urlaub speichern",
+      "errors": {
+        "past": "Urlaub kann frühestens heute beginnen.",
+        "order": "Wähle den ersten und den letzten Tag.",
+        "too_long": "Höchstens {{count}} Tage am Stück.",
+        "overlap": "Das überschneidet sich mit einem geplanten Urlaub.",
+        "year_cap": "Höchstens {{count}} Urlaubstage pro Jahr."
+      }
+    }
   },
   "daily_goal": {
     "title": "Tagesziel",

@@ -19,6 +19,7 @@ import type {
   EmailNotificationPreferences,
 } from "types/api.types";
 import { db, firebaseUpdateUserDocument, storage } from "utils/firebase/client/firebase.utils";
+import type { StreakHoliday } from "utils/gameLogic/streakHolidays";
 import { shuffleUid } from "utils/user/shuffleUid";
 
 const auth = getAuth();
@@ -93,6 +94,12 @@ export const firebaseUpdateSoundCloudLink = async (soundCloudLink: string) => {
 export const firebaseUpdateStreakRestDays = async (enabled: boolean) => {
   const userDocRef = doc(db, "users", auth.currentUser?.uid!);
   await updateDoc(userDocRef, { "statistics.streakRestDays": enabled });
+};
+
+/** The whole list goes back each time, sorted (see streakHolidays). */
+export const firebaseUpdateStreakHolidays = async (holidays: StreakHoliday[]) => {
+  const userDocRef = doc(db, "users", auth.currentUser?.uid!);
+  await updateDoc(userDocRef, { "statistics.streakHolidays": holidays });
 };
 
 export const firebaseUpdateDailyGoalMinutes = async (minutes: number) => {

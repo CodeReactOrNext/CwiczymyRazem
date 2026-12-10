@@ -616,6 +616,27 @@ export interface MergeOffer {
   gain: number;
   levelBefore: number;
   levelAfter: number;
+  /** Set when traits would be lost: the player picks which stay before merging. */
+  traitChoice?: MergeTraitChoice;
+}
+
+/** One trait on either copy of a merge. */
+export interface MergeTraitOption {
+  /** The copy it sits on now: the target or the one being folded away. */
+  itemId: string;
+  trait: ItemTrait;
+}
+
+/** The traits of both copies, and how many of them the merged copy carries. */
+export interface MergeTraitChoice {
+  slots: number;
+  options: MergeTraitOption[];
+}
+
+/** A picked trait, as the client names it to the merge route. */
+export interface MergeTraitRef {
+  itemId: string;
+  traitId: string;
 }
 
 /** Several opens of one case, paid one by one. */
@@ -636,6 +657,8 @@ export interface MergeDuplicatesResult {
   rigLevel: number;
   /** The raised items, as stored now. */
   items: (InventoryItem | EffectInventoryItem)[];
+  /** Copies asked for but left in the stash. */
+  skipped: string[];
 }
 
 /** What the inventory route returns: the stash plus the wallet the shelf spends. */

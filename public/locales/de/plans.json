@@ -186,5 +186,18 @@
     "exercise_added": "Übung hinzugefügt",
     "pick_exercise": "Diese Übung wählen",
     "added_minutes": "Hinzugefügt · {{time}}"
+  },
+  "break": {
+    "title": "Pause",
+    "add": "Pause einfügen"
+  },
+  "rests": {
+    "title": "Ruhepausen",
+    "hint": "Eine Runde spielen, die Hand ausruhen, weiterspielen",
+    "play": "Spielen",
+    "rest": "Ausruhen",
+    "total": "{{play}} Spielen + {{rest}} Ruhe",
+    "too_short": "Eine Runde füllt die ganze Zeit, also gibt es keine Ruhepause",
+    "summary": "{{play}} spielen, {{rest}} Ruhe"
   }
 }

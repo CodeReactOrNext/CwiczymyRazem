@@ -37,7 +37,7 @@ import { toast } from "sonner";
 import { useAppDispatch, useAppSelector } from "store/hooks";
 import type { DailyQuestTaskType } from "types/api.types";
 import type { SkillsType } from "types/skillsTypes";
-import { getClientReportContext, hasRestDays } from "utils/gameLogic";
+import { getClientReportContext, getStreakRules } from "utils/gameLogic";
 
 const SKILL_OPTIONS: {
   id: SkillsType;
@@ -114,9 +114,7 @@ const LessonPracticeModal = ({
   const dispatch = useAppDispatch();
   const userAuth = useAppSelector(selectUserAuth);
   const userAvatar = useAppSelector(selectUserAvatar);
-  const restDays = useAppSelector((state) =>
-    hasRestDays(selectCurrentUserStats(state))
-  );
+  const currentUserStats = useAppSelector(selectCurrentUserStats);
   const { reportList } = useActivityLog(userAuth || "");
   const timer = useTimer();
   const [restored] = useState(() => loadLessonProgress(lesson.videoId));
@@ -243,7 +241,7 @@ const LessonPracticeModal = ({
       avatarUrl: userAvatar ?? null,
       ...getClientReportContext(
         ((reportList as any[]) ?? []).map((report) => report.date),
-        restDays,
+        getStreakRules(currentUserStats),
       ),
     };
 

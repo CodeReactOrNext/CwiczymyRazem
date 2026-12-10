@@ -831,6 +831,7 @@
     "read": "下のやり方を読んで始めましょう"
   },
   "progress": {
+    "break": "休憩: {{time}}",
     "go_to": "{{label}}へ移動"
   },
   "controls": {
@@ -1042,5 +1043,18 @@
   },
   "run_summary": {
     "next": "次"
+  },
+  "rests": {
+    "key": "小休止",
+    "hint": "休みを挟みながらラウンドで弾く",
+    "title": "休み",
+    "next_round": "次はラウンド{{round}}/{{rounds}}",
+    "skip": "スキップ",
+    "done": "完了"
+  },
+  "break": {
+    "title": "休憩",
+    "over": "いつでもどうぞ",
+    "more": "+1分"
   }
 }

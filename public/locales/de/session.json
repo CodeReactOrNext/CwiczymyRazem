@@ -763,6 +763,7 @@
     "read": "Lies die Anleitung unten, um loszulegen"
   },
   "progress": {
+    "break": "Pause: {{time}}",
     "go_to": "Gehe zu {{label}}"
   },
   "controls": {
@@ -987,5 +988,18 @@
     "col_timing": "Timing",
     "not_scored": "Nicht bewertet",
     "next": "Als Nächstes"
+  },
+  "rests": {
+    "key": "Ruhepausen",
+    "hint": "In Runden spielen, mit Ruhe dazwischen",
+    "title": "Ausruhen",
+    "next_round": "Als Nächstes Runde {{round}} von {{rounds}}",
+    "skip": "Überspringen",
+    "done": "Fertig"
+  },
+  "break": {
+    "title": "Pause",
+    "over": "Weiter, wenn du bereit bist",
+    "more": "+1 Min."
   }
 }

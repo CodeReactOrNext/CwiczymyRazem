@@ -511,7 +511,9 @@
     "mods_pulled_one": "{{count}} Mod ausgebaut und eingelagert",
     "mods_pulled": "{{count}} Mods ausgebaut und eingelagert",
     "merge_all": "{{count}} mit den besten Kopien verschmelzen",
-    "merge_detail": "Item-Level für die Kopien, die du behältst. Kein Fame, keine Teile."
+    "merge_detail": "Item-Level für die Kopien, die du behältst. Kein Fame, keine Teile.",
+    "merge_traits_one": "{{count}} mit wählbarem Merkmal bleibt im Lager",
+    "merge_traits": "{{count}} mit wählbarem Merkmal bleiben im Lager"
   },
   "equip": {
     "profile": "Profil",
@@ -1391,10 +1393,19 @@
     "close": "Schließen",
     "dup_gain": "Duplikat · +{{gain}} Lvl",
     "dup_tag": "Duplikat",
+    "dup_trait": "Duplikat · Merkmal im Lager wählen",
     "new_tag": "Neu",
     "merged_total": "Verschmolzen — +{{gain}} Lvl",
     "opening": "Öffne ×{{count}}...",
     "skip": "Überspringen"
+  },
+  "merge_traits": {
+    "title_one": "Welches Merkmal bleibt?",
+    "title_other": "Welche Merkmale bleiben?",
+    "body_one": "Beide Kopien von {{name}} haben Merkmale. Die verschmolzene behält {{count}}, der Rest ist endgültig weg.",
+    "body_other": "Beide Kopien von {{name}} haben Merkmale. Die verschmolzene behält {{count}}, der Rest ist endgültig weg.",
+    "on_best": "Auf deiner besten Kopie",
+    "on_duplicate": "Auf der Kopie, die du verschmilzt"
   },
   "merge_anim": {
     "caption": "Das Duplikat wird in deine beste Kopie verschmolzen: {{name}}",

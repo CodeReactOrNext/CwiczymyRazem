@@ -1,7 +1,9 @@
 import type { DropResult } from "@hello-pangea/dnd";
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import { toPlanRows } from "feature/exercisePlan/utils/planBreaks";
 
+import { BreakItem } from "./BreakItem";
 import { ExerciseItem } from "./ExerciseItem";
 
 interface ExerciseListProps {
@@ -17,6 +19,8 @@ export const ExerciseList = ({
   onMoveUp,
   onMoveDown,
 }: ExerciseListProps) => {
+  const rows = toPlanRows(exercises);
+
   return (
     <DragDropContext onDragEnd={onDragEnd}>
       <Droppable droppableId='exercises'>
@@ -25,22 +29,23 @@ export const ExerciseList = ({
             {...provided.droppableProps}
             ref={provided.innerRef}
             className='space-y-2'>
-            {exercises.map((exercise, index) => (
-              <Draggable
-                key={exercise.id}
-                draggableId={exercise.id}
-                index={index}>
-                {(provided) => (
-                  <ExerciseItem
-                    exercise={exercise}
-                    provided={provided}
-                    index={index}
-                    isFirst={index === 0}
-                    isLast={index === exercises.length - 1}
-                    onMoveUp={onMoveUp}
-                    onMoveDown={onMoveDown}
-                  />
-                )}
+            {rows.map((row, index) => (
+              <Draggable key={row.id} draggableId={row.id} index={index}>
+                {(provided) => {
+                  const placement = {
+                    provided,
+                    index,
+                    isFirst: index === 0,
+                    isLast: index === rows.length - 1,
+                    onMoveUp,
+                    onMoveDown,
+                  };
+                  return row.kind === "break" ? (
+                    <BreakItem minutes={row.minutes} {...placement} />
+                  ) : (
+                    <ExerciseItem exercise={row.exercise} {...placement} />
+                  );
+                }}
               </Draggable>
             ))}
             {provided.placeholder}

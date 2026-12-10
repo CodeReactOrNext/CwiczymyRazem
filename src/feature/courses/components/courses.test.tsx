@@ -30,7 +30,7 @@ vi.mock("feature/user/store/userSlice.asyncThunk", () => ({
   updateUserStats: ({ inputData }: { inputData: unknown }) => ({ type: "report", inputData }),
 }));
 vi.mock("components/ActivityLog/hooks/useActivityLog", () => ({ useActivityLog: () => ({ reportList: [] }) }));
-vi.mock("utils/gameLogic", () => ({ getClientReportContext: () => ({}), hasRestDays: () => false }));
+vi.mock("utils/gameLogic", () => ({ getClientReportContext: () => ({}), hasRestDays: () => false, getStreakRules: () => ({ restDays: false, holidays: [] }) }));
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));

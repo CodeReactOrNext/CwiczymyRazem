@@ -8,6 +8,7 @@ import type { SignUpCredentials } from "feature/user/view/SingupView/SingupView"
 import type { IdTokenResult } from "firebase/auth";
 import type { Timestamp } from "firebase/firestore";
 import type { FameDayState } from "utils/gameLogic/calculateSessionFame";
+import type { StreakHoliday } from "utils/gameLogic/streakHolidays";
 
 // Challenges removed
 
@@ -211,6 +212,12 @@ export interface StatisticsDataInterface {
    * player setting; absent means on, so only an explicit `false` turns it off.
    */
   streakRestDays?: boolean;
+  /**
+   * Planned holidays, local `YYYY-MM-DD` ranges, oldest first (see
+   * utils/gameLogic/streakHolidays). Kept for good: past ones still carry the
+   * streak they bridged.
+   */
+  streakHolidays?: StreakHoliday[];
   /** Daily practice goal in minutes (Home's "This week" line); absent means 15. */
   dailyGoalMinutes?: number;
   guitarStartDate: Timestamp | null;

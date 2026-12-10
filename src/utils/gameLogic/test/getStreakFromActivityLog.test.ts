@@ -271,3 +271,66 @@ describe("rest days", () => {
     );
   });
 });
+
+describe("holidays", () => {
+  // November 2026: the 2nd is a Monday.
+  const nov = (d: number) => localDate(2026, 10, d);
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => nov(from + i));
+  const keys = (dates: Date[]) => dates.map((d) => d.getDate());
+  const holidays = [{ from: "2026-11-10", to: "2026-11-20" }];
+
+  it("keeps the streak waiting while the player is away", () => {
+    const walk = getStreakWalk(range(2, 9), { holidays }, nov(15));
+
+    expect(walk.streak).toBe(8);
+    expect(walk.restDayDates).toEqual([]);
+  });
+
+  it("goes on from the same number after the holiday", () => {
+    expect(getStreakFromActivityLog(range(2, 9), { holidays }, nov(21))).toBe(8);
+    expect(
+      getStreakFromActivityLog([...range(2, 9), nov(21)], { holidays }, nov(21))
+    ).toBe(9);
+  });
+
+  it("counts a day played during the holiday as usual", () => {
+    expect(
+      getStreakFromActivityLog([...range(2, 9), nov(12)], { holidays }, nov(15))
+    ).toBe(9);
+  });
+
+  it("bridges without the rest-day setting", () => {
+    expect(
+      getStreakFromActivityLog(range(2, 9), { holidays, restDays: false }, nov(15))
+    ).toBe(8);
+  });
+
+  it("leaves the week's rest day free and needs it the day after", () => {
+    const walk = getStreakWalk(range(2, 9), { holidays }, nov(22));
+
+    expect(walk.streak).toBe(8);
+    expect(keys(walk.restDayDates)).toEqual([21]);
+    expect(getStreakFromActivityLog(range(2, 9), { holidays }, nov(23))).toBe(0);
+  });
+
+  it("joins a rest day right before the holiday", () => {
+    const walk = getStreakWalk([...range(2, 8), nov(21)], { holidays }, nov(21));
+
+    expect(walk.streak).toBe(8);
+    expect(keys(walk.restDayDates)).toEqual([9]);
+  });
+
+  it("still breaks on two missed days in a row after it", () => {
+    expect(
+      getStreakFromActivityLog([...range(2, 9), nov(23)], { holidays }, nov(23))
+    ).toBe(1);
+  });
+
+  it("counts the holiday into the longest run", () => {
+    const reports = [...range(2, 9), ...range(21, 25)];
+
+    expect(getLongestStreakFromActivityLog(reports, { holidays })).toBe(13);
+    expect(getLongestStreakFromActivityLog(reports)).toBe(8);
+  });
+});

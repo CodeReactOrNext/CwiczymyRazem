@@ -1,7 +1,9 @@
 import type { DropResult } from "@hello-pangea/dnd";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import { movePlanRow, toPlanRows } from "feature/exercisePlan/utils/planBreaks";
 import { useCallback } from "react";
 
+/** Moves the plan's rows — its exercises and the breaks between them. */
 interface UseExerciseReorderProps {
   exercises: Exercise[];
   onExercisesReorder: (exercises: Exercise[]) => void;
@@ -21,35 +23,23 @@ export const useExerciseReorder = ({
     (result: DropResult) => {
       if (!result.destination) return;
 
-      const items = Array.from(exercises);
-      const [reorderedItem] = items.splice(result.source.index, 1);
-      items.splice(result.destination.index, 0, reorderedItem);
-
-      onExercisesReorder(items);
+      onExercisesReorder(movePlanRow(exercises, result.source.index, result.destination.index));
     },
     [exercises, onExercisesReorder]
   );
 
   const handleMoveUp = useCallback(
     (index: number) => {
-      if (index === 0) return; 
-
-      const items = Array.from(exercises);
-      [items[index], items[index - 1]] = [items[index - 1], items[index]];
-
-      onExercisesReorder(items);
+      if (index === 0) return;
+      onExercisesReorder(movePlanRow(exercises, index, index - 1));
     },
     [exercises, onExercisesReorder]
   );
 
   const handleMoveDown = useCallback(
     (index: number) => {
-      if (index === exercises.length - 1) return; 
-
-      const items = Array.from(exercises);
-      [items[index], items[index + 1]] = [items[index + 1], items[index]];
-
-      onExercisesReorder(items);
+      if (index === toPlanRows(exercises).length - 1) return;
+      onExercisesReorder(movePlanRow(exercises, index, index + 1));
     },
     [exercises, onExercisesReorder]
   );

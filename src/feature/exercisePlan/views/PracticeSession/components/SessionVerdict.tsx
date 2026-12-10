@@ -24,6 +24,9 @@ export const VERDICT_GROUND: Record<VerdictTone, string> = {
 /** The answer to a run, as the session views take it: the strip on the bottom
  *  bar, and what the run came to laid over its tab (RunSummaryPanel). */
 export interface SessionVerdictSlot {
+  /** What holds the session up: the run's end, unless it is only a pause in it
+   *  ("rest") or a break between two exercises, which takes the whole screen. */
+  kind?: "rest" | "break";
   tone: VerdictTone;
   strip: ReactNode;
   panel?: ReactNode;

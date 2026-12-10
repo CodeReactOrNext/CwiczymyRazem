@@ -18,6 +18,7 @@ import type {
 import type { SkillsType } from "types/skillsTypes";
 import { getLocalDateKey } from "utils/converter";
 import { levelUpUser } from "utils/gameLogic/levelUpUser";
+import type { StreakHoliday } from "utils/gameLogic/streakHolidays";
 
 import {
   addCategoryMinutes,
@@ -188,6 +189,11 @@ const userSlice = createSlice({
     setStreakRestDays: (state, { payload }: PayloadAction<boolean>) => {
       if (state.currentUserStats) {
         state.currentUserStats.streakRestDays = payload;
+      }
+    },
+    setStreakHolidays: (state, { payload }: PayloadAction<StreakHoliday[]>) => {
+      if (state.currentUserStats) {
+        state.currentUserStats.streakHolidays = payload;
       }
     },
     setDailyGoalMinutes: (state, { payload }: PayloadAction<number>) => {
@@ -666,6 +672,7 @@ export const {
   addFame,
   setFame,
   setSelectedGuitar,
+  setStreakHolidays,
   setStreakRestDays,
   setDailyGoalMinutes,
   setFavoritePlan,

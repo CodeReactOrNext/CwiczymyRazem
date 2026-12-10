@@ -1,5 +1,6 @@
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import { removePlanExercise } from "feature/exercisePlan/utils/planBreaks";
 import type { GuitarSkillId } from "feature/skills/skills.types";
 import { useMemo, useState } from "react";
 
@@ -54,7 +55,7 @@ export const useExerciseSelection = ({
 
   const handleExerciseToggle = (exercise: Exercise) => {
     if (selectedExercises.find((e) => e.id === exercise.id)) {
-      onExercisesSelect(selectedExercises.filter((e) => e.id !== exercise.id));
+      onExercisesSelect(removePlanExercise(selectedExercises, exercise.id));
     } else {
       onExercisesSelect([...selectedExercises, exercise]);
     }

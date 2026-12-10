@@ -6,6 +6,7 @@ import {
   getHoursUntilLocalMidnight,
   getLocalDayKey,
 } from "utils/gameLogic/localDay";
+import { getStreakHolidays, isHolidayDay } from "utils/gameLogic/streakHolidays";
 
 import type { StreakEmailVariant } from "./templates/StreakReminderEmail";
 
@@ -24,6 +25,8 @@ export interface StreakCandidateStats {
   lastReportDate?: string;
   lastPracticeLocalDay?: string;
   timeZone?: string;
+  /** Planned holidays (see streakHolidays): no reminders while away. */
+  streakHolidays?: unknown;
 }
 
 export type StreakEmailType = "streak_d1" | "streak_d3";
@@ -94,6 +97,12 @@ export const evaluateStreakReminder = (
   // last practice reads as the future — the old `Math.abs` treated those as
   // lapsed and mailed them.
   if (daysSincePractice !== 1 && daysSincePractice !== 3) return null;
+
+  // On holiday the streak is waiting, not ending — nothing to remind about.
+  const todayKey = getLocalDayKey(now, statistics.timeZone);
+  if (isHolidayDay(todayKey, getStreakHolidays(statistics))) {
+    return null;
+  }
 
   const streakDays =
     asNonNegativeInt(statistics.streakDays) ??

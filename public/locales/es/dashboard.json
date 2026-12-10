@@ -197,7 +197,8 @@
     "practice_now": "Practicar ahora",
     "rest_free": "Día de descanso disponible. Sáltate un día esta semana y tu racha sigue.",
     "rest_used": "Ya usaste el día de descanso de esta semana. El siguiente llega el lunes.",
-    "rest_yesterday": "Ayer fue tu día de descanso. Toca hoy para mantener la racha."
+    "rest_yesterday": "Ayer fue tu día de descanso. Toca hoy para mantener la racha.",
+    "on_holiday": "Estás de vacaciones. Tu racha te espera hasta que vuelvas."
   },
   "rank": {
     "title": "Tu posición",

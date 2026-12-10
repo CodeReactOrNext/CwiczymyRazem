@@ -1,5 +1,5 @@
 import { getDisplayStreak } from "./getDisplayStreak";
-import { getStreakWalk } from "./getStreakFromActivityLog";
+import { getStreakWalk, type StreakRules } from "./getStreakFromActivityLog";
 
 /** Local calendar-day key (timezone-safe; never serializes through UTC). */
 const localDayKey = (d: Date): string =>
@@ -11,7 +11,7 @@ const toValidDate = (raw: Date | string | null | undefined): Date | null => {
   return isNaN(date.getTime()) ? null : date;
 };
 
-interface ReconciledStreakInput {
+interface ReconciledStreakInput extends StreakRules {
   actualDayWithoutBreak: number;
   lastReportDate: string;
   /** Practice instants from the activity log (`report.date`). */
@@ -25,8 +25,6 @@ interface ReconciledStreakInput {
    * session, which only "fixes itself" on a hard page refresh.
    */
   assumePracticedToday?: boolean;
-  /** The streak owner's rest-day setting (`statistics.streakRestDays`). */
-  restDays?: boolean;
 }
 
 export interface ReconciledStreak {
@@ -69,6 +67,7 @@ export const getReconciledStreak = (
     reportDates,
     assumePracticedToday = false,
     restDays = true,
+    holidays,
   }: ReconciledStreakInput,
   now: Date = new Date()
 ): ReconciledStreak => {
@@ -82,7 +81,10 @@ export const getReconciledStreak = (
   // already updated by that very submission (see reportUpdateUserState).
   if (validDates.length === 0) {
     return {
-      ...getDisplayStreak({ actualDayWithoutBreak, lastReportDate }, now),
+      ...getDisplayStreak(
+        { actualDayWithoutBreak, lastReportDate, holidays },
+        now
+      ),
       restDayDates: [],
     };
   }
@@ -97,7 +99,7 @@ export const getReconciledStreak = (
   // caller already knows today was just practiced and the log hasn't caught up.
   const { streak, restDayDates } = getStreakWalk(
     validDates,
-    { includeToday: assumePracticedToday, restDays },
+    { includeToday: assumePracticedToday, restDays, holidays },
     now
   );
 

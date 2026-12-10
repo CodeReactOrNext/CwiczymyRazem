@@ -30,7 +30,7 @@ import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
 import {
   getLongestStreakFromActivityLog,
-  hasRestDays,
+  getStreakRules,
 } from "utils/gameLogic";
 
 const ExportButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
@@ -72,7 +72,7 @@ const ProfileActivityPage = () => {
             (reportList ?? []).map(
               (report: { date: Date | string }) => report.date
             ),
-            { restDays: hasRestDays(userStats) }
+            getStreakRules(userStats)
           )
         ),
       }

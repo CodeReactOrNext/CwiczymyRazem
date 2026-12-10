@@ -186,5 +186,18 @@
     "exercise_added": "Ćwiczenie dodane",
     "pick_exercise": "Wybierz to ćwiczenie",
     "added_minutes": "Dodane · {{time}}"
+  },
+  "break": {
+    "title": "Przerwa",
+    "add": "Dodaj przerwę"
+  },
+  "rests": {
+    "title": "Odpoczynki",
+    "hint": "Grasz rundę, ręka odpoczywa, grasz dalej",
+    "play": "Granie",
+    "rest": "Odpoczynek",
+    "total": "{{play}} grania + {{rest}} odpoczynku",
+    "too_short": "Jedna runda zajmuje cały czas, więc nie ma odpoczynku",
+    "summary": "{{play}} grania, {{rest}} odpoczynku"
   }
 }

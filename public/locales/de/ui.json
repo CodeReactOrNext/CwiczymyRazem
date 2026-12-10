@@ -14,5 +14,10 @@
   "using_desktop_app": "Nutzt die Desktop-App",
   "free_cases": "{{count}} kostenlose Cases",
   "free_case": "Kostenloses Case",
-  "daily_practice": "Tägliches Üben"
+  "daily_practice": "Tägliches Üben",
+  "voters": {
+    "title": "Abgestimmt von",
+    "you": "Du",
+    "show": "Zeigen, wer abgestimmt hat ({{count}})"
+  }
 }

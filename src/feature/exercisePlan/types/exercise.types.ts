@@ -201,6 +201,12 @@ export type SongPracticeMode = "gp" | "sections";
 /** What a mic-scored run rewards on top of hitting the notes — see Exercise.scoringFocus. */
 export type ScoringFocus = "timing" | "pitch";
 
+/** Playing and resting in turns inside one exercise — see utils/rests. */
+export interface RestSetting {
+  playSeconds: number;
+  restSeconds: number;
+}
+
 export interface Exercise {
   id: string;
   premium?: boolean;
@@ -213,6 +219,12 @@ export interface Exercise {
   difficulty: DifficultyLevel;
   category: ExerciseCategory;
   timeInMinutes: number;
+  /** Plan items only: a break of this many minutes follows the item. Not part
+   *  of the practice time — every total keeps summing `timeInMinutes`. See
+   *  utils/planBreaks. */
+  breakAfter?: number;
+  /** Plan items only: the item is played in rounds with a rest between them. */
+  rests?: RestSetting;
   /** How long the exercise runs as a learning-path exam, when that differs from
    *  practice. Practice and the leaderboard keep `timeInMinutes`. */
   examTimeInMinutes?: number;

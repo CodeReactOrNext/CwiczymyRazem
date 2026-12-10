@@ -23,7 +23,7 @@ import { useAppDispatch, useAppSelector } from "store/hooks";
 import type { DailyQuestTaskType } from "types/api.types";
 import type { SkillsType } from "types/skillsTypes";
 import { convertMsToHM } from "utils/converter";
-import { getClientReportContext, hasRestDays } from "utils/gameLogic";
+import { getClientReportContext, getStreakRules } from "utils/gameLogic";
 
 import { courseSessionsQueryKey } from "../../hooks/useCourseSessions";
 import type { Course } from "../../types/course.types";
@@ -65,7 +65,7 @@ export const EndSessionDialog = ({ course, totalMs, lessons, onCancel, onLogged 
   const queryClient = useQueryClient();
   const userAuth = useAppSelector(selectUserAuth);
   const userAvatar = useAppSelector(selectUserAvatar);
-  const restDays = useAppSelector((state) => hasRestDays(selectCurrentUserStats(state)));
+  const currentUserStats = useAppSelector(selectCurrentUserStats);
   const { reportList } = useActivityLog(userAuth || "");
 
   const totalMinutes = Math.max(1, Math.round(totalMs / 60000));
@@ -125,7 +125,7 @@ export const EndSessionDialog = ({ course, totalMs, lessons, onCancel, onLogged 
       avatarUrl: userAvatar ?? null,
       ...getClientReportContext(
         ((reportList as { date: Date | string }[] | undefined) ?? []).map((report) => report.date),
-        restDays,
+        getStreakRules(currentUserStats),
       ),
     };
 

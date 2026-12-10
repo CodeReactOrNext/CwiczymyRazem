@@ -15,7 +15,7 @@ import posthog from 'posthog-js';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from 'store/hooks';
 import { getLocalDateKey } from 'utils/converter';
-import { getClientReportContext, hasRestDays } from 'utils/gameLogic';
+import { getClientReportContext, getStreakRules } from 'utils/gameLogic';
 
 import type { ExercisePlan } from '../../../types/exercise.types';
 import { sessionToolQuests } from '../utils/sessionToolQuests';
@@ -31,9 +31,7 @@ export const useSessionReporting = ({ plan, avatar, completedExercises }: UseSes
   const dispatch = useAppDispatch();
   const queryClient = useQueryClient();
   const userAuth = useAppSelector(selectUserAuth);
-  const restDays = useAppSelector((state) =>
-    hasRestDays(selectCurrentUserStats(state))
-  );
+  const currentUserStats = useAppSelector(selectCurrentUserStats);
   const { reportList } = useActivityLog(userAuth as string);
 
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
@@ -135,7 +133,7 @@ export const useSessionReporting = ({ plan, avatar, completedExercises }: UseSes
           ...(plan.boss?.clearedPhase && { bossRun: { bossId: plan.boss.id, phase: plan.boss.clearedPhase } }),
           ...getClientReportContext(
             ((reportList as any[]) ?? []).map((report) => report.date),
-            restDays
+            getStreakRules(currentUserStats)
           ),
         };
 
@@ -306,7 +304,7 @@ export const useSessionReporting = ({ plan, avatar, completedExercises }: UseSes
         setIsSubmittingReport(false);
       }
     },
-    [plan, avatar, completedExercises, dispatch, queryClient, reportList, restDays, userAuth]
+    [plan, avatar, completedExercises, dispatch, queryClient, reportList, currentUserStats, userAuth]
   );
 
   const activityDataToUse = useMemo(() => {

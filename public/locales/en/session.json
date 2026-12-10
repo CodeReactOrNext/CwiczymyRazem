@@ -839,6 +839,7 @@
     "read": "Read the instructions below to get started"
   },
   "progress": {
+    "break": "Break: {{time}}",
     "go_to": "Go to {{label}}"
   },
   "controls": {
@@ -1076,5 +1077,18 @@
     "col_timing": "Timing",
     "not_scored": "Not scored",
     "next": "Next"
+  },
+  "rests": {
+    "key": "Rests",
+    "hint": "Play in rounds with a rest between them",
+    "title": "Rest",
+    "next_round": "Round {{round}} of {{rounds}} is next",
+    "skip": "Skip rest",
+    "done": "Done"
+  },
+  "break": {
+    "title": "Break",
+    "over": "Ready when you are",
+    "more": "+1 min"
   }
 }

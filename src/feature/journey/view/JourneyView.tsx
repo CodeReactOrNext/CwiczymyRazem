@@ -97,7 +97,7 @@ const JourneyView: React.FC = () => {
   // Restore module + step from URL query params (runs once after progress loads)
   useEffect(() => {
     if (loading || queryApplied.current) return;
-    const { module: qModule, step: qStep } = router.query;
+    const { module: qModule, step: qStep, from } = router.query;
     if (!qModule) return;
     queryApplied.current = true;
     setSelectedModuleId(qModule as string);
@@ -110,12 +110,18 @@ const JourneyView: React.FC = () => {
       const found = targetModule.stages.flatMap((s) => s.steps).some((s) => s.id === qStep);
       if (found) {
         setOpenStepId(qStep as string);
-        // Back from an exam the bubble is enough (Retake is in it); the lesson
-        // opens straight away only for a link to the step itself.
-        if (!router.query.examResult) setLessonStepId(qStep as string);
+        // Back from practice or an exam the bubble is enough (both are in it);
+        // the lesson opens straight away only for a link to the step itself.
+        const isBackFromSession = from === "session" || !!router.query.examResult;
+        if (!isBackFromSession) setLessonStepId(qStep as string);
       }
     }
-  }, [loading, router.query]);
+    // Out of the URL, so a refresh stays on the road. An exam's return is
+    // cleaned up by the effect below.
+    if (from === "session") {
+      router.replace({ pathname: "/journey", query: { module: qModule } }, undefined, { shallow: true });
+    }
+  }, [loading, router, router.query]);
 
   // Handle returning from exam
   useEffect(() => {

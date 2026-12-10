@@ -20,7 +20,7 @@ import { selectUserAuth } from "feature/user/store/userSlice";
 import { useEffect, useState } from "react";
 import { useAppSelector } from "store/hooks";
 import type { ProfileInterface } from "types/ProfileInterface";
-import { getReconciledStreak, hasRestDays } from "utils/gameLogic";
+import { getReconciledStreak, getStreakRules } from "utils/gameLogic";
 
 import { PracticeInsights } from "./components/PracticeInsights/PracticeInsights";
 import { ProfileArsenal } from "./components/ProfileArsenal";
@@ -67,7 +67,7 @@ const ProfileLayout = ({
   const { dayWithoutBreak: streak } = getReconciledStreak({
     actualDayWithoutBreak: statistics.actualDayWithoutBreak || 0,
     lastReportDate,
-    restDays: hasRestDays(statistics),
+    ...getStreakRules(statistics),
     reportDates: (reportList ?? []).map(
       (report: { date: Date | string }) => report.date,
     ),

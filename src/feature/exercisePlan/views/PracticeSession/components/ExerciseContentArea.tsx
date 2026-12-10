@@ -120,6 +120,8 @@ interface ExerciseContentAreaProps {
   startGate?: React.ReactNode;
   /** What the run just ended came to, laid over its tab — see RunSummaryPanel. */
   runPanel?: React.ReactNode;
+  /** The panel is a rest's countdown: it covers whatever is being played, tab or not. */
+  isResting?: boolean;
 }
 
 export const ExerciseContentArea = memo(function ExerciseContentArea({
@@ -178,6 +180,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   obscured = false,
   startGate,
   runPanel,
+  isResting = false,
 }: ExerciseContentAreaProps) {
   const { setBackingVideoId, setBackingJamTrackId, onQuizContinue } = useSessionUI();
   const { gameMode } = useTabOverlay();
@@ -209,6 +212,8 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
       "relative w-full overflow-hidden rounded-xl",
       stage ? "bg-transparent" : "bg-zinc-900 shadow-xl shadow-black/40"
     )}>
+
+      {isResting && !hasTablature && runPanel}
 
       {/* Tablature exercises dock the HUD next to their minimap; everything else gets it here.
           Ear training keeps its own score inside EarTrainingView instead — the generic

@@ -104,7 +104,8 @@
     "userNotFound": "Nie znaleziono użytkownika",
     "actual_streak": "Seria",
     "fame_description": "Punkty Fame dostajesz za otrzymane polubienia i aktywność w społeczności.",
-    "viewProfile": "Zobacz profil"
+    "viewProfile": "Zobacz profil",
+    "on_holiday": "Na urlopie · wraca {{back}}"
   },
   "song_status": {
     "move_to": "Przenieś do",

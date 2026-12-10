@@ -197,7 +197,8 @@
     "practice_now": "Practice now",
     "rest_free": "Rest day available. Skip one day this week and your streak stays.",
     "rest_used": "This week's rest day is used. The next one comes on Monday.",
-    "rest_yesterday": "Yesterday was your rest day. Play today to keep the streak."
+    "rest_yesterday": "Yesterday was your rest day. Play today to keep the streak.",
+    "on_holiday": "You're on holiday. Your streak waits until you're back."
   },
   "rank": {
     "title": "Your rank",

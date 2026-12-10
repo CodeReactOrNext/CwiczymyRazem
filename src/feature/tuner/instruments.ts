@@ -77,6 +77,24 @@ const GUITAR_TUNINGS: TunerTuning[] = [
     midi: [35, 42, 47, 52, 56, 61],
   },
   {
+    id: "drop-a-sharp",
+    name: "Drop A#",
+    notation: "Bb F Bb Eb G C",
+    midi: [34, 41, 46, 51, 55, 60],
+  },
+  {
+    id: "drop-a",
+    name: "Drop A",
+    notation: "A E A D F# B",
+    midi: [33, 40, 45, 50, 54, 59],
+  },
+  {
+    id: "drop-g-sharp",
+    name: "Drop G#",
+    notation: "Ab Eb Ab Db F Bb",
+    midi: [32, 39, 44, 49, 53, 58],
+  },
+  {
     id: "open-g",
     name: "Open G",
     notation: "D G D G B D",

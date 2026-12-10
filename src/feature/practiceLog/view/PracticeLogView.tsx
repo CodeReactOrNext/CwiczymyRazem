@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAppSelector } from "store/hooks";
 import { convertMsToHM } from "utils/converter";
-import { getReconciledStreak, hasRestDays } from "utils/gameLogic";
+import { getReconciledStreak, getStreakRules } from "utils/gameLogic";
 
 import { DayTimeline } from "../components/DayTimeline";
 import { DeleteReportDialog } from "../components/DeleteReportDialog";
@@ -129,7 +129,7 @@ export const PracticeLogView = () => {
       actualDayWithoutBreak: userStats?.actualDayWithoutBreak ?? 0,
       lastReportDate: userStats?.lastReportDate ?? "",
       reportDates: (sessions ?? []).map((session) => session.date),
-      restDays: hasRestDays(userStats),
+      ...getStreakRules(userStats),
     });
     return getNextStreakMilestone(dayWithoutBreak, didPracticeToday);
   }, [sessions, userStats]);

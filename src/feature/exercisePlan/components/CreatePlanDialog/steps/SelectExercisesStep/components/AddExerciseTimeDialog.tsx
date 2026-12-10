@@ -7,9 +7,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from 'assets/components/ui/dialog';
+import { RestsField } from 'feature/exercisePlan/components/RestsField';
 import { SETUP_DIALOG_FOOTER } from 'feature/exercisePlan/components/setupDialogStyles';
 import { useLocalizeExercise } from "feature/exercisePlan/hooks/useLocalizedExercises";
-import type { Exercise } from 'feature/exercisePlan/types/exercise.types';
+import type { Exercise, RestSetting } from 'feature/exercisePlan/types/exercise.types';
+import { supportsRests } from 'feature/exercisePlan/utils/rests';
 import { useTranslation } from "hooks/useTranslation";
 import { useState } from 'react';
 
@@ -17,7 +19,7 @@ import { ExerciseTimeField, parseExerciseMinutes } from './ExerciseTimeField';
 
 interface AddExerciseTimeDialogProps {
   exercise: Exercise | null;
-  onConfirm: (exercise: Exercise, timeInMinutes: number) => void;
+  onConfirm: (exercise: Exercise, timeInMinutes: number, rests: RestSetting | null) => void;
   onCancel: () => void;
 }
 
@@ -27,16 +29,17 @@ function AddExerciseTimeForm({
   onCancel,
 }: {
   exercise: Exercise;
-  onConfirm: (exercise: Exercise, timeInMinutes: number) => void;
+  onConfirm: (exercise: Exercise, timeInMinutes: number, rests: RestSetting | null) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation("plans");
   const localizeExercise = useLocalizeExercise();
   const [time, setTime] = useState(String(exercise.timeInMinutes));
+  const [rests, setRests] = useState<RestSetting | null>(exercise.rests ?? null);
   const minutes = parseExerciseMinutes(time);
 
   const handleConfirm = () => {
-    if (minutes !== null) onConfirm(exercise, minutes);
+    if (minutes !== null) onConfirm(exercise, minutes, rests);
   };
 
   return (
@@ -54,6 +57,8 @@ function AddExerciseTimeForm({
           onSubmit={handleConfirm}
           onCancel={onCancel}
         />
+
+        {supportsRests(exercise) && <RestsField value={rests} onChange={setRests} minutes={minutes} />}
 
         <div className={SETUP_DIALOG_FOOTER}>
           <Button variant="outline" onClick={onCancel}>

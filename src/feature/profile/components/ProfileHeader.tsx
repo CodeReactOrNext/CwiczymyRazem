@@ -22,6 +22,8 @@ import {
 } from "feature/profile/utils/profileLayout";
 import type { Song } from "feature/songs/types/songs.type";
 import { getGatedSkillPower } from "feature/songs/utils/difficulty.utils";
+import { useHolidayReturn } from "hooks/useHolidayReturn";
+import { useTranslation } from "hooks/useTranslation";
 import { useColorTheme } from "lib/colorTheme/colorTheme";
 import { useIntlLocale } from "lib/i18n/dateLocale";
 import { Clock, Flame } from "lucide-react";
@@ -100,6 +102,8 @@ export const ProfileHeader = ({
   const labels = useProfileLabels();
   const isLight = useColorTheme() === "light";
   const { t } = labels;
+  const { t: tCommon } = useTranslation("common");
+  const holidayBack = useHolidayReturn(statistics);
   const intlLocale = useIntlLocale();
   const facts = new Set(layout.facts);
   const badges = new Set(layout.badges);
@@ -193,7 +197,11 @@ export const ProfileHeader = ({
         <Flame aria-hidden className='h-7 w-7 shrink-0 text-orange-500' />
         <StatValue
           value={t(streak === 1 ? "header.days_one" : "header.days", { count: streak })}
-          label={labels.fact("streak")}
+          label={
+            holidayBack
+              ? tCommon("tooltip.on_holiday", { back: holidayBack })
+              : labels.fact("streak")
+          }
         />
       </Stat>,
     );

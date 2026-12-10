@@ -152,7 +152,12 @@ export const useChallengeMutations = () => {
   });
 
   const nominate = useMutation({
-    mutationFn: (params: { song: Song; userId: string; userName: string }) =>
+    mutationFn: (params: {
+      song: Song;
+      userId: string;
+      userName: string;
+      userAvatar?: string | null;
+    }) =>
       nominateSong({ challengeId: ballotId, ...params }),
     onSuccess: () => {
       refreshBallot();
@@ -169,8 +174,14 @@ export const useChallengeMutations = () => {
       nomination: ChallengeNomination;
       userId: string;
       userName: string;
+      userAvatar?: string | null;
     }) =>
-      toggleNominationVote(params.nomination, params.userId, params.userName),
+      toggleNominationVote(
+        params.nomination,
+        params.userId,
+        params.userName,
+        params.userAvatar,
+      ),
     onSuccess: () => refreshBallot(),
     onError: (error) => {
       console.error(error);

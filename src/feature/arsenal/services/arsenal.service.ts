@@ -8,6 +8,7 @@ import type {
   CaseType,
   FusePartsResult,
   MergeDuplicatesResult,
+  MergeTraitRef,
   OpenCasePackResult,
   OpenCaseResult,
   PartId,
@@ -64,11 +65,13 @@ export const mergeDuplicates = async (
   itemIds: string[],
   /** Fold away copies with workshop levels too — only after the player confirmed it. */
   discardBuilds = false,
+  /** Which traits the merged copy keeps, when the two carry more than fit. */
+  keepTraits?: MergeTraitRef[],
 ): Promise<MergeDuplicatesResult> => {
   const idToken = await getIdToken();
   const { data } = await axios.post<MergeDuplicatesResult & { success: boolean }>(
     "/api/arsenal/merge-duplicates",
-    { idToken, kind, itemIds, discardBuilds },
+    { idToken, kind, itemIds, discardBuilds, keepTraits },
   );
   return data;
 };

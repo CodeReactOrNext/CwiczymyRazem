@@ -70,7 +70,7 @@ przerwana. Widżet serii na dashboardzie: Kostek nie śpi, dopóki seria trwa.
 | `emptyCase` | trzyma skrzynię za rączkę, obraca ją do góry dnem, potrząsa — nic nie wypada — i wzrusza wolną dłonią | — | pusta kolekcja (arsenał) |
 | `duel` | zmrużone oczy, miecz w górze, druga dłoń w pięść; jedno cięcie na wejście, potem garda | — | pojedynki: puste krzesło |
 | `lawyer` | peruka, toga i żabot (§3.6), młotek w dłoni; gdy skończy mówić, stuka nim raz, potem co kilka sekund | — | okno „Graj z nagraniem” w Challenges: dlaczego tab trzeba pobrać samodzielnie |
-| `chill` | mocno odchylona w tył, oczy zamknięte w uśmiechu, dłonie puszczone nisko i szeroko, długi wolny oddech | — | dzień wolny, puste powiadomienia |
+| `chill` | mocno odchylona w tył, oczy zamknięte w uśmiechu, dłonie puszczone nisko i szeroko, długi wolny oddech | — | dzień wolny, puste powiadomienia, przerwa między ćwiczeniami planu |
 | `standby` | oczy w pół, przygaszona | — | rezerwowe |
 | `wait` | stuka palcami, zerka w bok, wzdycha | — | pusty dziennik, szukanie przeciwnika |
 | `ready` | zaciera dłonie, podryguje | — | onboarding (krok „graj”) |
@@ -125,7 +125,8 @@ Nowy stan najpierw trafia do tej tabeli, potem do kodu.
 ## 7. Gdzie wolno, gdzie nie
 
 **Wolno:** puste stany, ekrany po graniu, seria, onboarding i kalibracja, logowanie, strony
-błędów, ładowanie przed sesją, gra (boss, pojedynki, blokady), maile.
+błędów, ładowanie przed sesją, przerwa między ćwiczeniami (ekran przerwy, nic się wtedy nie gra),
+gra (boss, pojedynki, blokady), maile.
 
 W onboardingu Kostek stoi nad krokami przez cały czas i zadaje pytania w dymku (`KostekSays`
 z `heading`); przejście do kolejnego kroku to podskok (`cue`), zmiana miny i nowe pytanie wpisywane

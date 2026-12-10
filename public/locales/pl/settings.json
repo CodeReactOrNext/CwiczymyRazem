@@ -128,7 +128,31 @@
     "subtitle": "Jak liczona jest Twoja seria dni.",
     "label": "Dzień przerwy",
     "description": "Jeden opuszczony dzień w tygodniu (od poniedziałku do niedzieli) nie przerywa serii, ale też jej nie wydłuża. Dwa dni przerwy pod rząd zawsze ją kończą.",
-    "error": "Nie udało się zapisać. Spróbuj ponownie."
+    "error": "Nie udało się zapisać. Spróbuj ponownie.",
+    "holiday": {
+      "label": "Urlop",
+      "description": "Wyjeżdżasz bez gitary? Zaplanuj do {{count}} dni, a seria na Ciebie poczeka.",
+      "upcoming": "{{from}} – {{to}}. Seria czeka, wracasz {{back}}.",
+      "active": "Urlop do {{to}}. Seria czeka, wracasz {{back}}.",
+      "plan": "Zaplanuj urlop",
+      "cancel": "Odwołaj urlop",
+      "end": "Zakończ urlop",
+      "dialog_title": "Zaplanuj urlop",
+      "dialog_description": "Wybierz dni wyjazdu, najwyżej {{count}} naraz, od dziś w przód. Nie wydłużą serii, ale też jej nie przerwą. Jeśli mimo to zagrasz, dzień liczy się normalnie.",
+      "pick": "Wybierz pierwszy i ostatni dzień wyjazdu.",
+      "days_one": "{{count}} dzień",
+      "days_few": "{{count}} dni",
+      "days_many": "{{count}} dni",
+      "days_other": "{{count}} dni",
+      "save": "Zapisz urlop",
+      "errors": {
+        "past": "Urlop może zacząć się najwcześniej dziś.",
+        "order": "Wybierz pierwszy i ostatni dzień.",
+        "too_long": "Najwyżej {{count}} dni naraz.",
+        "overlap": "Te dni nachodzą na zaplanowany urlop.",
+        "year_cap": "Najwyżej {{count}} dni urlopu w roku."
+      }
+    }
   },
   "daily_goal": {
     "title": "Dzienny cel",

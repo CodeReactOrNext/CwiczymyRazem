@@ -109,6 +109,10 @@ const OpeningStage = ({
   );
 };
 
+/** The stash id of a pull, or an empty string for a builder part. */
+const idOf = (result: OpenCaseResult): string =>
+  result.newItem?.id ?? result.effectItem?.id ?? "";
+
 /**
  * What a pack came to.
  *
@@ -136,8 +140,12 @@ export const CasePackModal = ({
   const reduceMotion = useReducedMotion();
   // Which pack has had its duplicates merged. Keyed by the pack itself, so a
   // fresh pack starts unmerged without an effect having to reset anything.
-  const [mergedPack, setMergedPack] = useState<OpenCasePackResult | null>(null);
-  const merged = pack !== null && mergedPack === pack;
+  const [mergedPack, setMergedPack] = useState<{
+    pack: OpenCasePackResult;
+    /** Copies the server left in the stash after all. */
+    skipped: ReadonlySet<string>;
+  } | null>(null);
+  const merged = pack !== null && mergedPack?.pack === pack;
   const { mutateAsync: merge, isPending: isMerging } = useMergeDuplicates();
 
   // How many cards have turned over, keyed by the pack for the same reason.
@@ -200,11 +208,16 @@ export const CasePackModal = ({
         .length,
       parts: results.filter((r) => r.type === "component").length,
       extractors: results.filter((r) => r.extractor).length,
-      gain: results.reduce((sum, r) => sum + (r.merge?.gain ?? 0), 0),
     };
   }, [pack]);
 
-  const mergeable = (pack?.results ?? []).filter((r) => r.merge);
+  // A copy whose traits need a pick is left for the stash, where there is room
+  // to ask, and so is one the server turned out to leave behind.
+  const skippedIds = merged ? mergedPack.skipped : null;
+  const canMerge = (r: OpenCaseResult) =>
+    Boolean(r.merge) && !r.merge?.traitChoice && !skippedIds?.has(idOf(r));
+  const mergeable = (pack?.results ?? []).filter(canMerge);
+  const gain = mergeable.reduce((sum, r) => sum + (r.merge?.gain ?? 0), 0);
 
   const handleMerge = async () => {
     const guitars = mergeable.flatMap((r) =>
@@ -214,9 +227,16 @@ export const CasePackModal = ({
       r.type === "effect" && r.effectItem ? [r.effectItem.id] : [],
     );
     try {
-      if (guitars.length) await merge({ kind: "guitar", itemIds: guitars });
-      if (effects.length) await merge({ kind: "effect", itemIds: effects });
-      setMergedPack(pack);
+      const skipped = new Set<string>();
+      if (guitars.length) {
+        const done = await merge({ kind: "guitar", itemIds: guitars });
+        done.skipped.forEach((id) => skipped.add(id));
+      }
+      if (effects.length) {
+        const done = await merge({ kind: "effect", itemIds: effects });
+        done.skipped.forEach((id) => skipped.add(id));
+      }
+      if (pack) setMergedPack({ pack, skipped });
     } catch {
       // The hook has already told the player; the button stays available.
     }
@@ -311,7 +331,7 @@ export const CasePackModal = ({
             )}
           </div>
 
-          {done && merged && stats.gain > 0 && (
+          {done && merged && gain > 0 && (
             <motion.p
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -319,7 +339,7 @@ export const CasePackModal = ({
               <Interpolate
                 text={t("pack.merged_total")}
                 values={{
-                  gain: <CountUp to={stats.gain} duration={1} delay={0.3} />,
+                  gain: <CountUp to={gain} duration={1} delay={0.3} />,
                 }}
               />
             </motion.p>
@@ -347,7 +367,7 @@ export const CasePackModal = ({
             const isDupe = !isComponent && !result.isNewToDex;
             // A duplicate that has just been folded in. Each tile takes its bump in
             // turn, down the grid, so the merge reads as a wave rather than a flicker.
-            const absorbed = merged && isDupe && Boolean(result.merge);
+            const absorbed = merged && isDupe && canMerge(result);
             const stagger = Math.min(index, 12) * 0.05;
             const isUp = index < revealed;
             const key =
@@ -450,11 +470,13 @@ export const CasePackModal = ({
                           ? t("opening.builder_part")
                           : isDupe
                             ? result.merge
-                              ? merged
-                                ? t("pack.merged")
-                                : t("pack.dup_gain", {
-                                    gain: result.merge.gain,
-                                  })
+                              ? !canMerge(result)
+                                ? t("pack.dup_trait")
+                                : merged
+                                  ? t("pack.merged")
+                                  : t("pack.dup_gain", {
+                                      gain: result.merge.gain,
+                                    })
                               : t("pack.dup_tag")
                             : t("pack.new_tag")}
                       </span>
@@ -500,7 +522,7 @@ export const CasePackModal = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className='mx-auto flex w-full max-w-xl flex-col gap-3'>
-            {mergeable.length > 0 && (
+            {(mergeable.length > 0 || merged) && (
               <Button
                 onClick={handleMerge}
                 disabled={merged || isMerging}
@@ -510,7 +532,7 @@ export const CasePackModal = ({
                   ? t("pack.merged")
                   : isMerging
                     ? t("pack.merging")
-                    : t("pack.merge", { gain: stats.gain })}
+                    : t("pack.merge", { gain })}
               </Button>
             )}
             <div className='flex flex-col gap-3 sm:flex-row'>

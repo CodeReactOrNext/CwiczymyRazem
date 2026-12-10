@@ -14,5 +14,10 @@
   "using_desktop_app": "Using the desktop app",
   "free_cases": "{{count}} free cases",
   "free_case": "Free case",
-  "daily_practice": "Daily practice"
+  "daily_practice": "Daily practice",
+  "voters": {
+    "title": "Voted by",
+    "you": "You",
+    "show": "Show who voted ({{count}})"
+  }
 }

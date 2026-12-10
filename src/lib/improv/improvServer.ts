@@ -6,6 +6,7 @@ import type {
   ImprovTakeResult,
   ImprovTrack,
   ImprovTrackInfo,
+  ImprovVoter,
 } from "feature/improv/types/improv.types";
 import {
   IMPROV_FAME_FOR_JOINING,
@@ -41,6 +42,7 @@ import {
   openImprovThread,
   postImprovTake,
 } from "./improvDiscord";
+import { readTrackVoters } from "./improvVoters";
 
 /**
  * Improv rounds, server side. Every write to the three collections goes
@@ -114,6 +116,7 @@ const toRound = (id: string, data: DocumentData): ImprovRound => {
 const toTrack = (
   doc: QueryDocumentSnapshot,
   userId: string | null,
+  named: ImprovVoter[],
 ): ImprovTrack => {
   const data = doc.data();
   const voters: string[] = data.voters ?? [];
@@ -125,6 +128,7 @@ const toTrack = (
     uploadedById: data.uploadedById,
     uploadedByName: data.uploadedByName ?? "",
     voteCount: voters.length,
+    voters: named,
     hasMyVote: !!userId && voters.includes(userId),
     createdAt: data.createdAt,
   };
@@ -315,6 +319,8 @@ export const getImprovOverview = async (
     readIdentity(userId),
   ]);
 
+  const voters = await readTrackVoters(pool);
+
   const round = current
     ? toRound(current.ref.id, {
         ...current.data,
@@ -328,7 +334,9 @@ export const getImprovOverview = async (
     now,
     round,
     takes: roundTakes,
-    pool: pool.map((doc) => toTrack(doc, userId)),
+    pool: pool.map((doc) =>
+      toTrack(doc, userId, voters.get(doc.id) ?? []),
+    ),
     past: pastSnap.docs
       .filter((doc) => doc.id !== current?.ref.id)
       .slice(0, PAST_ROUNDS_SHOWN)

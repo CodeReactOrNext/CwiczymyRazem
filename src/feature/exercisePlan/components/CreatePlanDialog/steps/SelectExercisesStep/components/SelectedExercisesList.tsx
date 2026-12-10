@@ -8,7 +8,6 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -16,12 +15,28 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button, PRESSABLE_KEY } from "assets/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "assets/components/ui/dropdown-menu";
 import { cn } from "assets/lib/utils";
 import { useLocalizeExercise } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import {
+  addBreak,
+  BREAK_MINUTES,
+  canAddBreak,
+  formatBreak,
+  movePlanRow,
+  setBreakMinutes,
+  toPlanRows,
+} from "feature/exercisePlan/utils/planBreaks";
+import { formatClock } from "feature/exercisePlan/utils/rests";
 import { SONG_PRACTICE_MODE_LABELS } from "feature/exercisePlan/utils/songToExercise";
 import { useTranslation } from "hooks/useTranslation";
-import { Copy, Edit2, GripVertical, ListPlus, Trash2 } from "lucide-react";
+import { ChevronDown, Coffee, Copy, Edit2, GripVertical, ListPlus, Trash2 } from "lucide-react";
 
 interface SelectedExercisesListProps {
   selectedExercises: Exercise[];
@@ -29,6 +44,7 @@ interface SelectedExercisesListProps {
   onEditExercise?: (exercise: Exercise) => void;
   onCloneExercise?: (exercise: Exercise) => void;
   onEditTimeRequest?: (exercise: Exercise) => void;
+  /** The plan in a new order, or with a break added, changed or taken out. */
   onReorder?: (exercises: Exercise[]) => void;
 }
 
@@ -36,7 +52,7 @@ type T = (key: string, options?: Record<string, unknown> | string) => string;
 
 interface SortableItemProps {
   exercise: Exercise;
-  index: number;
+  number: number;
   onToggleExercise: (exercise: Exercise) => void;
   onEditExercise?: (exercise: Exercise) => void;
   onCloneExercise?: (exercise: Exercise) => void;
@@ -63,7 +79,7 @@ const itemKind = (exercise: Exercise, isCustom: boolean, t: T) => {
 /** One item of the plan: its place as a number, its name, its time as a key. */
 const SortableItem = ({
   exercise,
-  index,
+  number,
   onToggleExercise,
   onEditExercise,
   onCloneExercise,
@@ -82,7 +98,14 @@ const SortableItem = ({
 
   const isCustom = typeof exercise.id === "string" && exercise.id.startsWith("custom-");
   const title = localizeExercise(exercise).title;
-  const kind = itemKind(exercise, isCustom, t);
+  const kind = [
+    itemKind(exercise, isCustom, t),
+    exercise.rests &&
+      t("plans:rests.summary", {
+        play: formatClock(exercise.rests.playSeconds),
+        rest: formatClock(exercise.rests.restSeconds),
+      }),
+  ].filter(Boolean).join(" · ");
 
   return (
     <div
@@ -95,7 +118,7 @@ const SortableItem = ({
       <span
         aria-hidden
         className='flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-800 text-xs font-bold tabular-nums text-zinc-300'>
-        {index + 1}
+        {number}
       </span>
 
       <div className='min-w-0 flex-1'>
@@ -162,6 +185,76 @@ const SortableItem = ({
   );
 };
 
+interface BreakRowProps {
+  id: string;
+  minutes: number;
+  onChange: (minutes: number | null) => void;
+  t: T;
+}
+
+/** A break between two exercises: no number, a quieter ground, its length as a key. */
+const BreakRow = ({ id, minutes, onChange, t }: BreakRowProps) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn("flex min-w-0 items-center gap-3 rounded-[10px] py-1 pl-3 pr-1.5", isDragging && "z-50 opacity-60")}>
+      <span aria-hidden className='flex h-6 w-6 shrink-0 items-center justify-center text-zinc-400'>
+        <Coffee className='h-4 w-4' />
+      </span>
+      <p className='min-w-0 flex-1 truncate text-[13px] font-medium text-zinc-400'>{t("plans:break.title")}</p>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type='button'
+            title={t("plans:change_time")}
+            aria-label={`${t("plans:change_time")}: ${formatBreak(minutes, t("plans:min"))}`}
+            className={cn(
+              PRESSABLE_KEY,
+              "flex h-8 shrink-0 items-center gap-1 rounded-lg bg-zinc-800 px-2.5 text-xs font-semibold tabular-nums text-zinc-200 transition-colors hover:bg-zinc-700",
+            )}>
+            {formatBreak(minutes, t("plans:min"))}
+            <ChevronDown className='h-3 w-3 text-zinc-500' />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='min-w-24'>
+          {BREAK_MINUTES.map((option) => (
+            <DropdownMenuItem
+              key={option}
+              onSelect={() => onChange(option)}
+              className={cn("tabular-nums", option === minutes && "bg-emerald-500/15 text-emerald-300 focus:bg-emerald-500/25 focus:text-emerald-300")}>
+              {formatBreak(option, t("plans:min"))}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <div className='flex shrink-0 items-center'>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          onClick={() => onChange(null)}
+          className='text-zinc-500 hover:text-red-400'
+          title={t("common:button.remove")}
+          aria-label={`${t("common:button.remove")}: ${t("plans:break.title")}`}>
+          <Trash2 />
+        </Button>
+        <button
+          className='shrink-0 cursor-grab touch-none px-1 text-zinc-600 transition-colors hover:text-zinc-300 active:cursor-grabbing'
+          {...attributes}
+          {...listeners}
+          tabIndex={-1}
+          aria-label={t("plans:drag_to_reorder")}>
+          <GripVertical className='h-4 w-4' />
+        </button>
+      </div>
+    </div>
+  );
+};
+
 /**
  * The plan as it grows, beside the library: how long it runs in one big
  * figure, then its items in order, numbered. Drag to reorder; the time on
@@ -184,13 +277,14 @@ export const SelectedExercisesList = ({
 
   const totalDuration = selectedExercises.reduce((total, exercise) => total + exercise.timeInMinutes, 0);
   const count = selectedExercises.length;
+  const rows = toPlanRows(selectedExercises);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      const oldIndex = selectedExercises.findIndex((e) => e.id === active.id);
-      const newIndex = selectedExercises.findIndex((e) => e.id === over.id);
-      onReorder?.(arrayMove(selectedExercises, oldIndex, newIndex));
+      const oldIndex = rows.findIndex((row) => row.id === active.id);
+      const newIndex = rows.findIndex((row) => row.id === over.id);
+      onReorder?.(movePlanRow(selectedExercises, oldIndex, newIndex));
     }
   };
 
@@ -215,24 +309,45 @@ export const SelectedExercisesList = ({
         {count > 0 ? (
           <>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={selectedExercises.map((e) => e.id)} strategy={verticalListSortingStrategy}>
+              <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
                 <div className='grid gap-2'>
-                  {selectedExercises.map((exercise, index) => (
-                    <SortableItem
-                      key={exercise.id}
-                      exercise={exercise}
-                      index={index}
-                      onToggleExercise={onToggleExercise}
-                      onEditExercise={onEditExercise}
-                      onCloneExercise={onCloneExercise}
-                      onEditTimeRequest={onEditTimeRequest}
-                      t={t as T}
-                    />
-                  ))}
+                  {rows.map((row) =>
+                    row.kind === "break" ? (
+                      <BreakRow
+                        key={row.id}
+                        id={row.id}
+                        minutes={row.minutes}
+                        onChange={(minutes) => onReorder?.(setBreakMinutes(selectedExercises, row.id, minutes))}
+                        t={t as T}
+                      />
+                    ) : (
+                      <SortableItem
+                        key={row.id}
+                        exercise={row.exercise}
+                        number={row.number}
+                        onToggleExercise={onToggleExercise}
+                        onEditExercise={onEditExercise}
+                        onCloneExercise={onCloneExercise}
+                        onEditTimeRequest={onEditTimeRequest}
+                        t={t as T}
+                      />
+                    ),
+                  )}
                 </div>
               </SortableContext>
             </DndContext>
-            <p className='mt-3 text-xs text-zinc-500'>{t("plans:your_plan_hint")}</p>
+            <div className='mt-4 flex items-center justify-between gap-4'>
+              <p className='text-xs text-zinc-500'>{t("plans:your_plan_hint")}</p>
+              <Button
+                variant='secondary'
+                size='sm'
+                className='shrink-0'
+                disabled={!canAddBreak(selectedExercises)}
+                onClick={() => onReorder?.(addBreak(selectedExercises))}>
+                <Coffee />
+                {t("plans:break.add")}
+              </Button>
+            </div>
           </>
         ) : (
           <div className='flex h-full flex-col items-center justify-center rounded-lg bg-zinc-900/40 px-4 py-12 text-center'>

@@ -9,8 +9,10 @@ import {
 } from "assets/components/ui/dialog";
 import { useLocalizePlan } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { ExercisePlan } from "feature/exercisePlan/types/exercise.types";
+import { formatBreak, getBreakAfter } from "feature/exercisePlan/utils/planBreaks";
 import { useTranslation } from "hooks/useTranslation";
-import { Clock, ListIcon,Music, Play } from "lucide-react";
+import { Clock, Coffee, ListIcon,Music, Play } from "lucide-react";
+import { Fragment } from "react";
 
 interface PlanPreviewDialogProps {
   plan: ExercisePlan | null;
@@ -68,29 +70,41 @@ export const PlanPreviewDialog = ({
             </DialogHeader>
 
             <ol className='space-y-1.5'>
-              {(shown ?? plan).exercises.map((exercise, index) => (
-                <li
-                  key={`${exercise.id}-${index}`}
-                  className='flex items-center gap-3 rounded-lg bg-zinc-900/60 px-3 py-2.5'>
-                  <span className='w-5 shrink-0 text-center text-xs font-semibold text-zinc-500'>
-                    {index + 1}
-                  </span>
-                  <div className='min-w-0 flex-1'>
-                    <p className='flex items-center gap-1.5 truncate text-sm font-medium text-zinc-100'>
-                      {exercise.songData && (
-                        <Music className='h-3.5 w-3.5 shrink-0 text-zinc-500' />
-                      )}
-                      <span className='truncate'>{exercise.title}</span>
-                    </p>
-                    <p className='text-xs text-zinc-500'>
-                      {t(`exercises:categories.${exercise.category}` as any)}
-                    </p>
-                  </div>
-                  <span className='shrink-0 text-xs font-medium text-zinc-400'>
-                    {Math.round(exercise.timeInMinutes)} {t("plans:min")}
-                  </span>
-                </li>
-              ))}
+              {(shown ?? plan).exercises.map((exercise, index) => {
+                const breakAfter = getBreakAfter(plan.exercises, index);
+                return (
+                  <Fragment key={`${exercise.id}-${index}`}>
+                    <li className='flex items-center gap-3 rounded-lg bg-zinc-900/60 px-3 py-2.5'>
+                      <span className='w-5 shrink-0 text-center text-xs font-semibold text-zinc-500'>
+                        {index + 1}
+                      </span>
+                      <div className='min-w-0 flex-1'>
+                        <p className='flex items-center gap-1.5 truncate text-sm font-medium text-zinc-100'>
+                          {exercise.songData && (
+                            <Music className='h-3.5 w-3.5 shrink-0 text-zinc-500' />
+                          )}
+                          <span className='truncate'>{exercise.title}</span>
+                        </p>
+                        <p className='text-xs text-zinc-500'>
+                          {t(`exercises:categories.${exercise.category}` as any)}
+                        </p>
+                      </div>
+                      <span className='shrink-0 text-xs font-medium text-zinc-400'>
+                        {Math.round(exercise.timeInMinutes)} {t("plans:min")}
+                      </span>
+                    </li>
+                    {breakAfter !== null && (
+                      <li className='flex items-center gap-3 px-3 py-1 text-xs font-medium text-zinc-500'>
+                        <Coffee className='h-3.5 w-5 shrink-0' aria-hidden />
+                        <span className='min-w-0 flex-1'>{t("plans:break.title")}</span>
+                        <span className='shrink-0'>
+                          {formatBreak(breakAfter, t("plans:min"))}
+                        </span>
+                      </li>
+                    )}
+                  </Fragment>
+                );
+              })}
             </ol>
 
             <DialogFooter className='gap-2 pt-2 sm:space-x-0'>

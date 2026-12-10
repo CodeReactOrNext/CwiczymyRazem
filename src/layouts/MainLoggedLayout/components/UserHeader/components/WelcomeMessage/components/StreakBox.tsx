@@ -6,10 +6,11 @@ import { ScoreBreakdownTooltip } from "feature/profile/components/ScoreBreakdown
 import { selectCurrentUserStats, selectUserAuth } from "feature/user/store/userSlice";
 import { useRemoteSessionRefresh } from "hooks/useRemoteSessionRefresh";
 import { useTranslation } from "hooks/useTranslation";
-import { Coffee, Flame } from "lucide-react";
+import { Coffee, Flame, TreePalm } from "lucide-react";
 import Link from "next/link";
 import { useAppSelector } from "store/hooks";
-import { getReconciledStreak, hasRestDays } from "utils/gameLogic";
+import { getReconciledStreak, getStreakRules } from "utils/gameLogic";
+import { isHolidayDate } from "utils/gameLogic/streakHolidays";
 
 export const StreakBox = () => {
   const { t } = useTranslation("nav");
@@ -31,7 +32,7 @@ export const StreakBox = () => {
 
   // The stored counter can drift from the truth in either direction after a
   // timezone slip; the activity log (local time) is authoritative once loaded.
-  const restDays = hasRestDays(userStats);
+  const { restDays, holidays } = getStreakRules(userStats);
   const { didPracticeToday, dayWithoutBreak, restDayDates } = getReconciledStreak({
     actualDayWithoutBreak,
     lastReportDate,
@@ -39,6 +40,7 @@ export const StreakBox = () => {
       (report: { date: Date | string }) => report.date
     ),
     restDays,
+    holidays,
   });
 
   return (
@@ -79,6 +81,10 @@ export const StreakBox = () => {
           // the player sees the rule at work on the strip they already read.
           const isRest =
             !isActive && restDayDates.some((rest) => isSameDay(rest, dayDate));
+          // Planned holiday days show ahead of time too, so the strip says
+          // the streak will wait before the player leaves.
+          const isHoliday =
+            !isActive && !isRest && isHolidayDate(dayDate, holidays);
 
           return (
             <div
@@ -89,11 +95,25 @@ export const StreakBox = () => {
                   ? "bg-white text-zinc-900"
                   : isRest
                     ? "bg-zinc-700 text-zinc-200"
-                    : "bg-zinc-800 text-zinc-300"
+                    : isHoliday
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-zinc-800 text-zinc-300"
               )}
-              title={isRest ? t("streak_rest_day") : dayDate.toDateString()}
+              title={
+                isRest
+                  ? t("streak_rest_day")
+                  : isHoliday
+                    ? t("streak_holiday")
+                    : dayDate.toDateString()
+              }
             >
-              {isRest ? <Coffee size={12} aria-label={t("streak_rest_day")} /> : dayLabel}
+              {isRest ? (
+                <Coffee size={12} aria-label={t("streak_rest_day")} />
+              ) : isHoliday ? (
+                <TreePalm size={12} aria-label={t("streak_holiday")} />
+              ) : (
+                dayLabel
+              )}
             </div>
           );
         })}

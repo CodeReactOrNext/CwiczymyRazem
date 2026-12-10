@@ -132,7 +132,7 @@ export default function PracticeExercisePage() {
         plan={plan!}
         onClose={() => {
           if (moduleId) {
-            router.push({ pathname: "/journey", query: { module: moduleId, ...(stepId ? { step: stepId } : {}) } });
+            router.push({ pathname: "/journey", query: { module: moduleId, ...(stepId ? { step: stepId } : {}), from: "session" } });
           } else if (typeof window !== "undefined" && window.history.length > 1) {
             router.back();
           } else {

@@ -72,7 +72,7 @@ Junto al botón Detección hay una pequeña flecha con las cosas que necesitas d
 
 ## La afinación importa más de lo que crees
 
-La detección compara lo que oye con lo que espera, así que tiene que saber cómo está afinada tu guitarra. El botón de afinación de la misma fila cubre **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Open D**, **Open G** y **DADGAD**, y los objetivos se desplazan en consecuencia, así que tocar donde tocarías de forma natural sigue contando.
+La detección compara lo que oye con lo que espera, así que tiene que saber cómo está afinada tu guitarra. El botón de afinación de la misma fila cubre **Standard**, **Drop D**, **Half Step Down**, **Whole Step Down**, **Drop C#/Db**, **Drop C**, **Drop B**, **Drop A#/Bb**, **Drop A**, **Drop G#/Ab**, **Open D**, **Open G** y **DADGAD**, y los objetivos se desplazan en consecuencia, así que tocar donde tocarías de forma natural sigue contando.
 
 <BlogAlert type="warning">
 Algunos ejercicios bloquean la afinación, porque el ejercicio solo tiene sentido en la afinación para la que se escribió. Cuando está bloqueada, el botón lo dice en lugar de abrirse.
