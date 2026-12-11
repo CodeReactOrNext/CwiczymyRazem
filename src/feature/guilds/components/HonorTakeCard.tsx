@@ -1,5 +1,8 @@
 import { cn } from "assets/lib/utils";
 import { DexMarks } from "feature/arsenal/components/DexMarks";
+import { RARITY_STYLES } from "feature/arsenal/components/RarityBadge";
+import { useArsenalLabels } from "feature/arsenal/hooks/useArsenalLabels";
+import type { GuitarRarity } from "feature/arsenal/types/arsenal.types";
 import type { DexStatus } from "feature/arsenal/utils/dex";
 import { HonorMark } from "feature/guilds/components/HonorMark";
 import type { StashEntry } from "feature/guilds/types/stash.types";
@@ -33,15 +36,35 @@ export const HonorTakeCard = ({
   onConfirm: () => void;
 }) => {
   const { t } = useTranslation("guilds");
+  const labels = useArsenalLabels();
   const cost = TAKE_HONOR_COST;
+  // The stored rarity is the Arsenal's own English key ("Rare"), a part's
+  // tier, or a mod's "+N" — said in the player's language, and for gear in
+  // the rarity's colour, the way the Arsenal says it.
+  const isGear = entry.kind === "guitar" || entry.kind === "effect";
+  const rarity = !entry.rarity
+    ? null
+    : isGear
+      ? labels.rarity(entry.rarity)
+      : entry.kind === "part"
+        ? labels.partTier(entry.rarity)
+        : entry.rarity;
+  const rarityClass = isGear
+    ? RARITY_STYLES[entry.rarity as GuitarRarity]?.text
+    : undefined;
   const short = Math.max(0, cost - balance);
   const canPay = short === 0;
 
   return (
     <div className='flex flex-col gap-6 rounded-lg bg-zinc-900 p-6'>
       <div className='space-y-1'>
-        <p className='text-[11px] font-semibold text-zinc-500'>
-          {entry.rarity ? `${entry.rarity} · ` : ""}
+        <p className='text-xs font-semibold text-zinc-500'>
+          {rarity && (
+            <>
+              <span className={rarityClass}>{rarity}</span>
+              {" · "}
+            </>
+          )}
           {t("honor.left_by", {
             name: entry.depositedByName || t("honor.a_member"),
           })}
@@ -62,7 +85,7 @@ export const HonorTakeCard = ({
           </p>
         </div>
         <div className='text-right'>
-          <p className='text-xs text-zinc-500'>{t("honor.yours")}</p>
+          <p className='text-xs text-zinc-500'>{t("honor.to_spend")}</p>
           <p
             className={cn(
               "mt-1 text-xl font-bold tabular-nums",

@@ -120,12 +120,13 @@
     "left_by": "abgelegt von {{name}}",
     "a_member": "einem Mitglied",
     "costs": "Kostet",
-    "yours": "Deine Ehre",
     "take_for": "Für {{cost}} Ehre nehmen",
     "short": "Dir fehlen {{count}} Ehre",
     "how_to_earn": "Ehre verdienst du, indem du etwas in die Gilde steckst: Fame in die Kasse, Tokens in einen Topf oder Equipment in dieses Regal.",
     "take_label": "Nehmen für",
-    "amount": "{{count}} Ehre"
+    "amount": "{{count}} Ehre",
+    "to_spend": "Ehre zum Ausgeben",
+    "earned_total": "insgesamt verdient: {{amount}}"
   },
   "deposit": {
     "title": "{{name}} im Gildenlager ablegen",

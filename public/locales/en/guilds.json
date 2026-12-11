@@ -120,12 +120,13 @@
     "left_by": "left by {{name}}",
     "a_member": "a member",
     "costs": "Costs",
-    "yours": "Your honor",
     "take_for": "Take it for {{cost}} honor",
     "short": "{{count}} honor short",
     "how_to_earn": "Honor is earned by putting into the guild: Fame into the bank, tokens into a pot, or gear onto this shelf.",
     "take_label": "Take it for",
-    "amount": "{{count}} honor"
+    "amount": "{{count}} honor",
+    "to_spend": "Honor to spend",
+    "earned_total": "{{amount}} earned in all"
   },
   "deposit": {
     "title": "Leave {{name}} in the guild stash",

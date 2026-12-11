@@ -124,12 +124,13 @@
     "left_by": "zostawił(a): {{name}}",
     "a_member": "członek gildii",
     "costs": "Kosztuje",
-    "yours": "Twój honor",
     "take_for": "Weź za {{cost}} honoru",
     "short": "Brakuje honoru: {{count}}",
     "how_to_earn": "Honor zdobywasz, wkładając coś do gildii: Fame do skarbca, tokeny do puli albo sprzęt na tę półkę.",
     "take_label": "Weź za",
-    "amount": "{{count}} honoru"
+    "amount": "{{count}} honoru",
+    "to_spend": "Honor do wydania",
+    "earned_total": "zdobyty łącznie: {{amount}}"
   },
   "deposit": {
     "title": "Zostaw {{name}} w schowku gildii",

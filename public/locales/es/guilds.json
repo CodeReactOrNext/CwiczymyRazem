@@ -120,12 +120,13 @@
     "left_by": "dejado por {{name}}",
     "a_member": "un miembro",
     "costs": "Cuesta",
-    "yours": "Tu honor",
     "take_for": "Llévatelo por {{cost}} de honor",
     "short": "Te faltan {{count}} de honor",
     "how_to_earn": "El honor se gana aportando al gremio: Fame al tesoro, tokens a un bote o equipo a este estante.",
     "take_label": "Llévatelo por",
-    "amount": "{{count}} de honor"
+    "amount": "{{count}} de honor",
+    "to_spend": "Honor para gastar",
+    "earned_total": "ganado en total: {{amount}}"
   },
   "deposit": {
     "title": "Dejar {{name}} en el almacén del gremio",

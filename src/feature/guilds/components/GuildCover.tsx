@@ -98,7 +98,10 @@ export const GuildCover = ({
   const onLap = level % GUILD_LAP_SIZE;
   const lapPercent = (onLap / GUILD_LAP_SIZE) * 100;
   // An older guild document may predate the treasury.
-  const treasuryFame = Math.max(0, Math.floor(Number(guild.treasury?.fame) || 0));
+  const treasuryFame = Math.max(
+    0,
+    Math.floor(Number(guild.treasury?.fame) || 0),
+  );
 
   return (
     <>
@@ -243,15 +246,28 @@ export const GuildCover = ({
                 />
                 {treasuryFame.toLocaleString()}
               </CoverStat>
+              {/* What I can spend, under the same name the shelf uses for it —
+                  the header is on every tab, so it answers "can I take that".
+                  The lifetime total is the line under it; the roster tab is
+                  where it ranks anybody. */}
               {myHonor && (
                 <CoverStat
-                  label={t("honor.yours")}
+                  label={t("honor.to_spend")}
                   title={t("cover.your_honor", {
                     earned: myHonor.earned.toLocaleString(),
                     balance: myHonor.balance.toLocaleString(),
-                  })}>
+                  })}
+                  footer={
+                    <span className='mt-1 text-xs tabular-nums text-zinc-500'>
+                      {t("honor.earned_total", {
+                        amount: myHonor.earned.toLocaleString(),
+                      })}
+                    </span>
+                  }>
                   <HonorMark size={18} />
-                  {myHonor.earned.toLocaleString()}
+                  <span className='text-purple-300'>
+                    {myHonor.balance.toLocaleString()}
+                  </span>
                 </CoverStat>
               )}
               <CoverStat

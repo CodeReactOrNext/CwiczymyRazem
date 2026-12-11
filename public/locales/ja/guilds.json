@@ -119,12 +119,13 @@
     "left_by": "{{name}}が置いたもの",
     "a_member": "メンバー",
     "costs": "費用",
-    "yours": "あなたの名誉",
     "take_for": "名誉{{cost}}で受け取る",
     "short": "名誉が{{count}}足りません",
     "how_to_earn": "名誉はギルドに入れることで得られます：金庫にFameを、ポットにトークンを、この棚に機材を。",
     "take_label": "受け取る：",
-    "amount": "名誉{{count}}"
+    "amount": "名誉{{count}}",
+    "to_spend": "使える名誉",
+    "earned_total": "累計 {{amount}}"
   },
   "deposit": {
     "title": "{{name}}をギルドの収納に置く",
