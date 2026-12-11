@@ -46,11 +46,11 @@ interface TablatureMinimapBarProps {
 }
 
 // ── Cell geometry (px) ────────────────────────────────────────────────
-const CELL = 44;                 // measure-cell width
-const CELL_H = 48;               // measure-cell height
-const GAP = 8;                   // space between cells
+const CELL = 40;                 // measure-cell width
+const CELL_H = 30;               // measure-cell height
+const GAP = 6;                   // space between cells
 const PAD = 10;                  // leading / trailing padding inside the strip
-const TOP = 14;                  // room above the cells for the playhead triangle
+const TOP = 11;                  // room above the cells for the playhead triangle
 const BOT = 4;                   // room below the cells so the loop outline isn't clipped
 const UNIT = CELL + GAP;         // horizontal stride per measure
 const CONTENT_H = TOP + CELL_H + BOT;
@@ -59,16 +59,29 @@ const CONTENT_H = TOP + CELL_H + BOT;
 const DRAG_START_PX = 6;
 
 const ACCENT = "#22d3ee";
+/** The playhead's line, broken over the middle of the cell: whole, it ran through the bar's number. */
+const PLAYHEAD_LINE = `linear-gradient(to bottom, ${ACCENT} 9px, transparent 9px calc(100% - 9px), ${ACCENT} calc(100% - 9px))`;
 
 // Same breakpoints as the S/A/B/C/D performance grade elsewhere in the session,
 // so a filled cell reads the same "how good was that" colour everywhere.
+// Solid: each is the grade's colour at half strength over the cell's zinc-800, as it
+// used to be blended. Translucent, the loop's and the current bar's cyan mixed into
+// it, and a red bar inside the loop read grey.
 const accuracyFillColor = (acc: number): string => {
-  if (acc >= 0.95) return "rgba(251,191,36,0.55)"; // amber-400 — S
-  if (acc >= 0.85) return "rgba(52,211,153,0.5)"; // emerald-400 — A
-  if (acc >= 0.7) return "rgba(34,211,238,0.5)"; // cyan-400 — B
-  if (acc >= 0.5) return "rgba(251,146,60,0.5)"; // orange-400 — C
-  return "rgba(248,113,113,0.55)"; // red-400 — D
+  if (acc >= 0.95) return "#9c7b27"; // amber-400 — S
+  if (acc >= 0.85) return "#2e7d62"; // emerald-400 — A
+  if (acc >= 0.7) return "#257d8c"; // cyan-400 — B
+  if (acc >= 0.5) return "#915d33"; // orange-400 — C
+  return "#9a5051"; // red-400 — D
 };
+
+/** The loop's place on the strip: its cyan face under the cells' fills, its frame over them. */
+const loopBox = (range: MeasureRange) => ({
+  left: PAD + range.lo * UNIT - 2,
+  top: TOP - 2,
+  width: (range.hi - range.lo) * UNIT + CELL + 4,
+  height: CELL_H + 4,
+});
 
 /** A section whose name says it is a solo gets a dot: it is what players jump to most. */
 const isSolo = (name: string | undefined): boolean => !!name && /solo/i.test(name);
@@ -366,6 +379,8 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
   // song can be hundreds of bars long: rendering that many cells again each
   // time cost ~20 ms a hit on a 566-bar song — more than a frame.
   const fillRefs = useRef<(HTMLDivElement | null)[]>([]);
+  /** Each cell's number: white once a fill sits under it, as zinc-300 on a colour reads poorly. */
+  const digitRefs = useRef<(HTMLDivElement | null)[]>([]);
   /** What each fill shows now, so only the ones that changed are touched. */
   const shownRef = useRef<(number | null)[]>([]);
 
@@ -385,10 +400,12 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
       >
         <div
           ref={(el) => { fillRefs.current[i] = el; }}
-          className="absolute inset-x-0 bottom-0 transition-[height] duration-base ease-out"
+          className="absolute inset-x-0 bottom-0 z-[2] transition-[height] duration-base ease-out"
           style={{ height: 0 }}
         />
-        <div className="relative flex h-full items-center justify-center text-sm font-semibold tabular-nums text-zinc-300">
+        <div
+          ref={(el) => { digitRefs.current[i] = el; }}
+          className="relative z-[3] flex h-full items-center justify-center text-sm font-semibold tabular-nums text-zinc-300">
           {i + 1}
         </div>
       </div>
@@ -405,6 +422,8 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
       shown[i] = acc;
       fill.style.height = acc == null ? "0" : `${Math.round(acc * 100)}%`;
       fill.style.background = acc == null ? "" : accuracyFillColor(acc);
+      const digit = digitRefs.current[i];
+      if (digit) digit.style.color = acc == null ? "" : "#fafafa";
     }
   }, [cells, winLo, winHi, measureAccuracy]);
 
@@ -435,25 +454,25 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
         >
           {cells}
 
-          {/* ── Loop region outline ─────────────────────────────────────── */}
+          {/* ── Loop region: face under the fills, frame over them ──────── */}
+          {displayRange && (
+            <div
+              className="pointer-events-none absolute z-[1] rounded"
+              style={{ ...loopBox(displayRange), background: "rgba(34,211,238,0.12)" }}
+            />
+          )}
           {displayRange && (
             <div
               className="pointer-events-none absolute z-10 rounded"
-              style={{
-                left:   PAD + displayRange.lo * UNIT - 2,
-                top:    TOP - 2,
-                width:  (displayRange.hi - displayRange.lo) * UNIT + CELL + 4,
-                height: CELL_H + 4,
-                background: "rgba(34,211,238,0.12)",
-                boxShadow: `inset 0 0 0 2px ${ACCENT}`,
-              }}
+              style={{ ...loopBox(displayRange), boxShadow: `inset 0 0 0 2px ${ACCENT}` }}
             />
           )}
 
           {/* ── Active cell highlight ───────────────────────────────────── */}
           {/* Mounted whether or not it shows: unmounting it with the playhead
               would put React back into the animation loop. `paint` owns both
-              its position and whether it is displayed at all. */}
+              its position and whether it is displayed at all. A ring only:
+              a face over the fill turned the bar's grade colour cyan. */}
           <div
             ref={activeCellRef}
             className="pointer-events-none absolute z-10 rounded"
@@ -463,7 +482,6 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
               width:  CELL,
               height: CELL_H,
               display: "none",
-              background: "rgba(34,211,238,0.18)",
               boxShadow: "inset 0 0 0 1.5px rgba(34,211,238,0.85)",
             }}
           />
@@ -481,7 +499,6 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
               borderLeft: "5px solid transparent",
               borderRight: "5px solid transparent",
               borderTop: `7px solid ${ACCENT}`,
-              filter: "drop-shadow(0 0 3px rgba(34,211,238,0.7))",
             }}
           />
           <div
@@ -493,15 +510,14 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
               height: CELL_H + 8,
               width: 2,
               display: "none",
-              background: ACCENT,
-              boxShadow: "0 0 8px 1px rgba(34,211,238,0.6)",
+              background: PLAYHEAD_LINE,
             }}
           />
         </div>
   );
 
   return (
-    <div className="mb-6 w-full select-none">
+    <div className="mb-3 w-full select-none">
 
       {/* ── Scrollable strip: numbered measure cells, folded sections around them ── */}
       <div ref={scrollRef} onWheel={handleWheel} className="no-scrollbar overflow-x-auto">

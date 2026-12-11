@@ -177,7 +177,6 @@ export interface TablatureStylePatch {
   /** Draw notes as a head + thin sustain tail instead of one solid bar. */
   noteTails?: boolean;
   fretFontScale?: number;
-  stringColors?: readonly string[];
   hitFill?: string;
   hitGlow?: string;
   background?: string;
@@ -208,6 +207,8 @@ export interface TablatureStylePatch {
   lite?: boolean;
   /** Have the worker post where its cursor stands — see `reportCursor` in TablatureViewer.worker.ts. */
   reportCursor?: boolean;
+  /** The board lies on its parent's surface, not its own colour — see `seeThrough` in TablatureViewer.worker.ts. */
+  seeThrough?: boolean;
 }
 
 /** The marks the worker holds, as last sent to it; null where that isn't known. */

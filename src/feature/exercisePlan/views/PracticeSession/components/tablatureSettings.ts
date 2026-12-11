@@ -45,6 +45,8 @@ export interface StringPalette {
   desc: string;
   /** String 1 (high e) → string 6 (low E). */
   colors: readonly string[];
+  /** The same on a light board, for a palette that would go into the paper. */
+  colorsOnLight?: readonly string[];
 }
 
 /** Fret-pill colour sets. `rainbow` is the palette the tab shipped with. */
@@ -107,8 +109,13 @@ export const STRING_PALETTES: Record<PaletteKey, StringPalette> = {
     label: "Mono",
     desc: "Greyscale — rely on position, not colour",
     colors: ["#fafafa", "#e4e4e7", "#d4d4d8", "#a1a1aa", "#8b8b93", "#71717a"],
+    colorsOnLight: ["#b4b4bb", "#a1a1aa", "#94949c", "#8b8b93", "#7d7d86", "#71717a"],
   },
 };
+
+/** A palette's colours as a board of that kind wears them. */
+export const paletteColors = (palette: StringPalette, isLight: boolean | undefined): readonly string[] =>
+  (isLight && palette.colorsOnLight) || palette.colors;
 
 export interface TablatureBackground {
   label: string;
@@ -493,7 +500,6 @@ type TablatureLookSettings = Pick<
  */
 export function tablatureStylePatch(
   settings: TablatureLookSettings,
-  palette: readonly string[],
   board: TablatureBackground,
 ): TablatureStylePatch {
   const pill =
@@ -509,7 +515,6 @@ export function tablatureStylePatch(
     pillCorner: pill.corner,
     noteTails: settings.noteStyle !== "bar",
     fretFontScale: settings.fretFontScale,
-    stringColors: palette,
     hitFill: hit.fill,
     hitGlow: hit.glow,
     background: board.color,
@@ -575,6 +580,42 @@ export function liteTablatureStyle(
   return { ...style, lite: true, hitAnimations: false, pagedScroll: true };
 }
 
+/** The stage is read from a guitar's length away: its notes and the gaps between its strings grow by this. */
+const STAGE_GROWTH = 1.125;
+/** Six strings' gaps and half a note may take this much of the board (world px): past it the counting row falls off its bottom. */
+const STAGE_NECK_ROOM = 202;
+
+function stageSizes({ pillHeight, pillCorner, fretFontScale, stringSpacing }: TablatureStylePatch): TablatureStylePatch {
+  if (pillHeight === undefined || stringSpacing === undefined) return {};
+  const growth = Math.max(1, Math.min(STAGE_GROWTH, STAGE_NECK_ROOM / (stringSpacing * 5 + pillHeight / 2)));
+  return {
+    pillHeight: Math.round(pillHeight * growth),
+    ...(pillCorner !== undefined && { pillCorner: Math.round(pillCorner * growth) }),
+    fretFontScale: (fretFontScale ?? 1) * growth,
+    stringSpacing: Math.round(stringSpacing * growth),
+  };
+}
+
+/**
+ * The player's board as the stage wears it: larger, and on the room's dark glass,
+ * which no light board's dark ink would be seen on — so there it takes the default
+ * dark board's colours, and keeps everything else the player chose.
+ */
+export function stageTablatureStyle(
+  style: TablatureStylePatch,
+  isLightBoard: boolean,
+): TablatureStylePatch {
+  const { color, ink } = BACKGROUNDS.midnight;
+  return {
+    ...style,
+    ...stageSizes(style),
+    ...(isLightBoard && { background: color, ink }),
+    seeThrough: true,
+    // The stage's effects need to know where the cursor stands; nothing else does.
+    reportCursor: true,
+  };
+}
+
 /**
  * Resolves the stored settings into what the renderers actually consume: the
  * worker STYLE patch plus the raw palette (which has to reach the render data
@@ -593,13 +634,14 @@ export function useTablatureStyle(): {
   // Every lookup below falls back to the default, because these keys come from
   // localStorage: a value saved by an older build (an option since renamed or
   // dropped) would otherwise resolve to undefined and crash the whole session.
-  const palette = (
-    STRING_PALETTES[settings.palette] ??
-    STRING_PALETTES[DEFAULT_SETTINGS.palette]
-  ).colors;
   const board =
     BACKGROUNDS[settings.background] ??
     BACKGROUNDS[DEFAULT_SETTINGS.background];
+  const palette = paletteColors(
+    STRING_PALETTES[settings.palette] ??
+      STRING_PALETTES[DEFAULT_SETTINGS.palette],
+    board.isLight,
+  );
 
   const {
     pillPreset,
@@ -640,11 +682,9 @@ export function useTablatureStyle(): {
           hitAnimations,
           timingHints,
         },
-        palette,
         board,
       ),
     [
-      palette,
       board,
       pillPreset,
       noteStyle,

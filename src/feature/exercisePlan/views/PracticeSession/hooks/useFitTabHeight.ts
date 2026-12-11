@@ -6,7 +6,7 @@ export const SESSION_SCROLLER = "[data-session-scroller]";
 /** The session's bottom bar, with a breath over it. */
 const BOTTOM_BAR_PX = 104;
 /** Past this the board is larger than it needs to be read. */
-export const FIT_MAX_PX = 360;
+export const FIT_MAX_PX = 392;
 export const FIT_MIN_PX = 240;
 /** With a video under it: the tab gives way, so the player isn't left behind the bottom bar. */
 export const FIT_MIN_OVER_VIDEO_PX = 160;

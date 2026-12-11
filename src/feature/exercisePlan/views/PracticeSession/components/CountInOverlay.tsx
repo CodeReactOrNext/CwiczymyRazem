@@ -12,6 +12,9 @@ interface CountInOverlayProps {
 
 const R = 54;
 
+/** How long a count stands: a beat, clamped so a missing/extreme bpm can't make its animation crawl or flicker. */
+export const countInBeatSec = (bpm: number) => Math.min(2, Math.max(0.25, 60 / (bpm || 60)));
+
 /**
  * Count-in overlay shown before playback starts. The big number is driven by
  * discrete metronome ticks (4 → 3 → 2 → 1), so on its own it would just snap
@@ -20,15 +23,15 @@ const R = 54;
  *  - each number re-mounts (`key={count}`) so its spring pop re-fires every beat.
  */
 function CountInOverlayInner({ count, bpm, className }: CountInOverlayProps) {
-  // Clamp so a missing/extreme bpm can't make the ring animation crawl or flicker.
-  const beatSec = Math.min(2, Math.max(0.25, 60 / (bpm || 60)));
+  const beatSec = countInBeatSec(bpm);
 
   return (
     <AnimatePresence>
       {count > 0 && (
         <motion.div
           className={cn(
-            "absolute inset-0 z-20 flex items-center justify-center bg-zinc-950/70",
+            // Light enough to read the first notes through while counting in.
+            "absolute inset-0 z-20 flex items-center justify-center bg-zinc-950/40",
             className,
           )}
           initial={{ opacity: 0 }}
@@ -37,7 +40,9 @@ function CountInOverlayInner({ count, bpm, className }: CountInOverlayProps) {
           transition={{ duration: 0.18 }}>
           <div className="relative h-32 w-32">
             <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90">
-              <circle cx={60} cy={60} r={R} fill="none" stroke="rgb(39 39 42)" strokeWidth={2.5} />
+              {/* A solid disc under the number: with the board only lightly dimmed,
+                  strings and fret pills would otherwise run through the digit. */}
+              <circle cx={60} cy={60} r={R} fill="rgb(9 9 11)" fillOpacity={0.96} stroke="rgb(39 39 42)" strokeWidth={3} />
               <motion.circle
                 key={count}
                 cx={60}
@@ -45,7 +50,7 @@ function CountInOverlayInner({ count, bpm, className }: CountInOverlayProps) {
                 r={R}
                 fill="none"
                 stroke="rgb(34 211 238)"
-                strokeWidth={2.5}
+                strokeWidth={3}
                 strokeLinecap="round"
                 initial={{ pathLength: 1 }}
                 animate={{ pathLength: 0 }}

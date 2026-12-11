@@ -24,6 +24,17 @@ const CINEMA_BOARD_WASH = "rgba(0, 0, 0, 0.35)";
 /** Stable default, so a viewer without timings doesn't re-post an empty map every render. */
 const NO_TIMINGS: Record<string, NoteTiming> = {};
 
+/** Bravura's quarter rest (U+E4E5), the board's own engraving. The page has no music
+ *  font, so the text "𝄽" fell back to whatever the system had and came out a squiggle. */
+const RestGlyph = () => (
+  <svg aria-hidden viewBox='0 -380 270 760' className='h-3.5 w-auto shrink-0' fill='currentColor'>
+    <path
+      transform='scale(1,-1)'
+      d='M117 -366c-73 56 -116 105 -116 155c0 53 39 96 82 96c5 0 11 -3 16 -3c4 -1 12 -3 16 -3c5 0 9 1 11 5c1 1 1 3 1 4c0 2 -4 10 -6 14c-13 21 -27 40 -43 60l-49 60s-10 10 -10 24c0 8 4 19 14 29c45 47 60 90 60 127c0 72 -57 123 -61 134c-3 6 -4 11 -4 16c0 14 10 21 20 21c6 0 13 -3 18 -8c17 -17 165 -193 165 -193s4 -9 4 -19c0 -5 -1 -10 -4 -15c-26 -41 -62 -89 -66 -147c0 -4 -1 -9 -1 -13c0 -56 31 -93 69 -139c11 -12 37 -45 37 -57c0 -3 -2 -4 -5 -4c-2 0 -4 0 -7 1c-1 0 -2 1 -3 1c-16 6 -49 17 -78 17c-42 0 -63 -32 -63 -73c0 -9 1 -18 4 -26c2 -9 13 -36 26 -36c8 -7 16 -15 16 -24c0 -2 -1 -4 -2 -7c-1 -4 -8 -6 -15 -6c-8 0 -18 3 -26 9z'
+    />
+  </svg>
+);
+
 interface TablatureViewerProps {
   measures?: TablatureMeasure[];
   bpm: number;
@@ -112,6 +123,8 @@ interface TablatureViewerProps {
   onSlowFrames?: () => void;
   /** Where the cursor stands on the canvas — see the bridge's `onCursor`. Keep it stable. */
   onCursor?: (x: number, scale: number) => void;
+  /** Someone else shows the count-in (the stage, over the tab): the board keeps clear. */
+  hideCountIn?: boolean;
 }
 
 const TablatureViewerInner = ({
@@ -158,6 +171,7 @@ const TablatureViewerInner = ({
   maxDpr,
   onSlowFrames,
   onCursor,
+  hideCountIn = false,
 }: TablatureViewerProps) => {
   const { t } = useTranslation("session");
   const canvasRef      = useRef<HTMLCanvasElement>(null);
@@ -243,12 +257,16 @@ const TablatureViewerInner = ({
 
   // Not just "seeked away from 0" — also true after simply playing partway
   // through and pausing, so the button is there whenever it's actually useful.
-  const showReset = !isPlaying && !!onSeek && currentBeat > 0.01;
+  // (The stage keeps it with its own keys: on its board it lay over the counting.)
+  const showReset = !isPlaying && !!onSeek && !bare && currentBeat > 0.01;
 
   return (
     <div
       className={cn(
         "w-full px-4 pb-4 pt-0 relative select-none overflow-hidden",
+        // The neck runs on to the edge the music comes in from: a margin there
+        // cut it short, as if the tab ended.
+        style?.rightToLeft ? "pl-0" : "pr-0",
         // Square corners would give the wash away as a stray rectangle.
         cinema && "rounded-lg",
         // On someone else's surface the parent owns the margins.
@@ -293,16 +311,17 @@ const TablatureViewerInner = ({
         />
       )}
 
-      <CountInOverlay count={countInRemaining} bpm={bpm} />
+      {!hideCountIn && <CountInOverlay count={countInRemaining} bpm={bpm} />}
       {perf && <TabPerfOverlay stats={perfStats} />}
 
       {showRestWarning && countInRemaining === 0 && (
         <div className="absolute top-2 right-3 pointer-events-none z-10">
+          {/* A solid face, no blur: blurred, the note under the chip smeared into it. */}
           <div className={cn(
-            "flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg backdrop-blur-sm",
-            isLightBoard ? "bg-black/5 text-zinc-600" : "bg-white/8 text-white/50",
+            "flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg",
+            isLightBoard ? "bg-white text-zinc-600" : "bg-zinc-800 text-zinc-300",
           )}>
-            <span className="leading-none">𝄽</span>
+            <RestGlyph />
             <span>{t("tab.rest")}</span>
           </div>
         </div>
@@ -361,5 +380,6 @@ export const TablatureViewer = memo(TablatureViewerInner, (prev, next) =>
   prev.learnFocus       === next.learnFocus         &&
   prev.maxDpr           === next.maxDpr             &&
   prev.onSlowFrames     === next.onSlowFrames       &&
-  prev.onCursor         === next.onCursor
+  prev.onCursor         === next.onCursor            &&
+  prev.hideCountIn      === next.hideCountIn
 );

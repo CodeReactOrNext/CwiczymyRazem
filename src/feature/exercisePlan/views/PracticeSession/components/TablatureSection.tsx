@@ -18,8 +18,10 @@ import { useSessionUI } from "../contexts/SessionUIContext";
 import { useTabOverlay } from "../contexts/TabOverlayContext";
 import { useTabPlayUntilStore } from "../hooks/tabPlayUntilStore";
 import { FIT_MIN_OVER_VIDEO_PX, useFitTabHeight } from "../hooks/useFitTabHeight";
+import { StageCountIn } from "../stage/StageCountIn";
 import { type StageCursor, StageEffects } from "../stage/StageEffects";
-import { useStageModeStore, useStageTabHeight } from "../stage/stageModeStore";
+import { StageGlassLight } from "../stage/StageGlassLight";
+import { STAGE_GLASS_BOTTOM_PX, useStageModeStore, useStageTabHeight } from "../stage/stageModeStore";
 import { StageScore } from "../stage/StageScore";
 import { STAGE_VIDEO_TAB_BOTTOM_PX, useStageVideoLayout } from "../stage/stageVideoLayout";
 import { accuracyPerMeasure } from "../utils/measureAccuracy";
@@ -36,6 +38,7 @@ import {
   NOTE_SPACING_MAX,
   NOTE_SPACING_MIN,
   PHONE_MAX_DPR,
+  stageTablatureStyle,
   useTablatureSettings,
   useTablatureStyle,
 } from "./tablatureSettings";
@@ -253,9 +256,10 @@ export const TablatureSection = memo(function TablatureSection({
   const handleSlowFrames = useCallback(() => setTabSetting("slowBoardSeen", true), [setTabSetting]);
   const tabStyle = useMemo(() => {
     const base = lite ? liteTablatureStyle(playerStyle) : playerStyle;
-    // The stage's effects need to know where the cursor stands; nothing else does.
-    return { ...base, reportCursor: stage };
-  }, [lite, playerStyle, stage]);
+    return stage
+      ? stageTablatureStyle(base, playerLightBoard)
+      : { ...base, reportCursor: false, seeThrough: false };
+  }, [lite, playerStyle, playerLightBoard, stage]);
   const renderData = useTablatureRenderData(
     activeTablature,
     palette,
@@ -319,6 +323,8 @@ export const TablatureSection = memo(function TablatureSection({
   const stageHeight = useStageTabHeight(stage);
   // A session that plays to a video: the board stands under it, as tall as the two fit together.
   const videoLayout = useStageVideoLayout(hasVideo && stage);
+  // The stage counts in over the tab; a video stands there instead where there is one.
+  const countsInOverTab = stage && !videoLayout && countInRemaining > 0;
   const height = stage ? (videoLayout?.tabHeight ?? stageHeight) : isCustom ? draggedHeight : (fitHeight ?? draggedHeight);
   // Where the board's cursor stands, for the stage's sparks — written by the worker, read on a hit.
   const stageCursorRef = useRef<StageCursor | null>(null);
@@ -436,6 +442,15 @@ export const TablatureSection = memo(function TablatureSection({
   // button are concerned: the lesson's note, or wherever the player last left it.
   const shownBeat = learnBeat ?? restingBeat;
 
+  // The stage's keys offer the way back to the start while the tab rests past it.
+  const setStageToStart = useStageModeStore((s) => s.setToStart);
+  const canGoToStart = stage && !isMetronomePlaying && shownBeat > 0.01;
+  useEffect(() => {
+    if (!canGoToStart) return undefined;
+    setStageToStart(() => handleSeek(0));
+    return () => setStageToStart(null);
+  }, [canGoToStart, handleSeek, setStageToStart]);
+
   const showMinimap =
     !isExamMode && activeTablature.length > 3 && measureEndXs.length > 0;
   const canShowAlphaTabScore = !!rawGpFile || activeTablature.length > 0;
@@ -473,9 +488,26 @@ export const TablatureSection = memo(function TablatureSection({
   // The section the navigator has open, so it can be looped in one press.
   const [openSection, setOpenSection] = useState<{ startBeat: number; endBeat: number } | null>(null);
 
+  // The player's input: its timing, then the same setup as the input menu's
+  // "Input setup", where it was hard to find — device, level, tuning, timing.
+  const micTools = isMicEnabled
+    ? [
+      { key: "timing", Icon: Timer, label: t("timing.title"), hint: t("tab.calibrate_hint"), onClick: openTimingCalibration },
+      { key: "setup", Icon: SlidersHorizontal, label: t("media.recalibrate"), hint: undefined, onClick: openMicSetup },
+    ]
+    : [];
+  const timingLatency = timingLatencyLabel && (
+    <span
+      className={cn("tabular-nums", calibratedLatencyMs === null && "text-zinc-500")}
+      title={calibratedLatencyMs === null ? t("timing.estimate") : undefined}>
+      ({timingLatencyLabel})
+    </span>
+  );
+
   // Song navigator strip — shared between the score (notation) view and the
   // canvas tab view, since both drive the same seek/loop wiring off `activeTablature`.
-  const minimapRow = !stage && (showMinimap || isMicEnabled) && (
+  // The input's keys are on it only over the score: the tab has them in the row under it.
+  const navigatorRow = (withMicTools: boolean) => !stage && (showMinimap || (isMicEnabled && (withMicTools || !gameMode))) && (
     <div
       className={cn(
         "flex items-center gap-6",
@@ -530,53 +562,40 @@ export const TablatureSection = memo(function TablatureSection({
           </button>
         )}
       </div>
-      {isMicEnabled && (
-        // One column, so the sync tools read as a pair and share a width.
-        <div className='flex shrink-0 flex-col items-stretch gap-2'>
-          {isMicEnabled && (
+      {withMicTools && micTools.length > 0 && (
+        <div className='flex shrink-0 items-center gap-2'>
+          {micTools.map(({ key, Icon, label, hint, onClick }) => (
             <button
+              key={key}
               type='button'
-              onClick={openTimingCalibration}
-              title={t("tab.calibrate_hint")}
+              onClick={onClick}
+              title={hint}
               className={cn(TOOL_CHIP, "shrink-0")}>
-              <Timer className='h-3.5 w-3.5' />
-              <span>{t("timing.title")}</span>
-              {timingLatencyLabel && (
-                <span
-                  className={cn("tabular-nums", calibratedLatencyMs === null && "text-zinc-500")}
-                  title={calibratedLatencyMs === null ? t("timing.estimate") : undefined}>
-                  ({timingLatencyLabel})
-                </span>
-              )}
+              <Icon className='h-3.5 w-3.5' />
+              <span>{label}</span>
+              {key === "timing" && timingLatency}
             </button>
-          )}
-          {isMicEnabled && (
-            // The same setup as the input menu's "Input setup", where it was
-            // hard to find: device, level, tuning, timing.
-            <button
-              type='button'
-              onClick={openMicSetup}
-              className={cn(TOOL_CHIP, "shrink-0")}>
-              <SlidersHorizontal className='h-3.5 w-3.5' />
-              <span>{t("media.recalibrate")}</span>
-            </button>
-          )}
+          ))}
         </div>
       )}
-      {isMicEnabled && !gameMode && <MicHud className='mr-1' />}
+      {isMicEnabled && !gameMode && <MicHud variant='strip' />}
     </div>
   );
+  const tabNavigator = navigatorRow(false);
+  const scoreNavigator = navigatorRow(true);
 
   return (
     <div
       className={cn(
-        "relative w-full rounded-lg",
+        "relative w-full rounded-xl",
         stage
           // Stage: the whole screen, the board low in it over the room (StageRoom).
           ? "force-dark pointer-events-none fixed inset-0 z-20 mb-0 rounded-none bg-transparent"
           // The board keeps its own (dark) look in the light theme too.
           : "force-dark mb-4 bg-[#0f0f12]",
-      )}>
+      )}
+      // A dark board and what stands over it are one surface; a light one is a sheet under the dark strip.
+      style={stage || showAlphaTabScore || isLightBoard ? undefined : { backgroundColor: tabStyle.background }}>
       {canShowAlphaTabScore && scoreEverShown && (
         <div
           className={showAlphaTabScore ? undefined : "hidden"}
@@ -587,7 +606,7 @@ export const TablatureSection = memo(function TablatureSection({
           // paint while leaving the audio, and the layout AlphaTab renders
           // itself into, exactly as they were.
           style={obscured ? { visibility: "hidden" } : undefined}>
-          {minimapRow && <div className='px-2 pt-0'>{minimapRow}</div>}
+          {scoreNavigator && <div className='px-2 pt-0'>{scoreNavigator}</div>}
           <AlphaTabScoreViewer
             rawGpFile={rawGpFile}
             measures={activeTablature}
@@ -628,13 +647,32 @@ export const TablatureSection = memo(function TablatureSection({
       )}
       {!showAlphaTabScore && (
         <div
-          className={stage ? "absolute inset-x-0 bottom-[8vh] px-[1.5vw]" : "px-2 pt-0"}
+          className={cn(
+            stage && "absolute",
+            // Under a video the glass floats; with no video it runs from edge to
+            // edge and stands on the screen's bottom, like a desk in front of the
+            // room (a pixel past the sides, which would show its lit edge there).
+            stage && (videoLayout ? "inset-x-0 px-[1.5vw]" : "-inset-x-px bottom-0"),
+          )}
           style={videoLayout ? { bottom: STAGE_VIDEO_TAB_BOTTOM_PX } : undefined}>
           {/* The score stands right over the tab, where the eyes already are — beside the video, where there is one. */}
-          {stage && isMicEnabled && !gameMode && (
-            <StageScore split={!!videoLayout} className={videoLayout ? "mb-6 px-3" : "mb-6"} />
+          {stage && (
+            <div className='relative flow-root'>
+              {isMicEnabled && !gameMode && (
+                <StageScore
+                  split={!!videoLayout}
+                  className={cn(
+                    "mb-6 transition-opacity duration-fast",
+                    videoLayout && "px-3",
+                    countsInOverTab && "opacity-0",
+                  )}
+                />
+              )}
+              {/* The count-in takes the score's place, so the first notes stay in sight. */}
+              {!videoLayout && <StageCountIn count={countInRemaining} bpm={effectiveBpm} />}
+            </div>
           )}
-          {minimapRow}
+          {tabNavigator}
           {!stage && <LearnModeBar />}
           <div
             className={cn(
@@ -643,8 +681,16 @@ export const TablatureSection = memo(function TablatureSection({
               // through, blurred, and a faint warm light — the lamp's — falls on its top. (The room's
               // photographs are soft already — a depth of field that costs nothing.) It rises in
               // when the stage opens.
-              stage && "pointer-events-auto rounded-2xl bg-zinc-950/55 bg-gradient-to-b from-amber-100/[0.05] to-transparent px-2 pb-1 pt-5 backdrop-blur-xl duration-slow animate-in fade-in slide-in-from-bottom-4",
-            )}>
+              // The neck runs to the glass's edge on the side the music comes in from.
+              stage && "pointer-events-auto relative overflow-hidden bg-zinc-950/55 bg-gradient-to-b from-amber-100/[0.05] to-transparent pt-5 backdrop-blur-xl duration-slow animate-in fade-in slide-in-from-bottom-4",
+              stage && videoLayout && "rounded-2xl pb-1",
+              stage && (settings.rightToLeft
+                ? videoLayout ? "pr-2" : "pr-[1.5vw]"
+                : videoLayout ? "pl-2" : "pl-[1.5vw]"),
+            )}
+            // The strip under the board, where the room's keys come up.
+            style={stage && !videoLayout ? { paddingBottom: STAGE_GLASS_BOTTOM_PX } : undefined}>
+          {stage && <StageGlassLight />}
           {/* The hand for the current grip — draws nothing unless the notes carry fingering. */}
           {settings.showFingeringHand && !hideNotes && !stage && !obscured && (
             <FingeringHand
@@ -664,7 +710,7 @@ export const TablatureSection = memo(function TablatureSection({
               isPlaying={isMetronomePlaying}
               startTime={startTime}
               countInRemaining={countInRemaining}
-              className='w-full'
+              className={cn("w-full", !stage && (tabNavigator || learn?.enabled ? "rounded-b-xl" : "rounded-xl"))}
               frequencyRef={frequencyRef}
               isListening={isListening}
               hitNotes={hitNotes}
@@ -695,6 +741,7 @@ export const TablatureSection = memo(function TablatureSection({
               style={tabStyle}
               cinema={stage}
               bare={stage}
+              hideCountIn={stage && !videoLayout}
               onCursor={stage ? handleStageCursor : undefined}
               maxDpr={lite ? LITE_MAX_DPR : touchPrimary && !stage ? PHONE_MAX_DPR : undefined}
               onSlowFrames={touchPrimary && !stage ? handleSlowFrames : undefined}
@@ -705,7 +752,29 @@ export const TablatureSection = memo(function TablatureSection({
               isLightBoard={isLightBoard}
             />
             {!stage && (
-            <div data-take-hide className='absolute bottom-3 right-3 z-20 flex items-center gap-2'>
+            <div
+              data-take-hide
+              // Playing, nobody needs them: they step back until the mouse comes.
+              className={cn(
+                "absolute bottom-3 right-3 z-20 flex items-center gap-2 transition-opacity duration-base",
+                isMetronomePlaying && "opacity-40 focus-within:opacity-100 hover:opacity-100",
+              )}>
+              {micTools.length > 0 && (
+                <div className='mr-2 flex items-center gap-2'>
+                  {micTools.map(({ key, Icon, label, hint, onClick }) => (
+                    <button
+                      key={key}
+                      type='button'
+                      onClick={onClick}
+                      title={hint}
+                      className={cn(tabKey("default"), "h-9 gap-1.5 px-2.5 text-[11px]")}>
+                      <Icon className='h-3.5 w-3.5 shrink-0' />
+                      <span className='font-semibold'>{label}</span>
+                      {key === "timing" && timingLatency}
+                    </button>
+                  ))}
+                </div>
+              )}
               {onEnterStage && (
                 <button
                   type='button'
@@ -731,8 +800,10 @@ export const TablatureSection = memo(function TablatureSection({
       )}
 
       <TablatureSettingsDialog
-        open={isSettingsOpen}
+        // The stage has no key to it, and no room.
+        open={isSettingsOpen && !stage}
         onOpenChange={setIsSettingsOpen}
+        besideTab
       />
     </div>
   );

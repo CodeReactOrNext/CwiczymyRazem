@@ -14,6 +14,9 @@ interface StageModeStore {
   /** Start was pressed and the tab waits for the video: it loads, or an ad plays first. */
   isVideoStarting: boolean;
   setVideoStarting: (isVideoStarting: boolean) => void;
+  /** Takes the paused tab back to its start; null while there is nowhere to go back from (TablatureSection). */
+  toStart: (() => void) | null;
+  setToStart: (toStart: (() => void) | null) => void;
 }
 
 /**
@@ -31,24 +34,48 @@ export const useStageModeStore = create<StageModeStore>((set) => ({
   setVideoHost: (videoHost) => set({ videoHost }),
   isVideoStarting: false,
   setVideoStarting: (isVideoStarting) => set({ isVideoStarting }),
+  toStart: null,
+  setToStart: (toStart) => set({ toStart }),
 }));
 
-/** The stage tab is cut to the screen's width, not to the page: a share of it. */
-const TAB_HEIGHT_SHARE = 0.2;
+/** The stage tab is cut to the screen's width, not to the page: a share of it… */
+const TAB_SHARE = 0.2;
+/** …and more of it where the window is tall enough to keep the wall over the glass in sight. */
+const TAB_SHARE_TALL = 0.225;
+/** A tab this much of the window's height still leaves the guitars' cases whole. */
+const TAB_HEIGHT_SHARE = 0.4;
 export const STAGE_TAB_MIN_PX = 220;
-export const STAGE_TAB_MAX_PX = 440;
+/** Its most, before the floor is added. */
+export const STAGE_TAB_MAX_PX = 500;
+/** Over the tab of a session that plays to a video, the room is the video's. */
+export const STAGE_VIDEO_TAB_MAX_PX = 440;
 
-export const stageTabHeight = (windowWidth: number) =>
-  Math.round(Math.min(STAGE_TAB_MAX_PX, Math.max(STAGE_TAB_MIN_PX, windowWidth * TAB_HEIGHT_SHARE)));
+/** Under the board, on the glass: the strip the room's keys come up in. */
+export const STAGE_GLASS_BOTTOM_PX = 48;
+/** The floor the glass once stood off, as a share of the window's height… */
+const FLOOR_SHARE = 0.08;
+/** …and what of it the keys' strip keeps. The rest is the board's, so the glass's top stays where it was. */
+const FLOOR_KEPT_PX = 44;
+
+const clampTab = (height: number, max: number) => Math.round(Math.min(max, Math.max(STAGE_TAB_MIN_PX, height)));
+
+export const stageTabHeight = (windowWidth: number, windowHeight: number) =>
+  clampTab(
+    Math.max(windowWidth * TAB_SHARE, Math.min(windowWidth * TAB_SHARE_TALL, windowHeight * TAB_HEIGHT_SHARE)),
+    STAGE_TAB_MAX_PX,
+  ) + Math.max(0, Math.round(windowHeight * FLOOR_SHARE) - FLOOR_KEPT_PX);
+
+/** The tallest the board gets under a video. */
+export const stageVideoTabHeight = (windowWidth: number) => clampTab(windowWidth * TAB_SHARE, STAGE_VIDEO_TAB_MAX_PX);
 
 /** Height of the board on the stage; follows the window. */
 export function useStageTabHeight(enabled: boolean): number {
   const [height, setHeight] = useState(() =>
-    typeof window === "undefined" ? STAGE_TAB_MIN_PX : stageTabHeight(window.innerWidth),
+    typeof window === "undefined" ? STAGE_TAB_MIN_PX : stageTabHeight(window.innerWidth, window.innerHeight),
   );
   useEffect(() => {
     if (!enabled) return undefined;
-    const measure = () => setHeight(stageTabHeight(window.innerWidth));
+    const measure = () => setHeight(stageTabHeight(window.innerWidth, window.innerHeight));
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);

@@ -47,11 +47,11 @@ let pageReadAhead = false;
 // useTablatureWorkerBridge.ts.
 const GUTTER_W = 36;
 /** Thickness of the nut drawn on the gutter's right edge. */
-const NUT_W = 4.5;
-/** Outline (and X) of a dead note. */
-const DEAD_NOTE_EDGE = "#6b7280";
-/** A dead note's sustain tail. */
-const DEAD_NOTE_FILL = "#374151";
+const NUT_W = 6;
+/** The ring round the note under the cursor: gap from the head, line width, opacity. */
+const ACTIVE_RING_GAP = 3.5;
+const ACTIVE_RING_W = 1.5;
+const ACTIVE_RING_ALPHA = 0.85;
 // Pill geometry. Height and corner radius are overwritten by the PILL_STYLE
 // message so the player can pick a note-pill shape; the defaults below mirror
 // the "rounded" preset in tablaturePillPresets.ts.
@@ -79,9 +79,8 @@ let RHYTHM_COLOR = "rgba(255,255,255,0.6)";
 let PICK_COLOR = "rgba(255,255,255,0.65)";
 
 // ── User style (driven by the STYLE message; see tablatureSettings.ts) ────────
-// Per-string palette, used here for slide lines. The pill fill colour itself
-// arrives baked into each note by the main thread's render data.
-let stringColors: string[] = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#60a5fa", "#c084fc"];
+// The string colours aren't among it: they arrive baked into each note (and into
+// the gutter's tiles) by the main thread.
 // Scoring feedback colours: solid fill over a sustained note + brighter glow.
 let hitFill = "#10b981";
 let hitGlow = "#34d399";
@@ -163,6 +162,14 @@ let lite = false;
  * nothing else needs it.
  */
 let reportCursor = false;
+/**
+ * The board lies on somebody else's surface (STYLE.seeThrough) — stage mode's
+ * glass. What a board of its own does by painting over in the board's colour
+ * (the played part, the strip behind the tuning, whatever is outside the loop)
+ * is done by wiping the drawing away instead: painted, it was a dark slab with
+ * hard edges lying on the glass.
+ */
+let seeThrough = false;
 let reportedCursorX = -1;
 /** The lite board paints no more often than this — 30 frames a second. */
 const LITE_FRAME_MS = 1000 / 30;
@@ -208,15 +215,33 @@ function withAlpha(hex: string, a: number): string {
   return out;
 }
 
-/** How much of the board's ink a string line carries before its own colour is mixed in. */
-const STAFF_LINE_INK = 0.42;
-/** How far a string line leans towards its string's colour. */
-const STAFF_LINE_TINT = 0.45;
-/** On a light board: the line's ink share, how far the string colour is darkened
- *  towards the ink first, and how much of that colour the line then takes. */
-const STAFF_LINE_INK_LIGHT = 0.5;
-const STAFF_LINE_DARKEN_LIGHT = 0.4;
-const STAFF_LINE_TINT_LIGHT = 0.6;
+// What the neck is made of, on a dark board and on a light one. The strings take
+// no colour of their own: the colours are the notes', and six coloured lines
+// behind them competed with every one.
+const NECK_METAL = {
+  dark: {
+    steel: "#8f969f",
+    bronze: "#8d6a3e",
+    shine: "rgba(240,205,150,0.6)",
+    fret: ["#5d616a", "#f3f5f8", "#aeb3bd", "#33363d"],
+    nut: ["#a99c7f", "#f1e8d2", "#c9bc9c"],
+  },
+  light: {
+    steel: "#8b929c",
+    bronze: "#a07a45",
+    shine: "rgba(255,240,210,0.75)",
+    fret: ["#8d8574", "#fffdf6", "#cfc7b6", "#7f7767"],
+    nut: ["#b9a981", "#efe4c9", "#cdbf9c"],
+  },
+};
+/** How much wider than its staff line (staffLineWidth) a plain and a wound string is drawn: a hairline carries no colour. */
+const STRING_EXTRA = 0.2;
+const STRING_EXTRA_WOUND = 0.7;
+/** The light along the top of a wound string, as a share of its width: how thick, and how far off the middle. */
+const STRING_SHINE_W = 0.3;
+const STRING_SHINE_UP = 0.2;
+/** A bar line is a fret: this wide, rounded by its shading. */
+const FRET_W = 4.4;
 /** The neck: a faint surface under the strings, setting them apart from the rhythm lane. */
 const NECK_ALPHA = 0.04;
 /** Every other bar's stretch of neck is this much stronger, so bars can be counted at a glance. */
@@ -281,42 +306,13 @@ interface BeatRD {
 }
 
 interface TimeSigMarker { x: number; sig: [number, number]; beatIdx: number; }
-interface TupletGroup { x1: number; x2: number; num: number; }
+/** `beam`: one beam spans exactly the group, from its first beat to its last (see tablatureRenderData). */
+interface TupletGroup { x1: number; x2: number; num: number; beam?: { x1: number; x2: number } }
 interface TempoPoint { beatPos: number; ratio: number; }
 
 // ── Worker state ──────────────────────────────────────────────────────────────
 let canvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
-
-// Sustain tails fade out along their length. A gradient is built once per
-// colour and (whole-pixel) width, starting at x = 0: the tail is drawn under a
-// translate, which carries the gradient along with it.
-/** How much of a tail's colour is left at its end. It keeps a clear edge there:
- *  a tail that faded to nothing looked like motion blur once the board moved. */
-const TAIL_FADE_END = 0.5;
-const tailFades = new Map<string, Map<number, CanvasGradient>>();
-/** What a `w`-wide tail of `color` is filled with: the colour dying away to the right. */
-function tailFade(color: string, w: number): CanvasGradient | string {
-  // One flat colour on the lite board: a gradient per tail is fill-rate a slow GPU feels.
-  if (lite || !ctx || color.length !== 7 || color[0] !== "#") return color;
-  let byWidth = tailFades.get(color);
-  if (!byWidth) {
-    if (tailFades.size >= COLOR_CACHE_MAX) tailFades.clear();
-    byWidth = new Map();
-    tailFades.set(color, byWidth);
-  } else if (byWidth.size >= COLOR_CACHE_MAX) {
-    byWidth.clear();
-  }
-  const key = Math.max(1, Math.round(w));
-  let fade = byWidth.get(key);
-  if (!fade) {
-    fade = ctx.createLinearGradient(0, 0, key, 0);
-    fade.addColorStop(0, color);
-    fade.addColorStop(1, withAlpha(color, TAIL_FADE_END));
-    byWidth.set(key, fade);
-  }
-  return fade;
-}
 
 // The winding on a wound string: one period of it, in device pixels, kept as a
 // repeating pattern and rebuilt only when the board's colour or scale changes.
@@ -520,6 +516,9 @@ let lastFinishedTile = 0;
 
 // Hit animation timestamps — noteKey → wall-clock ms when note was first hit
 const HIT_ANIM_MS = 320;
+/** How far the ring of a hit goes out from its head (world px), alone and in a chord. */
+const HIT_RING_REACH = 7;
+const HIT_RING_REACH_CHORD = 4.5;
 
 // Visual cache for progressive fills to prevent backward snapping during latency variance
 const noteVisualFill = new Map<string, number>();
@@ -676,6 +675,27 @@ function pageTurnMs(beat: number): number {
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 /** How far the played part of a standing page is dimmed into the board. */
 const PAGE_PLAYED_DIM = 0.5;
+/** Heads under the cursor this frame (world px): the played-page dim leaves them
+ *  out, so the note that is ringing does not go grey the moment the cursor
+ *  passes its head. Filled by the beat loop, read by the overlay after it. */
+/** What the player steers by while a note rings — its bend gauge and badge, its
+ *  tuner. The cursor is past the head by then, so drawn with the note they went
+ *  grey with the played part just as they were needed: they wait for after it. */
+const liveMarks: { tileOff: number; draw: () => void }[] = [];
+/** Boxes among them (bend badges) that the cursor runs behind, as it does behind a ringing head. */
+const liveBoxes: { x: number; y: number; w: number; h: number }[] = [];
+/** The tag of the chord being played, kept out of the dimming too: it is still
+ *  the one to hold long after the strum it is written over. */
+let currentChordTag: { x: number; y: number; w: number } | null = null;
+const ringingHeads: { x: number; y: number; w: number; inBox: boolean }[] = [];
+/** The rest of what is ringing: a held note's tail, a strummed chord's whole box
+ *  (its heads, `inBox`, included). The green a held note fills with grows behind
+ *  the cursor, so dimmed with the played part it never once shone. */
+const ringingBodies: { x: number; y: number; w: number; h: number; r: number }[] = [];
+/** Close round a tail: any wider, and the neck left bright about it showed as a box. */
+const RINGING_TAIL_PAD = 3;
+/** Room left around a ringing head — its glow reaches this far. */
+const RINGING_HEAD_PAD = 6;
 /** The page being turned to, and the turn under way towards it. */
 let pageTarget: number | null = null;
 let pageTurn: { from: number; start: number; ms: number } | null = null;
@@ -811,6 +831,8 @@ let showRestWarning = false;
 let bravuraReady = false;
 const RHY_GLYPH_PX = 30; // Bravura rhythm-symbol size, tuned to the ruler height
 const RHY_GLYPH_FONT = `${RHY_GLYPH_PX}px Bravura`;
+/** From the centre of a rhythm notehead to its stem: the head's right edge (Bravura's head is 1.18 staff spaces wide). */
+const stemFromHead = () => (bravuraReady ? 0.59 * (RHY_GLYPH_PX / 4) : RHY_HEAD_R) - RHY_STEM_W / 2;
 // SMuFL codepoints (Bravura is SMuFL-compliant).
 const GLYPH_NOTEHEAD = { whole: "", half: "", black: "" };
 const GLYPH_FLAG_UP: Record<number, string> = { 1: "", 2: "", 3: "" }; // 8th / 16th / 32nd
@@ -882,12 +904,17 @@ function fretFont(px: number): string {
   }
   return font;
 }
-const TECHNIQUE_FONT = "bold 9px Inter, sans-serif";
-/** The "T" tab on a tapped note's head. */
-const TAP_TAB_W = 13;
-const TAP_TAB_H = 12;
-/** The harmonic's tab is the same height and wide enough for two letters. */
-const HARMONIC_TAB_W = 18;
+const ACCENT_FONT = "bold 9px Inter, sans-serif";
+// The tab every mark on a note is written on (drawMark).
+const MARK_FONT = "bold 9.5px Inter, sans-serif";
+const MARK_H = 13;
+/** A single letter's or digit's tab. */
+const MARK_W = 14;
+const MARK_PAD_X = 4;
+const MARK_CORNER = 4;
+/** How far a tab on a head's top corner stands out past it, sideways and up. */
+const MARK_OUT_X = 3;
+const MARK_OUT_Y = 10;
 /** Height of a beat tick on the neck's edge. */
 const BEAT_TICK_H = 5;
 /** How far short of the neck's edges a bar line stops. */
@@ -901,11 +928,34 @@ const COUNT_FONT = "bold 9px Inter, sans-serif";
 /** The playback cursor while it runs. */
 const CURSOR_COLOR = "#06b6d4";
 /** Bar number at a bar line. */
-const BAR_NUMBER_FONT = "bold 11px Inter, sans-serif";
+const BAR_NUMBER_FONT = "600 10px Inter, sans-serif";
+// How far above the neck a bar's number sits, on top of its bar line.
+const BAR_NUMBER_LIFT = 6;
+/** A bar number lit as a jump target or a loop's start. */
+const LIT_BAR_NUMBER_FONT = "700 10px Inter, sans-serif";
+/** Gap the playback cursor leaves above the counting row, so the count under it stays readable. */
+const CURSOR_COUNT_CLEAR = 9;
+/** How far the board outside a loop fades towards its own colour. */
+const LOOP_OUTSIDE_FADE = 0.55;
+/** A rest the player is sounding through. */
+const REST_WARN_COLOR = "#fbbf24";
+/** On a light board, how far a bend label's text moves from the string's colour towards the ink. */
+const BEND_TEXT_INK_LIGHT = 0.45;
+/** The same for a vibrato wave, which lies on a tail of its own colour. */
+const VIBRATO_INK_LIGHT = 0.4;
+/** How far it is shaded on a solid tail, where the tail's own colour would hide it. */
+const VIBRATO_SHADE = 0.42;
 /** Free space two heads need between them for the slur's letter to sit there. */
 const HP_TUCK_ROOM = 12;
-/** Hammer-on / pull-off letter over a slur. */
-const HP_FONT = "bold 11px Inter, sans-serif";
+/** One period of the vibrato wave along a tail (world px). */
+const VIBRATO_WAVELENGTH = 14;
+/** Furthest a let-ring note's tail runs on past the note before it has died away (world px). */
+const LET_RING_REACH = 80;
+/** How far a note's sound runs on past it: let ring only, and not on the lite
+ *  board, which keeps dashes (a gradient per tail is fill-rate a slow GPU feels). */
+function letRingReach(note: NoteRD, beatW: number): number {
+  return note.isLetRing && !lite ? Math.min(LET_RING_REACH, beatW * 1.5) : 0;
+}
 /** Tuplet number widths — the bracket arms stop short of the number. */
 const tupletLabelWidths = new Map<number, number>();
 
@@ -932,6 +982,20 @@ function mixHexToHex(from: string, to: string, amt: number): string {
   return `#${mix(1)}${mix(3)}${mix(5)}`;
 }
 
+/** How far a missed note's pill, and its digit, sit from the board towards its ink. */
+const MISS_FILL_MIX = 0.3;
+const MISS_DIGIT_MIX = 0.82;
+let missTones: { key: string; fill: string; digit: string } | null = null;
+/** A missed note keeps its place as a quiet pill in the board's own ink — grey on
+ *  the dark board, light grey on paper — instead of fading out to nearly nothing. */
+function missTone(): { fill: string; digit: string } {
+  const key = bgColor + inkColor;
+  if (missTones?.key !== key) {
+    missTones = { key, fill: mixHexToHex(bgColor, inkColor, MISS_FILL_MIX), digit: mixHexToHex(bgColor, inkColor, MISS_DIGIT_MIX) };
+  }
+  return missTones;
+}
+
 // ── Neck edge ───────────────────────────────────────────────────────────────
 // The neck is drawn as a board seen slightly from above, like the Note Hunt
 // fretboard: its face goes from lighter at the top to darker at the bottom, and
@@ -948,8 +1012,79 @@ function isLightBoard(): boolean {
   const channel = (i: number) => parseInt(bgColor.slice(i, i + 2), 16);
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5) > 140;
 }
+/** Seek and loop marks: the cursor's cyan, a shade deeper on a light board, where the bright one washes out. */
+const markColor = () => (isLightBoard() ? "#0891b2" : "#22d3ee");
+/** Learn mode's ring, wash and line: its bright cyan on a dark board, the mark's deeper one on a light board. */
+const learnColor = () => (isLightBoard() ? markColor() : LEARN_COLOR);
+/** The rest warning: bright amber on a dark board, a deeper amber on a light one, where the bright one washes out. */
+const restWarnColor = () => (isLightBoard() ? "#d97706" : REST_WARN_COLOR);
+/** The board's counting row ("1 e & a"), centre line. */
+const countRowY = () => STAFF_TOP + staffSpan() + BLOCK_H / 2 + PM_ROW_GAP + COUNT_ROW_GAP;
+
+/**
+ * A bar's number lit in the mark colour over its plain one — where a jump would
+ * land or where a loop comes round. Kept clear of the board's left edge. Returns
+ * the right edge of the number, for whatever follows it.
+ */
+function drawLitBarNumber(label: string, barX: number, y: number, playMark: boolean): number {
+  if (!ctx) return barX;
+  const TRI_W = 5, TRI_GAP = 3;
+  ctx.font = LIT_BAR_NUMBER_FONT;
+  const tw = ctx.measureText(label).width;
+  const x = Math.max(barX, tw / 2 + 2 + (playMark ? TRI_GAP + TRI_W : 0));
+  // The plain number is already there: cover it rather than draw over it.
+  if (seeThrough) {
+    ctx.clearRect(x - tw / 2 - 2, y - 7, tw + 4, 14);
+  } else {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(x - tw / 2 - 2, y - 7, tw + 4, 14);
+  }
+  ctx.fillStyle = markColor();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  drawText(label, x, y);
+  if (playMark) {
+    const tipX = x - tw / 2 - TRI_GAP;
+    ctx.beginPath();
+    ctx.moveTo(tipX - TRI_W, y - 4); ctx.lineTo(tipX, y); ctx.lineTo(tipX - TRI_W, y + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return x + tw / 2;
+}
+
+/**
+ * A bend badge on a bar's opening beat (or the loop's start) stands right under
+ * the bar's number and its loop mark: it comes down, nearer its note, until the
+ * number has room. Returns the badge's centre line.
+ */
+function clearOfBarNumber(noteKey: string, beatStart: number, badgeY: number): number {
+  const numBottom = STAFF_TOP - neckPad() - BAR_NUMBER_LIFT + 5;
+  const top = badgeY - 9;
+  if (top >= numBottom + 4) return badgeY;
+  const a = noteKey.indexOf("-");
+  const opensBar = noteKey.slice(a + 1, noteKey.indexOf("-", a + 1)) === "0" && noteKey.slice(0, a) !== "0";
+  const loopHere = loopStartBeat !== null && loopEndBeat !== null && loopEndBeat > loopStartBeat && Math.abs(loopStartBeat - beatStart) < 1e-6;
+  if (!opensBar && !loopHere) return badgeY;
+  return badgeY + (numBottom + 4 - top);
+}
+
 /** Bar lines across the neck's side — a touch stronger on paper, where the side is mid-tone. */
 const neckEdgeLineAlpha = () => (isLightBoard() ? 0.3 : 0.22);
+const neckMetal = () => (isLightBoard() ? NECK_METAL.light : NECK_METAL.dark);
+let neckMetalCache: { key: string; fret: CanvasGradient; nut: CanvasGradient } | null = null;
+/** The fret's shading, across a bar line standing at x = 0, and the nut's, where it stands on the gutter. */
+function neckMetalGradients(c: OffscreenCanvasRenderingContext2D) {
+  const key = bgColor + inkColor;
+  if (neckMetalCache?.key === key) return neckMetalCache;
+  const metal = neckMetal();
+  const fret = c.createLinearGradient(-FRET_W / 2, 0, FRET_W / 2, 0);
+  [0, 0.32, 0.62, 1].forEach((at, i) => fret.addColorStop(at, metal.fret[i]));
+  const nut = c.createLinearGradient(GUTTER_W - NUT_W + 1, 0, GUTTER_W + 1, 0);
+  [0, 0.4, 1].forEach((at, i) => nut.addColorStop(at, metal.nut[i]));
+  neckMetalCache = { key, fret, nut };
+  return neckMetalCache;
+}
 function neckGradients(c: OffscreenCanvasRenderingContext2D, top: number, bottom: number) {
   const key = `${top}|${bottom}|${inkColor}|${bgColor}`;
   if (neckGradientCache?.key === key) return neckGradientCache;
@@ -969,6 +1104,86 @@ function neckGradients(c: OffscreenCanvasRenderingContext2D, top: number, bottom
   return neckGradientCache;
 }
 
+// ── Played notes ────────────────────────────────────────────────────────────
+// What the cursor has passed loses its colour: dimmed alone, the palette turned
+// to brown and olive. Hits keep their green, misses have their own grey.
+/** How much of a played note's colour goes: what is left still hints at its string. */
+const PLAYED_GREY = 0.85;
+/** The grey it goes to, from the board towards its ink. A page dims its played
+ *  part evenly, so it starts from a lighter one; a scrolling board doesn't dim
+ *  a note just passed at all. */
+const PLAYED_INK = { page: 0.9, scroll: 0.47, pageLight: 0.4, scrollLight: 0.24 };
+/** A hit on the note's last moment is only heard after it: wait, then drain, so
+ *  it doesn't go grey on its way to green (seconds). */
+const PLAYED_DRAIN_WAIT = 0.1;
+const PLAYED_DRAIN = 0.3;
+const PLAYED_DRAIN_STEPS = 6;
+
+/** How far a note's colour has drained (0…1), `px` after the cursor left it at `pxPerSec`. */
+function playedDrain(px: number, pxPerSec: number): number {
+  if (!isPlaying || pxPerSec <= 0) return 1;
+  const drained = (px / pxPerSec - PLAYED_DRAIN_WAIT) / PLAYED_DRAIN;
+  return Math.round(Math.max(0, Math.min(1, drained)) * PLAYED_DRAIN_STEPS) / PLAYED_DRAIN_STEPS;
+}
+
+const playedColors = new Map<string, string>();
+/** A played note's colour, `drained` (0…1) of the way to the board's grey. */
+function playedColor(hex: string, drained: number): string {
+  if (drained <= 0) return hex;
+  const key = `${hex}|${drained}|${bgColor}|${inkColor}|${pagedScroll}`;
+  let color = playedColors.get(key);
+  if (color === undefined) {
+    const light = isLightBoard();
+    const ink = pagedScroll ? (light ? PLAYED_INK.pageLight : PLAYED_INK.page) : (light ? PLAYED_INK.scrollLight : PLAYED_INK.scroll);
+    color = mixHexToHex(hex, mixHexToHex(bgColor, inkColor, ink), PLAYED_GREY * drained);
+    if (playedColors.size >= COLOR_CACHE_MAX) playedColors.clear();
+    playedColors.set(key, color);
+  }
+  return color;
+}
+
+/** The light along the top of a note's face, as on the app's progress bars: how tall, how far in, and how strong. */
+const GLOSS_H = 2;
+const GLOSS_TOP = 2.5;
+const GLOSS_INSET = 5;
+const GLOSS_ALPHA = 0.28;
+const GLOSS_ALPHA_LIGHT = 0.38;
+const GLOSS_ALPHA_PLAYED = 0.14;
+/** The same on the board's own keys, which carry no colour: the string tiles, a chord's box. */
+const KEY_GLOSS = 0.1;
+const KEY_GLOSS_LIGHT = 0.6;
+/** How far a note's lower edge stands out under its face (world px): how far it goes down when pressed. */
+const KEY_LIP = 3;
+/** How long the cursor takes to press a key down (seconds). */
+const KEY_PRESS = 0.05;
+
+/** How far down a key is (0…1), `px` after the cursor came to it at `pxPerSec`. */
+function keyPress(px: number, pxPerSec: number): number {
+  return lite || pxPerSec <= 0 ? 1 : Math.min(1, px / pxPerSec / KEY_PRESS);
+}
+
+/** Where a key's face stands against its place on the string, that far down: half its travel above it, then half below. */
+const keyShift = (down: number) => KEY_LIP * (down - 0.5);
+
+/** A held note's tail is drawn as the app's progress bars are: one colour, with a light along it. */
+const TAIL_ALPHA = 0.85;
+const TAIL_GLOSS_H = 1.6;
+/** How far the tail's light keeps from the head, and from the tail's round end. */
+const TAIL_GLOSS_INSET = 3.5;
+
+const keyLips = new Map<string, string>();
+/** The lower edge of a note still to be played, like the edge under the app's keys: its own colour, in shade. */
+function keyLip(hex: string): string {
+  const key = hex + isLightBoard();
+  let lip = keyLips.get(key);
+  if (lip === undefined) {
+    lip = mixHex(hex, isLightBoard() ? "#3f3f46" : "#000000", 0.45);
+    if (keyLips.size >= COLOR_CACHE_MAX) keyLips.clear();
+    keyLips.set(key, lip);
+  }
+  return lip;
+}
+
 const pillEdges = new Map<string, string>();
 /** The hairline round a filled pill: its own colour, a good step darker. */
 function pillEdge(hex: string): string {
@@ -981,41 +1196,36 @@ function pillEdge(hex: string): string {
   return edge;
 }
 
-type BoardTintRole = "line" | "tile" | "tileInk";
+type BoardTintRole = "tile" | "tileLip" | "tileInk" | "box" | "boxLit" | "boxLip";
+/** How far from the board towards its ink, on a dark board and on a light one. */
+const BOARD_MIX: Record<Exclude<BoardTintRole, "tileInk">, [number, number]> = {
+  tile: [0.19, 0.1],
+  tileLip: [0.09, 0.26],
+  box: [0.17, 0.1],
+  boxLit: [0.24, 0.14],
+  boxLip: [0.075, 0.27],
+};
 const boardTints = new Map<string, string>();
 let boardTintsFor = "";
 /**
- * A string's colour worked into the board, kept per board: its staff line (the
- * board's ink leaning towards the string), and its gutter tile and that tile's
- * letter while the string isn't about to be played.
+ * The board's own keys, kept per board: a string's gutter tile while it isn't
+ * about to be played, with its lower edge and its letter in the string's
+ * colour; a chord's box, and its lower edge.
  */
-function boardTint(role: BoardTintRole, stringColor: string | undefined): string {
+function boardTint(role: BoardTintRole, stringColor = ""): string {
   const board = bgColor + inkColor;
   if (board !== boardTintsFor) {
     boardTints.clear();
     boardTintsFor = board;
   }
-  const key = role + (stringColor ?? "");
+  const key = role + stringColor;
   let color = boardTints.get(key);
   if (color === undefined) {
     const light = isLightBoard();
-    const neutral = mixHex(bgColor, inkColor, light ? STAFF_LINE_INK_LIGHT : STAFF_LINE_INK);
-    if (!stringColor) color = neutral;
-    else if (role === "line") {
-      // On a dark board the line is the string colour at STAFF_LINE_TINT opacity.
-      // On paper that washes out — Mono, Pastel or a yellow string end up paper
-      // white — so there the colour is first pulled towards the ink, then laid
-      // opaque over the ink-grey line.
-      color = light
-        ? mixHex(
-          mixHexToHex(bgColor, inkColor, STAFF_LINE_INK_LIGHT),
-          mixHexToHex(stringColor, inkColor, STAFF_LINE_DARKEN_LIGHT),
-          STAFF_LINE_TINT_LIGHT,
-        )
-        : withAlpha(stringColor, STAFF_LINE_TINT);
-    }
-    else if (role === "tile") color = mixHex(bgColor, stringColor, 0.3);
-    else color = mixHex(stringColor, inkColor, 0.35);
+    // A plain tile with the letter in the string's colour: the colour mixed
+    // into the board made brown and olive tiles of it.
+    if (role === "tileInk") color = light ? mixHex(stringColor, inkColor, 0.35) : stringColor;
+    else color = mixHex(bgColor, inkColor, BOARD_MIX[role][light ? 1 : 0]);
     if (boardTints.size >= COLOR_CACHE_MAX) boardTints.clear();
     boardTints.set(key, color);
   }
@@ -1044,26 +1254,6 @@ function drawPickStroke(stroke: "down" | "up", x: number) {
     ctx.lineTo(x + half, PICK_Y - PICK_H / 2);
   }
   ctx.stroke();
-}
-
-// ── Fingering badge ───────────────────────────────────────────────────────────
-const FINGER_R = 7.5;
-
-/** The fretting finger as a small disc in the board's ink, centred on (x, y). */
-function drawFingerBadge(finger: number, x: number, y: number, alpha: number) {
-  if (!ctx) return;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = withAlpha(inkColor, 0.9);
-  ctx.beginPath();
-  ctx.arc(x, y, FINGER_R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = bgColor;
-  ctx.font = "700 10px Inter, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  drawText(String(finger), x, y + 0.5);
-  ctx.restore();
 }
 
 // ── Palm mute ─────────────────────────────────────────────────────────────────
@@ -1107,13 +1297,15 @@ function drawBendBadge(
   label: string, icon: string,
   bgColor: string, textColor: string,
   bx: number, by: number, noteY: number,
-) {
-  if (!ctx) return;
-  ctx.font = "bold 14px Inter, sans-serif";
+): { x: number; y: number; w: number; h: number } | null {
+  if (!ctx) return null;
+  // A notch smaller than the 22 px heads: the badge labels the note, it
+  // shouldn't outweigh it.
+  ctx.font = "bold 12px Inter, sans-serif";
   const fullText = `${icon} ${label}`;
   let tw = bendTextWidthCache.get(fullText);
   if (tw === undefined) { tw = ctx.measureText(fullText).width; bendTextWidthCache.set(fullText, tw); }
-  const padX = 7, bw = tw + padX * 2, bh = 22, r = 6;
+  const padX = 6, bw = tw + padX * 2, bh = 18, r = 5;
   // The box is wider than the head it labels: on the opening note it would
   // slide under the tuning gutter, so it stops at the board's left edge while
   // the connector stays on the note.
@@ -1134,22 +1326,23 @@ function drawBendBadge(
   ctx.fill();
 
   ctx.strokeStyle = textColor; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = "#ffffff";
+  // White reads on the dark tint a dark board gives the box; on paper the box
+  // is pastel, so the text darkens the string's own colour instead.
+  ctx.fillStyle = isLightBoard() ? mixHexToHex(textColor, inkColor, BEND_TEXT_INK_LIGHT) : "#ffffff";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   drawText(fullText, cx, by + 0.5);
 
   const lsy = by + bh / 2;
   const ley = noteY - 1; // noteY = top edge of block passed by caller
   if (ley > lsy + 2) {
-    ctx.strokeStyle = textColor; ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = textColor; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(bx, lsy); ctx.lineTo(bx, ley); ctx.stroke();
-    ctx.setLineDash([]);
     ctx.fillStyle = textColor;
     ctx.beginPath();
     ctx.moveTo(bx, ley); ctx.lineTo(bx - 3, ley - 6); ctx.lineTo(bx + 3, ley - 6);
     ctx.closePath(); ctx.fill();
   }
+  return { x: cx - bw / 2, y: by - bh / 2, w: bw, h: bh };
 }
 
 /**
@@ -1248,6 +1441,27 @@ function drawBendGauge(
   ctx.restore();
 }
 
+/** Radius of a held note's tuner. */
+const TUNER_R = 15;
+/**
+ * A tuner over the top string reaches into the rhythm lane, onto its own note's
+ * head and stem: they make way while it is up. The beams stay — a hole in one
+ * would cut through the notes beside it.
+ */
+function clearRhythmFor(cx: number, headTop: number, isBeamed: boolean) {
+  if (!ctx) return;
+  const x = cx - TUNER_R - 9;
+  const y = isBeamed ? STEM_TOP_Y + 2 * (BEAM_H + BEAM_GAP) : 0;
+  const w = (TUNER_R + 9) * 2;
+  const h = headTop - 7 - y;
+  if (seeThrough) {
+    ctx.clearRect(x, y, w, h);
+  } else {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(x, y, w, h);
+  }
+}
+
 /**
  * The tuner over a held note, for exercises that score intonation: an arc
  * across the top of the note's head — flat on the left, sharp on the right,
@@ -1258,7 +1472,7 @@ function drawBendGauge(
  */
 function drawNoteTuner(cx: number, cy: number, cents: number, lockAge: number | null) {
   if (!ctx) return;
-  const r = 15;
+  const r = TUNER_R;
   const angleFor = (c: number) => -Math.PI / 2 + (Math.max(-TUNER_RANGE_CENTS, Math.min(TUNER_RANGE_CENTS, c)) / TUNER_RANGE_CENTS) * TUNER_SWEEP;
   const color = intonationColorForCents(cents);
   ctx.save();
@@ -1376,6 +1590,55 @@ function drawPill(x: number, y: number, w: number, h: number, r: number) {
   if (!ctx) return;
   ctx.beginPath();
   pillPath(x, y, w, h, r);
+}
+
+/** The light along a tail whose top is at `y`, between `x0`, the head's edge, and `x1`, its own end. */
+function drawTailGloss(x0: number, x1: number, y: number, isPlayed: boolean) {
+  const w = x1 - x0 - TAIL_GLOSS_INSET * 2;
+  if (!ctx || lite || w < 5) return;
+  ctx.fillStyle = `rgba(255,255,255,${isPlayed ? GLOSS_ALPHA_PLAYED : GLOSS_ALPHA})`;
+  drawPill(x0 + TAIL_GLOSS_INSET, y + TAIL_GLOSS_H, w, TAIL_GLOSS_H, TAIL_GLOSS_H / 2);
+  ctx.fill();
+}
+
+// ── Marks ─────────────────────────────────────────────────────────────────────
+// What a note carries beside its fret — the finger, a hammer-on, a tap, a slide,
+// a harmonic — stands on one kind of tab: the board's ink, cut out of whatever
+// is under it by a hairline of the board. (A disc, a bare letter and a tab, they
+// looked like three different things.) A bend keeps its own box and arrow.
+const markWidths = new Map<string, number>();
+
+/** A mark's empty tab, centred on (x, y). */
+function drawMarkTab(x: number, y: number, w: number) {
+  if (!ctx) return;
+  ctx.fillStyle = inkColor;
+  ctx.strokeStyle = bgColor;
+  ctx.lineWidth = 1.5;
+  drawPill(x - w / 2, y - MARK_H / 2, w, MARK_H, MARK_CORNER);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** The width of a mark's tab. Leaves the mark's font set. */
+function markWidth(text: string): number {
+  if (!ctx) return MARK_W;
+  ctx.font = MARK_FONT;
+  let w = markWidths.get(text);
+  if (w === undefined) {
+    w = Math.max(MARK_W, Math.ceil(ctx.measureText(text).width) + MARK_PAD_X * 2);
+    markWidths.set(text, w);
+  }
+  return w;
+}
+
+/** A mark: its text on a tab, centred on (x, y). */
+function drawMark(text: string, x: number, y: number) {
+  if (!ctx) return;
+  drawMarkTab(x, y, markWidth(text));
+  ctx.fillStyle = bgColor;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  drawText(text, x, y + 0.5);
 }
 
 // ── Sustain: the fill running along a held note's tail ────────────────────────
@@ -1579,6 +1842,8 @@ function drawSustainDone(tailX: number, endX: number, y: number, age: number, fr
 const CHORD_BOX_MIN_NOTES = 3;
 /** How far the box reaches above its top note and below its bottom one. */
 const CHORD_BOX_PAD = 3;
+/** The hit colour along a held chord's strings: under full, so the heads stay ahead of it. */
+const CHORD_RING_HIT_ALPHA = 0.75;
 
 /**
  * The box a chord rings in: from its top string to its bottom one, from the
@@ -1587,15 +1852,25 @@ const CHORD_BOX_PAD = 3;
  * Lit while the cursor is in it; the stretch the chord was held for fills with
  * the hit colour, the way a single note's tail does.
  */
-function drawChordBox(x: number, w: number, topY: number, bottomY: number, active: boolean, heldW: number, dim: number) {
+function drawChordBox(x: number, w: number, topY: number, bottomY: number, active: boolean, heldW: number, dim: number, down: number) {
   if (!ctx) return;
-  const y = topY - BLOCK_H / 2 - CHORD_BOX_PAD;
+  const y = topY - BLOCK_H / 2 - CHORD_BOX_PAD + keyShift(down);
   const h = bottomY - topY + BLOCK_H + CHORD_BOX_PAD * 2;
   const r = BLOCK_CORNER + CHORD_BOX_PAD;
-  ctx.fillStyle = inkColor;
-  ctx.globalAlpha = (active ? 0.09 : 0.045) * dim;
+  ctx.globalAlpha = dim;
+  if (down < 1) {
+    ctx.fillStyle = boardTint("boxLip");
+    drawPill(x, y + KEY_LIP * (1 - down), w, h, r);
+    ctx.fill();
+  }
+  ctx.fillStyle = boardTint(active ? "boxLit" : "box");
   drawPill(x, y, w, h, r);
   ctx.fill();
+  if (!lite) {
+    ctx.fillStyle = `rgba(255,255,255,${isLightBoard() ? KEY_GLOSS_LIGHT : KEY_GLOSS})`;
+    drawPill(x + r, y + 1.2, w - r * 2, 1.4, 0.7);
+    ctx.fill();
+  }
   if (heldW > 0) {
     ctx.save();
     drawPill(x, y, w, h, r);
@@ -1608,81 +1883,36 @@ function drawChordBox(x: number, w: number, topY: number, bottomY: number, activ
   ctx.globalAlpha = 1;
 }
 
-// ── Hit glow sprites ──────────────────────────────────────────────────────────
-// The glow behind a freshly hit note is a canvas shadow, and a shadow is a blur.
-// Re-running that blur every frame for every note still glowing was the most
-// expensive thing a fast run asked of this renderer, so it is blurred once per
-// head width into a small bitmap, and each frame only draws (and fades) that.
-// The glow now fades out at full size instead of tightening into the pill as the
-// animated blur radius used to — over its ~180 ms the two can't be told apart.
-const HIT_GLOW_BLUR = 20;
-/** Room for the blur to die out in around the pill: σ = blur / 2, and 3σ out. */
-const HIT_GLOW_PAD = Math.ceil(HIT_GLOW_BLUR * 1.5) + 2;
-const HIT_GLOW_SPRITES_MAX = 48;
-const hitGlowSprites = new Map<string, OffscreenCanvas>();
-
-/** The glow alone (no pill) around a `w`-wide note head, in device pixels, or
- *  null where the worker can't make canvases of its own. */
-function hitGlowSprite(w: number): OffscreenCanvas | null {
-  if (typeof OffscreenCanvas === "undefined") return null;
-  const s = dpr * vscale;
-  const wPx = Math.ceil(w * s);
-  const hPx = Math.ceil(BLOCK_H * s);
-  const key = `${hitGlow}|${wPx}|${hPx}|${BLOCK_CORNER * s}`;
-  const cached = hitGlowSprites.get(key);
-  if (cached) return cached;
-
-  const sprite = new OffscreenCanvas(wPx + HIT_GLOW_PAD * 2, hPx + HIT_GLOW_PAD * 2);
-  const g = sprite.getContext("2d");
-  if (!g) return null;
-  // Device pixels throughout, like the board's own shadow (shadows ignore the
-  // transform). The pill sits a whole sprite-width off to the left and its
-  // shadow is offset straight back in, so only the glow lands on the bitmap.
-  g.shadowColor = hitGlow;
-  g.shadowBlur = HIT_GLOW_BLUR;
-  g.shadowOffsetX = sprite.width;
-  g.fillStyle = "#000";
-  g.beginPath();
-  pillPath(HIT_GLOW_PAD - sprite.width, HIT_GLOW_PAD, w * s, BLOCK_H * s, BLOCK_CORNER * s, g);
-  g.fill();
-
-  if (hitGlowSprites.size >= HIT_GLOW_SPRITES_MAX) hitGlowSprites.clear();
-  hitGlowSprites.set(key, sprite);
-  return sprite;
-}
-
 // ── Chord names ───────────────────────────────────────────────────────────────
-// A chord's name is a small tag on the picking row, just right of the beat's
-// notehead and pick mark and clear of the pills, so the beat's rhythm and
-// picking stay in view and the tag reads as the header of the chord's column.
-// The tag is a solid mix of board and ink — no outline, no glow — which also
-// keeps it readable over the cinema-mode video. Each name is painted once into a
-// bitmap at device resolution and only blitted per frame, at whole device
-// pixels, so the text stays exactly as sharp as text drawn straight on the board.
-const CHORD_FONT = "600 13px Inter, sans-serif";
-const CHORD_TAG_H = 15;
+// A chord's name stands large on the picking row, as in a songbook, just right of
+// the beat's notehead and pick mark and clear of the pills, so the beat's rhythm
+// and picking stay in view and the name reads as the header of the chord's
+// column. Each name is painted once into a bitmap at device resolution and only
+// blitted per frame, at whole device pixels, so the text stays exactly as sharp
+// as text drawn straight on the board.
+const CHORD_FONT = "700 20px Inter, sans-serif";
+/** Tall enough for a "j" or a "g". */
+const CHORD_TAG_H = 23;
+/** The part of it over the neck's top edge: what stays out of the dimming, and clear of the cursor. */
+const CHORD_TAG_CLEAR_H = 17;
 const CHORD_TAG_PAD_X = 6;
-const CHORD_TAG_RADIUS = CHORD_TAG_H / 2;
+const CHORD_TAG_RADIUS = 6;
 /** Tag's left edge from the centre of the beat's head: past the notehead and pick mark. */
 const CHORD_TAG_X = 10;
-/** Room between the tag and the tops of the pills under it — kept small so the
- *  tag also stays below the rhythm lane's noteheads. */
-const CHORD_TAG_GAP = 2;
+/** Room between the tag and the tops of the pills under it: none, so the name
+ *  also stays below the rhythm lane's noteheads. */
+const CHORD_TAG_GAP = 0;
 const CHORD_TAG_CACHE_MAX = 64;
 const chordTagWidths = new Map<string, number>();
 const chordTagSprites = new Map<string, OffscreenCanvas>();
 
-/** Paints a `w`-wide chord tag with its top-left corner at the origin of `g`. */
-function paintChordTag(g: OffscreenCanvasRenderingContext2D, label: string, w: number) {
-  g.fillStyle = mixHex(bgColor, inkColor, 0.08);
-  g.beginPath();
-  pillPath(0, 0, w, CHORD_TAG_H, CHORD_TAG_RADIUS, g);
-  g.fill();
+/** Paints a chord tag with its top-left corner at the origin of `g`. */
+function paintChordTag(g: OffscreenCanvasRenderingContext2D, label: string) {
   g.font = CHORD_FONT;
   g.textAlign = "left";
   g.textBaseline = "middle";
   g.fillStyle = inkColor;
-  g.fillText(label, CHORD_TAG_PAD_X, CHORD_TAG_H / 2 + 0.5);
+  g.fillText(label, CHORD_TAG_PAD_X, CHORD_TAG_H / 2);
 }
 
 /** A chord tag painted at device resolution, or null where the worker can't
@@ -1698,7 +1928,7 @@ function chordTagSprite(label: string, w: number): OffscreenCanvas | null {
   const g = sprite.getContext("2d");
   if (!g) return null;
   g.setTransform(s, 0, 0, s, 0, 0);
-  paintChordTag(g, label, w);
+  paintChordTag(g, label);
 
   if (chordTagSprites.size >= CHORD_TAG_CACHE_MAX) chordTagSprites.clear();
   chordTagSprites.set(key, sprite);
@@ -1723,7 +1953,7 @@ function drawChordTag(label: string, x: number, y: number): number {
     ctx.save();
     ctx.translate(rightToLeft ? x + w : x, y);
     if (rightToLeft) ctx.scale(-1, 1);
-    paintChordTag(ctx, label, w);
+    paintChordTag(ctx, label);
     ctx.restore();
     return x + w;
   }
@@ -1740,28 +1970,21 @@ function drawChordTag(label: string, x: number, y: number): number {
 }
 
 /**
- * Marks a note the lesson is waiting for: a glow that breathes behind it, a ring
- * that closes in on it when it becomes the target, and a ping that keeps going
- * out from it for as long as it is. With motion off it is the glow and the ring,
- * standing still.
+ * Marks a note the lesson is waiting for: a ring that closes in on it when it
+ * becomes the target, and a ping that keeps going out from it for as long as it
+ * is. With motion off it is the ring alone, standing still.
  */
 function drawLearnHalo(x: number, y: number, w: number, h: number, now: number) {
   if (!ctx || !learnTarget) return;
   const calm = learnIsCalm();
   const age = now - learnTarget.since;
   const settle = calm ? 1 : easeOutCubic(Math.min(1, age / LEARN_SETTLE_MS));
-  const breathe = calm ? 0.5 : 0.5 + 0.5 * Math.sin(now / 260);
 
   ctx.save();
-  ctx.fillStyle = LEARN_COLOR;
-  ctx.globalAlpha = settle * (0.14 + 0.12 * breathe);
-  const glow = 6 + 3 * breathe;
-  drawPill(x - glow, y - glow, w + glow * 2, h + glow * 2, BLOCK_CORNER + glow);
-  ctx.fill();
-
-  const pad = 3 + (1 - settle) * 14;
+  // As far off the head as the ring of a note being played.
+  const pad = ACTIVE_RING_GAP + (1 - settle) * 14;
   ctx.globalAlpha = settle;
-  ctx.strokeStyle = LEARN_COLOR;
+  ctx.strokeStyle = learnColor();
   ctx.lineWidth = 2;
   drawPill(x - pad, y - pad, w + pad * 2, h + pad * 2, BLOCK_CORNER + pad);
   ctx.stroke();
@@ -1809,6 +2032,7 @@ function drawTuningGutter(active: Set<number>) {
   const viewH = H / vscale;
 
   // Opaque strip so scrolling notes disappear cleanly behind the labels …
+  if (seeThrough) ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, GUTTER_W, viewH);
   // … feathered into the staff on its right edge (styleguide: separate with
@@ -1818,11 +2042,12 @@ function drawTuningGutter(active: Set<number>) {
   edge.addColorStop(1, withAlpha(bgColor, 0));
   ctx.fillStyle = edge;
   ctx.fillRect(GUTTER_W - 10, 0, 10, viewH);
+  ctx.globalCompositeOperation = "source-over";
 
-  // The nut: the bar the strings run from. An object on the board, not a
-  // divider — it is what makes the staff read as a neck.
-  ctx.fillStyle = withAlpha(inkColor, 0.8);
-  drawPill(GUTTER_W - NUT_W + 1, STAFF_TOP - 6, NUT_W, staffSpan() + 12, NUT_W / 2);
+  // The nut: the bar the strings run from, in bone. An object on the board, not
+  // a divider — it is what makes the staff read as a neck.
+  ctx.fillStyle = lite ? neckMetal().nut[2] : neckMetalGradients(ctx).nut;
+  drawPill(GUTTER_W - NUT_W + 1, STAFF_TOP - neckPad(), NUT_W, staffSpan() + neckPad() * 2, 1.5);
   ctx.fill();
 
   const pillX = 4, pillW = 26, pillH = BLOCK_H, r = BLOCK_CORNER;
@@ -1835,20 +2060,30 @@ function drawTuningGutter(active: Set<number>) {
     // which one is coming next; otherwise only the strings about to be played.
     const lit = hideNotes || active.has(st.string);
 
-    // A string that isn't up next keeps a dimmed tile in its own colour, so the
-    // tile, the line and the pills on it still read as one string.
+    // A string that isn't up next keeps its colour in the letter, so the tile,
+    // the line and the pills on it still read as one string.
+    // It is a key like the notes: up, until its string is the one to play.
+    const shift = keyShift(lit ? 1 : 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = lit ? st.color : boardTint("tile", st.color);
-    drawPill(pillX, top, pillW, pillH, r);
+    if (!lit) {
+      ctx.fillStyle = boardTint("tileLip");
+      drawPill(pillX, top + shift + KEY_LIP, pillW, pillH, r);
+      ctx.fill();
+    }
+    ctx.fillStyle = lit ? st.color : boardTint("tile");
+    drawPill(pillX, top + shift, pillW, pillH, r);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${lit ? GLOSS_ALPHA : isLightBoard() ? KEY_GLOSS_LIGHT : KEY_GLOSS})`;
+    drawPill(pillX + GLOSS_INSET, top + shift + GLOSS_TOP, pillW - GLOSS_INSET * 2, GLOSS_H, GLOSS_H / 2);
     ctx.fill();
 
-    ctx.globalAlpha = lit ? 1 : 0.6;
+    ctx.globalAlpha = lit ? 1 : 0.9;
     // Lit pills carry the string colour, so they follow the fret-number setting;
-    // dimmed ones sit on a neutral grey and keep their own readable tone.
+    // the others sit on a neutral grey and keep their own readable tone.
     const litInk = fretTextColor === "auto" ? readableInk(st.color) : fretTextColor;
     ctx.fillStyle = lit ? litInk : boardTint("tileInk", st.color);
     ctx.font = "bold 13px Inter, sans-serif";
-    drawText(st.label, pillX + pillW / 2, y + 0.5);
+    drawText(st.label, pillX + pillW / 2, y + shift + 0.5);
   }
   ctx.globalAlpha = 1;
 }
@@ -1899,10 +2134,10 @@ function computeBeatsElapsed(elapsed: number): number {
 }
 
 // ── Rest symbol ───────────────────────────────────────────────────────────────
-function drawRestSymbol(x: number, dur: number) {
+function drawRestSymbol(x: number, dur: number, color: string = RHYTHM_COLOR) {
   if (!ctx) return;
-  ctx.strokeStyle = RHYTHM_COLOR;
-  ctx.fillStyle = RHYTHM_COLOR;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
 
   if (bravuraReady) {
     // Real engraved rest glyph. Whole/half rests hang from / sit on a ledger
@@ -1981,6 +2216,9 @@ const REUSE_OVERHANG = 160;
 /** Narrower than this (device px), what is left to reuse isn't worth a copy —
  *  and wide enough that the two strips never look at the same played beat. */
 const REUSE_MIN_STATIC_PX = 400;
+/** The board's right edge fades into the background over this much (world px),
+ *  as the tuning gutter feathers the left one: notes leave instead of being cut. */
+const RIGHT_FADE = 28;
 /** How far right of the cursor something still in motion may reach (world
  *  px): a hit's glow, a timing label, a bend gauge beside a short note. */
 const REUSE_CURSOR_REACH = 140;
@@ -2183,6 +2421,11 @@ function paintFrame(frameStamp?: number) {
   // the last frame is reused — the caller has then clipped to the strip.
   const drawBoard = (cullL: number, cullR: number, withGutter: boolean) => {
   if (!ctx) return;
+  ringingHeads.length = 0;
+  ringingBodies.length = 0;
+  currentChordTag = null;
+  liveMarks.length = 0;
+  liveBoxes.length = 0;
   // ── Clear & translate ────────────────────────────────────────────────────
   // Set every frame, not only on INIT/RESIZE: a context restored after a GPU
   // reset (or a frame that threw between save and restore) is left on the
@@ -2208,7 +2451,7 @@ function paintFrame(frameStamp?: number) {
     ctx.clip();
   }
 
-  // ── The neck and its strings — by gauge, in their colours (drawn once) ────
+  // ── The neck and its strings — by gauge, steel and bronze (drawn once) ────
   if (!hideNotes) {
     const lineL = Math.max(0, scrollX);
     const lineR = seamless ? scrollX + viewW + 10 : Math.min(totalW, scrollX + viewW + 10);
@@ -2225,17 +2468,25 @@ function paintFrame(frameStamp?: number) {
       ctx.fillRect(lineL, neckB, lineR - lineL, NECK_EDGE_H);
     }
     ctx.lineCap = "butt";
+    const metal = neckMetal();
     let boardMatrix: DOMMatrix | null = null;
     for (let row = 0; row < stringCount; row++) {
       const y = STAFF_TOP + row * STRING_SPACING;
-      const width = staffLineWidth(row, flipStrings, stringCount);
-      const stringNumber = flipStrings ? stringCount - row : row + 1;
-      ctx.strokeStyle = boardTint("line", stringColors[stringNumber - 1]);
+      const line = staffLineWidth(row, flipStrings, stringCount);
+      const isWound = line > 1;
+      const width = line + (isWound ? STRING_EXTRA_WOUND : STRING_EXTRA);
+      ctx.strokeStyle = isWound ? metal.bronze : metal.steel;
       ctx.lineWidth = width;
       ctx.beginPath();
       ctx.moveTo(lineL, y); ctx.lineTo(lineR, y);
       ctx.stroke();
-      if (width > 1 && !lite) {
+      if (isWound && !lite) {
+        const shineY = y - width * STRING_SHINE_UP;
+        ctx.strokeStyle = metal.shine;
+        ctx.lineWidth = width * STRING_SHINE_W;
+        ctx.beginPath();
+        ctx.moveTo(lineL, shineY); ctx.lineTo(lineR, shineY);
+        ctx.stroke();
         // The winding. Its phase is tied to the board, not to the line's left
         // end, so it stays put on the string while the tab scrolls. Both the
         // pattern and its phase are whole device pixels: a 2.5px period at a
@@ -2260,6 +2511,7 @@ function paintFrame(frameStamp?: number) {
           const period = on + off;
           const origin = (Math.round(m.e) - m.e) / m.a;
           ctx.strokeStyle = withAlpha(bgColor, WINDING_ALPHA);
+          ctx.lineWidth = width;
           ctx.setLineDash([on, off]);
           ctx.lineDashOffset = (((lineL - origin) % period) + period) % period;
           ctx.beginPath();
@@ -2270,6 +2522,25 @@ function paintFrame(frameStamp?: number) {
         }
       }
     }
+  }
+
+  // ── Learn mode — the beat to play, lit from top to bottom ────────────────
+  // The column opens out from the cursor when the target moves on, and breathes
+  // with the ping on the note, so the eye is led to what has to be played.
+  // Under the notes: over them it tinted the very note it points at.
+  const isLearning = learnTarget !== null && !isPlaying;
+  if (learnTarget && isLearning) {
+    const calm = learnIsCalm();
+    const settle = calm ? 1 : easeOutCubic(Math.min(1, (frameNow - learnTarget.since) / LEARN_SETTLE_MS));
+    const breathe = calm ? 0.5 : 0.5 + 0.5 * Math.sin(frameNow / 260);
+    const colX = beatToX(xMap, learnTarget.beatStart);
+    const colW = beatToX(xMap, learnTarget.beatStart + Math.min(1, learnTarget.beatEnd - learnTarget.beatStart)) - colX;
+    const wash = ctx.createLinearGradient(0, 0, 0, viewH);
+    wash.addColorStop(0, withAlpha(learnColor(), 0));
+    wash.addColorStop(0.5, withAlpha(learnColor(), 0.06 + 0.05 * breathe));
+    wash.addColorStop(1, withAlpha(learnColor(), 0));
+    ctx.fillStyle = wash;
+    ctx.fillRect(colX, 0, colW * settle, viewH);
   }
 
   // ── Per-tile score content — one tile per visible repetition ─────────────
@@ -2295,15 +2566,16 @@ function paintFrame(frameStamp?: number) {
 
   // ── Bars — alternate wash, numbers, beat ticks ───────────────────────────
   // Every other bar's stretch of neck sits on a faint wash and each bar carries
-  // its number at its opening bar line (the first one goes without, as in
-  // print). Parity runs on across repetitions so two unwashed bars never meet
-  // at the loop seam.
+  // its number over its opening bar line (the first one goes without, as in
+  // print). Small and quiet, off the strings: a bold number beside the pills
+  // read as one more fret. Parity runs on across repetitions so two unwashed
+  // bars never meet at the loop seam.
   const neckTop = STAFF_TOP - neckPad();
   const neckBottom = STAFF_TOP + staffSpan() + neckPad();
   if (showMeasureLines && !hideNotes && measureEndPx.length > 0) {
     ctx.font = BAR_NUMBER_FONT;
-    ctx.textAlign = "right";
-    ctx.textBaseline = "bottom";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
     for (let mi = 0; mi < measureEndPx.length; mi++) {
       const barL = mi === 0 ? 0 : measureEndPx[mi - 1];
       const barR = measureEndPx[mi];
@@ -2314,8 +2586,8 @@ function paintFrame(frameStamp?: number) {
         ctx.fillRect(barL, neckTop, barR - barL, neckBottom - neckTop);
       }
       if (mi > 0) {
-        ctx.fillStyle = withAlpha(inkColor, 0.6);
-        drawText(String(mi + 1), barL - 5, STAFF_TOP - 5);
+        ctx.fillStyle = withAlpha(inkColor, 0.38);
+        drawText(String(mi + 1), barL, neckTop - BAR_NUMBER_LIFT);
       }
     }
 
@@ -2333,16 +2605,31 @@ function paintFrame(frameStamp?: number) {
     ctx.stroke();
   }
 
-  // ── Measure lines — single batched path ─────────────────────────────────
-  // Drawn like frets: heavier than a string, across the whole neck.
+  // ── Measure lines — the neck's frets ────────────────────────────────────
+  // Metal, across the whole neck. With the notes hidden there is no neck: plain
+  // lines, in a single batched path.
   if (showMeasureLines) {
+    const isNeck = !hideNotes;
     const barTop = neckTop + BAR_LINE_INSET;
     const barBottom = neckBottom - BAR_LINE_INSET;
     ctx.strokeStyle = withAlpha(inkColor, 0.4);
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
+    ctx.fillStyle = lite ? neckMetal().fret[2] : neckMetalGradients(ctx).fret;
     ctx.beginPath();
-    ctx.moveTo(0, barTop); ctx.lineTo(0, barBottom);
+    const barLine = (x: number) => {
+      if (!ctx) return;
+      if (!isNeck) {
+        ctx.moveTo(x, barTop); ctx.lineTo(x, barBottom);
+        return;
+      }
+      // The shading is laid across x = 0.
+      ctx.translate(x, 0);
+      ctx.fillRect(-FRET_W / 2, neckTop, FRET_W, neckBottom - neckTop);
+      ctx.translate(-x, 0);
+    };
+    // The nut is the first bar's line where there is one.
+    if (!isNeck || tuningStrings.length === 0) barLine(0);
     // Binary search for first visible measure bar, then scan forward
     if (measureEndPx.length > 0) {
       let lo = 0, hi = measureEndPx.length - 1;
@@ -2353,12 +2640,12 @@ function paintFrame(frameStamp?: number) {
       for (let mi = lo; mi < measureEndPx.length; mi++) {
         const x = measureEndPx[mi];
         if (x > visR) break;
-        ctx.moveTo(x, barTop); ctx.lineTo(x, barBottom);
+        barLine(x);
       }
     }
     ctx.stroke();
 
-    if (!lite && !hideNotes) {
+    if (!lite && isNeck) {
       // …and carry on across the neck's side at one shared lean (see NECK_EDGE_H).
       const edgeTop = neckBottom;
       const edgeBottom = neckBottom + NECK_EDGE_H;
@@ -2376,14 +2663,16 @@ function paintFrame(frameStamp?: number) {
       ctx.lineCap = "round";
     }
 
-    // The last bar closes with a final bar line: thin, then thick.
+    // The last bar closes with a final bar line: thin, then thick — the fret itself on the neck.
     const endX = measureEndPx[measureEndPx.length - 1];
     if (endX !== undefined && endX >= visL && endX <= visR) {
       ctx.strokeStyle = withAlpha(inkColor, 0.5);
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(endX - 7, barTop); ctx.lineTo(endX - 7, barBottom); ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(endX - 1.5, barTop); ctx.lineTo(endX - 1.5, barBottom); ctx.stroke();
+      if (!isNeck) {
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(endX - 1.5, barTop); ctx.lineTo(endX - 1.5, barBottom); ctx.stroke();
+      }
     }
     ctx.lineCap = "butt";
   }
@@ -2419,20 +2708,28 @@ function paintFrame(frameStamp?: number) {
     if (beatL > visR) break;
 
     const inView = beatEndPx >= visL && beatPx <= visR;
-    const isActive = isPlaying && startWallMs !== null && cursorPos >= beatPx && cursorPos < beatEndPx;
+    // Not while counting in: nothing sounds yet, so the first note waits for
+    // the first beat like the rest instead of lighting up under the cursor.
+    const isActive = isPlaying && startWallMs !== null && countInRemaining === 0 && cursorPos >= beatPx && cursorPos < beatEndPx;
     // Pitch-detection visuals (hit / miss / progressive fill) only render once the
     // cursor has reached this beat in the current pass. Note keys carry no
     // repetition index, so without this gate a not-yet-played upcoming tile would
     // inherit the current pass's hit state. cursorPos is tile-local, so a future
     // tile has a negative local cursor and is suppressed until the cursor enters it.
     const reached = cursorPos >= beatPx;
+    // Played and gone, as against the beat the cursor stands on.
+    const isBehind = cursorPos >= beatEndPx;
 
     // Chord name first, under everything this beat draws live (timing labels,
     // hit flashes). A long name can run into the next beats' columns; their pick
     // marks then give way to it (below) instead of being drawn through its text.
     const chordTagBefore = chordTagEnd;
     if (beat.chordName && inView && showChordNames) {
-      chordTagEnd = drawChordTag(beat.chordName, beatL + CHORD_TAG_X, STAFF_TOP - BLOCK_H / 2 - CHORD_TAG_GAP - CHORD_TAG_H);
+      const tagX = beatL + CHORD_TAG_X;
+      const tagY = STAFF_TOP - BLOCK_H / 2 - CHORD_TAG_GAP - CHORD_TAG_H;
+      chordTagEnd = drawChordTag(beat.chordName, tagX, tagY);
+      // Beats come in order, so the last one the cursor has reached stands.
+      if (reached) currentChordTag = { x: tagX + tileOff, y: tagY, w: chordTagEnd - tagX };
     }
 
     // Rhythm notation
@@ -2447,20 +2744,20 @@ function paintFrame(frameStamp?: number) {
         const warnThisBeat = showRestWarning && isActive;
         if (warnThisBeat) {
           // Subtle amber column tint
-          ctx.fillStyle = "rgba(251,191,36,0.07)";
-          ctx.fillRect(beatPx, 0, beatW, viewH);
-          // Override rest symbol color to amber
-          ctx.strokeStyle = "rgba(251,191,36,0.9)";
-          ctx.fillStyle = "rgba(251,191,36,0.9)";
+          ctx.fillStyle = withAlpha(restWarnColor(), 0.07);
+          // Down to the counting row, as the cursor stops there, not through it.
+          const restColH = showCounting && !hideNotes && countRowY() <= BASE_H - 6 ? countRowY() - CURSOR_COUNT_CLEAR : viewH;
+          ctx.fillRect(beatPx, 0, beatW, restColH);
         }
-        drawRestSymbol(beatL, dur);
+        // The rest itself turns amber — the colour goes in, as drawRestSymbol sets its own.
+        drawRestSymbol(beatL, dur, warnThisBeat ? withAlpha(restWarnColor(), 0.95) : RHYTHM_COLOR);
         if (warnThisBeat) {
-          // Small "!" above the rest symbol
+          // A "!" beside the rest — above it there is no room before the board's top edge.
           ctx.font = "bold 11px Inter, sans-serif";
-          ctx.fillStyle = "#fbbf24";
-          ctx.textAlign = "center";
+          ctx.fillStyle = restWarnColor();
+          ctx.textAlign = "left";
           ctx.textBaseline = "middle";
-          drawText("!", beatL, STEM_TOP_Y - 8);
+          drawText("!", beatL + 9, (STEM_TOP_Y + RHY_HEAD_Y) / 2 + 2);
           // Reset colors
           ctx.strokeStyle = RHYTHM_COLOR;
           ctx.fillStyle = RHYTHM_COLOR;
@@ -2481,9 +2778,7 @@ function paintFrame(frameStamp?: number) {
         // noteheadBlack is 1.18 staff spaces wide, a staff space is ¼ em, and the
         // stem attaches 0.168 sp above the head's centre).
         const sp = RHY_GLYPH_PX / 4;
-        const stemX = bravuraReady
-          ? beatL + 0.59 * sp - RHY_STEM_W / 2
-          : beatL + RHY_HEAD_R - RHY_STEM_W / 2;
+        const stemX = beatL + stemFromHead();
         ctx.lineWidth = RHY_STEM_W;
         ctx.lineCap = "butt";
         ctx.beginPath();
@@ -2564,6 +2859,12 @@ function paintFrame(frameStamp?: number) {
       const isChordBox = beat.notes.length >= CHORD_BOX_MIN_NOTES;
       // The pace a held note's fill runs at here (liveFillDrawnBeat).
       const beatsPerSec = tempoAt(beat.offsetX) / 60;
+      // How far the colour of this beat's unhit notes has drained.
+      const drained = isBehind ? playedDrain(cursorPos - beatEndPx, pxPerBeat * beatsPerSec) : 0;
+      // How far down its keys are: up till the cursor comes to them, then down for good.
+      const pressed = isBehind ? 1 : isActive ? keyPress(cursorPos - beatPx, pxPerBeat * beatsPerSec) : 0;
+      // Set when the box below drew each string's ring, let ring included.
+      let chordRings = false;
       if (isChordBox) {
         let top = Infinity;
         let bottom = -Infinity;
@@ -2582,21 +2883,67 @@ function paintFrame(frameStamp?: number) {
           if (hit) held = Math.max(held, fill);
           if (hit || !(reached && tileMissed[note.noteKey])) allMissed = false;
         }
-        drawChordBox(blockX, blockW, top, bottom, isActive, held, allMissed ? 0.4 : 1);
-        // Inside the box each string rings on in its own colour, dying away.
+        drawChordBox(blockX, blockW, top, bottom, isActive, held, allMissed ? 0.4 : 1, pressed);
+        if (isActive) {
+          const pad = RINGING_HEAD_PAD;
+          ringingBodies.push({
+            x: blockX + tileOff - pad,
+            y: top - BLOCK_H / 2 - pad,
+            w: blockW + pad,
+            h: bottom - top + BLOCK_H + pad * 2,
+            r: BLOCK_CORNER + pad - 1,
+          });
+        }
+        // Inside the box each string rings on in its own colour.
         const ringX = blockX + BLOCK_H / 2;
         const ringW = blockW - BLOCK_H / 2 - CHORD_BOX_PAD - 2;
         if (ringW > BLOCK_H) {
           const ringH = Math.max(6, Math.round(BLOCK_H * 0.42));
-          ctx.globalAlpha = (isActive ? 0.75 : 0.55) * (allMissed ? 0.4 : 1);
+          const ringAlpha = TAIL_ALPHA * (allMissed ? 0.4 : 1);
           ctx.translate(ringX, 0);
           for (const note of beat.notes) {
-            ctx.fillStyle = tailFade(note.color, ringW);
-            drawPill(0, note.noteY - ringH / 2, ringW, ringH, ringH / 2);
+            // A string hit or missed shows it along its ring, as a single note's
+            // tail does.
+            const hit = reached && (!!tileHit[note.noteKey] || !!liveFillOn(liveFills, note.noteKey, tile));
+            const missed = reached && !hit && !!tileMissed[note.noteKey];
+            // Let ring runs the string's ring on out of the box, dying away — in
+            // its colour for as long as it does.
+            const reach = letRingReach(note, beatW);
+            const rings = reach > 0 && cursorPos < blockX + blockW + reach;
+            const ringColor = missed ? missTone().fill : hit || rings ? note.color : playedColor(note.color, drained);
+            const ringY = note.noteY - ringH / 2;
+            ctx.globalAlpha = ringAlpha;
+            if (reach > 0) {
+              const runW = ringW + reach;
+              const fade = ctx.createLinearGradient(0, 0, runW, 0);
+              fade.addColorStop(0, ringColor);
+              fade.addColorStop(ringW / runW, ringColor);
+              fade.addColorStop(1, withAlpha(ringColor, 0));
+              ctx.fillStyle = fade;
+            } else {
+              ctx.fillStyle = ringColor;
+            }
+            drawPill(0, ringY, ringW + reach, ringH, ringH / 2);
             ctx.fill();
+            // Lit as far as the chord has been held.
+            const litW = blockX + held - ringX;
+            if (hit && litW > 0) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(0, ringY, litW, ringH);
+              ctx.clip();
+              ctx.globalAlpha = 1;
+              ctx.fillStyle = withAlpha(hitFill, CHORD_RING_HIT_ALPHA);
+              drawPill(0, ringY, ringW + reach, ringH, ringH / 2);
+              ctx.fill();
+              ctx.restore();
+            }
+            ctx.globalAlpha = 1;
+            drawTailGloss(BLOCK_H / 2, ringW, ringY, isBehind);
           }
           ctx.translate(-ringX, 0);
           ctx.globalAlpha = 1;
+          chordRings = true;
         }
       }
       // Heads sized for a tail: a chord's, or every note's with tails on.
@@ -2613,28 +2960,46 @@ function paintFrame(frameStamp?: number) {
         const dyn = hasDynamics && note.dynamics !== undefined ? note.dynamics : 1.0;
         const ghostAlpha = 1.0; // Disabled transparency for ghost notes
         const dynAlpha = hasDynamics && note.dynamics !== undefined ? 0.3 + 0.7 * dyn : 1.0;
-        const missedDim = reached && !isHit && tileMissed[note.noteKey] ? 0.2 : 1.0;
-        const baseAlpha = dynAlpha * ghostAlpha * missedDim;
+        const isMissed = reached && !isHit && !!tileMissed[note.noteKey];
+        const baseAlpha = dynAlpha * ghostAlpha;
+        // The string's colour, gone once the note was played without a hit.
+        const stringColor = isHit ? note.color : playedColor(note.color, drained);
+        // Drawn in place of the string's colour for the head, tail and edge.
+        const noteColor = isMissed ? missTone().fill : stringColor;
+        // A key the cursor presses, and what still shows of the edge under it. In
+        // a chord it is the box that has the edge; a harmonic is an outline.
+        const down = isHit ? 1 : pressed;
+        const lip = isChordBox || isHarm ? 0 : KEY_LIP * (1 - down);
 
-        const blockY = note.noteY - BLOCK_H / 2;
+        const blockY = note.noteY - BLOCK_H / 2 + (isHarm ? 0 : keyShift(down));
         // A note is drawn as a solid "head" (where you pick it, carrying the fret
-        // number) plus a slimmer, translucent "tail" running along the string for
+        // number) plus a slimmer "tail" running along the string for
         // as long as it rings — onset and length read at a glance instead of every
         // note being one same-looking bar. With tails off ("Solid bar") the head
         // simply spans the whole block, as the tab used to draw it.
         const baseFs = 13 * fretFontScale;
         const fs = hasDynamics ? Math.max(9, Math.round(baseFs * (0.75 + 0.25 * dyn))) : Math.round(baseFs);
-        const labelChars = note.fret.toString().length + (note.isGhost ? 2 : 0);
-        const headW = headsOnly
-          ? Math.min(blockW, Math.max(BLOCK_H, Math.ceil(labelChars * fs * 0.62 + 10)))
-          : blockW;
+        const labelChars = (isDead ? 1 : note.fret.toString().length) + (note.isGhost ? 2 : 0);
+        // The head its number needs.
+        const numberW = Math.max(BLOCK_H, Math.ceil(labelChars * fs * 0.62 + 10));
+        const headW = headsOnly ? Math.min(blockW, numberW) : blockW;
         const tailH = Math.max(6, Math.round(BLOCK_H * 0.42));
         const tailY = note.noteY - tailH / 2;
         const tailX = blockX + headW / 2;
         const tailW = blockX + blockW - tailX;
-        const hasTail = noteTails && !isChordBox && blockW - headW > 4;
+        // A tail poking out less than its own thickness read as a blob stuck to
+        // the head (every sixteenth in a run had one): a short note is just its
+        // head. A slide keeps it, since its tail bends on into the next head.
+        const hasTail = noteTails && !isChordBox && blockW - headW > (note.slideOut ? 4 : tailH);
         // A note that slides on bends the end of its tail into the next head.
         const slideBend = hasTail && note.slideOut ? slideBendFor(i, note, tailX, blockX + headW, tailH) : null;
+        // Let ring: the sound outlasts the note, so its tail runs on and dies
+        // away — one shape, so the run-on doesn't knot where two would overlap.
+        const ringReach = letRingReach(note, beatW);
+        const ringInTail = hasTail && !slideBend && ringReach > 0;
+        // Still ringing past the cursor, it keeps its colour: greyed, the part the
+        // cursor hasn't come to, which nothing dims, stood out white.
+        const tailColor = !isMissed && ringReach > 0 && cursorPos < blockX + blockW + ringReach ? note.color : noteColor;
         const tailPath = (dx = 0) => {
           if (slideBend) slideTailPath(slideBend, note.noteY, tailH, dx);
           else pillPath(tailX - dx, tailY, tailW, tailH, tailH / 2);
@@ -2644,8 +3009,9 @@ function paintFrame(frameStamp?: number) {
           pillPath(blockX, blockY, headW, BLOCK_H, BLOCK_CORNER);
           if (hasTail) tailPath();
         };
-        // Bar mode keeps the label in the left "head" of the long block.
-        const labelX = headsOnly ? blockX + headW / 2 : blockX + Math.min(blockW / 2, BLOCK_H * 0.65);
+        // Bar mode keeps the label in the left "head" of a long block, and in the
+        // middle of one that is hardly longer than the head.
+        const labelX = blockX + (headsOnly ? headW : blockW < numberW * 1.8 ? blockW : numberW) / 2;
 
         // The note before this one on the string — slurs and the slide marker
         // are drawn from it.
@@ -2664,7 +3030,7 @@ function paintFrame(frameStamp?: number) {
             xe: blockX + BLOCK_CORNER,
             lift: note.slideIn === 1 ? -reach : reach,
           };
-          const runColor = isHit ? hitFill : note.color;
+          const runColor = isHit ? hitFill : stringColor;
           let runFill: CanvasGradient | string = runColor;
           // One flat colour on the lite board, as for the tails.
           if (!lite && runColor.length === 7 && runColor[0] === "#") {
@@ -2681,7 +3047,7 @@ function paintFrame(frameStamp?: number) {
         }
 
         // ── Choose fill color ────────────────────────────────────────────
-        let fillColor = note.color;
+        let fillColor = noteColor;
 
         // Intonation (exercises that score it): a held note's tuner follows
         // the live pitch while it rings, and its fill takes the colour of how
@@ -2721,20 +3087,38 @@ function paintFrame(frameStamp?: number) {
         // An open string and a dead note are drawn hollow — an outline on the
         // board's own colour — so "nothing fretted" reads before the digit does.
         // Played (or, for an open string, under the cursor) they fill in like
-        // any other note: a lighter block instead of a white digit.
-        const isHollow = !isHarm && !isHit && (isDead || (note.fret === 0 && !isActive));
+        // any other note: a lighter block instead of a white digit. On a light
+        // board lighter is paler, and the note being played would be the
+        // faintest of all — there it keeps its full colour, and the ring marks it.
+        // Missed, they are the grey pill every miss is: hollow, a miss on an open
+        // string was a dark hole with a grey digit, and a white blot on paper.
+        const isHollow = !isHarm && !isHit && !isMissed && (isDead || (note.fret === 0 && !isActive));
         if (isHollow) fillColor = bgColor;
-        else if (isActive || isHit) fillColor = lightenHex(note.color, 0.72);
+        else if (isHit || (isActive && !isLightBoard())) fillColor = lightenHex(noteColor, 0.72);
 
-        // ── Active glow — translucent ring behind the head ────────────────
+        // Paused, the note the cursor stands on stays as it was.
+        if (isActive || (!isPlaying && reached && cursorPos < beatEndPx)) {
+          ringingHeads.push({ x: blockX + tileOff, y: blockY, w: headW, inBox: isChordBox && isActive });
+        }
+        if (isActive && hasTail) {
+          ringingBodies.push({
+            x: blockX + tileOff + headW + RINGING_HEAD_PAD,
+            y: tailY - RINGING_TAIL_PAD,
+            w: blockW - headW + ringReach,
+            h: tailH + RINGING_TAIL_PAD * 2,
+            r: 0,
+          });
+        }
+
+        // ── Active ring — one fine outline in the string's colour ─────────
+        // (It was two soft translucent halos: a glow, where a crisp line marks
+        // the note just as clearly and keeps the board clean.)
         if (isActive && !isHit) {
-          ctx.fillStyle = note.color;
-          ctx.globalAlpha = ghostAlpha * 0.12;
-          drawPill(blockX - 6, blockY - 6, headW + 12, BLOCK_H + 12, BLOCK_CORNER + 5);
-          ctx.fill();
-          ctx.globalAlpha = ghostAlpha * 0.22;
-          drawPill(blockX - 3, blockY - 3, headW + 6, BLOCK_H + 6, BLOCK_CORNER + 2);
-          ctx.fill();
+          ctx.strokeStyle = note.color;
+          ctx.globalAlpha = ghostAlpha * ACTIVE_RING_ALPHA;
+          ctx.lineWidth = ACTIVE_RING_W;
+          drawPill(blockX - ACTIVE_RING_GAP, blockY - ACTIVE_RING_GAP, headW + ACTIVE_RING_GAP * 2, BLOCK_H + ACTIVE_RING_GAP * 2, BLOCK_CORNER + ACTIVE_RING_GAP);
+          ctx.stroke();
           ctx.globalAlpha = 1;
         }
 
@@ -2791,18 +3175,34 @@ function paintFrame(frameStamp?: number) {
           noteVisualFill.delete(note.noteKey);
         }
 
+        // A hit head is green at once, whole: lit only as far as the cursor had
+        // come, the hit itself was the moment it looked least like one. What grows
+        // is the tail. (A late hit still leaves the note's front open: fillStartW.)
+        if (isHit && headsOnly) fillW = Math.max(fillW, headW);
+
         // A note filled to its end is the note's own shape in the hit colour:
         // no need to clip a rectangle to it, frame after frame, once it is full.
         const filledWhole = fillStartW === 0 && fillW >= blockW - 0.5;
 
         if (isHarm) {
-          // Harmonic: outlined pill
-          const col = note.harmonicType === 1 ? note.color : "#e879f9";
+          // Harmonic: outlined pill, in the miss grey once missed.
+          const col = isMissed ? noteColor : note.harmonicType === 1 ? stringColor : isHit ? "#e879f9" : playedColor("#e879f9", drained);
           ctx.globalAlpha = ghostAlpha;
           if (hasTail) {
-            ctx.fillStyle = (isHit ? hitFill : col) + "33";
+            const tc = isHit ? hitFill : col;
             ctx.beginPath();
-            tailPath();
+            if (ringInTail) {
+              const runW = tailW + ringReach;
+              const fade = ctx.createLinearGradient(tailX, 0, tailX + runW, 0);
+              fade.addColorStop(0, withAlpha(tc, 0.2));
+              fade.addColorStop(tailW / runW, withAlpha(tc, 0.2));
+              fade.addColorStop(1, withAlpha(tc, 0));
+              ctx.fillStyle = fade;
+              pillPath(tailX, tailY, runW, tailH, tailH / 2);
+            } else {
+              ctx.fillStyle = tc + "33";
+              tailPath();
+            }
             ctx.fill();
           }
           ctx.strokeStyle = isHit ? hitFill : col;
@@ -2830,48 +3230,48 @@ function paintFrame(frameStamp?: number) {
         } else {
           const alpha = isHit ? 1.0 : baseAlpha;
 
-          // Sustain tail: the string's colour, dying away along its length so
-          // the head stays the thing your eye lands on. Dead notes keep their grey.
+          // Sustain tail: a bar in the string's colour, which the held note
+          // fills. Dead notes keep their grey.
           if (hasTail) {
-            ctx.globalAlpha = alpha * (isActive ? 0.8 : 0.6);
-            ctx.fillStyle = tailFade(isDead ? DEAD_NOTE_FILL : note.color, slideBend ? slideBend.xe - tailX : tailW);
+            ctx.globalAlpha = alpha * TAIL_ALPHA;
             ctx.translate(tailX, 0);
             ctx.beginPath();
-            tailPath(tailX);
+            if (ringInTail) {
+              // Solid to the note's end, then on to nothing.
+              const runW = tailW + ringReach;
+              const fade = ctx.createLinearGradient(0, 0, runW, 0);
+              fade.addColorStop(0, tailColor);
+              fade.addColorStop(tailW / runW, tailColor);
+              fade.addColorStop(1, withAlpha(tailColor, 0));
+              ctx.fillStyle = fade;
+              pillPath(0, tailY, runW, tailH, tailH / 2);
+            } else {
+              ctx.fillStyle = noteColor;
+              tailPath(tailX);
+            }
             ctx.fill();
             ctx.translate(-tailX, 0);
           }
 
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = fillColor;
-
-          // Glow behind the head for fresh hits
-          if (isAnimatingHit && hitAnimations && hitAge < 0.55) {
-            const glowStr = 1 - hitAge / 0.55;
-            const glow = hitGlowSprite(headW);
-            if (glow) {
-              const s = dpr * vscale;
-              ctx.globalAlpha = alpha * glowStr;
-              ctx.drawImage(glow, blockX - HIT_GLOW_PAD / s, blockY - HIT_GLOW_PAD / s, glow.width / s, glow.height / s);
-              ctx.globalAlpha = alpha;
-            } else {
-              ctx.shadowColor = hitGlow;
-              ctx.shadowBlur = glowStr * HIT_GLOW_BLUR;
-            }
+          if (lip > 0) {
+            ctx.fillStyle = keyLip(noteColor);
+            drawPill(blockX, blockY + lip, headW, BLOCK_H, BLOCK_CORNER);
+            ctx.fill();
           }
+          ctx.fillStyle = fillColor;
 
           drawPill(blockX, blockY, headW, BLOCK_H, BLOCK_CORNER);
           ctx.fill();
-          ctx.shadowBlur = 0;
 
           if (isHollow) {
-            ctx.strokeStyle = isDead ? DEAD_NOTE_EDGE : note.color;
+            ctx.strokeStyle = noteColor;
             ctx.lineWidth = 2;
             drawPill(blockX + 1, blockY + 1, headW - 2, BLOCK_H - 2, Math.max(0, BLOCK_CORNER - 1));
             ctx.stroke();
           } else {
             // A hairline in the pill's own colour, darker: a crisp contour on any board.
-            ctx.strokeStyle = pillEdge(note.color);
+            ctx.strokeStyle = pillEdge(noteColor);
             ctx.lineWidth = 1;
             drawPill(blockX + 0.5, blockY + 0.5, headW - 1, BLOCK_H - 1, BLOCK_CORNER);
             ctx.stroke();
@@ -2881,7 +3281,7 @@ function paintFrame(frameStamp?: number) {
           if (note.isAccented && hasAccentedNotes) {
             ctx.strokeStyle = withAlpha(inkColor, 0.9);
             ctx.lineWidth = 1.5;
-            drawPill(blockX - 2.5, blockY - 2.5, headW + 5, BLOCK_H + 5, BLOCK_CORNER + 2.5);
+            drawPill(blockX - 2.5, blockY - 2.5, headW + 5, BLOCK_H + 5 + lip, BLOCK_CORNER + 2.5);
             ctx.stroke();
           }
 
@@ -2949,7 +3349,7 @@ function paintFrame(frameStamp?: number) {
             // White shining leading edge of the fill
             const sweepW = 12;
             const sweepX = blockX + fillW - sweepW;
-            if (sweepX > blockX - sweepW && fillW < blockW) {
+            if (!headsOnly && sweepX > blockX - sweepW && fillW < blockW) {
               const sweepGrad = ctx.createLinearGradient(sweepX, 0, sweepX + sweepW, 0);
               sweepGrad.addColorStop(0, "rgba(255,255,255,0)");
               sweepGrad.addColorStop(1, "rgba(255,255,255,0.85)");
@@ -2978,16 +3378,22 @@ function paintFrame(frameStamp?: number) {
             }
           }
 
-          // Dead note X over the pill
-          if (isDead) {
-            ctx.strokeStyle = isActive ? "#94a3b8" : DEAD_NOTE_EDGE;
-            ctx.lineWidth = 2.5;
-            const xr = 6, cx = labelX;
-            ctx.beginPath();
-            ctx.moveTo(cx - xr, note.noteY - xr); ctx.lineTo(cx + xr, note.noteY + xr);
-            ctx.moveTo(cx + xr, note.noteY - xr); ctx.lineTo(cx - xr, note.noteY + xr);
-            ctx.stroke();
-          }
+        }
+
+        // ── Gloss — the light on the key's face, over its colour and its fill ─
+        // A solid bar has a sheen of its own, and a hollow pill no face.
+        if (headsOnly && !isHollow && !isHarm && !lite) {
+          const gloss = isBehind ? GLOSS_ALPHA_PLAYED : isLightBoard() ? GLOSS_ALPHA_LIGHT : GLOSS_ALPHA;
+          ctx.globalAlpha = isHit ? 1 : baseAlpha;
+          ctx.fillStyle = `rgba(255,255,255,${gloss})`;
+          drawPill(blockX + GLOSS_INSET, blockY + GLOSS_TOP, headW - GLOSS_INSET * 2, GLOSS_H, GLOSS_H / 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        if (hasTail && !slideBend && !isHarm) {
+          ctx.globalAlpha = isHit ? 1 : baseAlpha;
+          drawTailGloss(blockX + headW, blockX + blockW, tailY, isBehind);
+          ctx.globalAlpha = 1;
         }
 
         // ── Timing label over the note, fading right away ─────────────────
@@ -3022,7 +3428,16 @@ function paintFrame(frameStamp?: number) {
         // ── Note tuner while it rings, then the verdict if it was off ───────
         if (liveTune && tuner && !intonationVerdict) {
           const lockAge = tuner.lockAt !== null ? (frameNow - tuner.lockAt) / BEND_LOCK_PULSE_MS : null;
-          drawNoteTuner(blockX + headW / 2, blockY - 4, tuner.cents, lockAge);
+          const { cents } = tuner;
+          const tunerX = blockX + headW / 2;
+          const overRhythm = showRhythmLane && blockY - 4 - TUNER_R < RHY_HEAD_Y + RHY_HEAD_R;
+          const isBeamed = beat.beamRight || beat.beamRight2 || beat.prevBeamRight || beat.prevBeamRight2;
+          const drawTuner = () => {
+            if (overRhythm) clearRhythmFor(tunerX, blockY, isBeamed);
+            drawNoteTuner(tunerX, blockY - 4, cents, lockAge);
+          };
+          if (isActive) liveMarks.push({ tileOff, draw: drawTuner });
+          else drawTuner();
         } else if (intonationVerdict && intonationVerdict.grade < 3 && intonationVerdict.cents !== null) {
           drawIntonationVerdict(blockX + headW / 2, blockY - 5, intonationVerdict.grade, intonationVerdict.cents);
         }
@@ -3055,13 +3470,16 @@ function paintFrame(frameStamp?: number) {
             // board's ink; still on its way → the string's own colour.
             const color = verdict
               ? intonationColor(verdict.grade)
-              : gauge.locked ? hitFill : note.color;
-            drawBendGauge(kind, x0, blockY + 2, w, 26, gauge.amount, color, lockAge, verdict);
+              : gauge.locked ? hitFill : stringColor;
+            const { amount } = gauge;
+            const drawGauge = () => drawBendGauge(kind, x0, blockY + 2, w, 26, amount, color, lockAge, verdict);
+            if (isActive) liveMarks.push({ tileOff, draw: drawGauge });
+            else drawGauge();
             if (lockAge !== null && lockAge < 1) needsRedraw = true;
           }
         }
 
-        // ── Hit animation (Block Shockwave + Sweet Flash) ───────────────────────
+        // ── Hit animation — a flash, and one ring going out from the head ─────────
         if (isAnimatingHit && hitAnimations) {
           const eased = 1 - (1 - hitAge) * (1 - hitAge); // Quad ease-out
 
@@ -3075,40 +3493,33 @@ function paintFrame(frameStamp?: number) {
             ctx.globalAlpha = 1;
           }
 
-          // Shockwave 1 — head outline expanding outwards
-          const exp1 = eased * 8; // expands by 8px
-          const a1 = (1 - hitAge) * 0.8;
-          ctx.strokeStyle = withAlpha(hitGlow, a1);
+          // A chord's rings stay off each other's strings.
+          const out = eased * (isChordBox ? HIT_RING_REACH_CHORD : HIT_RING_REACH);
+          ctx.strokeStyle = withAlpha(hitGlow, (1 - hitAge) * 0.8);
           ctx.lineWidth = Math.max(0.5, 3 * (1 - hitAge));
-          drawPill(blockX - exp1, blockY - exp1, headW + exp1 * 2, BLOCK_H + exp1 * 2, BLOCK_CORNER + exp1);
+          drawPill(blockX - out, blockY - out, headW + out * 2, BLOCK_H + out * 2, BLOCK_CORNER + out);
           ctx.stroke();
-
-          // Shockwave 2 — delayed, smaller outline
-          if (hitAge > 0.15) {
-            const age2 = (hitAge - 0.15) / 0.85;
-            const eased2 = 1 - (1 - age2) * (1 - age2);
-            const exp2 = eased2 * 5;
-            const a2 = (1 - age2) * 0.4;
-            ctx.strokeStyle = withAlpha(hitFill, a2);
-            ctx.lineWidth = Math.max(0.5, 2 * (1 - age2));
-            drawPill(blockX - exp2, blockY - exp2, headW + exp2 * 2, BLOCK_H + exp2 * 2, BLOCK_CORNER + exp2);
-            ctx.stroke();
-          }
         }
 
         // ── Fret label ────────────────────────────────────────────────────
-        if (!isDead) {
+        // A dead note is an "x" where the fret goes, as tab writes it, on a
+        // hollow pill in its string's colour — a grey box with a drawn cross
+        // read as a close button.
+        {
           // "auto" reads the pill's own colour, so a dark palette gets light digits.
           // A hollow pill shows the board through, so its digit is in the board's ink —
           // and so is a harmonic's, whose pill is only an outline.
-          ctx.fillStyle = isHollow || isHarm ? inkColor : fretTextColor === "auto" ? readableInk(note.color) : fretTextColor;
+          ctx.fillStyle = isMissed
+            ? (isHollow ? missTone().fill : missTone().digit)
+            : isHollow || isHarm ? inkColor : fretTextColor === "auto" ? readableInk(stringColor) : fretTextColor;
           ctx.font = fretFont(fs);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
 
-          let text = note.fret.toString();
+          let text = isDead ? "x" : note.fret.toString();
           if (note.isGhost) text = `(${text})`;
-          drawText(text, labelX, note.noteY + 0.5);
+          // A lower-case x sits low in the line; lifted, it centres like a digit.
+          drawText(text, labelX, blockY + BLOCK_H / 2 + (isDead ? -1 : 0.5));
         }
 
         // ── Fingering badge ───────────────────────────────────────────────
@@ -3117,10 +3528,12 @@ function paintFrame(frameStamp?: number) {
         // the fret number; a beat too narrow for that tucks it on the head's
         // top-right corner instead.
         if (note.finger) {
-          const fitsBeside = blockW - headW >= FINGER_R * 2 + 6;
-          const fx = fitsBeside ? blockX + headW + 3 + FINGER_R : blockX + headW - 1;
+          const fitsBeside = blockW - headW >= MARK_W + 6;
+          const fx = fitsBeside ? blockX + headW + 3 + MARK_W / 2 : blockX + headW - 1;
           const fy = fitsBeside ? note.noteY : blockY + 1;
-          drawFingerBadge(note.finger, fx, fy, baseAlpha);
+          ctx.globalAlpha = baseAlpha;
+          drawMark(String(note.finger), fx, fy);
+          ctx.globalAlpha = 1;
         }
 
         // ── Technique labels ──────────────────────────────────────────────
@@ -3133,13 +3546,13 @@ function paintFrame(frameStamp?: number) {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         if (note.isAccented) {
-          ctx.font = TECHNIQUE_FONT;
+          ctx.font = ACCENT_FONT;
           ctx.fillStyle = withAlpha(inkColor, 0.75);
           drawText(">", labelX, blockY - 6);
         }
         if (note.isHammerOn || note.isPullOff) {
           const isHP = note.isHammerOn;
-          const hpColor = isHit ? "#34d399" : note.color;
+          const hpColor = isHit ? hitGlow : stringColor;
           const label = isHP ? "H" : "P";
 
           if (prev && blockX - prev.x > 4) {
@@ -3166,18 +3579,11 @@ function paintFrame(frameStamp?: number) {
             // Label at apex of arc
             // A quadratic peaks halfway to its control point — the label sits on
             // that apex, not up at the control point where it floated loose.
-            ctx.fillStyle = hpColor;
-            ctx.font = HP_FONT;
-            ctx.textAlign = "center";
-            ctx.textBaseline = tucked ? "middle" : "bottom";
-            drawText(label, midX, tucked ? note.noteY - 1 : slurY - arcH / 2 - 3);
+            // Tucked, it sits on the tail itself.
+            drawMark(label, midX, tucked ? note.noteY : slurY - arcH / 2 - 1);
           } else {
             // No previous note visible – fallback to label above block
-            ctx.fillStyle = hpColor;
-            ctx.font = HP_FONT;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "bottom";
-            drawText(label, labelX, blockY - 3);
+            drawMark(label, labelX, blockY - 8);
           }
         }
         if (note.isTap) {
@@ -3191,20 +3597,10 @@ function paintFrame(frameStamp?: number) {
           ctx.globalAlpha = baseAlpha * 0.92;
           ctx.strokeStyle = inkColor;
           ctx.lineWidth = 1.5;
-          drawPill(blockX - 3, blockY - 3, headW + 6, BLOCK_H + 6, BLOCK_CORNER + 3);
+          drawPill(blockX - 3, blockY - 3, headW + 6, BLOCK_H + 6 + lip, BLOCK_CORNER + 3);
           ctx.stroke();
           ctx.globalAlpha = baseAlpha;
-          ctx.fillStyle = inkColor;
-          ctx.strokeStyle = bgColor;
-          drawPill(blockX - 3, blockY - 7, TAP_TAB_W, TAP_TAB_H, 3);
-          ctx.fill();
-          ctx.stroke();
-          const baseline = ctx.textBaseline;
-          ctx.font = TECHNIQUE_FONT;
-          ctx.fillStyle = bgColor;
-          ctx.textBaseline = "middle";
-          drawText("T", blockX - 3 + TAP_TAB_W / 2, blockY - 7 + TAP_TAB_H / 2 + 0.5);
-          ctx.textBaseline = baseline;
+          drawMark("T", blockX - MARK_OUT_X + MARK_W / 2, blockY - MARK_OUT_Y + MARK_H / 2);
           ctx.globalAlpha = 1;
         }
 
@@ -3216,19 +3612,12 @@ function paintFrame(frameStamp?: number) {
         const slidFrom = prev && prev.slideOut > 0 ? prev : null;
         if ((slidFrom || (note.slideIn && note.slideIn > 0)) && !note.isTap) {
           const rising = slidFrom ? note.fret >= slidFrom.fret : note.slideIn === 1;
-          const tabX = blockX - 3;
-          const tabY = blockY - 7;
+          const cx = blockX - MARK_OUT_X + MARK_W / 2;
+          const cy = blockY - MARK_OUT_Y + MARK_H / 2;
           ctx.globalAlpha = baseAlpha;
-          ctx.fillStyle = inkColor;
-          ctx.strokeStyle = bgColor;
-          ctx.lineWidth = 1.5;
-          drawPill(tabX, tabY, TAP_TAB_W, TAP_TAB_H, 3);
-          ctx.fill();
-          ctx.stroke();
+          drawMarkTab(cx, cy, MARK_W);
           // The board is mirrored for left-handed players; the slash is not.
           const lean = (rising ? 1 : -1) * (rightToLeft ? -1 : 1);
-          const cx = tabX + TAP_TAB_W / 2;
-          const cy = tabY + TAP_TAB_H / 2;
           ctx.lineWidth = 1.75;
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -3245,35 +3634,41 @@ function paintFrame(frameStamp?: number) {
         if (isHarm) {
           const hLabel = note.harmonicType === 1 ? "NH" : note.harmonicType === 2 ? "AH"
             : note.harmonicType === 3 ? "TH" : note.harmonicType === 4 ? "PH" : "SH";
-          const tabX = blockX + headW - HARMONIC_TAB_W + 3;
-          const tabY = blockY - 7;
           ctx.globalAlpha = baseAlpha;
-          ctx.fillStyle = inkColor;
-          ctx.strokeStyle = bgColor;
-          ctx.lineWidth = 1.5;
-          drawPill(tabX, tabY, HARMONIC_TAB_W, TAP_TAB_H, 3);
-          ctx.fill();
-          ctx.stroke();
-          ctx.font = "700 8px Inter, sans-serif";
-          ctx.fillStyle = bgColor;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          drawText(hLabel, tabX + HARMONIC_TAB_W / 2, tabY + TAP_TAB_H / 2 + 0.5);
+          drawMark(hLabel, blockX + headW + MARK_OUT_X - markWidth(hLabel) / 2, blockY - MARK_OUT_Y + MARK_H / 2);
           ctx.globalAlpha = 1;
         }
 
         // Staccato: dot above block
         if (note.isStaccato) {
-          ctx.fillStyle = isHit ? "#10b981" : note.color;
+          ctx.fillStyle = isHit ? hitFill : stringColor;
           ctx.beginPath();
           ctx.arc(labelX, blockY - 7, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Let ring: dashed line extending past block right edge
-        if (note.isLetRing) {
+        // Let ring past a note without a tail (a short note, a chord): the same
+        // run-on, starting square against the head's flat side. A slide's tail
+        // already runs into the next head, so it gets none.
+        if (ringReach > 0 && !ringInTail && !slideBend && !chordRings) {
+          const c = isHit ? hitFill : stringColor;
+          const fade = ctx.createLinearGradient(blockRX, 0, blockRX + ringReach, 0);
+          fade.addColorStop(0, withAlpha(c, 0.35));
+          fade.addColorStop(1, withAlpha(c, 0));
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(blockRX, note.noteY - tailH, ringReach + 1, tailH * 2);
+          ctx.clip();
+          ctx.fillStyle = fade;
+          ctx.globalAlpha = baseAlpha;
+          ctx.beginPath();
+          pillPath(blockRX - tailH, note.noteY - tailH / 2, ringReach + tailH, tailH, tailH / 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (note.isLetRing && lite) {
+          // Lite board: dashes, no gradient.
           const trailEnd = Math.min(blockRX + 60, blockRX + beatW * 1.5);
-          ctx.strokeStyle = note.color;
+          ctx.strokeStyle = stringColor;
           ctx.globalAlpha = 0.35;
           ctx.lineWidth = 1.5;
           ctx.setLineDash([4, 4]);
@@ -3294,27 +3689,46 @@ function paintFrame(frameStamp?: number) {
           const bIcon = note.isRelease ? "\u2193" : "\u2191";
           // In the string's own colour, like the slurs; the arrow and the
           // label tell a bend, a pre-bend and a release apart.
-          const bgCol = isHit ? "#064e3b" : mixHex(bgColor, note.color, 0.28);
-          const txCol = isHit ? "#34d399" : note.color;
+          const bgCol = mixHex(bgColor, isHit ? hitFill : stringColor, 0.28);
+          const txCol = isHit ? hitGlow : stringColor;
           // Pass blockY (top edge) so connector line ends at block top
-          drawBendBadge(bLabel, bIcon, bgCol, txCol, labelX, bendBadgeY, blockY);
+          const badgeY = clearOfBarNumber(note.noteKey, beat.offsetX, bendBadgeY);
+          const drawBadge = () => drawBendBadge(bLabel, bIcon, bgCol, txCol, labelX, badgeY, blockY);
+          if (isActive) {
+            liveMarks.push({
+              tileOff,
+              draw: () => {
+                const box = drawBadge();
+                if (box) liveBoxes.push({ ...box, x: box.x + tileOff });
+              },
+            });
+          } else drawBadge();
         }
 
         // Vibrato – a wave running along the sustain tail (the part of the note
-        // you actually shake); a tail-less note gets a short wave above its head.
+        // you actually shake) — in bar mode along the bar, past its number; a
+        // tail-less note gets a short wave above its head.
         if (note.isVibrato) {
-          const vibratoColor = isHit ? "#34d399" : note.color;
-          const x0 = hasTail ? blockX + headW + 3 : blockX;
-          const x1 = hasTail ? blockRX - 3 : blockX + headW;
-          const y = hasTail ? note.noteY : blockY - 5;
+          const inBar = !headsOnly && blockW > numberW + VIBRATO_WAVELENGTH * 2;
+          const inside = hasTail || inBar;
+          const vibratoColor = inBar ? withAlpha(readableInk(stringColor), 0.5)
+            : hasTail && !isHarm ? mixHexToHex(isHit ? hitFill : stringColor, "#000000", VIBRATO_SHADE)
+            : isHit ? hitGlow
+            : isLightBoard() ? mixHexToHex(stringColor, inkColor, VIBRATO_INK_LIGHT)
+              : stringColor;
+          const x0 = inBar ? blockX + numberW + 4 : hasTail ? blockX + headW + 3 : blockX;
+          const x1 = inBar ? blockRX - 7 : hasTail ? blockRX - 3 : blockX + headW;
+          const y = inside ? note.noteY : blockY - 5;
           const len = x1 - x0;
           if (len > 4) {
-            const amp = hasTail ? tailH / 2 + 1.5 : 2;
-            const cycles = Math.max(1, Math.round(len / 9));
-            const vstep = 2;
+            // A long, shallow wave that stays inside the tail: a tight zigzag
+            // spilling over its edges read as noise.
+            const amp = inside ? tailH / 2 - 0.5 : 2;
+            const cycles = Math.max(1, Math.round(len / VIBRATO_WAVELENGTH));
+            const vstep = 1;
 
             ctx.strokeStyle = vibratoColor;
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.6;
             ctx.lineJoin = "round";
             ctx.lineCap = "round";
             ctx.beginPath();
@@ -3337,7 +3751,7 @@ function paintFrame(frameStamp?: number) {
   // Below the palm-mute row, where nothing else is drawn: over the staff it
   // would run into pick marks, chord names and slur letters. Left out when wide
   // string spacing leaves no room for it on the board.
-  const countY = STAFF_TOP + staffSpan() + BLOCK_H / 2 + PM_ROW_GAP + COUNT_ROW_GAP;
+  const countY = countRowY();
   if (showCounting && !hideNotes && countY <= BASE_H - 6) {
     ctx.font = COUNT_FONT;
     ctx.textAlign = "center";
@@ -3426,6 +3840,17 @@ function paintFrame(frameStamp?: number) {
       if (x1 > visR) break;
       const midX = (x1 + x2) / 2;
       const label = group.num.toString();
+      if (group.beam) {
+        // The beam already holds the group together: just the number, over the
+        // middle of the beam. A bracket here hung at the board's top edge and
+        // ran past the beam at both ends.
+        const headToStem = BLOCK_PAD + BLOCK_H / 2 + stemFromHead();
+        const beamMid = (beatToX(xMap, group.beam.x1) + beatToX(xMap, group.beam.x2)) / 2 + headToStem;
+        ctx.font = "bold 10px Inter, sans-serif";
+        drawText(label, beamMid, STEM_TOP_Y - 6);
+        ctx.font = "bold 8px Inter, sans-serif";
+        continue;
+      }
       let numW = tupletLabelWidths.get(group.num);
       if (numW === undefined) {
         numW = ctx.measureText(label).width;
@@ -3467,6 +3892,8 @@ function paintFrame(frameStamp?: number) {
   }
 
   // ── Progress overlay — played notes fade out into the backdrop to the left ──
+  // (Wiped, not painted, on a see-through board; so is the loop's outside below.)
+  if (seeThrough) ctx.globalCompositeOperation = "destination-out";
   // A left→right gradient over the already-played span: near-opaque at the left
   // edge (notes dissolve into the #09090b viewer background as they scroll off)
   // easing to fully transparent at the cursor, so the note just played stays
@@ -3474,10 +3901,35 @@ function paintFrame(frameStamp?: number) {
   // span (viewL..dispCursor) so the rect can't grow unbounded as the monotonic
   // cursor advances across repetitions.
   // On a standing page the same gradient would deepen as the cursor crossed
-  // it, so there the played part is simply dimmed evenly.
-  if (dispCursor > 0 && pagedScroll && isPlaying) {
+  // it, so there the played part is simply dimmed evenly — paused too: that is
+  // when it is looked back at.
+  if (dispCursor > 0 && pagedScroll) {
     ctx.fillStyle = withAlpha(bgColor, PAGE_PLAYED_DIM);
-    ctx.fillRect(viewL, 0, dispCursor - viewL, viewH);
+    const dimW = dispCursor - viewL;
+    if (ringingHeads.length > 0 || currentChordTag) {
+      // Clips: the played span, then everything but what is ringing, then all but
+      // the chord's name — apart, as it can stand over a ringing head, and two
+      // holes of one even-odd clip cancel out where they overlap.
+      ctx.save();
+      ctx.beginPath(); ctx.rect(viewL, 0, dimW, viewH); ctx.clip();
+      ctx.beginPath(); ctx.rect(viewL - 20, -20, dimW + 40, viewH + 40);
+      const pad = RINGING_HEAD_PAD;
+      for (const head of ringingHeads) {
+        if (!head.inBox) pillPath(head.x - pad, head.y - pad, head.w + pad * 2, BLOCK_H + pad * 2, BLOCK_CORNER + pad - 1);
+      }
+      for (const body of ringingBodies) pillPath(body.x, body.y, body.w, body.h, body.r);
+      ctx.clip("evenodd");
+      if (currentChordTag) {
+        const { x, y, w } = currentChordTag;
+        ctx.beginPath(); ctx.rect(viewL - 20, -20, dimW + 40, viewH + 40);
+        pillPath(x - 1, y - 1, w + 2, CHORD_TAG_CLEAR_H + 2, CHORD_TAG_RADIUS + 1);
+        ctx.clip("evenodd");
+      }
+      ctx.fillRect(viewL, 0, dimW, viewH);
+      ctx.restore();
+    } else {
+      ctx.fillRect(viewL, 0, dimW, viewH);
+    }
   } else if (dispCursor > 0) {
     const fade = ctx.createLinearGradient(viewL, 0, dispCursor, 0);
     fade.addColorStop(0,    withAlpha(bgColor, 0.98));
@@ -3487,30 +3939,52 @@ function paintFrame(frameStamp?: number) {
     ctx.fillStyle = fade;
     ctx.fillRect(viewL, 0, dispCursor - viewL, viewH);
   }
+  ctx.globalCompositeOperation = "source-over";
+
+  // ── What the player steers by, over the dimming ───────────────────────────
+  for (const mark of liveMarks) {
+    ctx.save();
+    ctx.translate(mark.tileOff, 0);
+    mark.draw();
+    ctx.restore();
+  }
 
   // ── Loop range overlay ────────────────────────────────────────────────────
   if (loopStartBeat !== null && loopEndBeat !== null && loopEndBeat > loopStartBeat) {
     const lsx = beatToX(xMap, loopStartBeat);
     const lex = beatToX(xMap, loopEndBeat);
 
-    // Dim the areas outside the loop range
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    // Outside the loop the board fades towards its own colour, as the played
+    // part does on a page — black over paper read as a grey smudge.
+    ctx.fillStyle = withAlpha(bgColor, LOOP_OUTSIDE_FADE);
+    if (seeThrough) ctx.globalCompositeOperation = "destination-out";
     ctx.fillRect(0, 0, lsx, viewH);
     ctx.fillRect(lex, 0, totalW - lex, viewH);
+    ctx.globalCompositeOperation = "source-over";
 
-    // Loop boundary lines
+    // Loop boundary lines, across the neck only: the fade already marks the
+    // range, and a full-height line struck through the bar number.
+    const loopTop = STAFF_TOP - neckPad();
+    const loopBottom = STAFF_TOP + staffSpan() + neckPad();
     ctx.strokeStyle = "rgba(6,182,212,0.65)";
     ctx.lineWidth = 2;
     ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(lsx, 0); ctx.lineTo(lsx, viewH); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(lex, 0); ctx.lineTo(lex, viewH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(lsx, loopTop); ctx.lineTo(lsx, loopBottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(lex, loopTop); ctx.lineTo(lex, loopBottom); ctx.stroke();
 
-    // Small label at the start boundary
-    ctx.fillStyle = "rgba(6,182,212,0.55)";
-    ctx.font = "bold 9px Inter, sans-serif";
+    // A loop starts on a bar line: its number, lit, says which bar comes round
+    // again (the fade would grey half of it), with the loop mark after it.
+    const numY = loopTop - BAR_NUMBER_LIFT;
+    let startBar = lsx < 0.5 ? 0 : -1;
+    for (let i = 0; i < measureEndPx.length && startBar < 0; i++) {
+      if (Math.abs(measureEndPx[i] - lsx) < 0.5) startBar = i + 1;
+    }
+    const markX = startBar >= 0 ? drawLitBarNumber(String(startBar + 1), lsx, numY, false) + 3 : lsx + 4;
+    ctx.fillStyle = markColor();
+    ctx.font = "bold 11px Inter, sans-serif";
     ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    drawText("⟳", lsx + 4, 3);
+    ctx.textBaseline = "middle";
+    drawText("⟳", markX, numY);
   }
 
   // ── Editor selection — mirrors the cell(s) picked in the tab editor grid ─
@@ -3537,56 +4011,26 @@ function paintFrame(frameStamp?: number) {
 
   // ── Hover seek preview — dashed line at measure snap point ───────────────
   if (hoverStartX !== null && !isPlaying) {
-    // Dashed vertical line showing where cursor would jump to
-    ctx.strokeStyle = "rgba(6,182,212,0.5)";
+    // Dashed line where the cursor would jump to, across the neck only — over
+    // the rhythm lane it ran through the beams and struck the bar number.
+    const seekTop = STAFF_TOP - neckPad();
+    ctx.strokeStyle = "rgba(6,182,212,0.55)";
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.moveTo(hoverStartX, 0);
-    ctx.lineTo(hoverStartX, viewH);
+    ctx.moveTo(hoverStartX, seekTop);
+    ctx.lineTo(hoverStartX, STAFF_TOP + staffSpan() + neckPad());
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Small play-triangle indicator at the top of the line
-    const tx = hoverStartX + 3;
-    const ty = 6;
-    ctx.fillStyle = "rgba(6,182,212,0.75)";
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.lineTo(tx + 9, ty + 6);
-    ctx.lineTo(tx, ty + 12);
-    ctx.closePath();
-    ctx.fill();
-
-    // Measure number label
+    // The jump lands on a bar line, so that bar's own number says where — lit,
+    // with a play mark before it.
     let measureIdx = 0;
     for (let i = 0; i < measureEndPx.length; i++) {
       if (measureEndPx[i] > hoverStartX + 1) { measureIdx = i; break; }
       measureIdx = i + 1;
     }
-    ctx.fillStyle = "rgba(6,182,212,0.65)";
-    ctx.font = "bold 10px Inter, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    drawText(`M${measureIdx + 1}`, tx + 12, ty + 1);
-  }
-
-  // ── Learn mode — the beat to play, lit from top to bottom ────────────────
-  // The column opens out from the cursor when the target moves on, and breathes
-  // with the halo on the note, so the eye is led to what has to be played.
-  const isLearning = learnTarget !== null && !isPlaying;
-  if (learnTarget && isLearning) {
-    const calm = learnIsCalm();
-    const settle = calm ? 1 : easeOutCubic(Math.min(1, (frameNow - learnTarget.since) / LEARN_SETTLE_MS));
-    const breathe = calm ? 0.5 : 0.5 + 0.5 * Math.sin(frameNow / 260);
-    const colX = beatToX(xMap, learnTarget.beatStart);
-    const colW = beatToX(xMap, learnTarget.beatStart + Math.min(1, learnTarget.beatEnd - learnTarget.beatStart)) - colX;
-    const wash = ctx.createLinearGradient(0, 0, 0, viewH);
-    wash.addColorStop(0, withAlpha(LEARN_COLOR, 0));
-    wash.addColorStop(0.5, withAlpha(LEARN_COLOR, 0.06 + 0.05 * breathe));
-    wash.addColorStop(1, withAlpha(LEARN_COLOR, 0));
-    ctx.fillStyle = wash;
-    ctx.fillRect(colX, 0, colW * settle, viewH);
+    drawLitBarNumber(String(measureIdx + 1), hoverStartX, seekTop - BAR_NUMBER_LIFT, true);
   }
 
   // ── Cursor line + beat pulse ─────────────────────────────────────────────
@@ -3603,11 +4047,26 @@ function paintFrame(frameStamp?: number) {
     }
     // Paused it is simply the board's ink — red read as an error. Learn mode
     // keeps no time, so there it rests on the target in the learn colour.
-    ctx.strokeStyle = isPlaying ? CURSOR_COLOR : isLearning ? withAlpha(LEARN_COLOR, 0.6) : withAlpha(inkColor, 0.7);
+    ctx.strokeStyle = isPlaying ? CURSOR_COLOR : isLearning ? withAlpha(learnColor(), 0.6) : withAlpha(inkColor, 0.7);
     ctx.lineWidth = isLearning ? 2 : 1.5;
+    // It stops short of the counting row: the count under the cursor is the one
+    // being read, and the line struck it through.
+    const counting = showCounting && !hideNotes && countRowY() <= BASE_H - 6;
+    // It runs behind the heads that are ringing, and the chord's name: across
+    // them it cut through the very fret number being played.
+    ctx.save();
+    if (ringingHeads.length > 0 || currentChordTag) {
+      ctx.beginPath();
+      ctx.rect(cursorX - 4, -20, 8, viewH + 40);
+      for (const head of ringingHeads) pillPath(head.x - 1, head.y - 1, head.w + 2, BLOCK_H + 2, BLOCK_CORNER + 1);
+      for (const box of liveBoxes) pillPath(box.x, box.y, box.w, box.h, box.h / 3);
+      if (currentChordTag) pillPath(currentChordTag.x, currentChordTag.y, currentChordTag.w, CHORD_TAG_CLEAR_H, CHORD_TAG_RADIUS);
+      ctx.clip("evenodd");
+    }
     ctx.beginPath();
-    ctx.moveTo(cursorX, 0); ctx.lineTo(cursorX, viewH);
+    ctx.moveTo(cursorX, 0); ctx.lineTo(cursorX, counting ? countRowY() - CURSOR_COUNT_CLEAR : viewH);
     ctx.stroke();
+    ctx.restore();
     // A marker on top of the line, pointing down it.
     if (!isLearning) {
       ctx.fillStyle = ctx.strokeStyle;
@@ -3632,6 +4091,15 @@ function paintFrame(frameStamp?: number) {
   }
 
   ctx.restore();
+
+  // ── Right edge, faded out (in screen space, under the gutter) ─────────────
+  if (seeThrough) ctx.globalCompositeOperation = "destination-out";
+  const rightFade = ctx.createLinearGradient(viewW - RIGHT_FADE, 0, viewW, 0);
+  rightFade.addColorStop(0, withAlpha(bgColor, 0));
+  rightFade.addColorStop(1, withAlpha(bgColor, 1));
+  ctx.fillStyle = rightFade;
+  ctx.fillRect(viewW - RIGHT_FADE, 0, RIGHT_FADE, viewH);
+  ctx.globalCompositeOperation = "source-over";
 
   // ── Pinned tuning gutter (drawn on top of the scrolled content) ──────────
   // Light the strings at / just ahead of the cursor. wrappedCursor is tile-0
@@ -3659,7 +4127,10 @@ function paintFrame(frameStamp?: number) {
     const backPx = movedPx > 0
       ? Math.ceil(Math.max(0, enteredLeftReach(reuseViewRight, viewR, seamless) - REUSE_FREE_REACH) * devicePx)
       : 0;
-    const stripPx = Math.max(fromPx, widthPx - movedPx - backPx);
+    // The faded right edge is drawn again, never copied: copied, its fade
+    // would travel left with the notes and dim everything ahead of the cursor.
+    const fadePx = Math.ceil(RIGHT_FADE * devicePx);
+    const stripPx = Math.max(fromPx, widthPx - movedPx - backPx - fadePx);
     const keptPx = stripPx - fromPx;
     // A standing page only ever turns, and a turn redraws it.
     if (reuseValid && movedPx >= 0 && (!pagedScroll || movedPx === 0) && keptPx >= Math.max(REUSE_MIN_STATIC_PX, Math.ceil(reach * devicePx))) {
@@ -3811,12 +4282,10 @@ self.onmessage = (e: MessageEvent) => {
       canvas.height = H * dpr;
       vscale = H > 0 ? H / BASE_H : 1;
       ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      tailFades.clear();
       ctx.setTransform(dpr * vscale, 0, 0, dpr * vscale, 0, 0);
       // The GPU dropped the context and gave it back blank: repaint even while
       // paused, and rebuild the cached bitmaps, which may have been lost with it.
       canvas.addEventListener?.('contextrestored', () => {
-        hitGlowSprites.clear();
         chordTagSprites.clear();
         sparkHalos.clear();
         needsRedraw = true;
@@ -4004,7 +4473,6 @@ self.onmessage = (e: MessageEvent) => {
       if (msg.pillCorner !== undefined) BLOCK_CORNER = msg.pillCorner;
       if (msg.noteTails !== undefined) noteTails = msg.noteTails;
       if (msg.fretFontScale !== undefined) fretFontScale = msg.fretFontScale;
-      if (msg.stringColors !== undefined) stringColors = msg.stringColors;
       if (msg.hitFill !== undefined) hitFill = msg.hitFill;
       if (msg.hitGlow !== undefined) hitGlow = msg.hitGlow;
       if (msg.background !== undefined) bgColor = msg.background;
@@ -4031,9 +4499,9 @@ self.onmessage = (e: MessageEvent) => {
       if (msg.showTechniqueLabels !== undefined) showTechniqueLabels = msg.showTechniqueLabels;
       if (msg.hitAnimations !== undefined) hitAnimations = msg.hitAnimations;
       if (msg.reportCursor !== undefined) reportCursor = msg.reportCursor;
+      if (msg.seeThrough !== undefined) seeThrough = msg.seeThrough;
       if (msg.lite !== undefined && msg.lite !== lite) {
         lite = msg.lite;
-        tailFades.clear();
         resetFramePace(framePace);
       }
       if (msg.timingHints !== undefined) {

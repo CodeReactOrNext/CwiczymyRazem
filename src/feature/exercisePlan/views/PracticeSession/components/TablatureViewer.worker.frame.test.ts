@@ -8,10 +8,10 @@ import { useTablatureRenderData } from "./useTablatureRenderData";
 
 // Drives the worker through its message handler with a context that only records
 // what was asked of it — enough to know what each frame still has to do: a fresh
-// hit's glow and a chord's name come from cached bitmaps instead of being blurred
-// and typeset every frame, and the parts of the board that look things up along
-// the song (rests, time signatures, tuplets) find the same things a
-// scan of the whole song did.
+// hit costs no blur, a chord's name comes from a cached bitmap instead of being
+// typeset every frame, and the parts of the board that look things up along the
+// song (rests, time signatures, tuplets) find the same things a scan of the
+// whole song did.
 
 const FRAME_MS = 16;
 /** The worker's pick-mark stroke colour on the default (white-ink) board. */
@@ -199,38 +199,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("TablatureViewer.worker — hit glow", () => {
-  it("draws a fresh hit's glow from one cached bitmap, never blurring the board", async () => {
+describe("TablatureViewer.worker — hit", () => {
+  /** The ring of a hit, in the hit glow's colour whatever its alpha. */
+  const isHitRing = (stroke: string) => /^rgba\(52, ?211, ?153,/.test(stroke);
+
+  it("sends one ring out from a fresh hit, without blurring or a bitmap of its own", async () => {
     const made = stubOffscreenCanvas();
     const { send, run, log } = await startWorker(plain);
     send({ type: "HIT_NOTES", hitNotes: { "0-0-0": true } });
-    run(120);
+    run(FRAME_MS);
 
-    const sprites = made.filter(isSprite);
-    expect(sprites).toHaveLength(1);
-    expect(log.drawn.length).toBeGreaterThan(3);
-    expect(log.drawn.every(({ image }) => image === sprites[0])).toBe(true);
+    expect(log.strokes.filter(isHitRing)).toHaveLength(1);
+    expect(made.filter(isSprite)).toHaveLength(0);
     expect(log.blurs.every((blur) => blur === 0)).toBe(true);
   });
 
-  it("stops drawing the glow once it has faded", async () => {
+  it("stops drawing it once the hit's animation is over", async () => {
     stubOffscreenCanvas();
     const { send, run, log } = await startWorker(plain);
     send({ type: "HIT_NOTES", hitNotes: { "0-0-0": true } });
+    run(400);
+    const rings = log.strokes.filter(isHitRing).length;
+    expect(rings).toBeGreaterThan(1);
     run(200);
-    const drawn = log.drawn.length;
-    run(200);
-    expect(log.drawn.length).toBe(drawn);
-  });
-
-  it("falls back to the canvas shadow where the worker can't make bitmaps", async () => {
-    vi.stubGlobal("OffscreenCanvas", undefined);
-    const { send, run, log } = await startWorker(plain);
-    send({ type: "HIT_NOTES", hitNotes: { "0-0-0": true } });
-    run(60);
-
-    expect(log.drawn).toHaveLength(0);
-    expect(log.blurs.some((blur) => blur > 0)).toBe(true);
+    expect(log.strokes.filter(isHitRing)).toHaveLength(rings);
   });
 });
 

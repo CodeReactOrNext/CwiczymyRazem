@@ -6,7 +6,10 @@ import {
   liteTablatureStyle,
   migrateTablatureSettings,
   normalizeDefaultViewMode,
+  paletteColors,
   resolveTabLite,
+  stageTablatureStyle,
+  STRING_PALETTES,
 } from "./tablatureSettings";
 import { boardPixelRatio } from "./useTablatureWorkerBridge";
 
@@ -153,5 +156,55 @@ describe("lite board", () => {
     expect(boardPixelRatio(1, 2)).toBe(1);
     expect(boardPixelRatio(2.625)).toBe(2.625);
     expect(boardPixelRatio(undefined, 1.5)).toBe(1);
+  });
+});
+
+describe("stageTablatureStyle", () => {
+  it("puts a light board's player on the dark one, keeping the rest of their look", () => {
+    expect(
+      stageTablatureStyle({ background: "#faf7f2", ink: "#18181b", hitFill: "#06b6d4" }, true),
+    ).toEqual({
+      background: "#09090b",
+      ink: "#ffffff",
+      hitFill: "#06b6d4",
+      seeThrough: true,
+      reportCursor: true,
+    });
+  });
+
+  it("makes the notes and the gaps between the strings larger", () => {
+    expect(stageTablatureStyle({ pillHeight: 22, pillCorner: 5, fretFontScale: 1, stringSpacing: 32 }, false)).toMatchObject({
+      pillHeight: 25,
+      pillCorner: 6,
+      fretFontScale: 1.125,
+      stringSpacing: 36,
+    });
+  });
+
+  it("grows no further than the board has room for, and never shrinks what the player set", () => {
+    const wide = stageTablatureStyle({ pillHeight: 22, stringSpacing: 37 }, false);
+    expect(wide.stringSpacing).toBe(38);
+    expect(stageTablatureStyle({ pillHeight: 22, stringSpacing: 46 }, false)).toMatchObject({ pillHeight: 22, stringSpacing: 46 });
+  });
+
+  it("leaves a dark board its own colours", () => {
+    expect(stageTablatureStyle({ background: "#0b1220", ink: "#ffffff" }, false)).toMatchObject({
+      background: "#0b1220",
+      ink: "#ffffff",
+    });
+  });
+});
+
+describe("paletteColors", () => {
+  it("gives Mono greys a light board can show", () => {
+    const { mono } = STRING_PALETTES;
+    expect(paletteColors(mono, false)).toBe(mono.colors);
+    expect(paletteColors(mono, true)).toBe(mono.colorsOnLight);
+    expect(mono.colorsOnLight).toHaveLength(mono.colors.length);
+  });
+
+  it("leaves the coloured palettes as they are", () => {
+    const { rainbow } = STRING_PALETTES;
+    expect(paletteColors(rainbow, true)).toBe(rainbow.colors);
   });
 });

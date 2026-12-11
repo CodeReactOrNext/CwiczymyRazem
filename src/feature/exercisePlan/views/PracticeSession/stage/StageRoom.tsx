@@ -2,7 +2,7 @@ import { Button } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { useReducedMotion } from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
-import { Minimize2, Pause, Play } from "lucide-react";
+import { Minimize2, Pause, Play, SkipBack } from "lucide-react";
 import type { CSSProperties } from "react";
 import { memo, useEffect, useRef } from "react";
 
@@ -378,6 +378,8 @@ const StageScreen = ({ video }: { video: StageVideoLayout["video"] }) => (
 
 interface StageRoomProps {
   title: string;
+  /** The tempo being played, shown by the title. */
+  bpm: number;
   /** The song's cover, framed on the back wall; absent — no frame. */
   coverUrl?: string;
   isPlaying: boolean;
@@ -397,6 +399,7 @@ interface StageRoomProps {
  */
 export const StageRoom = memo(function StageRoom({
   title,
+  bpm,
   coverUrl,
   isPlaying,
   live,
@@ -409,6 +412,7 @@ export const StageRoom = memo(function StageRoom({
   const { visible, wake } = useLingeringControls(true, isPlaying);
   const hasVideo = useStageModeStore((s) => s.hasVideo);
   const isVideoStarting = useStageModeStore((s) => s.isVideoStarting);
+  const toStart = useStageModeStore((s) => s.toStart);
   const layout = useStageVideoLayout(hasVideo);
 
   // A broken combo drops the multiplier to 1, and the light settles back with it.
@@ -442,6 +446,16 @@ export const StageRoom = memo(function StageRoom({
     };
   }, [wake, onExit]);
 
+  // The pointer goes with the keys: an arrow left standing in the middle of the room.
+  useEffect(() => {
+    if (visible) return undefined;
+    const { style } = document.documentElement;
+    style.cursor = "none";
+    return () => {
+      style.cursor = "";
+    };
+  }, [visible]);
+
   const keys = (
     <div
       // The keys never take focus: Space stays the session's play key.
@@ -459,6 +473,17 @@ export const StageRoom = memo(function StageRoom({
         {isPlaying ? <Pause /> : <Play />}
         {isPlaying ? t("controls.pause") : t("controls.resume")}
       </Button>
+      {toStart && (
+        <Button
+          type='button'
+          variant='subtle'
+          size='sm'
+          className='gap-1.5'
+          onClick={toStart}>
+          <SkipBack />
+          {t("tab.from_start")}
+        </Button>
+      )}
       <Button
         type='button'
         variant='subtle'
@@ -496,7 +521,10 @@ export const StageRoom = memo(function StageRoom({
           )}
           // Beside a video: the column left of it, and not a pixel over it.
           style={layout ? { maxWidth: layout.video.left - 56 } : undefined}>
-          <p className='truncate text-lg font-semibold text-zinc-100'>{title}</p>
+          <p className='flex items-baseline gap-3 text-lg font-semibold text-zinc-100'>
+            <span className='truncate'>{title}</span>
+            <span className='shrink-0 font-normal tabular-nums text-zinc-400'>{Math.round(bpm)} BPM</span>
+          </p>
           {isVideoStarting && (
             <p role='status' className='text-sm font-semibold text-zinc-300'>
               {t("tab.video_starting")}
@@ -505,7 +533,8 @@ export const StageRoom = memo(function StageRoom({
           {/* The tab goes down to the screen's edge there, so the keys stand up here. */}
           {layout && keys}
         </div>
-        {!layout && <div className='absolute bottom-7 left-8'>{keys}</div>}
+        {/* On the glass, in the strip under the board (STAGE_GLASS_BOTTOM_PX). */}
+        {!layout && <div className='absolute bottom-2.5 left-8'>{keys}</div>}
       </div>
     </>
   );

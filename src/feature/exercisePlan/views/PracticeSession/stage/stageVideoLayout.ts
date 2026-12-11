@@ -2,7 +2,7 @@ import { useElectronWindowControls } from "hooks/useElectronWindowControls";
 import type { CSSProperties } from "react";
 import { useMemo, useSyncExternalStore } from "react";
 
-import { stageTabHeight } from "./stageModeStore";
+import { stageVideoTabHeight } from "./stageModeStore";
 
 /*
  * The stage of a session that plays to a YouTube video: the video stands whole
@@ -42,7 +42,7 @@ export function stageVideoLayout(
 ): StageVideoLayout {
   const top = belowTitlebar ? TOP_BELOW_TITLEBAR_PX : TOP_PX;
   const free = windowHeight - top - GAP_PX - GLASS_PADDING_PX - STAGE_VIDEO_TAB_BOTTOM_PX;
-  const tabHeight = Math.max(TAB_MIN_PX, Math.min(stageTabHeight(windowWidth), free - GOOD_HEIGHT_PX));
+  const tabHeight = Math.max(TAB_MIN_PX, Math.min(stageVideoTabHeight(windowWidth), free - GOOD_HEIGHT_PX));
   const room = free - tabHeight;
   const height = Math.round(
     Math.max(MIN_HEIGHT_PX, Math.min(room, (windowWidth * MAX_WIDTH_SHARE * 9) / 16)),

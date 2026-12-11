@@ -59,7 +59,17 @@ export interface BeatRD {
 
 /** `beatIdx` — the bar's first beat in renderBeats, whose notes the digits would sit on. */
 export interface TimeSigMarker { x: number; sig: [number, number]; beatIdx: number; }
-export interface TupletGroup   { x1: number; x2: number; num: number; }
+export interface TupletGroup {
+  x1: number;
+  x2: number;
+  num: number;
+  /**
+   * The first and the last beat's offset when one beam runs across exactly
+   * the group's notes. The beam already shows which notes belong together, so
+   * only the number goes over it, with no bracket.
+   */
+  beam?: { x1: number; x2: number };
+}
 export interface TempoPoint    { beatPos: number; ratio: number; }
 
 export interface TablatureRenderData {
@@ -70,6 +80,7 @@ export interface TablatureRenderData {
   tupletGroups: TupletGroup[];
   tempoMap: TempoPoint[];
   hasAccentedNotes: boolean;
+  /** The notes differ in loudness, so it is worth drawing (see buildTablatureRenderData). */
   hasDynamics: boolean;
 }
 
@@ -88,6 +99,19 @@ const EMPTY: TablatureRenderData = {
  *                default rainbow set; the practice session passes the palette
  *                chosen in the tablature settings.
  */
+/** How far a note may end off a beat (in beats) and still close its beam group — rounded triplets. */
+const BEAM_BREAK_TOLERANCE = 0.02;
+
+/**
+ * How long one beam group runs, in quarter notes: one beat, or a dotted quarter
+ * in compound time (6/8, 9/8, 12/8). Irregular x/8 bars group by the quarter.
+ */
+export function beamGroupLength(sig: readonly [number, number]): number {
+  const [count, unit] = sig;
+  if (unit === 8) return count % 3 === 0 && count > 3 ? 1.5 : 1;
+  return unit > 0 ? 4 / unit : 1;
+}
+
 export function buildTablatureRenderData(
   measures: TablatureMeasure[] | undefined,
   palette: readonly string[] = STRING_COLORS,
@@ -105,12 +129,30 @@ export function buildTablatureRenderData(
   const measureEndXs: number[]       = [];
   const timeSigMarkers: TimeSigMarker[] = [];
   const tupletGroups: TupletGroup[]  = [];
-  let hasAccents = false, hasDyn = false;
+  let hasAccents = false;
+  // The loudest and the quietest note; one that says nothing plays at full.
+  let loudest = -Infinity, quietest = Infinity;
   let prevSig: [number, number] | null = null;
-  let activeTuplet: { num: number; x1: number; x2: number; span: number } | null = null;
+  // first / last: the group's beats in renderBeats.
+  let activeTuplet: { num: number; x1: number; x2: number; span: number; first: number; last: number } | null = null;
+
+  // One beam over the group's notes and nothing else: every note beams to the
+  // next, no rest breaks it, and it neither comes in from the left nor runs on.
+  const beamedAlone = (first: number, last: number) => {
+    if (last <= first || renderBeats[first - 1]?.beamRight || renderBeats[last].beamRight) return false;
+    for (let i = first; i <= last; i++) {
+      if (renderBeats[i].isRest || (i < last && !renderBeats[i].beamRight)) return false;
+    }
+    return true;
+  };
 
   const closeTuplet = () => {
-    if (activeTuplet) tupletGroups.push({ num: activeTuplet.num, x1: activeTuplet.x1, x2: activeTuplet.x2 });
+    if (activeTuplet) {
+      const { num, x1, x2, first, last } = activeTuplet;
+      tupletGroups.push(beamedAlone(first, last)
+        ? { num, x1, x2, beam: { x1: renderBeats[first].offsetX, x2: renderBeats[last].offsetX } }
+        : { num, x1, x2 });
+    }
     activeTuplet = null;
   };
 
@@ -122,15 +164,23 @@ export function buildTablatureRenderData(
       prevSig = sig;
     }
 
+    // Beams stop at every beat, so a bar of sixteenths reads as four groups of
+    // "1 e & a" (the count under the tab) instead of one long rake.
+    const measureStartX = currentX;
+    const beamGroup = beamGroupLength(sig);
+
     measure.beats.forEach((beat, bIdx) => {
       const beatStartX  = currentX;
+      const groupsDone  = (currentX + beat.duration - measureStartX) / beamGroup;
+      const endsGroup   = Math.abs(groupsDone - Math.round(groupsDone)) < BEAM_BREAK_TOLERANCE;
       const { code, dots, tuplet } = written[bIdx];
       const flags      = flagCountForCode(code);
       const nextFlags  = bIdx + 1 < written.length ? flagCountForCode(written[bIdx + 1].code) : 0;
 
       const notes: NoteRD[] = beat.notes.map((note, nIdx) => {
-        if (note.isAccented)             hasAccents = true;
-        if (note.dynamics !== undefined) hasDyn     = true;
+        if (note.isAccented) hasAccents = true;
+        loudest = Math.max(loudest, note.dynamics ?? 1);
+        quietest = Math.min(quietest, note.dynamics ?? 1);
         return {
           noteKey:       `${mIdx}-${bIdx}-${nIdx}`,
           string:        note.string,
@@ -169,8 +219,8 @@ export function buildTablatureRenderData(
         chordName:      beat.chordName,
         // Beamed by the *written* value: a triplet eighth (sounding 1/3) carries one
         // beam like any eighth, and a dotted eighth beams to the sixteenth after it.
-        beamRight:      flags >= 1 && nextFlags >= 1,
-        beamRight2:     flags >= 2 && nextFlags >= 2,
+        beamRight:      flags >= 1 && nextFlags >= 1 && !endsGroup,
+        beamRight2:     flags >= 2 && nextFlags >= 2 && !endsGroup,
         prevBeamRight:  false,
         prevBeamRight2: false,
         notes,
@@ -188,9 +238,11 @@ export function buildTablatureRenderData(
           // `num` notes of the written value fill the time of `denominator` of them —
           // one bracket per such group, not one across a whole bar of triplets.
           const span = (TUPLET_DENOMINATORS[tuplet] ?? tuplet) * (4 / code);
-          activeTuplet = { num: tuplet, x1: beatStartX, x2: currentX, span };
+          const at = renderBeats.length - 1;
+          activeTuplet = { num: tuplet, x1: beatStartX, x2: currentX, span, first: at, last: at };
         } else {
           activeTuplet.x2 = currentX;
+          activeTuplet.last = renderBeats.length - 1;
         }
         if (activeTuplet.x2 - activeTuplet.x1 >= activeTuplet.span - 1e-2) closeTuplet();
       } else {
@@ -210,5 +262,9 @@ export function buildTablatureRenderData(
   // The same map the note matcher judges on, so the cursor and the scoring agree.
   const tempoMap: TempoPoint[] = buildTempoMap(measures);
 
-  return { totalBeats: currentX, renderBeats, measureEndXs, timeSigMarkers, tupletGroups, tempoMap, hasAccentedNotes: hasAccents, hasDynamics: hasDyn };
+  // A tab played all at one level has no quiet notes, whatever that level is:
+  // an imported file marks every note the same, and drawing each as a little
+  // quiet left the whole board washed out.
+  const hasDynamics = loudest > quietest;
+  return { totalBeats: currentX, renderBeats, measureEndXs, timeSigMarkers, tupletGroups, tempoMap, hasAccentedNotes: hasAccents, hasDynamics };
 }

@@ -1,3 +1,4 @@
+import { buttonVariants } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { useTranslation } from "hooks/useTranslation";
@@ -221,31 +222,36 @@ export const MobileTablaturePanel = memo(function MobileTablaturePanel({
 
   const atMin = zoom <= NOTE_SPACING_MIN + 1e-6;
   const atMax = zoom >= NOTE_SPACING_MAX - 1e-6;
-  const zoomBtn =
-    "flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 transition-colors active:bg-white/10 disabled:opacity-30";
+  // Keys under the board, like the desktop's; bare icons in the session's top
+  // bar, among its own.
+  const controlKey = (size: "default" | "icon") =>
+    controlsElsewhere
+      ? "flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 transition-colors active:bg-white/10 disabled:opacity-30"
+      : cn(
+          buttonVariants({ variant: "subtle", size }),
+          "bg-zinc-800 hover:bg-zinc-700 [&_svg]:size-4",
+          size === "icon" ? "h-9 w-9" : "h-9 gap-1.5 px-3",
+        );
 
   const lookButton = (
     <button
       type='button'
       onClick={() => setIsSettingsOpen(true)}
       aria-label={t("tab.settings")}
-      className={cn(
-        "flex h-9 items-center gap-1.5 rounded-lg text-zinc-300 transition-colors active:bg-white/10",
-        controlsElsewhere ? "w-9 justify-center" : "px-2.5",
-      )}>
+      className={controlKey("default")}>
       <Settings2 className='h-4 w-4 shrink-0' />
       {/* In the top bar the icon stands alone — the label has no room there. */}
       {!controlsElsewhere && <span className='text-xs font-semibold'>{t("tab.look")}</span>}
     </button>
   );
   const zoomControls = (
-    <div className='flex items-center gap-0.5'>
+    <div className={cn("flex items-center", controlsElsewhere ? "gap-0.5" : "gap-1.5")}>
       <button
         type='button'
         onClick={() => handleZoomChange(zoom - ZOOM_STEP)}
         disabled={atMin}
         aria-label={t("tab.zoom_out")}
-        className={zoomBtn}>
+        className={controlKey("icon")}>
         <ZoomOut className='h-4 w-4' />
       </button>
       <button
@@ -253,7 +259,7 @@ export const MobileTablaturePanel = memo(function MobileTablaturePanel({
         onClick={() => handleZoomChange(fitZoom)}
         aria-label={t("tab.reset_zoom")}
         className={cn(
-          "font-mono rounded-lg py-2 text-center text-xs font-semibold tabular-nums text-zinc-300 transition-colors active:bg-white/10",
+          "rounded-lg py-2 text-center text-xs font-semibold tabular-nums text-zinc-300 transition-colors active:bg-white/10",
           controlsElsewhere ? "min-w-[2.75rem] px-1" : "min-w-[3.25rem] px-1.5",
         )}>
         {Math.round(zoom * 100)}%
@@ -263,7 +269,7 @@ export const MobileTablaturePanel = memo(function MobileTablaturePanel({
         onClick={() => handleZoomChange(zoom + ZOOM_STEP)}
         disabled={atMax}
         aria-label={t("tab.zoom_in")}
-        className={zoomBtn}>
+        className={controlKey("icon")}>
         <ZoomIn className='h-4 w-4' />
       </button>
       {onFullscreenChange && (
@@ -271,7 +277,7 @@ export const MobileTablaturePanel = memo(function MobileTablaturePanel({
           type='button'
           onClick={() => onFullscreenChange(true)}
           aria-label={t("tab.fullscreen")}
-          className={cn(zoomBtn, !controlsElsewhere && "ml-2")}>
+          className={cn(controlKey("icon"), !controlsElsewhere && "ml-1")}>
           <Maximize2 className='h-4 w-4' />
         </button>
       )}

@@ -50,7 +50,6 @@ export function defaultBoard(
   const tuning = tabTuning(instrument);
   const style = tablatureStylePatch(
     DEFAULT_SETTINGS,
-    palette,
     BACKGROUNDS[DEFAULT_SETTINGS.background],
   );
   return {

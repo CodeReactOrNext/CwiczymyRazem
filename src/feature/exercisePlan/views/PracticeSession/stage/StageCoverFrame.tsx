@@ -1,6 +1,7 @@
 import { GLASS_STREAK } from "feature/arsenal/components/Rig/RackScene";
 import { useState } from "react";
 
+import { COVER_FRAME_SIZE as SIZE, useStageCoverMiddle } from "./stageCoverLayout";
 import { Piece, surface, WALL_H, WALL_TOP, WALL_Z } from "./StageWallCases";
 
 const ART = "/static/images/session/stage-studio";
@@ -13,9 +14,6 @@ const ART = "/static/images/session/stage-studio";
  * and the frame's shadow on the slats. Lit by a brass picture light over it —
  * its photograph from ComfyUI, like the rest of the room.
  */
-/** The frame's middle, as a share of the wall's height: high enough to clear the score. */
-export const COVER_FRAME_MIDDLE = 0.3;
-const SIZE = 14.5;
 const MOULDING = 0.85;
 const COVER = 8.4;
 const FRAME_DEPTH = 1.1;
@@ -86,12 +84,14 @@ interface StageCoverFrameProps {
 
 /**
  * The framed cover on the studio's back wall. Renders nothing once the cover
- * fails to load — an empty frame on the wall would look broken.
+ * fails to load — an empty frame on the wall would look broken — or where the
+ * window leaves no wall between the ceiling and the score.
  */
 export const StageCoverFrame = ({ coverUrl, title }: StageCoverFrameProps) => {
   const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  const y = WALL_TOP + COVER_FRAME_MIDDLE * WALL_H;
+  const middle = useStageCoverMiddle();
+  if (failed || middle === null) return null;
+  const y = WALL_TOP + middle * WALL_H;
   const matSize = SIZE - MOULDING * 2;
   return (
     <div

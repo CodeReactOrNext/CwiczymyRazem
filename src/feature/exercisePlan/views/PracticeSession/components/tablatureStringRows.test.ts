@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { staffLineSpacing, staffLineWidth, stringRow } from "./tablatureStringRows";
+import { staffLineSpacing, staffLineWidth, stringRow, tuningGutterStrings } from "./tablatureStringRows";
 
 describe("stringRow", () => {
   it("puts the high e on the top line by default", () => {
@@ -51,5 +51,25 @@ describe("staffLineWidth", () => {
 
   it("treats every string of a bass as wound", () => {
     expect([0, 1, 2, 3].every((row) => staffLineWidth(row, false, 4) > 1)).toBe(true);
+  });
+});
+
+describe("tuningGutterStrings", () => {
+  const palette = ["#1", "#2", "#3", "#4", "#5", "#6", "#7"];
+  const labels = (notation: string, count = 6) => tuningGutterStrings(notation, count, palette).map((s) => s.label);
+
+  it("writes the high e in lower case when the low string shares its name", () => {
+    expect(labels("E A D G B E")).toEqual(["e", "B", "G", "D", "A", "E"]);
+    expect(labels("Eb Ab Db Gb Bb Eb")).toEqual(["eb", "Bb", "Gb", "Db", "Ab", "Eb"]);
+    expect(labels("B E A D G B E", 7)).toEqual(["e", "B", "G", "D", "A", "E", "B"]);
+  });
+
+  it("leaves a top string with a name of its own as it is", () => {
+    expect(labels("D A D G B E")).toEqual(["E", "B", "G", "D", "A", "D"]);
+    expect(labels("E A D G", 4)).toEqual(["G", "D", "A", "E"]);
+  });
+
+  it("gives a string the notation doesn't name an empty pill", () => {
+    expect(labels("E A D G B E", 7)).toEqual(["e", "B", "G", "D", "A", "E", ""]);
   });
 });

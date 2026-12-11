@@ -44,7 +44,9 @@ export function staffLineWidth(row: number, flipStrings = false, stringCount = S
  * The left gutter's legend: each string's tuned note, string 1 first. The
  * notation runs low → high ("E A D G B E"), so the last name is string 1; a
  * string the notation doesn't name (a seven-string under a six-string tuning)
- * gets an empty pill rather than someone else's note.
+ * gets an empty pill rather than someone else's note. The top string is written
+ * lower-case when another string shares its name, as in any tab (e B G D A E),
+ * so the two E's can't be mistaken for each other.
  */
 export function tuningGutterStrings(
   notation: string,
@@ -52,9 +54,14 @@ export function tuningGutterStrings(
   palette: readonly string[],
 ): { string: number; label: string; color: string }[] {
   const names = notation.split(/\s+/);
+  const nameOf = (string: number) => names[names.length - string] ?? "";
+  const top = nameOf(1).toLowerCase();
+  const topRepeats =
+    top !== "" &&
+    Array.from({ length: stringCount - 1 }, (_, i) => nameOf(i + 2).toLowerCase()).includes(top);
   return Array.from({ length: stringCount }, (_, i) => i + 1).map((string) => ({
     string,
-    label: names[names.length - string] ?? "",
+    label: string === 1 && topRepeats ? top : nameOf(string),
     color: palette[string - 1] ?? "#ffffff",
   }));
 }

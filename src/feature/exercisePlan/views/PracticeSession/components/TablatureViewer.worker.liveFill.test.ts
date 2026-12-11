@@ -178,11 +178,13 @@ describe("TablatureViewer.worker — streamed fill", () => {
 
   it("takes streamed hits off the board on a reset", async () => {
     const { send, play } = await startWorker();
-    let sent = false;
-    const before = play(200, (_, audioSec) => {
-      if (sent || audioSec < HIT_AT_SEC) return;
-      sent = true;
-      send({ type: "FILL_STEPS", steps: [{ noteKey: "0-0-0", audioSec, beat: matchedBeat(audioSec), hit: true }] });
+    let lastSec = -1;
+    // Held long enough to be seen running down the tail: the head is lit at once.
+    const before = play(600, (_, audioSec) => {
+      if (audioSec < HIT_AT_SEC || audioSec === lastSec) return;
+      const hit = lastSec < 0 ? { hit: true as const } : {};
+      lastSec = audioSec;
+      send({ type: "FILL_STEPS", steps: [{ noteKey: "0-0-0", audioSec, beat: matchedBeat(audioSec), ...hit }] });
     });
     expect(before.some((w) => w >= 0)).toBe(true);
     send({ type: "FILL_RESET" });

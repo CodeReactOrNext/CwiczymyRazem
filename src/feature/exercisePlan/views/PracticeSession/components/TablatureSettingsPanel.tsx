@@ -1,3 +1,5 @@
+import { PRESSABLE_KEY } from "assets/components/ui/button";
+import { Switch } from "assets/components/ui/switch";
 import { cn } from "assets/lib/utils";
 import {
   METRONOME_SOUND_ORDER,
@@ -12,6 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   AlignJustify,
   Bell,
+  Check,
   Cpu,
   Disc,
   Drumstick,
@@ -20,9 +23,8 @@ import {
   TreePine,
   Waves,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
-import type { PillPresetKey } from "./tablaturePillPresets";
 import { PILL_PRESET_ORDER, PILL_PRESETS } from "./tablaturePillPresets";
 import type {
   BackgroundKey,
@@ -46,12 +48,14 @@ import {
   NOTE_SPACING_MAX,
   NOTE_SPACING_MIN,
   NOTE_STYLES,
+  paletteColors,
   STRING_PALETTES,
   STRING_SPACING_MAX,
   STRING_SPACING_MIN,
   TAB_PERFORMANCE_MODES,
   useTablatureSettings,
 } from "./tablatureSettings";
+import { NoteSwatch, TabSwatch } from "./TabSwatches";
 import { useTouchPrimary } from "./useTabLiteMode";
 
 interface SectionProps {
@@ -64,10 +68,10 @@ interface SectionProps {
 function Section({ title, hint, children }: SectionProps) {
   return (
     <section className='rounded-lg bg-zinc-900/40 p-5'>
-      <h3 className='text-xs font-semibold text-zinc-300'>
+      <h3 className='text-sm font-semibold text-zinc-100'>
         {title}
       </h3>
-      {hint && <p className='mt-1 text-[11px] text-zinc-500'>{hint}</p>}
+      {hint && <p className='mt-1 text-xs text-zinc-400'>{hint}</p>}
       <div className='mt-4'>{children}</div>
     </section>
   );
@@ -80,77 +84,89 @@ interface ToggleRowProps {
   onChange: (next: boolean) => void;
 }
 
+/** The whole row presses its switch. */
 function ToggleRow({ label, desc, checked, onChange }: ToggleRowProps) {
   return (
-    <button
-      type='button'
-      role='switch'
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className='flex w-full items-center gap-4 rounded-lg px-3 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cyan-400/50 hover:bg-white/5'>
+    <label className='flex cursor-pointer items-center gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-white/5'>
       <span className='min-w-0 flex-1'>
-        <span className='block text-xs font-semibold text-zinc-100'>
+        <span className='block text-sm font-semibold text-zinc-100'>
           {label}
         </span>
-        <span className='block text-[11px] text-zinc-500'>{desc}</span>
+        <span className='block text-xs text-zinc-400'>{desc}</span>
       </span>
-      <span
-        className={cn(
-          "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-          checked ? "bg-cyan-500/80" : "bg-zinc-700",
-        )}>
-        <span
-          className={cn(
-            "absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform",
-            checked ? "translate-x-[1.125rem]" : "translate-x-0.5",
-          )}
-        />
-      </span>
-    </button>
+      <Switch
+        checked={checked}
+        onChange={() => onChange(!checked)}
+        tone='emerald'
+        aria-label={label}
+      />
+    </label>
   );
 }
+
+/**
+ * Tiles as many to a row as fit, four at the most: the panel stands in a narrow
+ * column beside the tab as well as across the settings page.
+ */
+const TILES =
+  "grid grid-cols-[repeat(auto-fill,minmax(max(6.5rem,calc(25%-0.5rem)),1fr))] gap-2";
 
 interface OptionCardProps {
   active: boolean;
   onClick: () => void;
-  children: ReactNode;
+  /** What the choice looks like. */
+  visual?: ReactNode;
+  label: string;
+  desc?: string;
 }
 
-function OptionCard({ active, onClick, children }: OptionCardProps) {
+/** One choice of several: a key, green with a tick once picked, like every pick in the session. */
+function OptionCard({ active, onClick, visual, label, desc }: OptionCardProps) {
   return (
     <button
       type='button'
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "flex flex-col gap-2 rounded-lg p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cyan-400/50",
-        active ? "bg-cyan-500/10" : "bg-zinc-800/40 hover:bg-zinc-800/80",
+        PRESSABLE_KEY,
+        "relative flex flex-col gap-2 rounded-lg p-3 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        active
+          ? "bg-emerald-500/15 hover:bg-emerald-500/20"
+          : "bg-zinc-800 hover:bg-zinc-700/70",
       )}>
-      {children}
+      {visual}
+      <span
+        className={cn(
+          "text-xs font-semibold",
+          active ? "text-emerald-300" : "text-zinc-100",
+        )}>
+        {label}
+      </span>
+      {desc && (
+        <span
+          className={cn(
+            "text-xs font-normal leading-tight",
+            active ? "text-emerald-200/70" : "text-zinc-400",
+          )}>
+          {desc}
+        </span>
+      )}
+      {active && (
+        <span
+          aria-hidden
+          className='absolute right-2 top-2 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-emerald-500 text-emerald-950'>
+          <Check className='h-3 w-3' strokeWidth={3.5} />
+        </span>
+      )}
     </button>
   );
 }
 
-/** Scaled-down preview of a pill preset, drawn with its real height/corner ratio. */
-function PillSwatch({ presetKey }: { presetKey: PillPresetKey }) {
-  const { height, corner } = PILL_PRESETS[presetKey];
+/** An icon in the place of a swatch. */
+function OptionIcon({ Icon }: { Icon: LucideIcon }) {
   return (
-    <span
-      className='block bg-cyan-400'
-      style={{ height, width: height * 1.9, borderRadius: corner }}
-    />
-  );
-}
-
-/** A long note drawn the way each note style renders it on the tab. */
-function NoteStyleSwatch({ styleKey }: { styleKey: NoteStyleKey }) {
-  if (styleKey === "bar") {
-    return <span className='block h-5 w-20 rounded bg-cyan-400' />;
-  }
-  return (
-    <span className='relative flex h-5 w-20 items-center'>
-      <span className='absolute inset-x-2 h-2 rounded-full bg-cyan-400/40' />
-      <span className='relative h-5 w-5 rounded bg-cyan-400' />
+    <span className='flex h-8 items-center'>
+      <Icon className='h-5 w-5 text-zinc-200' />
     </span>
   );
 }
@@ -166,6 +182,19 @@ interface SliderRowProps {
 }
 
 /**
+ * The range input's own parts, drawn: the browser's default is grey, thin and
+ * different in each. `--fill` is how far along the thumb's middle stands.
+ */
+const RANGE = cn(
+  "h-5 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-none",
+  "[&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,rgb(16_185_129)_var(--fill),rgb(82_82_91/0.6)_var(--fill))]",
+  "[&::-webkit-slider-thumb]:-mt-1.5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#fff]",
+  "focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-emerald-400/50",
+  "[&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-[linear-gradient(to_right,rgb(16_185_129)_var(--fill),rgb(82_82_91/0.6)_var(--fill))]",
+  "[&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[#fff]",
+);
+
+/**
  * Native range input rather than the Radix slider: wrapping it in the <label>
  * gives the control a real accessible name (Radix puts role="slider" on an inner
  * thumb that a Root-level aria-label never reaches).
@@ -179,11 +208,12 @@ function SliderRow({
   display,
   onChange,
 }: SliderRowProps) {
+  const ratio = max > min ? (value - min) / (max - min) : 0;
   return (
     <label className='block'>
-      <div className='mb-2 flex items-center justify-between text-[11px] font-semibold text-zinc-400'>
+      <div className='mb-2 flex items-center justify-between text-xs font-semibold text-zinc-300'>
         <span>{label}</span>
-        <span className='font-mono tabular-nums text-zinc-500'>{display}</span>
+        <span className='tabular-nums text-zinc-400'>{display}</span>
       </div>
       <input
         type='range'
@@ -192,7 +222,8 @@ function SliderRow({
         step={step}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className='w-full accent-cyan-500'
+        className={RANGE}
+        style={{ "--fill": `calc(10px + (100% - 20px) * ${ratio})` } as CSSProperties}
       />
     </label>
   );
@@ -265,6 +296,19 @@ export function TablatureSettingsPanel() {
   // than of the tab, and it drives the neck diagrams in the drills too.
   const leftHanded = useIsLeftHanded();
   const setLeftHanded = useHandednessStore((state) => state.setLeftHanded);
+
+  // The swatches show the player's own tab: each choice over the rest of what
+  // they picked. (Guarded as in useTablatureStyle: an older build's value.)
+  const board = BACKGROUNDS[settings.background] ?? BACKGROUNDS.midnight;
+  const picked = STRING_PALETTES[settings.palette] ?? STRING_PALETTES.rainbow;
+  const pill = PILL_PRESETS[settings.pillPreset] ?? PILL_PRESETS.rounded;
+  const swatch = {
+    color: paletteColors(picked, board.isLight)[1],
+    board,
+    height: pill.height,
+    corner: pill.corner,
+    digitColor: FRET_TEXT_COLORS[settings.fretTextColor]?.color,
+  };
 
   const toggles: {
     key: keyof TablatureSettings;
@@ -366,21 +410,17 @@ export function TablatureSettingsPanel() {
             <OptionCard
               key={key}
               active={settings.fretTextColor === key}
-              onClick={() => set("fretTextColor", key)}>
-              <span className='flex h-8 items-center'>
-                <span
-                  className='flex h-7 w-full items-center justify-center rounded-md bg-cyan-400 text-xs font-bold'
-                  style={{ color: FRET_TEXT_COLORS[key].color ?? "#000000" }}>
-                  {key === "auto" ? "A" : "5"}
-                </span>
-              </span>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`fret_text.${key}.label`, FRET_TEXT_COLORS[key].label)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`fret_text.${key}.desc`, FRET_TEXT_COLORS[key].desc)}
-              </span>
-            </OptionCard>
+              onClick={() => set("fretTextColor", key)}
+              visual={
+                <NoteSwatch
+                  {...swatch}
+                  digit={key === "auto" ? "A" : "5"}
+                  digitColor={FRET_TEXT_COLORS[key].color ?? "#000000"}
+                />
+              }
+              label={t(`fret_text.${key}.label`, FRET_TEXT_COLORS[key].label)}
+              desc={t(`fret_text.${key}.desc`, FRET_TEXT_COLORS[key].desc)}
+            />
           ))}
         </div>
       </Section>
@@ -393,17 +433,11 @@ export function TablatureSettingsPanel() {
             <OptionCard
               key={key}
               active={settings.defaultViewMode === key}
-              onClick={() => set("defaultViewMode", key)}>
-              <span className='flex h-8 items-center'>
-                <Icon className='h-5 w-5 text-zinc-200' />
-              </span>
-              <span className='flex items-center gap-1.5 text-xs font-semibold text-zinc-100'>
-                {t(`views.${key}.label`, label)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`views.${key}.desc`, desc)}
-              </span>
-            </OptionCard>
+              onClick={() => set("defaultViewMode", key)}
+              visual={<OptionIcon Icon={Icon} />}
+              label={t(`views.${key}.label`, label)}
+              desc={t(`views.${key}.desc`, desc)}
+            />
           ))}
         </div>
       </Section>
@@ -411,7 +445,7 @@ export function TablatureSettingsPanel() {
       <Section
         title={t("metronome_sound")}
         hint={t("metronome_sound_hint")}>
-        <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
+        <div className={TILES}>
           {METRONOME_SOUND_ORDER.map((key) => {
             const Icon = METRONOME_SOUND_ICONS[key];
             return (
@@ -421,17 +455,11 @@ export function TablatureSettingsPanel() {
                 onClick={() => {
                   set("metronomeSound", key);
                   previewMetronomeSound(key);
-                }}>
-                <span className='flex h-8 items-center'>
-                  <Icon className='h-5 w-5 text-zinc-200' />
-                </span>
-                <span className='text-xs font-semibold text-zinc-100'>
-                  {t(`metronome:sounds.${key}.label`, METRONOME_SOUNDS[key].label)}
-                </span>
-                <span className='text-xs leading-tight text-zinc-500'>
-                  {t(`metronome:sounds.${key}.desc`, METRONOME_SOUNDS[key].desc)}
-                </span>
-              </OptionCard>
+                }}
+                visual={<OptionIcon Icon={Icon} />}
+                label={t(`metronome:sounds.${key}.label`, METRONOME_SOUNDS[key].label)}
+                desc={t(`metronome:sounds.${key}.desc`, METRONOME_SOUNDS[key].desc)}
+              />
             );
           })}
         </div>
@@ -440,22 +468,22 @@ export function TablatureSettingsPanel() {
       <Section
         title={t("note_pills")}
         hint={t("note_pills_hint")}>
-        <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
+        <div className={TILES}>
           {PILL_PRESET_ORDER.map((key) => (
             <OptionCard
               key={key}
               active={settings.pillPreset === key}
-              onClick={() => set("pillPreset", key)}>
-              <span className='flex h-8 items-center'>
-                <PillSwatch presetKey={key} />
-              </span>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`pills.${key}.label`, PILL_PRESETS[key].label)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`pills.${key}.desc`, PILL_PRESETS[key].desc)}
-              </span>
-            </OptionCard>
+              onClick={() => set("pillPreset", key)}
+              visual={
+                <NoteSwatch
+                  {...swatch}
+                  height={PILL_PRESETS[key].height}
+                  corner={PILL_PRESETS[key].corner}
+                />
+              }
+              label={t(`pills.${key}.label`, PILL_PRESETS[key].label)}
+              desc={t(`pills.${key}.desc`, PILL_PRESETS[key].desc)}
+            />
           ))}
         </div>
         <div className='mt-4 grid grid-cols-2 gap-2'>
@@ -463,17 +491,11 @@ export function TablatureSettingsPanel() {
             <OptionCard
               key={key}
               active={settings.noteStyle === key}
-              onClick={() => set("noteStyle", key)}>
-              <span className='flex h-8 items-center'>
-                <NoteStyleSwatch styleKey={key} />
-              </span>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`note_styles.${key}.label`, NOTE_STYLES[key].label)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`note_styles.${key}.desc`, NOTE_STYLES[key].desc)}
-              </span>
-            </OptionCard>
+              onClick={() => set("noteStyle", key)}
+              visual={<NoteSwatch {...swatch} bar={key === "bar"} />}
+              label={t(`note_styles.${key}.label`, NOTE_STYLES[key].label)}
+              desc={t(`note_styles.${key}.desc`, NOTE_STYLES[key].desc)}
+            />
           ))}
         </div>
       </Section>
@@ -481,28 +503,16 @@ export function TablatureSettingsPanel() {
       <Section
         title={t("string_palette")}
         hint={t("string_palette_hint")}>
-        <div className='grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-4'>
+        <div className={TILES}>
           {(Object.keys(STRING_PALETTES) as PaletteKey[]).map((key) => (
             <OptionCard
               key={key}
               active={settings.palette === key}
-              onClick={() => set("palette", key)}>
-              <span className='flex h-8 items-center gap-1'>
-                {STRING_PALETTES[key].colors.map((c) => (
-                  <span
-                    key={c}
-                    className='h-5 w-2.5 rounded-sm'
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </span>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`palettes.${key}.label`, STRING_PALETTES[key].label)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`palettes.${key}.desc`, STRING_PALETTES[key].desc)}
-              </span>
-            </OptionCard>
+              onClick={() => set("palette", key)}
+              visual={<TabSwatch colors={paletteColors(STRING_PALETTES[key], board.isLight)} board={board} />}
+              label={t(`palettes.${key}.label`, STRING_PALETTES[key].label)}
+              desc={t(`palettes.${key}.desc`, STRING_PALETTES[key].desc)}
+            />
           ))}
         </div>
       </Section>
@@ -510,22 +520,15 @@ export function TablatureSettingsPanel() {
       <Section
         title={t("hit_colour")}
         hint={t("hit_colour_hint")}>
-        <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>
+        <div className={TILES}>
           {(Object.keys(HIT_COLORS) as HitColorKey[]).map((key) => (
             <OptionCard
               key={key}
               active={settings.hitColor === key}
-              onClick={() => set("hitColor", key)}>
-              <span className='flex h-8 items-center'>
-                <span
-                  className='h-5 w-full rounded-md'
-                  style={{ backgroundColor: HIT_COLORS[key].fill }}
-                />
-              </span>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`hit_colors.${key}`, HIT_COLORS[key].label)}
-              </span>
-            </OptionCard>
+              onClick={() => set("hitColor", key)}
+              visual={<NoteSwatch {...swatch} color={HIT_COLORS[key].fill} />}
+              label={t(`hit_colors.${key}`, HIT_COLORS[key].label)}
+            />
           ))}
         </div>
       </Section>
@@ -533,25 +536,16 @@ export function TablatureSettingsPanel() {
       <Section
         title={t("board_background")}
         hint={t("board_background_hint")}>
-        <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
+        <div className={TILES}>
           {(Object.keys(BACKGROUNDS) as BackgroundKey[]).map((key) => (
             <OptionCard
               key={key}
               active={settings.background === key}
-              onClick={() => set("background", key)}>
-              <span className='flex h-8 items-center'>
-                <span
-                  className='h-7 w-full rounded-md ring-1 ring-inset ring-white/10'
-                  style={{ backgroundColor: BACKGROUNDS[key].color }}
-                />
-              </span>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`backgrounds.${key}.label`, BACKGROUNDS[key].label)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`backgrounds.${key}.desc`, BACKGROUNDS[key].desc)}
-              </span>
-            </OptionCard>
+              onClick={() => set("background", key)}
+              visual={<TabSwatch colors={paletteColors(picked, BACKGROUNDS[key].isLight)} board={BACKGROUNDS[key]} />}
+              label={t(`backgrounds.${key}.label`, BACKGROUNDS[key].label)}
+              desc={t(`backgrounds.${key}.desc`, BACKGROUNDS[key].desc)}
+            />
           ))}
         </div>
       </Section>
@@ -626,14 +620,10 @@ export function TablatureSettingsPanel() {
             <OptionCard
               key={mode}
               active={settings.performanceMode === mode}
-              onClick={() => set("performanceMode", mode)}>
-              <span className='text-xs font-semibold text-zinc-100'>
-                {t(`performance_modes.${mode}.label`)}
-              </span>
-              <span className='text-xs leading-tight text-zinc-500'>
-                {t(`performance_modes.${mode}.desc`)}
-              </span>
-            </OptionCard>
+              onClick={() => set("performanceMode", mode)}
+              label={t(`performance_modes.${mode}.label`)}
+              desc={t(`performance_modes.${mode}.desc`)}
+            />
           ))}
         </div>
       </Section>
