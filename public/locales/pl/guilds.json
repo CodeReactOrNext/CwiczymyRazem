@@ -82,11 +82,14 @@
     "intro": "Każdy dorzuca, a ulepszenie kupuje się samo, gdy pula się zapełni. Za wszystko, co włożysz, dostajesz {{honor}} do wydania na półce.",
     "honor": "honor",
     "seats_title": "Więcej miejsc",
-    "seats_buys": "dodatkowe miejsca: {{count}}",
     "seats_max": "gildia może mieć najwyżej {{count}} miejsc",
     "rows_title": "Kolejny rząd półki",
-    "rows_buys": "jeden rząd więcej",
-    "rows_max": "półka może mieć najwyżej {{count}} rzędów"
+    "rows_max": "półka może mieć najwyżej {{count}} rzędów",
+    "seats_next_one": "Następny krok: +1 miejsce",
+    "seats_next_few": "Następny krok: +{{count}} miejsca",
+    "seats_next_many": "Następny krok: +{{count}} miejsc",
+    "seats_next": "Następny krok: +{{count}} miejsca",
+    "rows_next": "Następny krok: +1 rząd półki"
   },
   "founding": {
     "seats": "Miejsca: {{count}} z {{limit}}",
@@ -106,9 +109,11 @@
     "paid_by": "Zapłacili:",
     "and_more": "i jeszcze {{count}}",
     "maxed": "Maksimum — {{maxed}}.",
-    "next_step": "Następny krok dodaje: {{buys}}",
     "wallet_empty": "Tym razem nie masz już nic w portfelu.",
-    "you_have": "Masz tokeny: {{count}}"
+    "wallet_one": "Masz 1 token",
+    "wallet_few": "Masz {{count}} tokeny",
+    "wallet_many": "Masz {{count}} tokenów",
+    "wallet": "Masz {{count}} tokena"
   },
   "treasury": {
     "filled_by": "Wpłacili:",
@@ -488,7 +493,8 @@
     "in_bank": "w skarbcu",
     "covered": "opłacone",
     "have_of": "{{have}} z {{need}}",
-    "finish": "domknij"
+    "finish": "domknij",
+    "all_in": "wszystko, co masz"
   },
   "parts": {
     "tier_part": "Część: {{tier}}",

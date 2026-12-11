@@ -169,3 +169,46 @@ export const nextStashRowCost = (upgrades: unknown): number | null =>
   nextUpgradeCost("stashRows", upgrades);
 
 export const GUILD_MAX_STASH_ROWS = upgradeCeiling("stashRows");
+
+export type PledgeKind = "step" | "finish" | "allIn";
+
+export interface PledgeOffer {
+  amount: number;
+  /**
+   * `finish` is exactly what is left owing; `allIn` is the whole wallet when
+   * the wallet cannot finish the pot. At most one of the two is ever offered.
+   */
+  kind: PledgeKind;
+}
+
+/**
+ * The amounts a member is offered for a pot: 1, 5, and whatever finishes it —
+ * minus anything the wallet cannot cover. When the wallet is short of what is
+ * owing, the whole wallet is offered too, so somebody with 4 tokens against 6
+ * owed is not left pressing "+1" four times.
+ *
+ * Amounts are offered rather than typed: the server clamps a pledge to the
+ * remainder anyway, so an input box could only be a way of getting it wrong.
+ */
+export const pledgeOffers = (
+  owed: number,
+  tokensLeft: number,
+): PledgeOffer[] => {
+  const wallet = Math.max(0, Math.floor(tokensLeft));
+  const short = wallet < owed;
+  const amounts = new Set([1, 5, owed]);
+  if (short) amounts.add(wallet);
+
+  return [...amounts]
+    .filter((amount) => amount > 0 && amount <= owed && amount <= wallet)
+    .sort((a, b) => a - b)
+    .map((amount) => ({
+      amount,
+      kind:
+        amount === owed && owed > 1
+          ? "finish"
+          : short && amount === wallet && amount > 1
+            ? "allIn"
+            : "step",
+    }));
+};

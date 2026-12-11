@@ -78,11 +78,12 @@
     "intro": "Everyone chips in, and an upgrade buys itself the moment its pot is full. Whatever you put in earns you {{honor}} to spend on the shelf.",
     "honor": "honor",
     "seats_title": "More seats",
-    "seats_buys": "{{count}} more seats",
     "seats_max": "a guild tops out at {{count}} seats",
     "rows_title": "Another shelf row",
-    "rows_buys": "one more row",
-    "rows_max": "a shelf tops out at {{count}} rows"
+    "rows_max": "a shelf tops out at {{count}} rows",
+    "seats_next_one": "Next step: +1 seat",
+    "seats_next": "Next step: +{{count}} seats",
+    "rows_next": "Next step: +1 shelf row"
   },
   "founding": {
     "seats": "{{count}} of {{limit}} seats",
@@ -102,9 +103,9 @@
     "paid_by": "Paid for by",
     "and_more": "and {{count}} more",
     "maxed": "Maxed out — {{maxed}}.",
-    "next_step": "Next step adds {{buys}}",
     "wallet_empty": "Nothing left in your wallet this time.",
-    "you_have": "You have {{count}} tokens"
+    "wallet_one": "You have 1 token",
+    "wallet": "You have {{count}} tokens"
   },
   "treasury": {
     "filled_by": "Filled by",
@@ -462,7 +463,8 @@
     "in_bank": "in the bank",
     "covered": "covered",
     "have_of": "{{have}} of {{need}}",
-    "finish": "finish it"
+    "finish": "finish it",
+    "all_in": "all you have"
   },
   "parts": {
     "tier_part": "{{tier}} part",

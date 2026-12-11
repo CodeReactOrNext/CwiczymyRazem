@@ -77,11 +77,11 @@
     "intro": "みんなで少しずつ出し合い、ポットが満タンになった瞬間にアップグレードが買われます。入れた分だけ、棚で使える{{honor}}がもらえます。",
     "honor": "名誉",
     "seats_title": "席を増やす",
-    "seats_buys": "席を{{count}}つ追加",
     "seats_max": "ギルドの席は最大{{count}}席です",
     "rows_title": "棚の段を増やす",
-    "rows_buys": "段を1つ追加",
-    "rows_max": "棚は最大{{count}}段です"
+    "rows_max": "棚は最大{{count}}段です",
+    "seats_next": "次の段階: 席 +{{count}}",
+    "rows_next": "次の段階: 棚 +1段"
   },
   "founding": {
     "seats": "{{limit}}席中{{count}}席",
@@ -101,9 +101,8 @@
     "paid_by": "支払った人",
     "and_more": "ほか{{count}}人",
     "maxed": "最大です — {{maxed}}。",
-    "next_step": "次の段階で{{buys}}",
     "wallet_empty": "今回はお財布に何も残っていません。",
-    "you_have": "トークン{{count}}個"
+    "wallet": "トークン {{count}}個"
   },
   "treasury": {
     "filled_by": "入れた人",
@@ -461,7 +460,8 @@
     "in_bank": "金庫に",
     "covered": "まかなえます",
     "have_of": "{{need}}中{{have}}",
-    "finish": "仕上げる"
+    "finish": "仕上げる",
+    "all_in": "全部"
   },
   "parts": {
     "tier_part": "{{tier}}のパーツ",

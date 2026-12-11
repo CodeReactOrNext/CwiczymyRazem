@@ -5,6 +5,7 @@ import {
   guildStashRowLimit,
   nextSeatCost,
   nextStashRowCost,
+  pledgeOffers,
   readFund,
 } from "feature/guilds/utils/guildUpgrades.utils";
 import {
@@ -138,5 +139,43 @@ describe("readFund", () => {
     });
 
     expect(fund).toMatchObject({ pot: 0, cost: null });
+  });
+});
+
+describe("pledgeOffers", () => {
+  it("offers 1, 5 and the amount that finishes the pot when the wallet covers it", () => {
+    expect(pledgeOffers(6, 10)).toEqual([
+      { amount: 1, kind: "step" },
+      { amount: 5, kind: "step" },
+      { amount: 6, kind: "finish" },
+    ]);
+  });
+
+  it("offers the whole wallet when it cannot finish the pot", () => {
+    expect(pledgeOffers(6, 4)).toEqual([
+      { amount: 1, kind: "step" },
+      { amount: 4, kind: "allIn" },
+    ]);
+  });
+
+  it("marks a step as the whole wallet when the two are the same", () => {
+    expect(pledgeOffers(6, 5)).toEqual([
+      { amount: 1, kind: "step" },
+      { amount: 5, kind: "allIn" },
+    ]);
+  });
+
+  it("never offers more than is owed, even with a full wallet", () => {
+    expect(pledgeOffers(3, 50)).toEqual([
+      { amount: 1, kind: "step" },
+      { amount: 3, kind: "finish" },
+    ]);
+    expect(pledgeOffers(1, 50)).toEqual([{ amount: 1, kind: "step" }]);
+  });
+
+  it("offers a single token as a plain step, and nothing from an empty wallet", () => {
+    expect(pledgeOffers(6, 1)).toEqual([{ amount: 1, kind: "step" }]);
+    expect(pledgeOffers(6, 0)).toEqual([]);
+    expect(pledgeOffers(6, -3)).toEqual([]);
   });
 });

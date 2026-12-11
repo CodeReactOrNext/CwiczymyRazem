@@ -78,11 +78,12 @@
     "intro": "Todos aportan, y una mejora se compra sola en cuanto se llena su bote. Todo lo que aportes te da {{honor}} para gastar en el estante.",
     "honor": "honor",
     "seats_title": "Más plazas",
-    "seats_buys": "{{count}} plazas más",
     "seats_max": "un gremio tiene como máximo {{count}} plazas",
     "rows_title": "Otra fila de estante",
-    "rows_buys": "una fila más",
-    "rows_max": "un estante tiene como máximo {{count}} filas"
+    "rows_max": "un estante tiene como máximo {{count}} filas",
+    "seats_next_one": "Siguiente paso: +1 plaza",
+    "seats_next": "Siguiente paso: +{{count}} plazas",
+    "rows_next": "Siguiente paso: +1 fila de estante"
   },
   "founding": {
     "seats": "{{count}} de {{limit}} plazas",
@@ -102,9 +103,9 @@
     "paid_by": "Pagado por",
     "and_more": "y {{count}} más",
     "maxed": "Al máximo — {{maxed}}.",
-    "next_step": "El siguiente paso añade {{buys}}",
     "wallet_empty": "Esta vez no te queda nada en la cartera.",
-    "you_have": "Tienes {{count}} tokens"
+    "wallet_one": "Tienes 1 token",
+    "wallet": "Tienes {{count}} tokens"
   },
   "treasury": {
     "filled_by": "Aportado por",
@@ -462,7 +463,8 @@
     "in_bank": "en el tesoro",
     "covered": "cubierto",
     "have_of": "{{have}} de {{need}}",
-    "finish": "complétalo"
+    "finish": "complétalo",
+    "all_in": "todo lo que tienes"
   },
   "parts": {
     "tier_part": "Pieza {{tier}}",

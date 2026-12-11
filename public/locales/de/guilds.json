@@ -78,11 +78,12 @@
     "intro": "Alle legen zusammen, und ein Upgrade kauft sich selbst, sobald sein Topf voll ist. Alles, was du einzahlst, bringt dir {{honor}} für das Regal.",
     "honor": "Ehre",
     "seats_title": "Mehr Plätze",
-    "seats_buys": "{{count}} weitere Plätze",
     "seats_max": "eine Gilde hat höchstens {{count}} Plätze",
     "rows_title": "Noch eine Regalreihe",
-    "rows_buys": "eine Reihe mehr",
-    "rows_max": "ein Regal hat höchstens {{count}} Reihen"
+    "rows_max": "ein Regal hat höchstens {{count}} Reihen",
+    "seats_next_one": "Nächster Schritt: +1 Platz",
+    "seats_next": "Nächster Schritt: +{{count}} Plätze",
+    "rows_next": "Nächster Schritt: +1 Regalreihe"
   },
   "founding": {
     "seats": "{{count}} von {{limit}} Plätzen",
@@ -102,9 +103,9 @@
     "paid_by": "Bezahlt von",
     "and_more": "und {{count}} weiteren",
     "maxed": "Ausgereizt — {{maxed}}.",
-    "next_step": "Der nächste Schritt bringt {{buys}}",
     "wallet_empty": "Diesmal ist nichts mehr in deiner Wallet.",
-    "you_have": "Du hast {{count}} Tokens"
+    "wallet_one": "Du hast 1 Token",
+    "wallet": "Du hast {{count}} Tokens"
   },
   "treasury": {
     "filled_by": "Eingezahlt von",
@@ -462,7 +463,8 @@
     "in_bank": "in der Kasse",
     "covered": "gedeckt",
     "have_of": "{{have}} von {{need}}",
-    "finish": "vollmachen"
+    "finish": "vollmachen",
+    "all_in": "alles, was du hast"
   },
   "parts": {
     "tier_part": "{{tier}}-Teil",

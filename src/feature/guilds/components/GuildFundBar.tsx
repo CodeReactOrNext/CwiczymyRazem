@@ -1,11 +1,14 @@
+import Avatar from "components/UI/Avatar";
+import { SupportToken } from "components/UI/SupportToken/SupportToken";
 import {
   GuildSpendPanel,
   PledgeButton,
 } from "feature/guilds/components/GuildSpendPanel";
 import type { GuildFund, GuildMember } from "feature/guilds/types/guild.types";
+import { pledgeOffers } from "feature/guilds/utils/guildUpgrades.utils";
 import { useTranslation } from "hooks/useTranslation";
-import { Interpolate } from "lib/i18n/Interpolate";
 import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
@@ -17,9 +20,9 @@ import type { ReactNode } from "react";
  * that says "buy" asks one member to carry a purchase alone; a bar that says
  * "seven of twelve" asks the guild, and anybody can be the one who finishes it.
  *
- * Amounts are offered rather than typed, and the largest one is always exactly
- * what is left owing: the server clamps a contribution to the remainder anyway,
- * so an input box could only ever be a way of getting that wrong.
+ * Amounts are offered rather than typed (see `pledgeOffers`): the largest is
+ * what finishes the pot, or the whole wallet when that cannot. The wallet itself
+ * is said beside the keys, not left to a tooltip a phone never shows.
  *
  * Drawn as a `GuildSpendPanel`, the same box every other place a guild pays
  * into wears, so an upgrade is recognised as an upgrade wherever it sits.
@@ -30,8 +33,8 @@ interface GuildFundBarProps {
   icon?: LucideIcon;
   /** What the track is, as the panel's title: "More seats", "Another shelf row". */
   title: ReactNode;
-  /** What the next step adds, e.g. "3 more seats". */
-  buys: string;
+  /** The line under the title on what the next step adds: "Next step: +3 seats". */
+  next: string;
   /** Said in place of the bar once the track has nowhere left to go. */
   maxed: string;
   /** The roster, to put names to the pledges. */
@@ -42,12 +45,13 @@ interface GuildFundBarProps {
   className?: string;
 }
 
-/** 1, 5, and whatever finishes it — minus anything the wallet cannot cover. */
-const offers = (owed: number, tokensLeft: number): number[] =>
-  [...new Set([1, 5, owed])]
-    .filter((amount) => amount > 0 && amount <= owed && amount <= tokensLeft)
-    .sort((a, b) => a - b);
+/** How many patrons get a chip of their own before the rest are counted. */
+const PATRONS_SHOWN = 6;
 
+/**
+ * Who has put in, as chips — face, name, and what they gave next to the token
+ * it was given in — so the row reads as thanks rather than a list of numbers.
+ */
 const Patrons = ({
   pledges,
   members,
@@ -62,21 +66,62 @@ const Patrons = ({
 
   if (paid.length === 0) return null;
 
-  const named = (uid: string) =>
-    members.find((member) => member.uid === uid)?.displayName ??
-    t("fund.member_left");
+  const memberOf = (uid: string) =>
+    members.find((member) => member.uid === uid);
 
   return (
-    <p className='text-sm text-zinc-500'>
-      {t("fund.paid_by")}{" "}
-      {paid.slice(0, 6).map(([uid, tokens], index) => (
-        <span key={uid}>
-          {index > 0 && ", "}
-          <span className='font-semibold text-zinc-400'>{named(uid)}</span>{" "}
-          {tokens}
-        </span>
-      ))}
-      {paid.length > 6 && ` ${t("fund.and_more", { count: paid.length - 6 })}`}
+    <ul aria-label={t("fund.paid_by")} className='flex flex-wrap gap-2'>
+      {paid.slice(0, PATRONS_SHOWN).map(([uid, tokens]) => {
+        const member = memberOf(uid);
+        const name = member?.displayName ?? t("fund.member_left");
+        return (
+          <li
+            key={uid}
+            className='flex min-w-0 items-center gap-1.5 rounded-full bg-zinc-950/40 py-1 pl-1 pr-2.5 text-xs text-zinc-300'>
+            <Avatar
+              name={name}
+              avatarURL={member?.avatar ?? undefined}
+              size='2xs'
+              className='shrink-0'
+            />
+            <span className='max-w-[8rem] truncate'>{name}</span>
+            <SupportToken size={12} />
+            <span className='font-bold tabular-nums text-zinc-100'>
+              {tokens.toLocaleString()}
+            </span>
+          </li>
+        );
+      })}
+      {paid.length > PATRONS_SHOWN && (
+        <li className='flex items-center px-1 text-xs text-zinc-500'>
+          {t("fund.and_more", { count: paid.length - PATRONS_SHOWN })}
+        </li>
+      )}
+    </ul>
+  );
+};
+
+/** What is in the caller's wallet, beside the keys that spend it. */
+const Wallet = ({ tokensLeft }: { tokensLeft: number }) => {
+  const { t } = useTranslation("guilds");
+
+  if (tokensLeft <= 0) {
+    return (
+      <p className='flex flex-wrap items-center gap-x-1.5 text-sm text-zinc-500'>
+        {t("fund.wallet_empty")}
+        <Link
+          href='/supporter'
+          className='text-cyan-400 underline underline-offset-2 transition-colors hover:text-cyan-300'>
+          {t("browser.tokens_where")}
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <p className='flex items-center gap-1.5 text-sm text-zinc-400'>
+      <SupportToken size={14} />
+      {t("fund.wallet", { count: tokensLeft })}
     </p>
   );
 };
@@ -85,7 +130,7 @@ export const GuildFundBar = ({
   fund,
   icon,
   title,
-  buys,
+  next,
   maxed,
   members,
   tokensLeft,
@@ -110,46 +155,40 @@ export const GuildFundBar = ({
   }
 
   const owed = Math.max(0, fund.cost - fund.pot);
-  const amounts = offers(owed, tokensLeft);
+  const offers = pledgeOffers(owed, tokensLeft);
 
   return (
     <GuildSpendPanel
       currency='tokens'
       icon={icon}
       title={title}
-      blurb={
-        <Interpolate
-          text={t("fund.next_step")}
-          values={{ buys: <span className='text-zinc-200'>{buys}</span> }}
-        />
-      }
+      blurb={next}
       have={fund.pot}
       need={fund.cost}
       className={className}>
-      {/* One row: who has already put in on the left, the ways to put in on
-          the right — `ml-auto` rather than `justify-between` so the buttons
-          still land on the right with nothing on the left at all. */}
       <Patrons pledges={fund.pledges} members={members} />
 
-      <div className='flex flex-wrap items-center gap-3'>
-        {amounts.length === 0 ? (
-          <p className='text-sm text-zinc-500'>{t("fund.wallet_empty")}</p>
-        ) : (
-          <div
-            title={t("fund.you_have", { count: tokensLeft.toLocaleString() })}
-            className='flex flex-wrap items-center gap-2'>
-            {amounts.map((amount) => (
+      {/* The keys on the left, the wallet they come out of on the right —
+          `ml-auto` so it still lands right when there are no keys at all. */}
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+        {offers.length > 0 && (
+          <div className='flex flex-wrap items-center gap-2'>
+            {offers.map(({ amount, kind }) => (
               <PledgeButton
                 key={amount}
                 currency='tokens'
                 amount={amount}
-                finishes={amount === owed && owed > 1}
+                finishes={kind === "finish"}
+                allIn={kind === "allIn"}
                 disabled={busy}
                 onClick={() => onPledge(amount)}
               />
             ))}
           </div>
         )}
+        <div className={offers.length > 0 ? "ml-auto" : undefined}>
+          <Wallet tokensLeft={tokensLeft} />
+        </div>
       </div>
     </GuildSpendPanel>
   );
