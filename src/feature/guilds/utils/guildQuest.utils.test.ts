@@ -1,8 +1,12 @@
-import { GUILD_QUEST_CHAPTERS } from "feature/guilds/data/guildQuests";
+import {
+  GUILD_QUEST_CHAPTERS,
+  GUILD_QUESTS,
+} from "feature/guilds/data/guildQuests";
 import {
   chapterOf,
   claimableQuests,
   claimedQuestKeys,
+  previewQuest,
   questDoneList,
   readDoneQuests,
 } from "feature/guilds/utils/guildQuest.utils";
@@ -126,5 +130,31 @@ describe("chapterOf", () => {
       reward: GUILD_QUEST_CHAPTERS[0].reward * 3,
     });
     expect(chapterOf(GUILD_QUEST_CHAPTERS.length)).toBeNull();
+  });
+});
+
+describe("previewQuest", () => {
+  it("is the first quest on the ladder, paid what its chapter pays", () => {
+    const quest = previewQuest();
+    expect(quest.questId).toBe(GUILD_QUESTS[0].id);
+    expect(quest.target).toBe(GUILD_QUESTS[0].target);
+    expect(quest.reward).toBe(
+      GUILD_QUEST_CHAPTERS[GUILD_QUESTS[0].chapter].reward,
+    );
+  });
+
+  it("is part-way done and still open, so the bar and the reward both show", () => {
+    const quest = previewQuest();
+    expect(quest.progress).toBeGreaterThan(0);
+    expect(quest.progress).toBeLessThan(quest.target);
+    expect(quest.doneAt).toBeNull();
+    expect(quest.isComplete).toBe(false);
+  });
+
+  it("names nobody and claims nothing for the viewer", () => {
+    const quest = previewQuest();
+    expect(quest.mine).toBeNull();
+    expect(quest.each).toBeNull();
+    expect(quest.shares).toEqual({});
   });
 });
