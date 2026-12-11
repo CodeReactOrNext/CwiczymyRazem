@@ -23,6 +23,7 @@ import { GuildBrowser } from "feature/guilds/components/GuildBrowser";
 import { GuildCosmeticsTab } from "feature/guilds/components/GuildCosmeticsTab";
 import { GuildCover } from "feature/guilds/components/GuildCover";
 import { GuildMembersTab } from "feature/guilds/components/GuildMembersTab";
+import { GuildQuestCard } from "feature/guilds/components/GuildQuestCard";
 import { GuildQuestsTab } from "feature/guilds/components/GuildQuestsTab";
 import { GuildRecordingPanel } from "feature/guilds/components/GuildRecordingPanel";
 import { GuildStashTab } from "feature/guilds/components/GuildStashTab";
@@ -30,6 +31,7 @@ import { GuildStudioPanel } from "feature/guilds/components/GuildStudioPanel";
 import { GuildUpgradesTab } from "feature/guilds/components/GuildUpgradesTab";
 import { useGuilds } from "feature/guilds/hooks/useGuilds";
 import type { Guild } from "feature/guilds/types/guild.types";
+import { previewQuest } from "feature/guilds/utils/guildQuest.utils";
 import type { GuildTab } from "feature/guilds/utils/guildTab";
 import { parseGuildTab } from "feature/guilds/utils/guildTab";
 import { useTranslation } from "hooks/useTranslation";
@@ -84,26 +86,74 @@ const TABS: {
  * white pill on a dark strip. Two top-level tab bars that disagree read as two
  * different apps.
  */
-/** Shown on the tabs that only mean anything from inside a guild. */
+/** Built once: the same example card every time the quest tab is locked. */
+const PREVIEW_QUEST = previewQuest();
+
+/** The tabs that are only open from inside a guild. */
+type LockedTab = Exclude<GuildTab, "browse" | "kit">;
+
+/**
+ * Shown on the tabs that only mean anything from inside a guild — said as what
+ * the tab gives you once you are in one, under the tab's own icon, rather than
+ * the same shield and "join a guild first" seven times over.
+ *
+ * The quest tab, the one most worth wanting, also shows a real quest card: the
+ * first quest on the ladder, part-way done, marked as an example and inert.
+ */
 const NeedsAGuild = ({
-  what,
+  tab,
   onBrowse,
 }: {
-  what: string;
+  tab: LockedTab;
   onBrowse: () => void;
 }) => {
   const { t } = useTranslation("guilds");
+  const Icon = TABS.find((entry) => entry.id === tab)?.icon ?? Shield;
+  const action = (
+    <Button type='button' onClick={onBrowse}>
+      {t("needs_guild.browse")}
+    </Button>
+  );
+
+  if (tab !== "quests") {
+    return (
+      <EmptyState
+        icon={<Icon />}
+        title={t(`needs_guild.${tab}_title`)}
+        description={t(`needs_guild.${tab}`)}
+        action={action}
+      />
+    );
+  }
+
   return (
-    <EmptyState
-      icon={<Shield />}
-      title={t("needs_guild.title")}
-      description={what}
-      action={
-        <Button type='button' onClick={onBrowse}>
-          {t("needs_guild.browse")}
-        </Button>
-      }
-    />
+    <section className='space-y-6 rounded-lg bg-zinc-800/40 p-6 sm:p-8'>
+      <div className='max-w-xl space-y-1.5'>
+        <h2 className='text-lg font-semibold text-zinc-100'>
+          {t("needs_guild.quests_title")}
+        </h2>
+        <p className='text-sm leading-relaxed text-zinc-400'>
+          {t("needs_guild.quests")}
+        </p>
+      </div>
+
+      {/* One card level on a phone: there the example loses its own surface
+          and sits straight on this one. */}
+      <div className='space-y-2'>
+        <p className='text-xs text-zinc-500'>{t("needs_guild.example")}</p>
+        <div
+          aria-hidden
+          inert
+          className='max-sm:[&>article]:bg-transparent max-sm:[&>article]:p-0 pointer-events-none select-none'>
+          <GuildQuestCard quest={PREVIEW_QUEST} members={[]} />
+        </div>
+      </div>
+
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+        {action}
+        <span className='text-sm text-zinc-500'>{t("needs_guild.free")}</span>
+      </div>
+    </section>
   );
 };
 
@@ -230,10 +280,7 @@ export const GuildsView = () => {
           {myGuild ? (
             <GuildMembersTab guild={myGuild} board={data?.quests ?? null} />
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.members")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='members' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 
@@ -247,10 +294,7 @@ export const GuildsView = () => {
               <Chat chatPath={guildChatPath(myGuild.id)} />
             </div>
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.chat")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='chat' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 
@@ -258,10 +302,7 @@ export const GuildsView = () => {
           {myGuild && data ? (
             <GuildStashTab enabled guild={myGuild} />
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.stash")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='stash' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 
@@ -269,10 +310,7 @@ export const GuildsView = () => {
           {myGuild && data?.quests ? (
             <GuildQuestsTab board={data.quests} members={myGuild.members} />
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.quests")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='quests' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 
@@ -280,10 +318,7 @@ export const GuildsView = () => {
           {myGuild ? (
             <GuildStudioPanel />
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.studio")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='studio' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 
@@ -291,10 +326,7 @@ export const GuildsView = () => {
           {myGuild ? (
             <GuildRecordingPanel onOpenStudio={() => setTab("studio")} />
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.recording")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='recording' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 
@@ -307,10 +339,7 @@ export const GuildsView = () => {
               tokensLeft={data.tokensLeft}
             />
           ) : (
-            <NeedsAGuild
-              what={t("needs_guild.upgrades")}
-              onBrowse={() => setTab("browse")}
-            />
+            <NeedsAGuild tab='upgrades' onBrowse={() => setTab("browse")} />
           )}
         </TabsContent>
 

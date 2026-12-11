@@ -101,3 +101,38 @@ export const rankGuilds = <
       b.memberCount - a.memberCount ||
       a.createdAt.localeCompare(b.createdAt),
   );
+
+/** At or under this many empty seats the ranking says "hurry", not just "room". */
+export const GUILD_FEW_SEATS = 2;
+
+export type GuildSeats = "plenty" | "few" | "none";
+
+/**
+ * The seats someone looking for a guild can still take, and how to say it.
+ *
+ * The question on the list is "will I fit", not "how full is it" — so the row
+ * counts the empty seats for them instead of handing over "14/24" to subtract.
+ */
+export const openSeats = (guild: {
+  memberCount: number;
+  memberLimit: number;
+}): { free: number; state: GuildSeats } => {
+  const free = Math.max(0, guild.memberLimit - guild.memberCount);
+  return {
+    free,
+    state: free === 0 ? "none" : free <= GUILD_FEW_SEATS ? "few" : "plenty",
+  };
+};
+
+/**
+ * The roster with its founder at the front — the person who answers a request
+ * to join, so the first face on a ranking row. Everyone else keeps their order.
+ */
+export const founderFirst = <T extends { uid: string }>(
+  members: T[],
+  founderUid: string,
+): T[] => {
+  const founder = members.find((member) => member.uid === founderUid);
+  if (!founder) return members;
+  return [founder, ...members.filter((member) => member !== founder)];
+};

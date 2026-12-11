@@ -16,15 +16,23 @@
   "level": "Nivel",
   "level_ring": "Nivel de gremio {{level}} · {{done}} de {{lap}} misiones en esta vuelta",
   "needs_guild": {
-    "recording": "Las sesiones las reserva un gremio, y todavía no estás en ninguno.",
-    "title": "Únete primero a un gremio",
-    "browse": "Ver los gremios",
-    "members": "La plantilla son las personas con las que compartes gremio, y todavía no estás en ninguno.",
-    "chat": "El chat es para la gente con la que tocas.",
-    "stash": "El estante pertenece a un gremio, y no estás en ninguno.",
-    "quests": "Las misiones las completa un gremio, y todavía no estás en ninguno.",
-    "upgrades": "Las mejoras las paga un gremio, y todavía no estás en ninguno.",
-    "studio": "El estudio pertenece a un gremio, y todavía no estás en ninguno."
+    "recording": "Cualquier miembro puede reservar una sesión: llega un cliente con una canción y grabáis tomas juntos.",
+    "browse": "Elige un gremio",
+    "members": "Quién está en el gremio y cuántas sesiones y horas ha aportado cada uno a las misiones comunes.",
+    "chat": "Una sala que solo leen y escriben los miembros del gremio.",
+    "stash": "Deja el equipo que no usas y llévate algo que dejó otra persona. Dejar cosas te da honor.",
+    "quests": "Las sesiones de todos los miembros cuentan para el mismo objetivo. Cada misión completada te da Fame.",
+    "upgrades": "Los miembros ponen tokens para más plazas y filas del estante. Cada token que aportas te da honor.",
+    "studio": "Con la Fame del gremio construís y mejoráis las salas del estudio.",
+    "example": "Ejemplo",
+    "free": "Unirse es gratis.",
+    "members_title": "La gente con la que tocas",
+    "chat_title": "El chat de tu grupo",
+    "stash_title": "Un estante de equipo compartido",
+    "quests_title": "Las misiones se completan juntos",
+    "studio_title": "El estudio del gremio",
+    "recording_title": "Sesiones de grabación",
+    "upgrades_title": "Mejoras del gremio"
   },
   "header": {
     "founded_by": "Fundado por {{name}}.",
@@ -33,7 +41,6 @@
   "browser": {
     "rank": "Puesto {{rank}}",
     "yours": "El tuyo",
-    "by": "de {{name}}",
     "level": "Nivel {{level}}",
     "leave": "Salir",
     "waiting": "En espera",
@@ -43,18 +50,20 @@
     "no_seats": "No hay plazas libres",
     "leave_first": "Sal de tu gremio antes de pedir entrar en otro",
     "full": "Lleno",
-    "join": "Unirse",
     "asking": "Piden unirse",
     "already_turned_down": "Ya rechazada — aún puede retirar la solicitud.",
     "accept": "Aceptar",
-    "intro": "Los gremios suben completando misiones juntos. Unirse es gratis.",
     "leave_before_founding": "Sal de tu gremio antes de fundar uno",
-    "not_enough_tokens": "No te quedan suficientes tokens",
     "name_yours": "El nombre es tuyo para siempre",
     "found": "Fundar un gremio",
     "empty_title": "Todavía no hay gremios",
     "empty_body": "Nadie ha reservado un nombre. El primero sigue libre.",
-    "ranking": "Clasificación de gremios"
+    "ranking": "Clasificación de gremios",
+    "ask_to_join": "Pedir unirse",
+    "seats_free_one": "1 plaza libre",
+    "seats_free": "{{count}} plazas libres",
+    "tokens_of": "Tienes {{have}} de {{cost}}",
+    "tokens_where": "¿de dónde salen los tokens?"
   },
   "members": {
     "sessions_one": "1 sesión",
@@ -69,11 +78,12 @@
     "intro": "Todos aportan, y una mejora se compra sola en cuanto se llena su bote. Todo lo que aportes te da {{honor}} para gastar en el estante.",
     "honor": "honor",
     "seats_title": "Más plazas",
-    "seats_buys": "{{count}} plazas más",
     "seats_max": "un gremio tiene como máximo {{count}} plazas",
     "rows_title": "Otra fila de estante",
-    "rows_buys": "una fila más",
-    "rows_max": "un estante tiene como máximo {{count}} filas"
+    "rows_max": "un estante tiene como máximo {{count}} filas",
+    "seats_next_one": "Siguiente paso: +1 plaza",
+    "seats_next": "Siguiente paso: +{{count}} plazas",
+    "rows_next": "Siguiente paso: +1 fila de estante"
   },
   "founding": {
     "seats": "{{count}} de {{limit}} plazas",
@@ -93,9 +103,9 @@
     "paid_by": "Pagado por",
     "and_more": "y {{count}} más",
     "maxed": "Al máximo — {{maxed}}.",
-    "next_step": "El siguiente paso añade {{buys}}",
     "wallet_empty": "Esta vez no te queda nada en la cartera.",
-    "you_have": "Tienes {{count}} tokens"
+    "wallet_one": "Tienes 1 token",
+    "wallet": "Tienes {{count}} tokens"
   },
   "treasury": {
     "filled_by": "Aportado por",
@@ -111,12 +121,13 @@
     "left_by": "dejado por {{name}}",
     "a_member": "un miembro",
     "costs": "Cuesta",
-    "yours": "Tu honor",
     "take_for": "Llévatelo por {{cost}} de honor",
     "short": "Te faltan {{count}} de honor",
     "how_to_earn": "El honor se gana aportando al gremio: Fame al tesoro, tokens a un bote o equipo a este estante.",
     "take_label": "Llévatelo por",
-    "amount": "{{count}} de honor"
+    "amount": "{{count}} de honor",
+    "to_spend": "Honor para gastar",
+    "earned_total": "ganado en total: {{amount}}"
   },
   "deposit": {
     "title": "Dejar {{name}} en el almacén del gremio",
@@ -452,7 +463,8 @@
     "in_bank": "en el tesoro",
     "covered": "cubierto",
     "have_of": "{{have}} de {{need}}",
-    "finish": "complétalo"
+    "finish": "complétalo",
+    "all_in": "todo lo que tienes"
   },
   "parts": {
     "tier_part": "Pieza {{tier}}",

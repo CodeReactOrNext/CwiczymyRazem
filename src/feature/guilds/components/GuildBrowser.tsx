@@ -1,4 +1,5 @@
 import { Button } from "assets/components/ui/button";
+import { Chip } from "assets/components/ui/chip";
 import { Skeleton } from "assets/components/ui/skeleton";
 import { cn } from "assets/lib/utils";
 import { EmptyState } from "components/EmptyState/EmptyState";
@@ -11,7 +12,11 @@ import { GuildTagBadge } from "feature/guilds/components/GuildTagBadge";
 import { NewGuildDialog } from "feature/guilds/components/NewGuildDialog";
 import { useGuildMutations } from "feature/guilds/hooks/useGuilds";
 import type { Guild, GuildsState } from "feature/guilds/types/guild.types";
-import { rankGuilds } from "feature/guilds/utils/guild.utils";
+import {
+  founderFirst,
+  openSeats,
+  rankGuilds,
+} from "feature/guilds/utils/guild.utils";
 import {
   accentHex,
   equippedItem,
@@ -23,25 +28,55 @@ import {
   PODIUM_LIGHT,
 } from "feature/leadboard/components/rankRowStyles";
 import { useTranslation } from "hooks/useTranslation";
-import { Check, Clock, Plus, Users, X } from "lucide-react";
+import { Interpolate } from "lib/i18n/Interpolate";
+import { Check, Clock, Crown, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
-/** Who is in it, as faces — names on hover, the roster tab reads them. */
+/**
+ * Who is in it, as faces — names on hover, the roster tab reads them. The
+ * founder comes first and is the one face with a name and a crown: they are
+ * who answers a request to join, which is the next thing a visitor does here.
+ */
 const MemberFaces = ({ guild, max = 6 }: { guild: Guild; max?: number }) => {
-  const shown = guild.members.slice(0, max);
+  const { t } = useTranslation("guilds");
+  const shown = founderFirst(guild.members, guild.founderUid).slice(0, max);
   const more = guild.memberCount - shown.length;
 
   return (
     <div className='flex flex-wrap items-center gap-1.5'>
-      {shown.map((member) => (
-        <span key={member.uid} title={member.displayName} className='shrink-0'>
-          <Avatar
-            name={member.displayName}
-            avatarURL={member.avatar ?? undefined}
-            size='sm'
-          />
-        </span>
-      ))}
+      {shown.map((member) =>
+        member.uid === guild.founderUid ? (
+          <span
+            key={member.uid}
+            className='mr-2 flex min-w-0 shrink-0 items-center gap-2'>
+            <Avatar
+              name={member.displayName}
+              avatarURL={member.avatar ?? undefined}
+              size='sm'
+            />
+            <span className='max-w-[10rem] truncate text-sm text-zinc-300'>
+              {member.displayName}
+            </span>
+            <Crown
+              size={14}
+              aria-label={t("members.founder")}
+              className='shrink-0 text-amber-400'
+            />
+          </span>
+        ) : (
+          <span
+            key={member.uid}
+            title={member.displayName}
+            className='shrink-0'>
+            <Avatar
+              name={member.displayName}
+              avatarURL={member.avatar ?? undefined}
+              size='sm'
+            />
+          </span>
+        ),
+      )}
       {more > 0 && (
         <span className='ml-1 text-sm font-semibold tabular-nums text-zinc-500'>
           +{more}
@@ -85,7 +120,8 @@ const GuildRankRow = ({
 }) => {
   const { t } = useTranslation("guilds");
   const hex = accentHex(guild.cosmetics);
-  const full = guild.memberCount >= guild.memberLimit;
+  const seats = openSeats(guild);
+  const full = seats.state === "none";
 
   return (
     <li
@@ -151,22 +187,41 @@ const GuildRankRow = ({
             />
           )}
         </p>
-        <p className='mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-zinc-400'>
+        {/* The level is what the ranking is sorted by, so it reads with the
+            name; the seats are said as what is left to take, since that is the
+            question of whoever is looking for a guild. */}
+        <p className='mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm'>
           {isMine && (
             <span className='font-semibold text-zinc-200'>
               {t("browser.yours")}
             </span>
           )}
+          <Chip color='cyan' size='sm' className='text-xs tabular-nums'>
+            {t("browser.level", { level: guild.level })}
+          </Chip>
           <span
+            title={t("seats_taken", {
+              count: guild.memberCount,
+              limit: guild.memberLimit,
+            })}
             className={cn(
-              "inline-flex items-center gap-1.5 tabular-nums",
-              full && "text-zinc-500",
+              "inline-flex items-center gap-1.5 font-semibold tabular-nums",
+              seats.state === "plenty" && "text-zinc-200",
+              seats.state === "few" && "text-orange-400",
+              seats.state === "none" && "text-zinc-500",
             )}>
-            <Users className='h-3.5 w-3.5' />
-            {guild.memberCount}/{guild.memberLimit}
-          </span>
-          <span className='truncate text-zinc-500'>
-            {t("browser.by", { name: guild.founderName })}
+            <span
+              aria-hidden
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                seats.state === "plenty" && "bg-emerald-400",
+                seats.state === "few" && "bg-orange-400",
+                seats.state === "none" && "bg-zinc-600",
+              )}
+            />
+            {full
+              ? t("browser.no_seats")
+              : t("browser.seats_free", { count: seats.free })}
           </span>
         </p>
         {guild.description && (
@@ -181,16 +236,7 @@ const GuildRankRow = ({
         )}
       </div>
 
-      <div
-        className='relative shrink-0 text-right'
-        title={t("browser.level", { level: guild.level })}>
-        <p className='text-xl font-bold tabular-nums leading-tight text-zinc-100'>
-          {guild.level}
-        </p>
-        <p className='text-xs text-zinc-400'>{t("level")}</p>
-      </div>
-
-      <div className='relative flex w-full shrink-0 items-center justify-end gap-3 pl-9 sm:w-24 sm:pl-0'>
+      <div className='relative flex w-full shrink-0 items-center justify-end gap-3 pl-9 sm:w-auto sm:pl-0'>
         {guild.members.length > 0 && (
           <div className='mr-auto sm:hidden'>
             <MemberFaces guild={guild} max={4} />
@@ -237,7 +283,9 @@ const GuildRankRow = ({
                   ? t("browser.leave_first")
                   : undefined
             }>
-            {full ? t("browser.full") : t("browser.join")}
+            {/* Says what the click does: it asks the founder, it does not
+                put anybody in the guild on its own. */}
+            {full ? t("browser.full") : t("browser.ask_to_join")}
           </Button>
         )}
       </div>
@@ -321,6 +369,77 @@ const ApplicationQueue = ({
 };
 
 /**
+ * The way to found a guild, and — when it cannot happen yet — why, in words
+ * rather than in a tooltip that a phone never shows.
+ *
+ * Short on tokens does not grey the button out: the founding dialog already
+ * says what it costs and what is left, and refuses the last step itself, so
+ * the button opens it. Only being in a guild already closes it, because then
+ * there is nothing in the dialog to find out.
+ */
+const FoundGuild = ({
+  cost,
+  tokensLeft,
+  inGuild,
+  onOpen,
+}: {
+  cost: number;
+  tokensLeft: number;
+  inGuild: boolean;
+  onOpen: () => void;
+}) => {
+  const { t } = useTranslation("guilds");
+  const short = tokensLeft < cost;
+
+  return (
+    <div className='flex flex-col items-end gap-2'>
+      <Button
+        variant='secondary'
+        onClick={onOpen}
+        disabled={inGuild}
+        title={inGuild ? undefined : t("browser.name_yours")}>
+        <Plus size={16} />
+        {t("browser.found")}
+        <span className='ml-1 inline-flex items-center gap-1 rounded bg-zinc-950/30 px-1.5 py-0.5 text-sm font-bold tabular-nums'>
+          <SupportToken size={16} />
+          {cost}
+        </span>
+      </Button>
+
+      {inGuild ? (
+        <p className='max-w-xs text-right text-xs text-zinc-500'>
+          {t("browser.leave_before_founding")}
+        </p>
+      ) : (
+        short && (
+          <p className='flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-zinc-400'>
+            <SupportToken size={14} />
+            <Interpolate
+              text={t("browser.tokens_of", {
+                cost: cost.toLocaleString(),
+              })}
+              values={{
+                have: (
+                  <span className='font-bold tabular-nums text-zinc-100'>
+                    {tokensLeft.toLocaleString()}
+                  </span>
+                ),
+              }}
+            />
+            <span aria-hidden>·</span>
+            <Link
+              href='/supporter'
+              className='text-cyan-400 underline underline-offset-2 transition-colors hover:text-cyan-300'>
+              {t("browser.tokens_where")}
+            </Link>
+          </p>
+        )
+      )}
+    </div>
+  );
+};
+
+/**
  * The list: every guild, whether the caller is in one, and the way in or out.
  * Founding is what the tokens buy; getting in is a request the founder answers.
  */
@@ -357,27 +476,6 @@ export const GuildBrowser = ({
 
   return (
     <div className='space-y-8'>
-      <section className='flex flex-wrap items-center justify-between gap-4'>
-        <p className='text-sm text-zinc-400'>{t("browser.intro")}</p>
-        <Button
-          onClick={() => setIsFounding(true)}
-          disabled={tokensLeft < data.foundingCost || !!data.myGuildId}
-          title={
-            data.myGuildId
-              ? t("browser.leave_before_founding")
-              : tokensLeft < data.foundingCost
-                ? t("browser.not_enough_tokens")
-                : t("browser.name_yours")
-          }>
-          <Plus size={16} />
-          {t("browser.found")}
-          <span className='ml-1 inline-flex items-center gap-1 rounded bg-zinc-900/10 px-1.5 py-0.5 text-sm font-bold tabular-nums'>
-            <SupportToken size={16} />
-            {data.foundingCost}
-          </span>
-        </Button>
-      </section>
-
       {data.applications.length > 0 && (
         <ApplicationQueue
           applications={data.applications}
@@ -392,20 +490,32 @@ export const GuildBrowser = ({
         />
       )}
 
-      {data.guilds.length === 0 ? (
-        <EmptyState
-          mood='wait'
-          title={t("browser.empty_title")}
-          description={t("browser.empty_body")}
-        />
-      ) : (
-        <section className='space-y-4'>
+      <section className='space-y-4'>
+        {/* The page header already says what guilds are and that joining is
+            free, so the ranking opens straight on its own name, with the one
+            other thing to do here beside it. */}
+        <div className='flex flex-wrap items-start justify-between gap-4'>
           <SectionHeader
             title={t("browser.ranking")}
-            count={data.guilds.length}
+            count={data.guilds.length > 0 ? data.guilds.length : undefined}
             size='lg'
-            className='mb-0'
+            className='mb-0 pt-1.5'
           />
+          <FoundGuild
+            cost={data.foundingCost}
+            tokensLeft={tokensLeft}
+            inGuild={!!data.myGuildId}
+            onOpen={() => setIsFounding(true)}
+          />
+        </div>
+
+        {data.guilds.length === 0 ? (
+          <EmptyState
+            mood='wait'
+            title={t("browser.empty_title")}
+            description={t("browser.empty_body")}
+          />
+        ) : (
           <ol className='space-y-3'>
             {ranked.map((guild, index) => (
               <GuildRankRow
@@ -428,8 +538,8 @@ export const GuildBrowser = ({
               />
             ))}
           </ol>
-        </section>
-      )}
+        )}
+      </section>
 
       <NewGuildDialog
         open={isFounding}

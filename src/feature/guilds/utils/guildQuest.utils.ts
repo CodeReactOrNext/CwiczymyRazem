@@ -1,11 +1,17 @@
 import {
   GUILD_QUEST_CHAPTERS,
+  GUILD_QUESTS,
   lapMultiplier,
   parseQuestKey,
   questById,
+  questReward,
+  questUnit,
   scaleQuest,
 } from "feature/guilds/data/guildQuests";
-import type { GuildQuestDone } from "feature/guilds/types/guild.types";
+import type {
+  GuildQuestDone,
+  GuildQuestProgress,
+} from "feature/guilds/types/guild.types";
 
 /**
  * The quest ledger a guild document carries, read defensively.
@@ -124,4 +130,34 @@ export const chapterOf = (
   return chapter
     ? { index, ...chapter, reward: chapter.reward * lapMultiplier(lap) }
     : null;
+};
+
+/** How far along the preview quest is drawn: far enough for the bar to read as one. */
+export const PREVIEW_QUEST_SHARE = 0.64;
+
+/**
+ * The first quest on the ladder as a card would draw it, part-way done — shown
+ * to somebody outside any guild, so the quest tab shows them what a quest is
+ * instead of a lock. No member is named and nothing is theirs: `mine` and the
+ * shares stay empty, and the card is labelled as an example where it is used.
+ */
+export const previewQuest = (): GuildQuestProgress => {
+  const quest = GUILD_QUESTS[0];
+  return {
+    id: quest.id,
+    questId: quest.id,
+    lap: 1,
+    chapter: quest.chapter,
+    name: quest.name,
+    blurb: quest.blurb,
+    unit: questUnit(quest),
+    target: quest.target,
+    progress: Math.round(quest.target * PREVIEW_QUEST_SHARE),
+    isComplete: false,
+    reward: questReward(quest),
+    mine: null,
+    each: null,
+    shares: {},
+    doneAt: null,
+  };
 };

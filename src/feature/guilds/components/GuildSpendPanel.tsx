@@ -211,12 +211,14 @@ export const GuildSpendPanel = ({
  * One amount a member can put in, as a key. The panel and the coin already say
  * which currency this is, so the key itself stays neutral — a dark face for an
  * ordinary amount, and the app's white primary for the one that finishes the
- * pot, which also says so. One white key per panel is the one worth pressing.
+ * pot — or, when the wallet cannot finish it, for the whole wallet — which
+ * also says so. One white key per panel is the one worth pressing.
  */
 export const PledgeButton = ({
   currency,
   amount,
   finishes = false,
+  allIn = false,
   disabled = false,
   onClick,
 }: {
@@ -224,6 +226,8 @@ export const PledgeButton = ({
   amount: number;
   /** This amount is exactly what is left owing. */
   finishes?: boolean;
+  /** This amount is the whole wallet, which cannot finish the pot. */
+  allIn?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) => {
@@ -238,16 +242,16 @@ export const PledgeButton = ({
         PRESSABLE,
         "border-b-black/30",
         "flex items-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
-        finishes
+        finishes || allIn
           ? "bg-primary text-primary-foreground hover:bg-primary/90"
           : "bg-zinc-950/50 text-zinc-100 hover:bg-zinc-950/70",
       )}>
       +
       <CurrencyIcon currency={currency} size={18} />
       {amount.toLocaleString()}
-      {finishes && (
+      {(finishes || allIn) && (
         <span className='text-xs font-semibold opacity-80'>
-          · {t("spend.finish")}
+          · {finishes ? t("spend.finish") : t("spend.all_in")}
         </span>
       )}
     </button>
