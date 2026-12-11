@@ -578,7 +578,7 @@ export const TablatureSection = memo(function TablatureSection({
           ))}
         </div>
       )}
-      {isMicEnabled && !gameMode && <MicHud variant='strip' />}
+      {isMicEnabled && !gameMode && <MicHud className='mr-1 bg-transparent py-1' />}
     </div>
   );
   const tabNavigator = navigatorRow(false);

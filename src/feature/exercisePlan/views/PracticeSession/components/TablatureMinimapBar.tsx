@@ -46,11 +46,11 @@ interface TablatureMinimapBarProps {
 }
 
 // ── Cell geometry (px) ────────────────────────────────────────────────
-const CELL = 40;                 // measure-cell width
-const CELL_H = 30;               // measure-cell height
-const GAP = 6;                   // space between cells
+const CELL = 44;                 // measure-cell width
+const CELL_H = 48;               // measure-cell height
+const GAP = 8;                   // space between cells
 const PAD = 10;                  // leading / trailing padding inside the strip
-const TOP = 11;                  // room above the cells for the playhead triangle
+const TOP = 14;                  // room above the cells for the playhead triangle
 const BOT = 4;                   // room below the cells so the loop outline isn't clipped
 const UNIT = CELL + GAP;         // horizontal stride per measure
 const CONTENT_H = TOP + CELL_H + BOT;
@@ -60,7 +60,7 @@ const DRAG_START_PX = 6;
 
 const ACCENT = "#22d3ee";
 /** The playhead's line, broken over the middle of the cell: whole, it ran through the bar's number. */
-const PLAYHEAD_LINE = `linear-gradient(to bottom, ${ACCENT} 9px, transparent 9px calc(100% - 9px), ${ACCENT} calc(100% - 9px))`;
+const PLAYHEAD_LINE = `linear-gradient(to bottom, ${ACCENT} 14px, transparent 14px calc(100% - 14px), ${ACCENT} calc(100% - 14px))`;
 
 // Same breakpoints as the S/A/B/C/D performance grade elsewhere in the session,
 // so a filled cell reads the same "how good was that" colour everywhere.
@@ -517,7 +517,7 @@ export const TablatureMinimapBar = memo(function TablatureMinimapBar({
   );
 
   return (
-    <div className="mb-3 w-full select-none">
+    <div className="mb-6 w-full select-none">
 
       {/* ── Scrollable strip: numbered measure cells, folded sections around them ── */}
       <div ref={scrollRef} onWheel={handleWheel} className="no-scrollbar overflow-x-auto">

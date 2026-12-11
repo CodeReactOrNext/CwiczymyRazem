@@ -85,6 +85,8 @@ const isDynamicsBar = (fill: string) => fill.startsWith("rgba(6,182,212,");
 const WINDING_FILL = "winding-pattern";
 /** The winding's one-period tile is a bitmap too, one device pixel tall. */
 const isSprite = (bitmap: { height: number }) => bitmap.height > 1;
+/** A chord's name, among the bitmaps of the note keys, which carry no text. */
+const isTag = (bitmap: unknown) => (bitmap as { texts: string[] }).texts.length > 0;
 
 function recordingContext() {
   const state: Record<string, unknown> = {};
@@ -203,14 +205,16 @@ describe("TablatureViewer.worker — hit", () => {
   /** The ring of a hit, in the hit glow's colour whatever its alpha. */
   const isHitRing = (stroke: string) => /^rgba\(52, ?211, ?153,/.test(stroke);
 
-  it("sends one ring out from a fresh hit, without blurring or a bitmap of its own", async () => {
+  it("sends one ring out from a fresh hit, without blurring or a bitmap every frame", async () => {
     const made = stubOffscreenCanvas();
     const { send, run, log } = await startWorker(plain);
     send({ type: "HIT_NOTES", hitNotes: { "0-0-0": true } });
     run(FRAME_MS);
 
     expect(log.strokes.filter(isHitRing)).toHaveLength(1);
-    expect(made.filter(isSprite)).toHaveLength(0);
+    const bitmaps = made.length;
+    run(FRAME_MS * 10);
+    expect(made).toHaveLength(bitmaps);
     expect(log.blurs.every((blur) => blur === 0)).toBe(true);
   });
 
@@ -326,11 +330,12 @@ describe("TablatureViewer.worker — chord names", () => {
     send({ type: "SCROLL", scrollX: 0, cursorPos: 0 });
     run(FRAME_MS);
 
-    const sprites = made.filter(isSprite);
+    const sprites = made.filter(isTag);
+    const tags = log.drawn.filter(({ image }) => isTag(image));
     expect(sprites.map((sprite) => sprite.texts)).toEqual([["Am"], ["C"]]);
     // Two frames × three named beats, every one a blit of a cached tag.
-    expect(log.drawn).toHaveLength(6);
-    expect(log.drawn.every(({ image }) => image === sprites[0] || image === sprites[1])).toBe(true);
+    expect(tags).toHaveLength(6);
+    expect(tags.every(({ image }) => image === sprites[0] || image === sprites[1])).toBe(true);
     expect(log.texts).not.toContain("Am");
     expect(log.blurs.every((blur) => blur === 0)).toBe(true);
   });
@@ -340,8 +345,9 @@ describe("TablatureViewer.worker — chord names", () => {
     const { run, log } = await startWorker(chords);
     run(FRAME_MS);
 
-    expect(log.drawn.length).toBeGreaterThan(0);
-    for (const { x, y } of log.drawn) {
+    const tags = log.drawn.filter(({ image }) => isTag(image));
+    expect(tags.length).toBeGreaterThan(0);
+    for (const { x, y } of tags) {
       expect(Number.isInteger(x)).toBe(true);
       expect(Number.isInteger(y)).toBe(true);
     }

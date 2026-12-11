@@ -12,7 +12,7 @@ export const COMBO_PER_MULTIPLIER = 5;
 
 const RING_RADIUS = 42;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-const RING_PX = { docked: 76, full: 104, strip: 42 };
+const RING_PX = { docked: 76, full: 104 };
 
 /** Ring warms up as the multiplier climbs: cyan -> amber -> orange. */
 export const getMultiplierTier = (multiplier: number) => {
@@ -39,22 +39,20 @@ export function useMultiplierRose(multiplier: number) {
 /**
  * The game HUD shown when mic mode is active: score and accuracy alongside a
  * combo ring that fills toward the next multiplier. `variant="full"` is the
- * enlarged full-screen layout (big score with accuracy stacked underneath),
- * `"strip"` the low one on the strip over the tab: one line, with no box.
+ * enlarged full-screen layout (big score with accuracy stacked underneath).
  */
 export const MicHud = ({
   className,
   variant = "docked",
 }: {
   className?: string;
-  variant?: "docked" | "full" | "strip";
+  variant?: "docked" | "full";
 }) => {
   const { t } = useTranslation("session");
   const { gameState, sessionAccuracy, sessionStats } = useNoteScore();
   const { score, combo, multiplier } = gameState;
 
   const full = variant === "full";
-  const strip = variant === "strip";
   const ringPx = RING_PX[variant];
   const accuracy = getAccuracyDisplay(sessionAccuracy, sessionStats);
   const accuracyHint =
@@ -78,11 +76,8 @@ export const MicHud = ({
         "flex shrink-0 items-center duration-slow animate-in fade-in slide-in-from-right-4",
         full
           ? "gap-7 rounded-xl bg-zinc-900/50 px-6 py-4 backdrop-blur-sm"
-          : strip
-            ? // Wide enough for a seven-figure score, so the minimap beside it keeps its width.
-              "min-w-[300px] justify-end gap-6 px-3 py-1"
-            : // Wider for a long score: at a fixed width the ring went out over the edge.
-              "min-w-[340px] justify-between gap-6 rounded-lg bg-zinc-900/50 px-7 py-3",
+          : // Wider for a long score: at a fixed width the ring went out over the edge.
+            "min-w-[340px] justify-between gap-6 rounded-lg bg-zinc-900/50 px-7 py-3",
         className,
       )}>
       {full ? (
@@ -110,12 +105,12 @@ export const MicHud = ({
           </span>
         </div>
       ) : (
-        // Labels over their numbers, both pairs on the same two lines — on the strip only read out.
-        <div className={cn("grid grid-cols-[auto_auto] items-baseline gap-y-3", strip ? "gap-x-6" : "gap-x-7")}>
-          <span className={strip ? "sr-only" : "text-xs font-medium text-zinc-400"}>
+        // Labels over their numbers, both pairs on the same two lines.
+        <div className='grid grid-cols-[auto_auto] items-baseline gap-x-7 gap-y-3'>
+          <span className='text-xs font-medium text-zinc-400'>
             {t("success.score")}
           </span>
-          <span className={strip ? "sr-only" : "text-xs font-medium text-zinc-400"}>
+          <span className='text-xs font-medium text-zinc-400'>
             {t("success.accuracy")}
           </span>
           <motion.span
@@ -123,22 +118,16 @@ export const MicHud = ({
             initial={{ scale: 1.08 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 400, damping: 15 }}
-            title={strip ? t("success.score") : undefined}
-            className={cn(
-              "origin-left font-teko font-semibold tabular-nums text-zinc-100",
-              strip ? "text-4xl" : "text-5xl",
-              // After the size: cn() drops a line height that comes before one.
-              "leading-[0.6]",
-            )}>
+            className='origin-left font-teko text-5xl font-semibold leading-[0.6] tabular-nums text-zinc-100'>
             {score.toLocaleString()}
           </motion.span>
           <span
-            title={accuracyHint ?? (strip ? t("success.accuracy") : undefined)}
+            title={accuracyHint}
             className={cn(
               // "No notes heard" is a sentence, not a number.
               accuracy.kind === "silent"
                 ? "text-sm font-bold"
-                : cn("font-teko font-semibold tabular-nums", strip ? "text-[1.6rem]" : "text-[2rem]", "leading-[0.6]"),
+                : "font-teko text-[2rem] font-semibold leading-[0.6] tabular-nums",
               accuracy.color,
             )}>
             {accuracyText}
@@ -184,7 +173,7 @@ export const MicHud = ({
             transition={{ type: "spring", stiffness: 400, damping: 15 }}
             className={cn(
               "pt-1 font-teko font-semibold leading-none tabular-nums transition-colors duration-base",
-              full ? "text-5xl" : strip ? "text-xl leading-none" : "text-4xl",
+              full ? "text-5xl" : "text-4xl",
               multiplier > 1 ? tier.text : "text-zinc-300",
             )}>
             ×{multiplier}
