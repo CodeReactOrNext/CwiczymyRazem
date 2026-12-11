@@ -33,7 +33,6 @@
   "browser": {
     "rank": "Puesto {{rank}}",
     "yours": "El tuyo",
-    "by": "de {{name}}",
     "level": "Nivel {{level}}",
     "leave": "Salir",
     "waiting": "En espera",
@@ -43,18 +42,20 @@
     "no_seats": "No hay plazas libres",
     "leave_first": "Sal de tu gremio antes de pedir entrar en otro",
     "full": "Lleno",
-    "join": "Unirse",
     "asking": "Piden unirse",
     "already_turned_down": "Ya rechazada — aún puede retirar la solicitud.",
     "accept": "Aceptar",
-    "intro": "Los gremios suben completando misiones juntos. Unirse es gratis.",
     "leave_before_founding": "Sal de tu gremio antes de fundar uno",
-    "not_enough_tokens": "No te quedan suficientes tokens",
     "name_yours": "El nombre es tuyo para siempre",
     "found": "Fundar un gremio",
     "empty_title": "Todavía no hay gremios",
     "empty_body": "Nadie ha reservado un nombre. El primero sigue libre.",
-    "ranking": "Clasificación de gremios"
+    "ranking": "Clasificación de gremios",
+    "ask_to_join": "Pedir unirse",
+    "seats_free_one": "1 plaza libre",
+    "seats_free": "{{count}} plazas libres",
+    "tokens_of": "Tienes {{have}} de {{cost}}",
+    "tokens_where": "¿de dónde salen los tokens?"
   },
   "members": {
     "sessions_one": "1 sesión",

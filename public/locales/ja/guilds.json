@@ -33,7 +33,6 @@
   "browser": {
     "rank": "{{rank}}位",
     "yours": "あなたのギルド",
-    "by": "{{name}}のギルド",
     "level": "レベル{{level}}",
     "leave": "脱退",
     "waiting": "返事待ち",
@@ -43,18 +42,19 @@
     "no_seats": "空席なし",
     "leave_first": "ほかのギルドへの参加を申し込む前に、今のギルドを脱退してください",
     "full": "満員",
-    "join": "参加",
     "asking": "参加を申し込んでいます",
     "already_turned_down": "すでに断っています — 相手はまだ取り下げられます。",
     "accept": "承認",
-    "intro": "ギルドはみんなでクエストをクリアして上がっていきます。参加は無料です。",
     "leave_before_founding": "設立する前に、今のギルドを脱退してください",
-    "not_enough_tokens": "トークンが足りません",
     "name_yours": "名前はずっとあなたのものです",
     "found": "ギルドを設立",
     "empty_title": "まだギルドはありません",
     "empty_body": "まだ誰も名前を取っていません。最初の1つは空いています。",
-    "ranking": "ギルドランキング"
+    "ranking": "ギルドランキング",
+    "ask_to_join": "参加を申請",
+    "seats_free": "空席 {{count}}",
+    "tokens_of": "所持 {{have}} / {{cost}}",
+    "tokens_where": "トークンの入手方法"
   },
   "members": {
     "sessions_one": "1セッション",

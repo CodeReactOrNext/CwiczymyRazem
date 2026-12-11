@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   checkGuildName,
   checkGuildTag,
+  founderFirst,
   GUILD_NAME_MAX,
   GUILD_TAG_MAX,
   guildSlug,
   normaliseTag,
+  openSeats,
   rankGuilds,
 } from "./guild.utils";
 
@@ -94,5 +96,47 @@ describe("rankGuilds", () => {
       guild("old", 4, 5, "2026-02-01"),
     ]);
     expect(ranked.map((g) => g.id)).toEqual(["full", "old", "young"]);
+  });
+});
+
+describe("openSeats", () => {
+  it("counts the seats still empty", () => {
+    expect(openSeats({ memberCount: 14, memberLimit: 24 })).toEqual({
+      free: 10,
+      state: "plenty",
+    });
+  });
+
+  it("says when only one or two are left", () => {
+    expect(openSeats({ memberCount: 8, memberLimit: 9 }).state).toBe("few");
+    expect(openSeats({ memberCount: 4, memberLimit: 6 }).state).toBe("few");
+    expect(openSeats({ memberCount: 3, memberLimit: 6 }).state).toBe("plenty");
+  });
+
+  it("never goes below zero, even if a guild is over its limit", () => {
+    expect(openSeats({ memberCount: 9, memberLimit: 9 })).toEqual({
+      free: 0,
+      state: "none",
+    });
+    expect(openSeats({ memberCount: 10, memberLimit: 9 }).free).toBe(0);
+  });
+});
+
+describe("founderFirst", () => {
+  const ann = { uid: "ann" };
+  const bob = { uid: "bob" };
+  const cat = { uid: "cat" };
+
+  it("moves the founder to the front and keeps everyone else in order", () => {
+    expect(founderFirst([ann, bob, cat], "cat")).toEqual([cat, ann, bob]);
+  });
+
+  it("leaves a roster alone when the founder is already first", () => {
+    expect(founderFirst([ann, bob], "ann")).toEqual([ann, bob]);
+  });
+
+  it("leaves a roster alone when the founder is not on it", () => {
+    const roster = [ann, bob];
+    expect(founderFirst(roster, "zed")).toBe(roster);
   });
 });

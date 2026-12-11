@@ -33,7 +33,6 @@
   "browser": {
     "rank": "Platz {{rank}}",
     "yours": "Deine",
-    "by": "von {{name}}",
     "level": "Level {{level}}",
     "leave": "Verlassen",
     "waiting": "Wartet",
@@ -43,18 +42,20 @@
     "no_seats": "Keine freien Plätze",
     "leave_first": "Verlass deine Gilde, bevor du einer anderen beitreten willst",
     "full": "Voll",
-    "join": "Beitreten",
     "asking": "Beitrittsanfragen",
     "already_turned_down": "Bereits abgelehnt — die Person kann die Anfrage noch zurückziehen.",
     "accept": "Annehmen",
-    "intro": "Gilden steigen auf, indem sie gemeinsam Quests schaffen. Beitreten ist kostenlos.",
     "leave_before_founding": "Verlass deine Gilde, bevor du eine gründest",
-    "not_enough_tokens": "Nicht genug Tokens übrig",
     "name_yours": "Der Name gehört dir für immer",
     "found": "Gilde gründen",
     "empty_title": "Noch keine Gilden",
     "empty_body": "Noch niemand hat sich einen Namen gesichert. Der erste ist noch frei.",
-    "ranking": "Gildenrangliste"
+    "ranking": "Gildenrangliste",
+    "ask_to_join": "Beitritt anfragen",
+    "seats_free_one": "1 freier Platz",
+    "seats_free": "{{count}} freie Plätze",
+    "tokens_of": "Du hast {{have}} von {{cost}}",
+    "tokens_where": "woher kommen Tokens?"
   },
   "members": {
     "sessions_one": "1 Session",
