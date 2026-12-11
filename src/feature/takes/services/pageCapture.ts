@@ -49,11 +49,11 @@ const PROBE_RELATIVE_FLOOR = 6;
  */
 let measuredCaptureLatencySec: number | null = null;
 
-export async function openPageCapture(withVideo: boolean): Promise<MediaStream> {
+export async function openPageCapture(withVideo: boolean, frameRate = TAKE_VIDEO_FPS): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("Page capture is not available");
   const stream = await navigator.mediaDevices.getDisplayMedia({
     // A video track is mandatory even when only the audio is wanted.
-    video: withVideo ? { frameRate: TAKE_VIDEO_FPS } : { width: 1, height: 1, frameRate: 1 },
+    video: withVideo ? { frameRate } : { width: 1, height: 1, frameRate: 1 },
     // Every one of these would reshape the sound being recorded.
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     preferCurrentTab: true,

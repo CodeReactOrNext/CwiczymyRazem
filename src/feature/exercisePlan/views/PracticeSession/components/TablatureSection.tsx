@@ -1,5 +1,6 @@
 import { buttonVariants } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
+import { TakeFretboardFeed } from "feature/takes/components/TakeFretboardFeed";
 import { useTranslation } from "hooks/useTranslation";
 import { Clapperboard, Repeat, Settings2, SlidersHorizontal, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 import React, {
@@ -701,6 +702,8 @@ export const TablatureSection = memo(function TablatureSection({
               boardHeight={height}
             />
           )}
+          {/* What a camera take draws its fretboard from (feature/takes). */}
+          <TakeFretboardFeed tablature={activeTablature} isPlaying={isMetronomePlaying} />
           {/* What a video take films (feature/takes): the board, without the controls on it. */}
           <div ref={boardRef} data-take-region='board' className='relative min-w-0 flex-1'>
             {tabOverlay}

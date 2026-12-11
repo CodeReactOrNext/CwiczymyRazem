@@ -96,6 +96,9 @@ mac:
     NSMicrophoneUsageDescription: >-
       riff.quest listens to your guitar through the audio input you select, so it
       can detect the notes you play and score your practice.
+    NSCameraUsageDescription: >-
+      riff.quest films you with your camera when you record a video of your
+      playing. The video is saved on this computer.
   entitlements: build-resources/entitlements.mac.plist
   entitlementsInherit: build-resources/entitlements.mac.plist
   # No Apple Developer certificate → unsigned, like the Windows NSIS build.

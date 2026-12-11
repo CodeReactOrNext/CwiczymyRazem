@@ -1000,7 +1000,8 @@
     },
     "about": {
       "audio": "Your guitar as the amp plays it, together with everything the app plays along.",
-      "video": "The tablature with your score, and the sound of your guitar and the backing."
+      "video": "The tablature with your score, and the sound of your guitar and the backing.",
+      "camera": "You on camera with the fretboard, plus your guitar and the backing, at 60 fps."
     },
     "split": "Guitar and backing as separate files",
     "split_hint": {
@@ -1010,7 +1011,10 @@
     "start": "Start recording",
     "failure": {
       "no_board": "A video needs a tablature on screen. Open an exercise with a tab, or record audio instead.",
-      "failed": "The recording could not be saved."
+      "failed": "The recording could not be saved.",
+      "camera_failed": "The camera could not be opened. Close other apps that use it and try again.",
+      "camera_changed": "The camera now runs at another resolution or frame rate than when it was measured. Measure it again.",
+      "camera_unmeasured": "Measure the camera before you record with it."
     },
     "no_guitar": "The guitar was not recorded. Turn on the amp or Pitch Detect before you start.",
     "trim": "Guitar timing",
@@ -1022,7 +1026,46 @@
     "play": "Play",
     "show_in_folder": "Show in folder",
     "delete": "Move to the recycle bin",
-    "untitled": "Recording"
+    "untitled": "Recording",
+    "camera": {
+      "label": "Camera",
+      "off": "Off",
+      "layout_label": "Layout",
+      "layout": {
+        "below": "Fretboard below",
+        "over": "Fretboard over",
+        "tab": "Tab below",
+        "vertical": "Vertical"
+      },
+      "delay": "Camera delay",
+      "not_measured": "Not measured",
+      "measure": "Measure",
+      "measure_again": "Measure again",
+      "measure_first": "Measure the camera first"
+    },
+    "sync": {
+      "title": "Line up the camera",
+      "hits_hint": "Mute the strings and hit them hard with the pick, four times. Keep your picking hand in view.",
+      "lineup_hint": "Click the frame where the pick hits the strings, or move the sound until it lines up.",
+      "starting": "Opening the camera…",
+      "picture": "Picture",
+      "sound": "Sound",
+      "hits_count": "{{count}} of 4",
+      "done": "Done",
+      "hit": "Hit {{n}}",
+      "frame_at": "Frame at {{ms}} ms",
+      "frame_back": "One frame earlier",
+      "frame_forward": "One frame later",
+      "auto": "Line up for me",
+      "spread": "The hits disagree. Check each one before you save.",
+      "again": "Measure again",
+      "save": "Save",
+      "error": {
+        "no_guitar": "No guitar is coming in. Turn on the amp or Pitch Detect, then measure again.",
+        "camera_failed": "The camera could not be opened. Close other apps that use it and try again.",
+        "no_hits": "No hits were heard. Hit the muted strings harder and try again."
+      }
+    }
   },
   "exam_click_failed": "{{limit}} wrong clicks — exam failed.",
   "exam_click_time_up": "A round ran out unanswered — exam failed.",

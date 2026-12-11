@@ -11,12 +11,16 @@ import {
 } from "feature/toneStudio/components/AmpSimButton";
 import { useTranslation } from "hooks/useTranslation";
 import { Circle, FolderOpen, Loader2, Music, Square, Trash2, Video } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { TakeEntry, TakeMode } from "types/takes";
 
+import { listCameras } from "../services/cameraStream";
 import { isTakeRecordingAvailable, startTake, stopTake } from "../services/takeController";
-import { MAX_TAKE_TRIM_MS, useTakeStore } from "../store/takeStore";
+import { chosenCameraSync, MAX_TAKE_TRIM_MS, useTakeStore } from "../store/takeStore";
+import { TAKE_LAYOUTS } from "../utils/cameraLayout";
+import { CameraSyncDialog } from "./CameraSyncDialog";
 
 interface TakeRecorderButtonProps {
   /** What is being played — goes into the file name. */
@@ -29,6 +33,7 @@ interface TakeRecorderButtonProps {
 
 const TAKES_QUERY_KEY = ["takes", "list"] as const;
 const FOLDER_QUERY_KEY = ["takes", "folder"] as const;
+const CAMERAS_QUERY_KEY = ["takes", "cameras"] as const;
 /** Takes the menu lists; the folder has the rest. */
 const LISTED_TAKES = 4;
 
@@ -39,6 +44,34 @@ const MODES: { mode: TakeMode; icon: typeof Music }[] = [
 
 const smallKey =
   "flex h-8 items-center justify-center gap-1.5 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-200 transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 disabled:opacity-50";
+
+/** A choice in a short list — the camera, the layout: picked is green with a dot. */
+function ChoiceKey({
+  selected,
+  onClick,
+  children,
+  className,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      type='button'
+      onClick={onClick}
+      aria-pressed={selected}
+      className={cn(
+        "flex h-9 min-w-0 items-center gap-2 rounded-lg px-3 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400",
+        selected ? "bg-emerald-500/15 text-emerald-200" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700",
+        className,
+      )}>
+      {selected && <span className='h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400' />}
+      <span className='truncate'>{children}</span>
+    </button>
+  );
+}
 
 function formatClock(totalSeconds: number) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -134,6 +167,13 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
   const setSplit = useTakeStore((state) => state.setSplit);
   const trimMs = useTakeStore((state) => state.trimMs);
   const setTrimMs = useTakeStore((state) => state.setTrimMs);
+  const cameraId = useTakeStore((state) => state.cameraId);
+  const cameraLabel = useTakeStore((state) => state.cameraLabel);
+  const setCamera = useTakeStore((state) => state.setCamera);
+  const layout = useTakeStore((state) => state.layout);
+  const setLayout = useTakeStore((state) => state.setLayout);
+  const cameraSync = useTakeStore(chosenCameraSync);
+  const [syncOpen, setSyncOpen] = useState(false);
 
   // The bridge only exists in the desktop window, never during server render.
   const [available, setAvailable] = useState(false);
@@ -158,6 +198,19 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
     queryFn: () => window.takes?.getFolder() ?? "",
     enabled: available && open,
   });
+  const cameras = useQuery({
+    queryKey: CAMERAS_QUERY_KEY,
+    queryFn: listCameras,
+    enabled: available && open && mode === "video",
+  });
+
+  // A device id can change (another USB port); the camera's name is what the player chose.
+  useEffect(() => {
+    if (!cameraId || !cameras.data) return;
+    if (cameras.data.some((camera) => camera.deviceId === cameraId)) return;
+    const sameName = cameras.data.find((camera) => camera.label === cameraLabel);
+    if (sameName) setCamera(sameName);
+  }, [cameraId, cameraLabel, cameras.data, setCamera]);
 
   // A take belongs to the session it was started in: leaving ends and keeps it.
   useEffect(() => () => void stopTake(), []);
@@ -212,7 +265,19 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
     else openMenu();
   };
 
+  const filmsCamera = mode === "video" && !!cameraId;
+  const needsMeasuring = filmsCamera && !cameraSync;
+
+  const openSync = () => {
+    setOpen(false);
+    setSyncOpen(true);
+  };
+
   const handleStart = () => {
+    if (needsMeasuring) {
+      openSync();
+      return;
+    }
     // The menu would be in the picture, and covers the board on small windows.
     setOpen(false);
     void startTake(title);
@@ -298,7 +363,66 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
                   }))}
                 />
 
-                <p className='text-[11px] leading-relaxed text-zinc-400'>{t(`takes.about.${mode}`)}</p>
+                <p className='text-[11px] leading-relaxed text-zinc-400'>
+                  {t(filmsCamera ? "takes.about.camera" : `takes.about.${mode}`)}
+                </p>
+
+                {mode === "video" && (
+                  <div className='flex flex-col gap-4'>
+                    <div className='flex flex-col gap-2'>
+                      <span className='text-xs text-zinc-400'>{t("takes.camera.label")}</span>
+                      <div className='flex flex-col gap-1.5'>
+                        <ChoiceKey selected={!cameraId} onClick={() => setCamera(null)}>
+                          {t("takes.camera.off")}
+                        </ChoiceKey>
+                        {(cameras.data ?? []).map((camera) => (
+                          <ChoiceKey
+                            key={camera.deviceId}
+                            selected={camera.deviceId === cameraId}
+                            onClick={() => setCamera(camera)}>
+                            {camera.label}
+                          </ChoiceKey>
+                        ))}
+                        {cameras.isLoading && (
+                          <span className='flex h-9 items-center px-3'>
+                            <Loader2 className='h-3.5 w-3.5 animate-spin text-zinc-400' />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {cameraId && (
+                      <>
+                        <div className='flex flex-col gap-2'>
+                          <span className='text-xs text-zinc-400'>{t("takes.camera.layout_label")}</span>
+                          <div className='grid grid-cols-2 gap-1.5'>
+                            {TAKE_LAYOUTS.map((choice) => (
+                              <ChoiceKey key={choice} selected={choice === layout} onClick={() => setLayout(choice)}>
+                                {t(`takes.camera.layout.${choice}`)}
+                              </ChoiceKey>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className='flex items-center justify-between gap-3'>
+                          <div className='flex min-w-0 flex-col gap-0.5'>
+                            <span className='text-xs text-zinc-200'>{t("takes.camera.delay")}</span>
+                            {cameraSync ? (
+                              <span className='text-[11px] tabular-nums text-zinc-400'>
+                                {cameraSync.delayMs} ms · {cameraSync.height}p{cameraSync.fps}
+                              </span>
+                            ) : (
+                              <span className='text-[11px] text-amber-400'>{t("takes.camera.not_measured")}</span>
+                            )}
+                          </div>
+                          <button type='button' onClick={openSync} className={cn(PRESSABLE_KEY, smallKey)}>
+                            {t(cameraSync ? "takes.camera.measure_again" : "takes.camera.measure")}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div className='flex flex-col gap-2'>
                   <label className='flex items-center justify-between gap-3 text-xs text-zinc-200'>
@@ -314,8 +438,8 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
                   type='button'
                   onClick={handleStart}
                   className={buttonVariants({ size: "lg" })}>
-                  <Circle className='fill-red-500 text-red-500' />
-                  {t("takes.start")}
+                  {!needsMeasuring && <Circle className='fill-red-500 text-red-500' />}
+                  {t(needsMeasuring ? "takes.camera.measure_first" : "takes.start")}
                 </button>
 
                 {failure && (
@@ -386,6 +510,14 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
           </div>,
           document.body,
         )}
+
+      {cameraId && syncOpen && (
+        <CameraSyncDialog
+          open={syncOpen}
+          onOpenChange={setSyncOpen}
+          camera={{ deviceId: cameraId, label: cameraLabel }}
+        />
+      )}
     </div>
   );
 };

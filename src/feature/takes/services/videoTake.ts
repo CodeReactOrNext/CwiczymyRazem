@@ -24,12 +24,17 @@
  * moved by how much later than the guitar it was heard. It is part of the
  * backing: in the soundtrack, or in the split WAV.
  */
-import type { TakeEntry } from "types/takes";
+import type { TakeEntry, TakeStarted } from "types/takes";
 
+import type { TakeLayout } from "../utils/cameraLayout";
+import { cameraHoldMs, guitarTransitFor } from "../utils/cameraSync";
 import type { TakeFramePlan } from "../utils/takeFrame";
 import { findTakeRegion, fitInside, planTakeFrame, sourceBox } from "../utils/takeFrame";
 import { CAPTURE_CHUNK_FRAMES } from "../utils/takeWorklets";
 import type { RunningTake } from "./audioTake";
+import type { CameraPicture } from "./cameraPicture";
+import { startCameraPicture } from "./cameraPicture";
+import { CAMERA_FPS } from "./cameraStream";
 import {
   captureLatencySec,
   createTakeContext,
@@ -48,6 +53,15 @@ export interface VideoTakeOptions {
   split: boolean;
   /** The player's sync correction; positive moves the guitar later. */
   guitarTrimMs: number;
+  /** Film the player too. The take owns the stream from here and stops it. */
+  camera?: VideoTakeCamera | null;
+}
+
+export interface VideoTakeCamera {
+  stream: MediaStream;
+  /** How late its picture runs behind the guitar, as measured (takeStore's cameraSync). */
+  delayMs: number;
+  layout: TakeLayout;
 }
 
 /** Thrown when there is no tablature on screen to film. */
@@ -66,7 +80,13 @@ const VIDEO_FORMATS: { mimeType: string; container: "mp4" | "webm" }[] = [
   { mimeType: 'video/webm;codecs="vp9,opus"', container: "webm" },
   { mimeType: "video/webm", container: "webm" },
 ];
+/** With the camera, at 60 fps: level 4.2 is what 1080p60 needs, 4.0 stops at 30. */
+const CAMERA_VIDEO_FORMATS: { mimeType: string; container: "mp4" | "webm" }[] = [
+  { mimeType: 'video/mp4;codecs="avc1.64002A,mp4a.40.2"', container: "mp4" },
+  ...VIDEO_FORMATS,
+];
 const VIDEO_BITS_PER_SECOND = 8_000_000;
+const CAMERA_VIDEO_BITS_PER_SECOND = 16_000_000;
 const AUDIO_BITS_PER_SECOND = 192_000;
 
 /** The board's panel colour — what shows around and between the regions. */
@@ -84,8 +104,9 @@ const MAX_DELAY_FRAMES = 12;
 /** How long the backing's worklet gets to hand over its last chunk. */
 const FLUSH_TIMEOUT_MS = 1500;
 
-function pickFormat() {
-  return VIDEO_FORMATS.find((format) => MediaRecorder.isTypeSupported(format.mimeType)) ?? null;
+function pickFormat(withCamera: boolean) {
+  const formats = withCamera ? CAMERA_VIDEO_FORMATS : VIDEO_FORMATS;
+  return formats.find((format) => MediaRecorder.isTypeSupported(format.mimeType)) ?? null;
 }
 
 function setRecordingFlag(on: boolean) {
@@ -95,33 +116,61 @@ function setRecordingFlag(on: boolean) {
 
 export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTake> {
   const api = window.takes;
-  if (!api) throw new Error("Recording is only available in the desktop app");
-  if (!findTakeRegion("board")) throw new NoBoardError();
-  const format = pickFormat();
-  if (!format) throw new Error("This build cannot encode video");
+  const camera = opts.camera ?? null;
+  const stopCamera = () => stopStream(camera?.stream ?? null);
+  if (!api) {
+    stopCamera();
+    throw new Error("Recording is only available in the desktop app");
+  }
+  const hasBoard = !!findTakeRegion("board");
+  // The camera alone is a take of its own; the tab alone needs the tab.
+  if (!camera && !hasBoard) throw new NoBoardError();
+  const format = pickFormat(!!camera);
+  if (!format) {
+    stopCamera();
+    throw new Error("This build cannot encode video");
+  }
+  /** The window's picture is filmed: the tab alone, or the tab under the camera. */
+  const filmsPage = !camera || (camera.layout === "tab" && hasBoard);
+  // A camera later than the guitar's usual schedule pushes the whole take later.
+  const transitMs = guitarTransitFor(GUITAR_TRANSIT_MS, camera?.delayMs ?? null);
 
-  const started = await api.start({ mode: "video", title: opts.title, split: opts.split, container: format.container });
+  let started: TakeStarted;
+  try {
+    started = await api.start({
+      mode: "video",
+      title: opts.title,
+      split: opts.split,
+      container: format.container,
+    });
+  } catch (error) {
+    stopCamera();
+    throw error;
+  }
   let stream: MediaStream | null = null;
   let context: AudioContext | null = null;
   let unsubscribeGuitar: (() => void) | null = null;
   let frameCallback = 0;
+  let cameraPicture: CameraPicture | null = null;
   const video = document.createElement("video");
 
   const tearDown = () => {
     setRecordingFlag(false);
     unsubscribeGuitar?.();
     if (frameCallback) video.cancelVideoFrameCallback(frameCallback);
+    cameraPicture?.stop();
+    stopCamera();
     video.srcObject = null;
     stopStream(stream);
     void context?.close().catch(() => {});
   };
 
   try {
-    stream = await openPageCapture(true);
+    stream = await openPageCapture(filmsPage, camera ? CAMERA_FPS : undefined);
     context = await createTakeContext(started.guitar?.sampleRate);
     const audioTrack = stream.getAudioTracks()[0];
     const videoTrack = stream.getVideoTracks()[0];
-    if (!videoTrack) throw new Error("The page capture carried no picture");
+    if (filmsPage && !videoTrack) throw new Error("The page capture carried no picture");
 
     // ── Sound ──────────────────────────────────────────────────────────────
     const mix = context.createMediaStreamDestination();
@@ -158,21 +207,21 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
       numberOfInputs: 0,
       numberOfOutputs: 1,
       outputChannelCount: [2],
-      processorOptions: { transitMs: GUITAR_TRANSIT_MS },
+      processorOptions: { transitMs },
     });
     guitar.connect(mix);
     keepAlive(context, guitar);
 
     // The page's sound through the app sound bridge. The guitar of a block is
-    // played GUITAR_TRANSIT_MS after it reached the engine, which is
+    // played transitMs after it reached the engine, which is
     // inputLatencyMs after the string was played; the page's sound of that
     // block was heard appLatencyMs after it — so it goes out that much later
     // than the guitar, less the player's own correction.
     let appTrack: AudioWorkletNode | null = null;
     if (started.guitar?.appAudio) {
       const appTransitMs = Math.max(
-        GUITAR_TRANSIT_MS / 2,
-        GUITAR_TRANSIT_MS + started.guitar.inputLatencyMs + (started.guitar.appLatencyMs ?? 0) - opts.guitarTrimMs,
+        transitMs / 2,
+        transitMs + started.guitar.inputLatencyMs + (started.guitar.appLatencyMs ?? 0) - opts.guitarTrimMs,
       );
       appTrack = new AudioWorkletNode(context, "take-guitar", {
         numberOfInputs: 0,
@@ -196,12 +245,70 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
       }
     });
 
+    // ── Encoder ────────────────────────────────────────────────────────────
+    const sampleRate = context.sampleRate;
+    const { mimeType } = format;
+    /** Starts encoding `source` with the mixed sound; from here the take is running. */
+    const startEncoder = (source: HTMLCanvasElement, fps: number, videoBitsPerSecond: number): RunningTake => {
+      const canvasStream = source.captureStream(fps);
+      const recorder = new MediaRecorder(
+        new MediaStream([canvasStream.getVideoTracks()[0], mix.stream.getAudioTracks()[0]]),
+        {
+          mimeType,
+          videoBitsPerSecond,
+          audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
+        },
+      );
+      // Pieces must reach the file in the order they were encoded.
+      let writing: Promise<void> = Promise.resolve();
+      recorder.ondataavailable = (event) => {
+        if (event.data.size === 0) return;
+        const blob = event.data;
+        writing = writing.then(async () => {
+          api.pushVideo(new Uint8Array(await blob.arrayBuffer()));
+        });
+      };
+      const recorderStopped = new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+        recorder.onerror = () => resolve();
+      });
+      backingCapture?.port.postMessage("start");
+      recorder.start(1000);
+
+      let stopping: Promise<TakeEntry | null> | null = null;
+      return {
+        guitar: started.guitar,
+        stop(discard = false) {
+          stopping ??= (async () => {
+            if (recorder.state !== "inactive") recorder.stop();
+            await recorderStopped;
+            await writing.catch(() => {});
+            if (backingCapture) {
+              const capture = backingCapture;
+              await new Promise<void>((resolve) => {
+                resolveBackingEnd = resolve;
+                capture.port.postMessage("stop");
+                window.setTimeout(resolve, FLUSH_TIMEOUT_MS);
+              });
+              capture.port.onmessage = null;
+            }
+            canvasStream.getTracks().forEach((track) => track.stop());
+            tearDown();
+            return api.finish({ discard, backingSampleRate: sampleRate });
+          })();
+          return stopping;
+        },
+      };
+    };
+
     // ── Picture ────────────────────────────────────────────────────────────
-    setRecordingFlag(true);
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = new MediaStream([videoTrack]);
-    await video.play();
+    if (filmsPage && videoTrack) {
+      setRecordingFlag(true);
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = new MediaStream([videoTrack]);
+      await video.play();
+    }
     await new Promise((resolve) => window.setTimeout(resolve, PREROLL_MS));
     // Only now: a context reports no output latency until its stream is running.
     await outputLatencySettled(context);
@@ -209,15 +316,30 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
     const offsetMs = heardOffsetMs(context);
     const inputLatencyMs = started.guitar?.inputLatencyMs ?? 0;
 
-    // Guitar: played GUITAR_TRANSIT_MS after it reached the engine, which is
+    // Guitar: played transitMs after it reached the engine, which is
     // inputLatencyMs after it was played. Backing: reaches this graph offsetMs
     // before the player heard it (offsetMs is negative). Holding the backing
     // back by the difference puts both where the player had them.
     const backingDelayMs = Math.min(
       MAX_BACKING_DELAY_SEC * 1000 - 20,
-      Math.max(0, GUITAR_TRANSIT_MS + inputLatencyMs + offsetMs - opts.guitarTrimMs),
+      Math.max(0, transitMs + inputLatencyMs + offsetMs - opts.guitarTrimMs),
     );
     backingDelay.delayTime.value = backingDelayMs / 1000;
+
+    if (camera) {
+      // The window's picture and its sound both reach this graph a capture
+      // latency after the page made them; the sound then waits backingDelayMs.
+      const pageLagMs = backingDelayMs + captureLatencyMs;
+      cameraPicture = await startCameraPicture({
+        camera: camera.stream,
+        layout: camera.layout,
+        hasTab: hasBoard,
+        cameraHoldMs: cameraHoldMs(transitMs, camera.delayMs),
+        page: filmsPage ? { video, holdMs: Math.max(0, pageLagMs - VIDEO_PIPELINE_MS) } : null,
+        fretboardLagMs: pageLagMs,
+      });
+      return startEncoder(cameraPicture.canvas, cameraPicture.fps, CAMERA_VIDEO_BITS_PER_SECOND);
+    }
     /** Frames the picture is held back by, to stay with the sound. */
     const delayFrames = Math.min(
       MAX_DELAY_FRAMES,
@@ -254,7 +376,10 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
       if (!element || !slot) return;
       const rect = element.getBoundingClientRect();
       const scale = video.videoWidth / window.innerWidth;
-      const source = sourceBox(rect, scale, { width: video.videoWidth, height: video.videoHeight });
+      const source = sourceBox(rect, scale, {
+        width: video.videoWidth,
+        height: video.videoHeight,
+      });
       if (!source) return;
       const dest = fitInside(source, slot);
       target.drawImage(video, source.x, source.y, source.width, source.height, dest.x, dest.y, dest.width, dest.height);
@@ -293,54 +418,7 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
     };
     frameCallback = video.requestVideoFrameCallback(onFrame);
 
-    // ── Encoder ────────────────────────────────────────────────────────────
-    const canvasStream = canvas.captureStream(TAKE_VIDEO_FPS);
-    const recorder = new MediaRecorder(new MediaStream([canvasStream.getVideoTracks()[0], mix.stream.getAudioTracks()[0]]), {
-      mimeType: format.mimeType,
-      videoBitsPerSecond: VIDEO_BITS_PER_SECOND,
-      audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
-    });
-    // Pieces must reach the file in the order they were encoded.
-    let writing: Promise<void> = Promise.resolve();
-    recorder.ondataavailable = (event) => {
-      if (event.data.size === 0) return;
-      const blob = event.data;
-      writing = writing.then(async () => {
-        api.pushVideo(new Uint8Array(await blob.arrayBuffer()));
-      });
-    };
-    const recorderStopped = new Promise<void>((resolve) => {
-      recorder.onstop = () => resolve();
-      recorder.onerror = () => resolve();
-    });
-    backingCapture?.port.postMessage("start");
-    recorder.start(1000);
-    const sampleRate = context.sampleRate;
-
-    let stopping: Promise<TakeEntry | null> | null = null;
-    return {
-      guitar: started.guitar,
-      stop(discard = false) {
-        stopping ??= (async () => {
-          if (recorder.state !== "inactive") recorder.stop();
-          await recorderStopped;
-          await writing.catch(() => {});
-          if (backingCapture) {
-            const capture = backingCapture;
-            await new Promise<void>((resolve) => {
-              resolveBackingEnd = resolve;
-              capture.port.postMessage("stop");
-              window.setTimeout(resolve, FLUSH_TIMEOUT_MS);
-            });
-            capture.port.onmessage = null;
-          }
-          canvasStream.getTracks().forEach((track) => track.stop());
-          tearDown();
-          return api.finish({ discard, backingSampleRate: sampleRate });
-        })();
-        return stopping;
-      },
-    };
+    return startEncoder(canvas, TAKE_VIDEO_FPS, VIDEO_BITS_PER_SECOND);
   } catch (error) {
     tearDown();
     await api.finish({ discard: true }).catch(() => {});

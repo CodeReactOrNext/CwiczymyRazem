@@ -25,5 +25,11 @@
          consent prompt. Both are needed; either one missing means silence. -->
     <key>com.apple.security.device.audio-input</key>
     <true/>
+
+    <!-- Camera takes (feature/takes): the webcam filmed with the fretboard.
+         Same rule as the microphone: hardened runtime needs the entitlement as
+         well as the usage string, or the camera delivers black frames. -->
+    <key>com.apple.security.device.camera</key>
+    <true/>
   </dict>
 </plist>

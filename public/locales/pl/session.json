@@ -1018,7 +1018,8 @@
     },
     "about": {
       "audio": "Twoja gitara tak, jak gra ją wzmacniacz, razem ze wszystkim, co gra aplikacja.",
-      "video": "Tabulatura z punktami oraz dźwięk Twojej gitary i podkładu."
+      "video": "Tabulatura z punktami oraz dźwięk Twojej gitary i podkładu.",
+      "camera": "Ty na kamerze z gryfem, do tego gitara i podkład, w 60 fps."
     },
     "split": "Gitara i podkład w osobnych plikach",
     "split_hint": {
@@ -1028,7 +1029,10 @@
     "start": "Zacznij nagrywać",
     "failure": {
       "no_board": "Wideo wymaga tabulatury na ekranie. Otwórz ćwiczenie z tabulaturą albo nagraj audio.",
-      "failed": "Nie udało się zapisać nagrania."
+      "failed": "Nie udało się zapisać nagrania.",
+      "camera_failed": "Nie udało się włączyć kamery. Zamknij inne aplikacje, które jej używają, i spróbuj jeszcze raz.",
+      "camera_changed": "Kamera działa teraz w innej rozdzielczości albo liczbie klatek niż przy pomiarze. Zmierz ją jeszcze raz.",
+      "camera_unmeasured": "Zmierz kamerę, zanim nagrasz z nią take."
     },
     "no_guitar": "Gitara się nie nagrała. Przed startem włącz wzmacniacz albo Pitch Detect.",
     "trim": "Synchronizacja gitary",
@@ -1040,7 +1044,46 @@
     "play": "Odtwórz",
     "show_in_folder": "Pokaż w folderze",
     "delete": "Przenieś do kosza",
-    "untitled": "Nagranie"
+    "untitled": "Nagranie",
+    "camera": {
+      "label": "Kamera",
+      "off": "Wyłączona",
+      "layout_label": "Układ",
+      "layout": {
+        "below": "Gryf pod spodem",
+        "over": "Gryf na obrazie",
+        "tab": "Tab pod spodem",
+        "vertical": "Pionowo"
+      },
+      "delay": "Opóźnienie kamery",
+      "not_measured": "Nie zmierzone",
+      "measure": "Zmierz",
+      "measure_again": "Zmierz ponownie",
+      "measure_first": "Najpierw zmierz kamerę"
+    },
+    "sync": {
+      "title": "Zgraj kamerę",
+      "hits_hint": "Wycisz struny i uderz w nie mocno kostką, cztery razy. Ręka z kostką ma być w kadrze.",
+      "lineup_hint": "Kliknij klatkę, na której kostka uderza w struny, albo przesuń dźwięk, aż się zgra.",
+      "starting": "Włączam kamerę…",
+      "picture": "Obraz",
+      "sound": "Dźwięk",
+      "hits_count": "{{count}} z 4",
+      "done": "Gotowe",
+      "hit": "Uderzenie {{n}}",
+      "frame_at": "Klatka w {{ms}} ms",
+      "frame_back": "Klatka wcześniej",
+      "frame_forward": "Klatka później",
+      "auto": "Zgraj za mnie",
+      "spread": "Uderzenia się różnią. Sprawdź każde przed zapisem.",
+      "again": "Zmierz ponownie",
+      "save": "Zapisz",
+      "error": {
+        "no_guitar": "Nie dochodzi żadna gitara. Włącz wzmacniacz albo Pitch Detect i zmierz ponownie.",
+        "camera_failed": "Nie udało się włączyć kamery. Zamknij inne aplikacje, które jej używają, i spróbuj jeszcze raz.",
+        "no_hits": "Nie słychać uderzeń. Uderz mocniej w wyciszone struny i spróbuj jeszcze raz."
+      }
+    }
   },
   "exam_click_failed": "{{limit}} błędnych kliknięć — egzamin niezaliczony.",
   "exam_click_time_up": "Runda minęła bez odpowiedzi — egzamin niezaliczony.",
