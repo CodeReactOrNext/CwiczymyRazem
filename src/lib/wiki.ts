@@ -8,19 +8,30 @@ import { DEFAULT_LOCALE } from "./i18n/locales";
 const WIKI_DIR = path.join(process.cwd(), "src/content/wiki");
 
 /**
+ * Every read goes through here, with the path joined onto WIKI_DIR at the call,
+ * so the build's file tracer sees it scoped to the wiki folder. Reading a full
+ * path that a function returned is something it can't bound: it traced the whole
+ * repo into the wiki pages' server function, past Vercel's 250 MB limit.
+ */
+const readWikiFile = (file: string): string =>
+  fs.readFileSync(path.join(WIKI_DIR, file), "utf-8");
+
+/**
  * Articles are written in English at the top of the folder. A translation of one
  * lives in a folder named for the language (`wiki/pl/<slug>.md`) and only has to
  * carry the words: the slug, section and order always come from the English file,
  * so a translation can never move an article or break a link. An article with no
  * translation yet is served in English.
+ *
+ * Returns the file relative to WIKI_DIR, for readWikiFile.
  */
 const translatedFile = (
   slug: string,
   locale: AppLocale,
 ): string | undefined => {
   if (locale === DEFAULT_LOCALE) return undefined;
-  const file = path.join(WIKI_DIR, locale, `${slug}.md`);
-  return fs.existsSync(file) ? file : undefined;
+  const file = `${locale}/${slug}.md`;
+  return fs.existsSync(path.join(WIKI_DIR, file)) ? file : undefined;
 };
 
 export const hasWikiTranslation = (slug: string, locale: AppLocale): boolean =>
@@ -83,9 +94,7 @@ const getEnglishPages = (): WikiFrontmatter[] => {
     files
       .filter((file) => file.endsWith(".md") || file.endsWith(".mdx"))
       .map((file) => {
-        const filePath = path.join(WIKI_DIR, file);
-        const fileContent = fs.readFileSync(filePath, "utf-8");
-        const { data } = matter(fileContent);
+        const { data } = matter(readWikiFile(file));
 
         return data as WikiFrontmatter;
       })
@@ -103,7 +112,7 @@ export const getAllWikiPages = (
     const file = translatedFile(page.slug, locale);
     if (!file) return page;
 
-    const { data } = matter(fs.readFileSync(file, "utf-8"));
+    const { data } = matter(readWikiFile(file));
     return {
       ...page,
       title: (data.title as string) || page.title,
@@ -141,11 +150,9 @@ export const getWikiPageBySlug = async (
   slug: string,
   locale: AppLocale = DEFAULT_LOCALE,
 ) => {
-  const english = matter(
-    fs.readFileSync(path.join(WIKI_DIR, `${slug}.md`), "utf-8"),
-  );
+  const english = matter(readWikiFile(`${slug}.md`));
   const file = translatedFile(slug, locale);
-  const translated = file ? matter(fs.readFileSync(file, "utf-8")) : undefined;
+  const translated = file ? matter(readWikiFile(file)) : undefined;
   const data = {
     ...english.data,
     ...(translated
