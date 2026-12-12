@@ -1079,7 +1079,8 @@
       "not_measured": "Not measured",
       "measure": "Measure",
       "measure_again": "Measure again",
-      "measure_first": "Measure the camera first"
+      "measure_first": "Measure the camera first",
+      "none_found": "No camera found. Connect one and open this window again."
     },
     "sync": {
       "title": "Line up the camera",
@@ -1103,6 +1104,40 @@
         "camera_failed": "The camera could not be opened. Close other apps that use it and try again.",
         "no_hits": "No hits were heard. Hit the muted strings harder and try again."
       }
+    },
+    "rec": "REC",
+    "stop_short": "Stop",
+    "countdown_cancel": "Cancel the countdown",
+    "back": "Back",
+    "close": "Close",
+    "dialog_description": "Choose what to record, see the picture as it will be filmed, and start.",
+    "just_saved": "Just saved",
+    "sound_label": "Sound",
+    "tab": {
+      "new": "New take",
+      "takes": "Your takes"
+    },
+    "kind": {
+      "sound": "Sound",
+      "tab": "Tab",
+      "camera": "Camera"
+    },
+    "frame": {
+      "preview": "The picture as it will be filmed",
+      "drag": "Drag to move, scroll to zoom",
+      "zoom_to_move": "Zoom in to move the picture",
+      "zoom": "Zoom",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "mirror": "Mirror",
+      "center": "Center",
+      "no_tab": "No tab in this exercise: the camera fills the picture."
+    },
+    "output": {
+      "camera": "{{width}} × {{height}} · 60 fps · MP4",
+      "tab": "Tab and score · MP4",
+      "audio": "One WAV file",
+      "audio_split": "Two WAV files"
     }
   },
   "exam_click_failed": "{{limit}} wrong clicks — exam failed.",

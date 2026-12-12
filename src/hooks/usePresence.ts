@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useAppSelector } from "store/hooks";
 import type { CurrentActivityInterface } from "types/api.types";
 import { firebaseApp, isDatabaseEnabled } from "utils/firebase/client/firebase.config";
+import { detectPresencePlatform } from "utils/presencePlatform";
 
 /**
  * The Realtime Database refuses a write that holds an `undefined` anywhere — and a refused presence
@@ -48,7 +49,12 @@ export const usePresence = () => {
         state: "online",
         last_changed: serverTimestamp(),
         currentActivity: toPresenceActivity(currentActivity),
-        platform: isElectron ? "desktop" : "web",
+        platform: detectPresencePlatform({
+          isElectron,
+          userAgent: navigator.userAgent,
+          mobileHint: (navigator as Navigator & { userAgentData?: { mobile?: boolean } })
+            .userAgentData?.mobile,
+        }),
       });
       fetch("/api/presence/cleanup", { method: "POST" }).catch(() => {});
     };

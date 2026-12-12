@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import type { TakeLayout } from "./cameraLayout";
-import { coverCrop, FRAME_PLACES, FRAME_SHAPES, FRAME_SHOWS, parseTakeLayout, planCameraFrame } from "./cameraLayout";
+import {
+  canDragFraming,
+  cleanCameraFraming,
+  coverCrop,
+  DEFAULT_CAMERA_FRAMING,
+  dragFraming,
+  FRAME_PLACES,
+  FRAME_SHAPES,
+  FRAME_SHOWS,
+  framedCrop,
+  MAX_CAMERA_ZOOM,
+  parseTakeLayout,
+  planCameraFrame,
+} from "./cameraLayout";
 
 const ALL_LAYOUTS: TakeLayout[] = FRAME_SHOWS.flatMap((show) =>
   FRAME_PLACES.flatMap((place) => FRAME_SHAPES.map((shape) => ({ show, place, shape }))),
@@ -108,5 +121,95 @@ describe("coverCrop", () => {
       width: 1280,
       height: 720,
     });
+  });
+});
+
+describe("framedCrop", () => {
+  const source = { width: 1920, height: 1080 };
+  const slot = { width: 1920, height: 810 };
+
+  it("is the cover crop when the player has not moved anything", () => {
+    expect(framedCrop(source, slot, DEFAULT_CAMERA_FRAMING)).toEqual(coverCrop(source, slot));
+  });
+
+  it("comes closer with the zoom, keeping the slot's shape", () => {
+    const crop = framedCrop(source, slot, { ...DEFAULT_CAMERA_FRAMING, zoom: 2 });
+    expect(crop.width).toBe(960);
+    expect(crop.height).toBe(405);
+    expect(crop.x).toBe(480);
+  });
+
+  it("goes to the edge the player moved it to", () => {
+    const crop = framedCrop(source, slot, { zoom: 2, x: 0, y: 1, mirror: false });
+    expect(crop.x).toBe(0);
+    expect(crop.y + crop.height).toBe(1080);
+  });
+
+  it("cuts a mirrored picture from the other side", () => {
+    const crop = framedCrop(source, slot, { zoom: 2, x: 0, y: 0.5, mirror: true });
+    expect(crop.x + crop.width).toBe(1920);
+  });
+
+  it("keeps a damaged zoom inside its limits", () => {
+    const crop = framedCrop(source, slot, { zoom: 9, x: 0.5, y: 0.5, mirror: false });
+    expect(crop.width).toBeCloseTo(1920 / MAX_CAMERA_ZOOM);
+  });
+});
+
+describe("dragFraming", () => {
+  const source = { width: 1920, height: 1080 };
+  const slot = { width: 1920, height: 810 };
+
+  it("moves the picture with the pointer", () => {
+    const start = { zoom: 2, x: 0.5, y: 0.5, mirror: false };
+    const moved = dragFraming(start, source, slot, 100, 0);
+    // Dragged right: more of the left side comes in.
+    expect(moved.x).toBeLessThan(0.5);
+    expect(moved.y).toBe(0.5);
+  });
+
+  it("moves a mirrored picture the same way", () => {
+    const moved = dragFraming({ zoom: 2, x: 0.5, y: 0.5, mirror: true }, source, slot, 100, 0);
+    expect(moved.x).toBeLessThan(0.5);
+  });
+
+  it("leaves a side with nothing more to show where it is", () => {
+    // Zoom 1 in a slot as wide as the picture: nothing to the left or right.
+    const moved = dragFraming(DEFAULT_CAMERA_FRAMING, source, slot, 300, 50);
+    expect(moved.x).toBe(0.5);
+    expect(moved.y).toBeLessThan(0.5);
+  });
+
+  it("stops at the picture's edge", () => {
+    const moved = dragFraming({ zoom: 2, x: 0.5, y: 0.5, mirror: false }, source, slot, 100000, -100000);
+    expect(moved.x).toBe(0);
+    expect(moved.y).toBe(1);
+  });
+});
+
+describe("canDragFraming", () => {
+  it("is false only when the whole picture is in the slot", () => {
+    const source = { width: 1920, height: 1080 };
+    expect(canDragFraming(DEFAULT_CAMERA_FRAMING, source, source)).toBe(false);
+    expect(canDragFraming(DEFAULT_CAMERA_FRAMING, source, { width: 1920, height: 810 })).toBe(true);
+    expect(canDragFraming({ ...DEFAULT_CAMERA_FRAMING, zoom: 1.5 }, source, source)).toBe(true);
+  });
+});
+
+describe("cleanCameraFraming", () => {
+  it("keeps a good framing and clamps the rest", () => {
+    expect(cleanCameraFraming({ zoom: 1.6, x: 0.2, y: 0.9, mirror: true })).toEqual({
+      zoom: 1.6,
+      x: 0.2,
+      y: 0.9,
+      mirror: true,
+    });
+    expect(cleanCameraFraming({ zoom: 0.2, x: -3, y: 7, mirror: "yes" })).toEqual({
+      zoom: 1,
+      x: 0,
+      y: 1,
+      mirror: false,
+    });
+    expect(cleanCameraFraming(null)).toEqual(DEFAULT_CAMERA_FRAMING);
   });
 });

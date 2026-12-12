@@ -23,6 +23,8 @@ export interface RunningTake {
   guitar: TakeGuitarSource | null;
   /** Ends the take; resolves what was saved (null when discarded or empty). */
   stop: (discard?: boolean) => Promise<TakeEntry | null>;
+  /** A video take's picture as it goes to the encoder, for the player to watch while it runs. */
+  picture?: HTMLCanvasElement;
 }
 
 export interface AudioTakeOptions {

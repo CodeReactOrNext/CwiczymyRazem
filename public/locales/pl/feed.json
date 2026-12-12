@@ -164,7 +164,9 @@
     "online": "online: {{count}}",
     "more_online": "jeszcze online: {{count}}",
     "practicing": "ćwiczy: {{count}}",
-    "sheet_title": "Społeczność"
+    "sheet_title": "Społeczność",
+    "on_app": "W aplikacji desktop",
+    "on_phone": "Na telefonie"
   },
   "discord_promo": {
     "eyebrow": "Discord Riff Quest",

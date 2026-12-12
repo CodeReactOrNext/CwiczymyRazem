@@ -9,11 +9,12 @@
  *                read back as late as the page's sound reaches the mix.
  * The camera drives it: every camera frame composes one output frame.
  */
-import type { CameraFramePlan, TakeLayout } from "../utils/cameraLayout";
-import { coverCrop, planCameraFrame } from "../utils/cameraLayout";
+import type { CameraFramePlan, CameraFraming, TakeLayout } from "../utils/cameraLayout";
+import { framedCrop, planCameraFrame } from "../utils/cameraLayout";
 import type { NeckGeometry } from "../utils/drawFretboard";
 import { drawMarks, drawNeck, neckGeometry } from "../utils/drawFretboard";
 import type { NeckRange } from "../utils/fretboardMarks";
+import type { Box, Size } from "../utils/takeFrame";
 import { findTakeRegion, fitInside, sourceBox } from "../utils/takeFrame";
 import { CAMERA_FPS, cameraModeOf, frameWallMs } from "./cameraStream";
 import type { FrameRing } from "./frameRing";
@@ -23,11 +24,12 @@ import { fretboardRange, fretboardSnapshotAt } from "./fretboardFeed";
 const BACKGROUND = "#0f0f12";
 /** A tab laid over the camera lets a little of the player show through it. */
 const OVERLAID_TAB_ALPHA = 0.9;
-const DEFAULT_RANGE: NeckRange = { lo: 0, hi: 12 };
+export const DEFAULT_NECK_RANGE: NeckRange = { lo: 0, hi: 12 };
 
 export interface CameraPictureOptions {
   camera: MediaStream;
   layout: TakeLayout;
+  framing: CameraFraming;
   /** The session has a tablature to draw the neck or the board from. */
   hasTab: boolean;
   /** How long a camera frame waits before it goes in, ms. */
@@ -45,13 +47,14 @@ export interface CameraPicture {
   stop: () => void;
 }
 
-interface NeckLayer {
+export interface NeckLayer {
   range: NeckRange;
   geo: NeckGeometry;
   canvas: HTMLCanvasElement;
 }
 
-function buildNeckLayer(plan: CameraFramePlan, range: NeckRange): NeckLayer | null {
+/** The neck of a plan without notes, drawn once onto a picture of its own. */
+export function buildNeckLayer(plan: CameraFramePlan, range: NeckRange): NeckLayer | null {
   const strip = plan.neck;
   if (!strip) return null;
   const geo = neckGeometry(strip, range);
@@ -63,6 +66,25 @@ function buildNeckLayer(plan: CameraFramePlan, range: NeckRange): NeckLayer | nu
   ctx.translate(-strip.x, -strip.y);
   drawNeck(ctx, strip, geo, plan.overlay);
   return { range, geo, canvas };
+}
+
+/** The camera's crop into a slot drawn at the context's origin, flipped when mirrored. */
+export function drawCameraCrop(
+  ctx: CanvasRenderingContext2D,
+  cam: HTMLVideoElement,
+  crop: Box,
+  slot: Size,
+  mirror: boolean,
+): void {
+  if (!mirror) {
+    ctx.drawImage(cam, crop.x, crop.y, crop.width, crop.height, 0, 0, slot.width, slot.height);
+    return;
+  }
+  ctx.save();
+  ctx.translate(slot.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(cam, crop.x, crop.y, crop.width, crop.height, 0, 0, slot.width, slot.height);
+  ctx.restore();
 }
 
 export async function startCameraPicture(opts: CameraPictureOptions): Promise<CameraPicture> {
@@ -123,7 +145,7 @@ export async function startCameraPicture(opts: CameraPictureOptions): Promise<Ca
   // ── The fretboard ──────────────────────────────────────────────────────────
   let neck: NeckLayer | null = null;
   const currentNeck = () => {
-    const range = fretboardRange() ?? DEFAULT_RANGE;
+    const range = fretboardRange() ?? DEFAULT_NECK_RANGE;
     if (!neck || neck.range.lo !== range.lo || neck.range.hi !== range.hi) neck = buildNeckLayer(plan, range);
     return neck;
   };
@@ -155,11 +177,9 @@ export async function startCameraPicture(opts: CameraPictureOptions): Promise<Ca
   const onCamera = (now: DOMHighResTimeStamp, metadata: VideoFrameCallbackMetadata) => {
     cameraCallback = cam.requestVideoFrameCallback(onCamera);
     const stampMs = frameWallMs(now, metadata);
-    const crop = coverCrop({ width: cam.videoWidth, height: cam.videoHeight }, plan.camera);
+    const crop = framedCrop({ width: cam.videoWidth, height: cam.videoHeight }, plan.camera, opts.framing);
     if (crop.width > 0) {
-      cameraRing.push((ctx) => {
-        ctx.drawImage(cam, crop.x, crop.y, crop.width, crop.height, 0, 0, plan.camera.width, plan.camera.height);
-      }, stampMs);
+      cameraRing.push((ctx) => drawCameraCrop(ctx, cam, crop, plan.camera, opts.framing.mirror), stampMs);
     }
     compose(Date.now());
   };

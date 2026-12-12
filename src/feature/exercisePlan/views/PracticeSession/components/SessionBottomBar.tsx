@@ -151,7 +151,8 @@ const SessionBottomBarComponent = ({
 
   return (
     <>
-    <div className={cn(
+    {/* data-take-avoid: a running take's small picture stays off the bar (feature/takes). */}
+    <div data-take-avoid className={cn(
       "fixed bottom-0 left-0 right-0 z-50 transition-colors duration-base",
       verdict ? VERDICT_GROUND[verdict.tone] : "bg-zinc-950",
     )}>

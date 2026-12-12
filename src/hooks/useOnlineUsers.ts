@@ -2,6 +2,7 @@ import { getDatabase, onValue, ref } from "firebase/database";
 import { useEffect, useState } from "react";
 import type { CurrentActivityInterface } from "types/api.types";
 import { firebaseApp, isDatabaseEnabled } from "utils/firebase/client/firebase.config";
+import type { PresencePlatform } from "utils/presencePlatform";
 
 interface OnlineUser {
   uid: string;
@@ -9,7 +10,7 @@ interface OnlineUser {
   avatar: string;
   state: "online" | "offline";
   last_changed: number;
-  platform?: "desktop" | "web";
+  platform?: PresencePlatform;
   currentActivity?: CurrentActivityInterface;
 }
 
@@ -17,7 +18,7 @@ interface OnlineUser {
 export const useOnlineUsers = (enabled = true) => {
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   // We explicitly check purely for the ability to use the database
-  const [isDbEnabled, setIsDbEnabled] = useState(true);
+  const [isDbEnabled] = useState(true);
 
   // Listen to all users
   useEffect(() => {

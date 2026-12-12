@@ -19,6 +19,7 @@ import { useOnlineUsers } from "hooks/useOnlineUsers";
 import { useTranslation } from "hooks/useTranslation";
 import type { ActivityPreview } from "layouts/LogsBoxLayout/components/Logs/ActivityStartModal";
 import { Interpolate } from "lib/i18n/Interpolate";
+import { Monitor, Smartphone } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useAppSelector } from "store/hooks";
@@ -51,6 +52,26 @@ const LiveAvatar = ({ user, ring }: { user: LiveUser; ring: string }) => (
     )}
   </div>
 );
+
+/**
+ * Top-right: playing from the desktop app or a phone. A browser on a computer is the usual case
+ * and wears nothing. The bottom-right corner belongs to the coin, the check and the heart.
+ */
+const DeviceMark = ({ platform }: { platform: LiveUser["platform"] }) => {
+  const { t } = useTranslation("feed");
+  if (platform !== "desktop" && platform !== "phone") return null;
+
+  const Icon = platform === "phone" ? Smartphone : Monitor;
+
+  return (
+    <span className='absolute -right-1 -top-1 z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-zinc-700 text-zinc-50 ring-2 ring-zinc-950'>
+      <Icon className='h-[11px] w-[11px]' strokeWidth={2.6} aria-hidden />
+      <span className='sr-only'>
+        {t(platform === "phone" ? "community.on_phone" : "community.on_app")}
+      </span>
+    </span>
+  );
+};
 
 /** Who is practicing and what, beside the face. */
 const LiveName = ({ user }: { user: LiveUser }) => (
@@ -163,6 +184,8 @@ export const OnlineUsers = ({
 
             {supportMember ? <SupportAvatarRing>{avatar}</SupportAvatarRing> : avatar}
 
+            <DeviceMark platform={user.platform} />
+
             {/* Bottom-right: the coin you can still give, a check once you gave it. Your own
                 avatar has neither, so it keeps the supporter's heart or the state dot. All carry
                 a z-index so they sit above the ring layers. */}
@@ -221,11 +244,13 @@ export const OnlineUsers = ({
         className='relative -ml-3 first:ml-0 hover:z-20'
         style={{ zIndex: shownOnline - index }}>
         <UserTooltip userId={user.uid}>
-          <Link href={`/user/${user.uid}`}>
+          <Link href={`/user/${user.uid}`} className='relative block'>
             {/* Dimmed by brightness, not opacity: in a stack the next face would show through. */}
             <div className='relative cursor-pointer brightness-75 saturate-50 transition-[filter] duration-base hover:brightness-100 hover:saturate-100'>
               {isSupporter ? <SupportAvatarRing>{avatar}</SupportAvatarRing> : avatar}
             </div>
+            {/* Outside the dimmed face, so the mark stays as legible as on a practicing one. */}
+            <DeviceMark platform={user.platform} />
           </Link>
         </UserTooltip>
       </div>

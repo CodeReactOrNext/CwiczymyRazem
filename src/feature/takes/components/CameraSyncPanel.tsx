@@ -1,5 +1,4 @@
 import { Button } from "assets/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "assets/components/ui/dialog";
 import { Slider } from "assets/components/ui/slider";
 import { cn } from "assets/lib/utils";
 import { useTranslation } from "hooks/useTranslation";
@@ -16,11 +15,11 @@ import {
 import { useTakeStore } from "../store/takeStore";
 import { summarizeDelays } from "../utils/cameraSync";
 
-interface CameraSyncDialogProps {
-  /** Render it only while open: every opening is a new measurement. */
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+interface CameraSyncPanelProps {
+  /** Mount it only while it shows: every mount is a new measurement. */
   camera: { deviceId: string; label: string };
+  /** The measurement was saved. */
+  onSaved: () => void;
 }
 
 type Phase = "opening" | "hits" | "lineup" | "error";
@@ -133,122 +132,123 @@ function LineUp({ result, delayMs, onDelayChange, hitIndex, onHitChange, onMeasu
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex flex-wrap items-end justify-between gap-4'>
-        <div className='flex flex-col gap-1'>
-          <span className='text-xs text-zinc-400'>{t("takes.camera.delay")}</span>
-          <span className='font-teko text-5xl font-semibold leading-none tabular-nums'>{delayMs} ms</span>
-        </div>
-        <div className='flex flex-wrap gap-1.5'>
-          {hits.map((each, index) => (
-            <button
-              key={each.onsetMs}
+      <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]'>
+        <div className='flex min-w-0 flex-col gap-3'>
+          <p className='mb-2 text-sm leading-relaxed text-zinc-400'>{t("takes.sync.lineup_hint")}</p>
+          <div className='relative h-14'>
+            {frames.map((frame) => {
+              const isUnder = frame === underMarker;
+              const offset = Math.round(frame.stampMs - hit.onsetMs);
+              return (
+                <button
+                  key={frame.stampMs}
+                  type='button'
+                  onClick={() => onDelayChange(frame.stampMs - hit.onsetMs)}
+                  aria-label={t("takes.sync.frame_at", { ms: offset })}
+                  title={`${offset} ms`}
+                  className={cn(
+                    "absolute top-0 h-full overflow-hidden rounded-md p-0.5 transition-colors",
+                    isUnder ? "bg-emerald-500/40" : "bg-transparent hover:bg-zinc-700",
+                  )}
+                  style={{ left: `${toPercent(frame.stampMs) - frameWidth / 2}%`, width: `${frameWidth}%` }}>
+                  <FrameImage image={frame.image} width={96} height={54} className='h-full w-full rounded object-cover' />
+                </button>
+              );
+            })}
+            <span
+              className='pointer-events-none absolute -bottom-2 -top-2 w-0.5 bg-cyan-400'
+              style={{ left: `${toPercent(markerMs)}%` }}
+            />
+          </div>
+          <div className='relative h-16 overflow-hidden rounded-lg bg-zinc-950'>
+            <svg
+              viewBox={`0 0 ${VIEW_MS} 64`}
+              preserveAspectRatio='none'
+              className='h-full w-full text-zinc-400'
+              aria-hidden>
+              <path d={wave} stroke='currentColor' strokeWidth={1.5} fill='none' />
+            </svg>
+            <span
+              className='pointer-events-none absolute inset-y-0 w-0.5 bg-cyan-400'
+              style={{ left: `${toPercent(markerMs)}%` }}
+            />
+          </div>
+          <div className='flex justify-between text-xs text-zinc-400'>
+            <span>{t("takes.sync.picture")}</span>
+            <span>{t("takes.sync.sound")}</span>
+          </div>
+          <div className='mt-2 flex flex-wrap items-center gap-3'>
+            <Button
               type='button'
-              onClick={() => onHitChange(index)}
-              className={cn(
-                "flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors",
-                index === hitIndex
-                  ? "bg-emerald-500/15 text-emerald-200"
-                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700",
-              )}>
-              {index === hitIndex && <span className='h-1.5 w-1.5 rounded-full bg-emerald-400' />}
-              {t("takes.sync.hit", { n: index + 1 })}
-              <span className='font-normal tabular-nums text-zinc-400'>
-                {each.autoDelayMs === null ? "?" : `${each.autoDelayMs}`}
-              </span>
-            </button>
-          ))}
+              variant='secondary'
+              size='icon'
+              onClick={() => onDelayChange(delayMs - frameMs)}
+              aria-label={t("takes.sync.frame_back")}>
+              <ChevronLeft />
+            </Button>
+            <Slider
+              min={MIN_DELAY_MS}
+              max={MAX_DELAY_MS}
+              step={1}
+              value={[delayMs]}
+              onValueChange={([value]) => onDelayChange(value)}
+              aria-label={t("takes.camera.delay")}
+              className='min-w-[160px] flex-1 cursor-pointer [&_[role=slider]]:border-white/60 [&_[role=slider]]:bg-white'
+            />
+            <Button
+              type='button'
+              variant='secondary'
+              size='icon'
+              onClick={() => onDelayChange(delayMs + frameMs)}
+              aria-label={t("takes.sync.frame_forward")}>
+              <ChevronRight />
+            </Button>
+            {summary && (
+              <Button type='button' variant='secondary' onClick={() => onDelayChange(summary.delayMs)}>
+                {t("takes.sync.auto")}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
 
-      <div className='mx-auto w-full max-w-[560px] overflow-hidden rounded-xl bg-zinc-950'>
-        {underMarker ? (
-          <FrameImage
-            image={underMarker.image}
-            width={PREVIEW_WIDTH}
-            height={PREVIEW_HEIGHT}
-            className='aspect-video h-auto w-full'
-          />
-        ) : (
-          <div className='aspect-video w-full' />
-        )}
-      </div>
-
-      <div className='flex flex-col gap-3'>
-        <div className='relative h-14'>
-          {frames.map((frame) => {
-            const isUnder = frame === underMarker;
-            const offset = Math.round(frame.stampMs - hit.onsetMs);
-            return (
+        <div className='flex flex-col gap-4'>
+          <div className='flex flex-col gap-1'>
+            <span className='text-xs text-zinc-400'>{t("takes.camera.delay")}</span>
+            <span className='font-teko text-5xl font-semibold leading-none tabular-nums'>{delayMs} ms</span>
+          </div>
+          <div className='overflow-hidden rounded-xl bg-zinc-950'>
+            {underMarker ? (
+              <FrameImage
+                image={underMarker.image}
+                width={PREVIEW_WIDTH}
+                height={PREVIEW_HEIGHT}
+                className='aspect-video h-auto w-full'
+              />
+            ) : (
+              <div className='aspect-video w-full' />
+            )}
+          </div>
+          <div className='flex flex-wrap gap-1.5'>
+            {hits.map((each, index) => (
               <button
-                key={frame.stampMs}
+                key={each.onsetMs}
                 type='button'
-                onClick={() => onDelayChange(frame.stampMs - hit.onsetMs)}
-                aria-label={t("takes.sync.frame_at", { ms: offset })}
-                title={`${offset} ms`}
+                onClick={() => onHitChange(index)}
                 className={cn(
-                  "absolute top-0 h-full overflow-hidden rounded-md p-0.5 transition-colors",
-                  isUnder ? "bg-emerald-500/40" : "bg-transparent hover:bg-zinc-700",
-                )}
-                style={{ left: `${toPercent(frame.stampMs) - frameWidth / 2}%`, width: `${frameWidth}%` }}>
-                <FrameImage image={frame.image} width={96} height={54} className='h-full w-full rounded object-cover' />
+                  "flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors",
+                  index === hitIndex
+                    ? "bg-emerald-500/15 text-emerald-200"
+                    : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700",
+                )}>
+                {index === hitIndex && <span className='h-1.5 w-1.5 rounded-full bg-emerald-400' />}
+                {t("takes.sync.hit", { n: index + 1 })}
+                <span className='font-normal tabular-nums text-zinc-400'>
+                  {each.autoDelayMs === null ? "?" : `${each.autoDelayMs}`}
+                </span>
               </button>
-            );
-          })}
-          <span
-            className='pointer-events-none absolute -bottom-2 -top-2 w-0.5 bg-cyan-400'
-            style={{ left: `${toPercent(markerMs)}%` }}
-          />
+            ))}
+          </div>
         </div>
-        <div className='relative h-16 overflow-hidden rounded-lg bg-zinc-950'>
-          <svg
-            viewBox={`0 0 ${VIEW_MS} 64`}
-            preserveAspectRatio='none'
-            className='h-full w-full text-zinc-400'
-            aria-hidden>
-            <path d={wave} stroke='currentColor' strokeWidth={1.5} fill='none' />
-          </svg>
-          <span
-            className='pointer-events-none absolute inset-y-0 w-0.5 bg-cyan-400'
-            style={{ left: `${toPercent(markerMs)}%` }}
-          />
-        </div>
-        <div className='flex justify-between text-xs text-zinc-400'>
-          <span>{t("takes.sync.picture")}</span>
-          <span>{t("takes.sync.sound")}</span>
-        </div>
-      </div>
-
-      <div className='flex flex-wrap items-center gap-3'>
-        <Button
-          type='button'
-          variant='secondary'
-          size='icon'
-          onClick={() => onDelayChange(delayMs - frameMs)}
-          aria-label={t("takes.sync.frame_back")}>
-          <ChevronLeft />
-        </Button>
-        <Slider
-          min={MIN_DELAY_MS}
-          max={MAX_DELAY_MS}
-          step={1}
-          value={[delayMs]}
-          onValueChange={([value]) => onDelayChange(value)}
-          aria-label={t("takes.camera.delay")}
-          className='min-w-[160px] flex-1 cursor-pointer [&_[role=slider]]:border-white/60 [&_[role=slider]]:bg-white'
-        />
-        <Button
-          type='button'
-          variant='secondary'
-          size='icon'
-          onClick={() => onDelayChange(delayMs + frameMs)}
-          aria-label={t("takes.sync.frame_forward")}>
-          <ChevronRight />
-        </Button>
-        {summary && (
-          <Button type='button' variant='secondary' onClick={() => onDelayChange(summary.delayMs)}>
-            {t("takes.sync.auto")}
-          </Button>
-        )}
       </div>
 
       {spreadWarning && (
@@ -256,10 +256,10 @@ function LineUp({ result, delayMs, onDelayChange, hitIndex, onHitChange, onMeasu
       )}
 
       <div className='flex flex-wrap justify-between gap-3'>
-        <Button type='button' variant='secondary' onClick={onMeasureAgain}>
+        <Button type='button' variant='secondary' size='lg' onClick={onMeasureAgain}>
           {t("takes.sync.again")}
         </Button>
-        <Button type='button' size='lg' onClick={onSave}>
+        <Button type='button' size='lg' className='min-w-40' onClick={onSave}>
           {t("takes.sync.save")}
         </Button>
       </div>
@@ -273,8 +273,10 @@ function LineUp({ result, delayMs, onDelayChange, hitIndex, onHitChange, onMeasu
  * can check by eye — the frame under the sound's attack should be the one
  * where the pick hits — and correct by clicking the right frame or moving the
  * sound. Saved per camera, for the mode it was measured in.
+ *
+ * Shown inside the Record window in place of the take's setup.
  */
-export function CameraSyncDialog({ open, onOpenChange, camera }: CameraSyncDialogProps) {
+export function CameraSyncPanel({ camera, onSaved }: CameraSyncPanelProps) {
   const { t } = useTranslation("session");
   const setCameraSync = useTakeStore((state) => state.setCameraSync);
 
@@ -417,82 +419,78 @@ export function CameraSyncDialog({ open, onOpenChange, camera }: CameraSyncDialo
       fps: result.mode.fps,
       measuredAt: Date.now(),
     });
-    onOpenChange(false);
+    onSaved();
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='bg-zinc-900 text-zinc-100 sm:max-w-3xl'>
-        <div className='flex flex-col gap-1.5 pr-10'>
-          <DialogTitle>{t("takes.sync.title")}</DialogTitle>
-          <DialogDescription className='text-sm text-zinc-400'>
-            {phase === "lineup" ? t("takes.sync.lineup_hint") : t("takes.sync.hits_hint")}
-          </DialogDescription>
+    <div className='flex flex-col gap-6'>
+      {phase === "opening" && (
+        <div className='flex aspect-video max-h-[480px] w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 text-sm text-zinc-400'>
+          <Loader2 className='h-4 w-4 animate-spin' />
+          {t("takes.sync.starting")}
         </div>
+      )}
 
-        {phase === "opening" && (
-          <div className='flex aspect-video w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 text-sm text-zinc-400'>
-            <Loader2 className='h-4 w-4 animate-spin' />
-            {t("takes.sync.starting")}
-          </div>
-        )}
-
-        {phase === "hits" && (
-          <div className='flex flex-col gap-6'>
-            <div className='relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-950'>
-              <video ref={previewRef} muted playsInline className='h-full w-full object-cover' />
-              <div className='absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-zinc-950/70 px-4 py-3'>
-                <div className='flex gap-2'>
-                  {Array.from({ length: CALIBRATION_HITS }, (_, index) => (
-                    <span
-                      key={index}
-                      className={cn(
-                        "h-4 w-4 rounded-full transition-colors",
-                        index < live.hits ? "bg-emerald-400" : "bg-zinc-700",
-                      )}
-                    />
-                  ))}
-                </div>
-                <span className='text-sm font-semibold tabular-nums text-zinc-200'>
-                  {t("takes.sync.hits_count", { count: live.hits })}
-                </span>
+      {phase === "hits" && (
+        <div className='grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]'>
+          <div className='relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-950'>
+            <video ref={previewRef} muted playsInline className='h-full w-full object-cover' />
+            <div className='absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-zinc-950/70 px-4 py-3'>
+              <div className='flex gap-2'>
+                {Array.from({ length: CALIBRATION_HITS }, (_, index) => (
+                  <span
+                    key={index}
+                    className={cn(
+                      "h-4 w-4 rounded-full transition-colors",
+                      index < live.hits ? "bg-emerald-400" : "bg-zinc-700",
+                    )}
+                  />
+                ))}
               </div>
-            </div>
-            <div className='grid grid-cols-2 gap-6'>
-              <Meter label={t("takes.sync.picture")} value={live.motion} />
-              <Meter label={t("takes.sync.sound")} value={live.level} />
-            </div>
-            <div className='flex justify-end'>
-              <Button type='button' variant='secondary' disabled={live.hits === 0} onClick={handleDone}>
-                {t("takes.sync.done")}
-              </Button>
+              <span className='text-sm font-semibold tabular-nums text-zinc-200'>
+                {t("takes.sync.hits_count", { count: live.hits })}
+              </span>
             </div>
           </div>
-        )}
-
-        {phase === "lineup" && result && (
-          <LineUp
-            result={result}
-            delayMs={delayMs}
-            onDelayChange={(ms) => setDelayMs(clampDelay(ms))}
-            hitIndex={hitIndex}
-            onHitChange={setHitIndex}
-            onMeasureAgain={measureAgain}
-            onSave={handleSave}
-          />
-        )}
-
-        {phase === "error" && error && (
-          <div className='flex flex-col gap-5'>
-            <p className='rounded-lg bg-amber-500/10 px-4 py-3 text-sm text-amber-400'>{t(`takes.sync.error.${error}`)}</p>
-            <div className='flex justify-end'>
-              <Button type='button' variant='secondary' onClick={measureAgain}>
-                {t("takes.sync.again")}
-              </Button>
-            </div>
+          <div className='flex flex-col gap-7 pt-1'>
+            <p className='text-[15px] leading-relaxed text-zinc-200'>{t("takes.sync.hits_hint")}</p>
+            <Meter label={t("takes.sync.picture")} value={live.motion} />
+            <Meter label={t("takes.sync.sound")} value={live.level} />
+            <Button
+              type='button'
+              variant='secondary'
+              size='lg'
+              className='mt-auto'
+              disabled={live.hits === 0}
+              onClick={handleDone}>
+              {t("takes.sync.done")}
+            </Button>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        </div>
+      )}
+
+      {phase === "lineup" && result && (
+        <LineUp
+          result={result}
+          delayMs={delayMs}
+          onDelayChange={(ms) => setDelayMs(clampDelay(ms))}
+          hitIndex={hitIndex}
+          onHitChange={setHitIndex}
+          onMeasureAgain={measureAgain}
+          onSave={handleSave}
+        />
+      )}
+
+      {phase === "error" && error && (
+        <div className='flex flex-col gap-5'>
+          <p className='rounded-lg bg-amber-500/10 px-4 py-3 text-sm text-amber-400'>{t(`takes.sync.error.${error}`)}</p>
+          <div className='flex justify-end'>
+            <Button type='button' variant='secondary' onClick={measureAgain}>
+              {t("takes.sync.again")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

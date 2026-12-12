@@ -128,3 +128,81 @@ export function coverCrop(source: Size, slot: Size): Box {
   const height = source.width / slotRatio;
   return { x: 0, y: (source.height - height) / 2, width: source.width, height };
 }
+
+/**
+ * How the player has set themselves in the camera's slot: how close, which
+ * part of the picture, and whether it is flipped like a mirror.
+ *
+ * `x` and `y` say where the slot sits over the picture as it is shown — 0 is
+ * its left (top) edge, 1 its right (bottom) one — so dragging the picture
+ * moves it the same way whether or not it is mirrored.
+ */
+export interface CameraFraming {
+  /** 1 fills the slot with as much of the picture as fits; more comes closer. */
+  zoom: number;
+  x: number;
+  y: number;
+  mirror: boolean;
+}
+
+export const MAX_CAMERA_ZOOM = 2.5;
+export const DEFAULT_CAMERA_FRAMING: CameraFraming = { zoom: 1, x: 0.5, y: 0.5, mirror: false };
+
+const clamp = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, value));
+const finiteOr = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+/** A framing within its limits; anything missing or damaged falls back to the default. */
+export function cleanCameraFraming(value: unknown): CameraFraming {
+  if (!value || typeof value !== "object") return DEFAULT_CAMERA_FRAMING;
+  const raw = value as Record<string, unknown>;
+  return {
+    zoom: clamp(finiteOr(raw.zoom, 1), 1, MAX_CAMERA_ZOOM),
+    x: clamp(finiteOr(raw.x, 0.5), 0, 1),
+    y: clamp(finiteOr(raw.y, 0.5), 0, 1),
+    mirror: raw.mirror === true,
+  };
+}
+
+/**
+ * The part of a `source` picture that goes into `slot` under `framing`: the
+ * cover crop, made smaller by the zoom and moved to where the player put it.
+ * A mirrored picture is cut from the other side, and drawn flipped.
+ */
+export function framedCrop(source: Size, slot: Size, framing: CameraFraming): Box {
+  const cover = coverCrop(source, slot);
+  if (cover.width <= 0) return cover;
+  const zoom = clamp(framing.zoom, 1, MAX_CAMERA_ZOOM);
+  const width = cover.width / zoom;
+  const height = cover.height / zoom;
+  const x = clamp(framing.mirror ? 1 - framing.x : framing.x, 0, 1);
+  return {
+    x: (source.width - width) * x,
+    y: (source.height - height) * clamp(framing.y, 0, 1),
+    width,
+    height,
+  };
+}
+
+/**
+ * The framing after the picture was dragged by `dx`, `dy` — in the slot's own
+ * pixels, as the picture is shown. A side with nothing left to show stays put.
+ */
+export function dragFraming(framing: CameraFraming, source: Size, slot: Size, dx: number, dy: number): CameraFraming {
+  const crop = framedCrop(source, slot, framing);
+  if (crop.width <= 0) return framing;
+  const scale = slot.width / crop.width;
+  const spareX = source.width * scale - slot.width;
+  const spareY = source.height * scale - slot.height;
+  return {
+    ...framing,
+    x: spareX > 0.5 ? clamp(framing.x - dx / spareX, 0, 1) : framing.x,
+    y: spareY > 0.5 ? clamp(framing.y - dy / spareY, 0, 1) : framing.y,
+  };
+}
+
+/** Whether there is any of the picture left to drag into the slot. */
+export function canDragFraming(framing: CameraFraming, source: Size, slot: Size): boolean {
+  const crop = framedCrop(source, slot, framing);
+  return crop.width > 0 && (crop.width < source.width - 0.5 || crop.height < source.height - 0.5);
+}

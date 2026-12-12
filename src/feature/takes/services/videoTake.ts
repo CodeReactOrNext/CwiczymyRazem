@@ -26,7 +26,7 @@
  */
 import type { TakeEntry, TakeStarted } from "types/takes";
 
-import type { TakeLayout } from "../utils/cameraLayout";
+import type { CameraFraming, TakeLayout } from "../utils/cameraLayout";
 import { cameraHoldMs, guitarTransitFor } from "../utils/cameraSync";
 import type { TakeFramePlan } from "../utils/takeFrame";
 import { findTakeRegion, fitInside, planTakeFrame, sourceBox } from "../utils/takeFrame";
@@ -62,6 +62,8 @@ export interface VideoTakeCamera {
   /** How late its picture runs behind the guitar, as measured (takeStore's cameraSync). */
   delayMs: number;
   layout: TakeLayout;
+  /** How the player set themselves in the camera's slot. */
+  framing: CameraFraming;
 }
 
 /** Thrown when there is no tablature on screen to film. */
@@ -278,6 +280,7 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
       let stopping: Promise<TakeEntry | null> | null = null;
       return {
         guitar: started.guitar,
+        picture: source,
         stop(discard = false) {
           stopping ??= (async () => {
             if (recorder.state !== "inactive") recorder.stop();
@@ -333,6 +336,7 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
       cameraPicture = await startCameraPicture({
         camera: camera.stream,
         layout: camera.layout,
+        framing: camera.framing,
         hasTab: hasBoard,
         cameraHoldMs: cameraHoldMs(transitMs, camera.delayMs),
         page: filmsPage ? { video, holdMs: Math.max(0, pageLagMs - VIDEO_PIPELINE_MS) } : null,

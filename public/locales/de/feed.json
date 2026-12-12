@@ -162,7 +162,9 @@
     "online": "{{count}} online",
     "more_online": "{{count}} weitere online",
     "practicing": "{{count}} üben gerade",
-    "sheet_title": "Community"
+    "sheet_title": "Community",
+    "on_app": "In der Desktop-App",
+    "on_phone": "Am Handy"
   },
   "discord_promo": {
     "eyebrow": "Riff Quest Discord",

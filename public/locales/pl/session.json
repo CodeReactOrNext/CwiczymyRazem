@@ -1097,7 +1097,8 @@
       "not_measured": "Nie zmierzone",
       "measure": "Zmierz",
       "measure_again": "Zmierz ponownie",
-      "measure_first": "Najpierw zmierz kamerę"
+      "measure_first": "Najpierw zmierz kamerę",
+      "none_found": "Nie widzę kamery. Podłącz ją i otwórz to okno jeszcze raz."
     },
     "sync": {
       "title": "Zgraj kamerę",
@@ -1121,6 +1122,40 @@
         "camera_failed": "Nie udało się włączyć kamery. Zamknij inne aplikacje, które jej używają, i spróbuj jeszcze raz.",
         "no_hits": "Nie słychać uderzeń. Uderz mocniej w wyciszone struny i spróbuj jeszcze raz."
       }
+    },
+    "rec": "REC",
+    "stop_short": "Stop",
+    "countdown_cancel": "Przerwij odliczanie",
+    "back": "Wstecz",
+    "close": "Zamknij",
+    "dialog_description": "Wybierz, co nagrać, zobacz obraz taki, jaki trafi do pliku, i zacznij.",
+    "just_saved": "Właśnie zapisane",
+    "sound_label": "Dźwięk",
+    "tab": {
+      "new": "Nowe nagranie",
+      "takes": "Twoje nagrania"
+    },
+    "kind": {
+      "sound": "Dźwięk",
+      "tab": "Tab",
+      "camera": "Kamera"
+    },
+    "frame": {
+      "preview": "Obraz taki, jaki trafi do pliku",
+      "drag": "Przeciągnij, żeby przesunąć, kółkiem przybliż",
+      "zoom_to_move": "Przybliż, żeby przesunąć obraz",
+      "zoom": "Przybliżenie",
+      "zoom_in": "Przybliż",
+      "zoom_out": "Oddal",
+      "mirror": "Lustro",
+      "center": "Wyśrodkuj",
+      "no_tab": "W tym ćwiczeniu nie ma tabu: kamera wypełnia cały obraz."
+    },
+    "output": {
+      "camera": "{{width}} × {{height}} · 60 fps · MP4",
+      "tab": "Tab i wynik · MP4",
+      "audio": "Jeden plik WAV",
+      "audio_split": "Dwa pliki WAV"
     }
   },
   "exam_click_failed": "{{limit}} błędnych kliknięć — egzamin niezaliczony.",

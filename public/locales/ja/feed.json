@@ -158,7 +158,9 @@
     "online": "{{count}}人がオンライン",
     "more_online": "ほかに{{count}}人がオンライン",
     "practicing": "{{count}}人が練習中",
-    "sheet_title": "コミュニティ"
+    "sheet_title": "コミュニティ",
+    "on_app": "デスクトップアプリ",
+    "on_phone": "スマホ"
   },
   "discord_promo": {
     "eyebrow": "Riff Quest Discord",

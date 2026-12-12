@@ -2,10 +2,11 @@ import type { TakeEntry, TakeMode } from "types/takes";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { TakeLayout } from "../utils/cameraLayout";
-import { DEFAULT_TAKE_LAYOUT, parseTakeLayout } from "../utils/cameraLayout";
+import type { CameraFraming, TakeLayout } from "../utils/cameraLayout";
+import { cleanCameraFraming, DEFAULT_CAMERA_FRAMING, DEFAULT_TAKE_LAYOUT, parseTakeLayout } from "../utils/cameraLayout";
 
-export type TakeStatus = "idle" | "starting" | "recording" | "saving";
+/** `countdown`: Start was pressed and the take begins when it runs out. */
+export type TakeStatus = "idle" | "countdown" | "starting" | "recording" | "saving";
 
 /** Why the last take did not start or save, in the terms the menu explains it. */
 export type TakeFailure = "no_board" | "failed" | "camera_failed" | "camera_changed" | "camera_unmeasured";
@@ -37,11 +38,17 @@ interface TakeState {
   trimMs: number;
   setTrimMs: (trimMs: number) => void;
 
-  /** Video takes: the camera filmed with the tab, or null for the tab alone. */
+  /** Video takes: the player is filmed too, not only the tab. */
+  withCamera: boolean;
+  setWithCamera: (withCamera: boolean) => void;
+  /** The camera they chose, kept while they record without it. */
   cameraId: string | null;
   /** Its name — what its measurement is kept under, since a name outlives a device id. */
   cameraLabel: string;
   setCamera: (camera: { deviceId: string; label: string } | null) => void;
+  /** How each camera's picture is set in its slot, by name. */
+  cameraFraming: Record<string, CameraFraming>;
+  setCameraFraming: (label: string, change: Partial<CameraFraming>) => void;
   /** What goes in the picture with the camera, where, and the picture's shape. */
   layout: TakeLayout;
   setLayout: (change: Partial<TakeLayout>) => void;
@@ -55,6 +62,8 @@ interface TakeState {
   /** Whether the running take films the camera. */
   activeCamera: boolean;
   startedAt: number | null;
+  /** When the countdown runs out (Date.now()), while one runs. */
+  countdownEndsAt: number | null;
   /** Whether the running take has a guitar at all, and whether it is the amp's sound. */
   guitar: "amp" | "direct" | "none" | null;
   failure: TakeFailure | null;
@@ -62,7 +71,10 @@ interface TakeState {
   lastSaved: TakeEntry | null;
   setLive: (
     live: Partial<
-      Pick<TakeState, "status" | "activeMode" | "activeCamera" | "startedAt" | "guitar" | "failure" | "lastSaved">
+      Pick<
+        TakeState,
+        "status" | "activeMode" | "activeCamera" | "startedAt" | "countdownEndsAt" | "guitar" | "failure" | "lastSaved"
+      >
     >,
   ) => void;
 }
@@ -101,6 +113,25 @@ export function chosenCameraSync(state: Pick<TakeState, "cameraId" | "cameraLabe
   return state.cameraSync[state.cameraLabel] ?? null;
 }
 
+/** How the chosen camera's picture is set; the default for one never set. */
+export function chosenCameraFraming(state: Pick<TakeState, "cameraLabel" | "cameraFraming">): CameraFraming {
+  return state.cameraFraming[state.cameraLabel] ?? DEFAULT_CAMERA_FRAMING;
+}
+
+/** Whether a take started now would film the player. */
+export function filmsCamera(state: Pick<TakeState, "mode" | "withCamera" | "cameraId">): boolean {
+  return state.mode === "video" && state.withCamera && !!state.cameraId;
+}
+
+function cleanFramings(value: unknown): Record<string, CameraFraming> {
+  if (!value || typeof value !== "object") return {};
+  const clean: Record<string, CameraFraming> = {};
+  for (const [label, framing] of Object.entries(value as Record<string, unknown>)) {
+    clean[label] = cleanCameraFraming(framing);
+  }
+  return clean;
+}
+
 export const useTakeStore = create<TakeState>()(
   persist(
     (set) => ({
@@ -111,9 +142,19 @@ export const useTakeStore = create<TakeState>()(
       trimMs: 0,
       setTrimMs: (trimMs) => set({ trimMs: clampTrim(trimMs) }),
 
+      withCamera: false,
+      setWithCamera: (withCamera) => set({ withCamera }),
       cameraId: null,
       cameraLabel: "",
       setCamera: (camera) => set({ cameraId: camera?.deviceId ?? null, cameraLabel: camera?.label ?? "" }),
+      cameraFraming: {},
+      setCameraFraming: (label, change) =>
+        set((state) => ({
+          cameraFraming: {
+            ...state.cameraFraming,
+            [label]: cleanCameraFraming({ ...(state.cameraFraming[label] ?? DEFAULT_CAMERA_FRAMING), ...change }),
+          },
+        })),
       layout: DEFAULT_TAKE_LAYOUT,
       setLayout: (change) => set((state) => ({ layout: { ...state.layout, ...change } })),
       cameraSync: {},
@@ -124,6 +165,7 @@ export const useTakeStore = create<TakeState>()(
       activeMode: null,
       activeCamera: false,
       startedAt: null,
+      countdownEndsAt: null,
       guitar: null,
       failure: null,
       lastSaved: null,
@@ -135,8 +177,10 @@ export const useTakeStore = create<TakeState>()(
         mode: state.mode,
         split: state.split,
         trimMs: state.trimMs,
+        withCamera: state.withCamera,
         cameraId: state.cameraId,
         cameraLabel: state.cameraLabel,
+        cameraFraming: state.cameraFraming,
         layout: state.layout,
         cameraSync: state.cameraSync,
       }),
@@ -148,8 +192,11 @@ export const useTakeStore = create<TakeState>()(
           mode: stored.mode === "video" ? "video" : "audio",
           split: !!stored.split,
           trimMs: clampTrim(stored.trimMs),
+          // Before the choice had its own switch, a chosen camera was one being filmed.
+          withCamera: typeof stored.withCamera === "boolean" ? stored.withCamera : !!cameraId,
           cameraId,
           cameraLabel: cameraId && typeof stored.cameraLabel === "string" ? stored.cameraLabel : "",
+          cameraFraming: cleanFramings(stored.cameraFraming),
           layout: parseTakeLayout(stored.layout) ?? DEFAULT_TAKE_LAYOUT,
           cameraSync: cleanCameraSync(stored.cameraSync),
         };
