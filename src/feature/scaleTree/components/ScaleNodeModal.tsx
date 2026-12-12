@@ -4,12 +4,13 @@ import { TablaturePreview } from "feature/exercisePlan/components/CreatePlanDial
 import { generateScaleExercise, generateSingleStringScaleExercise } from "feature/exercisePlan/scales/scaleExerciseGenerator";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
-import { Flame, Lock, Minus, Play, Plus, Target, Trophy, X } from "lucide-react";
+import { ArrowRight, Flame, Lock, Minus, Play, Plus, Target, Trophy, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { transposeFret } from "../data/scaleTreeKeys";
 import { nextRecordTarget, RECORD_MAX_BPM, RECORD_MIN_BPM, stepRecordBpm } from "../data/scaleTreeRecords";
 import type { NodeStatus, ScaleRecord, ScaleTreeNodeDef } from "../types/scaleTree.types";
+import { ScaleNodeFace } from "./ScaleTreeGridNode";
 
 
 interface ScaleNodeModalProps {
@@ -26,6 +27,16 @@ interface ScaleNodeModalProps {
   onStartPractice: () => void;
   /** The same exam, run faster than the tree asks for, chasing a personal best. */
   onStartRecord: (bpm: number) => void;
+  /**
+   * For a locked node: the prerequisite still to pass, by name, and the nearest
+   * node down that chain the player can open now (null when there is none).
+   */
+  unlock?: {
+    requirement: string;
+    target: { id: string; scaleType: string; name: string } | null;
+  } | null;
+  /** Switches the sheet to another node, in whichever tree it sits. */
+  onOpenNode?: (nodeId: string, scaleType: string) => void;
 }
 
 export function ScaleNodeModal({
@@ -37,11 +48,14 @@ export function ScaleNodeModal({
   onStartExam,
   onStartPractice,
   onStartRecord,
+  unlock = null,
+  onOpenNode,
 }: ScaleNodeModalProps) {
   const { t } = useTranslation("scale_tree");
   const req = node?.requiredExercises[0];
   const isLocked = status === "locked";
   const isCompleted = status === "completed";
+  const unlockTarget = unlock?.target ?? null;
   const fret = req ? transposeFret(req.position, rootNote) : 0;
 
   // Stepper for the record run. It resets whenever the sheet moves to another
@@ -107,28 +121,29 @@ export function ScaleNodeModal({
   }, [tablature]);
 
   // The node's name is built from what it is rather than read off the data,
-  // so it can be said in any language: the scale, then the shape and pattern.
-  // The key rides in the title ("A Minor Pentatonic"), as on the tree's header.
-  const title = node
-    ? t("grid.title", { root: rootNote, scale: t(`scales.${node.scaleType}`, node.label) })
-    : "";
-  // Where it sits and how fast — one quiet line instead of a row of chips that
-  // repeated the pattern and box already named in the subtitle.
-  const meta: string[] = [];
-  if (req) {
-    if (req.stringNum != null) meta.push(t("modal.string", { n: req.stringNum }));
-    else if (fretRange) meta.push(t("modal.frets", { low: fretRange.low, high: fretRange.high }));
-    meta.push(`${req.requiredBpm} BPM`);
-  }
-  const subtitle = !req
-    ? node?.subtitle
+  // so it can be said in any language. The title is what you are about to
+  // play — the shape and its pattern; the scale is already the page's title,
+  // so it steps down to the line underneath with the key, frets and tempo.
+  const title = !req
+    ? node?.subtitle ?? ""
     : req.stringNum != null
       ? t("node.single_string_cap")
       : `${
           req.boxNumber != null
             ? t("shape.box", { n: req.boxNumber })
             : t("shape.fret", { n: fret })
-        } – ${t(`patterns.${req.patternType}`, req.patternType)}`;
+        } · ${t(`patterns.${req.patternType}`, req.patternType)}`;
+  const details: string[] = [];
+  if (node) {
+    details.push(
+      t("grid.title", { root: rootNote, scale: t(`scales.${node.scaleType}`, node.label) }),
+    );
+  }
+  if (req) {
+    if (req.stringNum != null) details.push(t("modal.string", { n: req.stringNum }));
+    else if (fretRange) details.push(t("modal.frets", { low: fretRange.low, high: fretRange.high }));
+    details.push(`${req.requiredBpm} BPM`);
+  }
 
   return (
     <AnimatePresence>
@@ -156,16 +171,25 @@ export function ScaleNodeModal({
             className='relative flex max-h-[88dvh] w-full flex-col gap-5 overflow-y-auto overscroll-contain rounded-lg bg-zinc-900 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-w-md sm:pb-5'>
             {/* Header */}
             <div className='flex items-start gap-4'>
+              {/* The node it was opened from, in the state it is in. */}
+              <div className='relative flex h-12 w-12 shrink-0 items-center justify-center'>
+                <ScaleNodeFace
+                  id={node.id}
+                  scaleType={node.scaleType}
+                  scaleFamily={node.scaleFamily}
+                  requiredExercises={node.requiredExercises}
+                  status={status ?? "locked"}
+                  rootNote={rootNote}
+                  size='badge'
+                />
+              </div>
               <div className='min-w-0 flex-1'>
                 <h2 className='font-display text-xl font-bold leading-tight text-zinc-100'>
                   {title}
                 </h2>
-                {subtitle && (
-                  <p className='mt-1 text-sm text-zinc-400'>{subtitle}</p>
-                )}
-                {meta.length > 0 && (
-                  <p className='mt-1 text-xs tabular-nums text-zinc-500'>
-                    {meta.join(" · ")}
+                {details.length > 0 && (
+                  <p className='mt-1 text-sm tabular-nums text-zinc-400'>
+                    {details.join(" · ")}
                   </p>
                 )}
               </div>
@@ -184,9 +208,24 @@ export function ScaleNodeModal({
 
             {/* Actions */}
             {isLocked ? (
-              <div className='flex items-center gap-2.5 rounded-lg bg-zinc-800/40 px-4 py-3 text-sm text-zinc-400'>
-                <Lock className='h-4 w-4 shrink-0 text-zinc-400' />
-                {t("modal.locked")}
+              // Says what opens this node, and goes there in one press —
+              // straight to the nearest step that can be played now.
+              <div className='flex flex-col gap-3.5'>
+                <p className='flex items-center gap-2.5 text-sm text-zinc-400'>
+                  <Lock className='h-4 w-4 shrink-0 text-zinc-400' />
+                  {unlock
+                    ? t("tooltip.unlock", { name: unlock.requirement })
+                    : t("modal.locked")}
+                </p>
+                {unlockTarget && onOpenNode && (
+                  <button
+                    type='button'
+                    onClick={() => onOpenNode(unlockTarget.id, unlockTarget.scaleType)}
+                    className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "w-full")}>
+                    {t("modal.open_node", { name: unlockTarget.name })}
+                    <ArrowRight />
+                  </button>
+                )}
               </div>
             ) : (
               <div className='grid grid-cols-2 gap-3'>

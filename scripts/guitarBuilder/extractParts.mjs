@@ -232,15 +232,25 @@ const TOPS = [
   { key: "spalted", name: "Spalted", depth: 0.22, size: 512 },
 ];
 
+/** paint: the face is plain paint, so it takes the build's finish (a matching
+ *  headstock) — finishMask tuning, `{}` for the defaults. Heads named for their
+ *  colour or wood (black, maple, flame, inlaid) keep their art. */
 const HEADS = [
   { key: "six-inline", source: 69, name: "Six in line" },
-  { key: "three-three", source: 58, name: "Three a side" },
+  { key: "three-three", source: 58, name: "Three a side", paint: {} },
   { key: "three-three-black", source: 70, name: "Three a side · black" },
   { key: "pointy", source: 40, name: "Pointy" },
   { key: "pointy-reverse", source: 25, name: "Pointy · maple" },
   // 64, not the RPS (41): that one carries a model name and signature
   { key: "carved", source: 64, name: "Carved" },
-  { key: "offset", source: 76, name: "Offset" },
+  // the same seafoam relic as the offset-seafoam body: its tuner buttons and
+  // wood edge out-vote the pale paint, so the hue is pinned
+  {
+    key: "offset",
+    source: 76,
+    name: "Offset",
+    paint: { hue: 155, minSat: 0.09, hueTol: 36, minComponent: 0.002 },
+  },
   { key: "aurelis-gold", source: 84, name: "Aurelis · gold tuners" },
 ];
 
@@ -1648,6 +1658,29 @@ async function buildTop(def) {
   };
 }
 
+/** The art draws strings and the face's rolled edge as greys tinted with the
+ *  paint under them. They stay out of the finish mask, so a repaint would
+ *  leave seafoam lines across a red headstock: right beside the face, the
+ *  paint's own hue is taken out of them (lightness kept) — strings are silver,
+ *  a lit edge is white. */
+function neutralisePaintTint(part, finish, hueTol) {
+  const { W, H, data } = part;
+  const face = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) face[i] = finish.weight[i] > 0.5 ? 1 : 0;
+  const near = dilate(W, H, face, 3);
+  for (let i = 0; i < W * H; i++) {
+    const k = 1 - finish.weight[i];
+    if (!near[i] || k <= 0 || data[i * 4 + 3] === 0) continue;
+    const [h, s, l] = hsl(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+    if (s < 0.02 || hueDist(h, finish.hue) > hueTol + 20) continue;
+    const grey = l * 255;
+    for (let c = 0; c < 3; c++) {
+      const v = data[i * 4 + c];
+      data[i * 4 + c] = Math.round(v + (grey - v) * k);
+    }
+  }
+}
+
 async function buildHead(def, src) {
   const { img, neck } = src;
   const x0 = neck.nut - 3;
@@ -1655,9 +1688,11 @@ async function buildHead(def, src) {
   const W = box.x1 - x0 + 1;
   const H = box.y1 - box.y0 + 1;
   const part = crop(img, x0, box.y0, W, H, (x) => (x >= x0 ? 1 : 0));
+  const finish = def.paint ? finishMask(part, def.paint) : null;
+  if (finish) neutralisePaintTint(part, finish, def.paint.hueTol ?? 28);
   const file = path.join(OUT_DIR, "heads", `${def.key}.webp`);
   await writeWebp(part, file);
-  return {
+  const entry = {
     key: def.key,
     name: def.name,
     src: publicUrl(file),
@@ -1666,6 +1701,24 @@ async function buildHead(def, src) {
     nutX: 3,
     axisY: +(neck.axis(neck.nut) - box.y0).toFixed(1),
     nutWidth: +neck.width(neck.nut).toFixed(1),
+  };
+  if (!finish) return entry;
+
+  // same channels as a body's maps, so paintBody repaints it as it is: no
+  // pickguard, and every pixel "far from the outline" — a burst stays on the
+  // body, a matching headstock is the plain colour
+  const maps = { data: Buffer.alloc(W * H * 4), W, H };
+  for (let i = 0; i < W * H; i++) {
+    maps.data[i * 4] = Math.round(finish.weight[i] * 255);
+    maps.data[i * 4 + 1] = 255;
+    maps.data[i * 4 + 3] = 255;
+  }
+  const mapFile = path.join(OUT_DIR, "heads", `${def.key}.maps.webp`);
+  await writeWebp(maps, mapFile, true);
+  return {
+    ...entry,
+    maps: publicUrl(mapFile),
+    finishL: +finish.meanL.toFixed(3),
   };
 }
 

@@ -1,5 +1,6 @@
 import { intervalClickLessonExercises } from "feature/exercisePlan/data/exerises/intervalClick/intervalClickLessons";
 import { intervalClickWholeFretboardExercise } from "feature/exercisePlan/data/exerises/intervalClick/intervalClickWholeFretboard";
+import { intervalHuntSetExercises } from "feature/exercisePlan/data/exerises/intervalHunt/intervalHuntSets";
 import {
   intervalTuneExamBpm,
   intervalTuneExercises,
@@ -124,13 +125,18 @@ const earStep = (content: StepContent) =>
     "Ear",
   );
 
-/** Answered on the guitar: the mic listens for the note the interval lands on. */
-const playStep = (content: StepContent) =>
-  baseStep(
+/** Answered on the guitar: the mic listens for the note the interval lands on.
+ *  Where it counts is the exercise's own rule: inside the lit frets, or in any
+ *  octave where the window is only a hint. */
+const playStep = (content: StepContent) => {
+  const exercise = intervalHuntSetExercises.find((entry) => entry.id === content.exerciseId);
+  const where = exercise?.noteHuntConfig?.anyOctave ? "in any octave" : "inside the frets the round highlights";
+  return baseStep(
     content,
-    `Play the note each interval lands on, inside the frets the round highlights, for at least ${PASS_MARK}% of the rounds. Every round stays up for 12 seconds, and a round you don't answer counts as a miss.`,
+    `Play the note each interval lands on, ${where}, for at least ${PASS_MARK}% of the rounds. Every round stays up for 12 seconds, and a round you don't answer counts as a miss.`,
     "Trophy",
   );
+};
 
 /**
  * Played from a tab: a short tune built on the interval the previous step
@@ -437,7 +443,7 @@ export const intervalsModule: JourneyModule = {
           contentBlocks: [
             {
               type: "text",
-              body: "Now without a tab. You'll see something like 'D · Minor 3rd'. The catch: every round lights up a different four-fret window on the neck, and only that slice counts. Find a D inside it, find the answer inside it, and play both, so you hear the two together.",
+              body: "Now without a tab. You'll see something like 'D · Minor 3rd', with the D marked on the neck. Play the D, then the note a minor 3rd above it, so you hear the two together. Any octave counts: the mic only checks that the answer is the right note. The marked roots sit in a four-fret window, a good place to look.",
             },
             { type: "fretDiagram", diagram: marksDiagram(0, 4, [
               { string: 6, fret: 0, label: "R" },
@@ -449,8 +455,8 @@ export const intervalsModule: JourneyModule = {
             {
               type: "callout",
               icon: "Trophy",
-              label: "When the window is too short",
-              body: "On one string all four answers sit under your four fingers: one fret, two, three, four. But the window is only four frets wide, so the root often sits near its edge and the answer has to be taken on the next string instead. That's the point: the same interval, found from wherever you're standing.",
+              label: "Use the window",
+              body: "On one string all four answers sit under your four fingers: one fret, two, three, four. Inside the window the root often sits near its edge, and then the answer is on the next string instead. Try it there: from the next Play step on, only the lit frets count.",
             },
           ],
         }),
@@ -645,7 +651,7 @@ export const intervalsModule: JourneyModule = {
           contentBlocks: [
             {
               type: "text",
-              body: "These three sit on neighbouring frets, one string up from the root: the 4th at the same fret, the tritone one fret higher, the 5th two frets higher. Easy to learn together, easy to mix up under pressure.",
+              body: "These three sit on neighbouring frets, one string up from the root: the 4th at the same fret, the tritone one fret higher, the 5th two frets higher. Easy to learn together, easy to mix up under pressure. From this step on only the lit frets count: the right note in another octave keeps the round up until you play it inside the window.",
             },
             {
               type: "fretDiagram",

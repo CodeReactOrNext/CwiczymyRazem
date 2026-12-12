@@ -32,7 +32,9 @@ interface ImportTablatureProps {
     backingTracks: BackingTrack[],
     rawFile: File,
     /** What the picked track is played on — a bass track's strings are 1 (G) … 4 (E). */
-    instrument: Instrument
+    instrument: Instrument,
+    /** The picked track's open strings (MIDI, string 1 first), when the file says. */
+    openStringMidi?: number[]
   ) => void;
   /**
    * Takes arrangement XML files and their recording, dropped together or as
@@ -122,7 +124,7 @@ export const ImportTablature = ({ onImported, onArrangement, className }: Import
       const track = data.tracks[index];
       setParsedData(data);
       setSelectedTrackIndex(index);
-      onImported(track.measures, selectedFile.name, data.tempo, track.name, buildBackingTracks(data, index), selectedFile, instrumentOf(track));
+      onImported(track.measures, selectedFile.name, data.tempo, track.name, buildBackingTracks(data, index), selectedFile, instrumentOf(track), track.openStringMidi);
       toast.success(`"${selectedFile.name}" imported successfully!`);
     } catch (error) {
       console.error("Failed to parse Guitar Pro file:", error);
@@ -138,7 +140,7 @@ export const ImportTablature = ({ onImported, onArrangement, className }: Import
     setSelectedTrackIndex(index);
     if (parsedData && file) {
       const track = parsedData.tracks[index];
-      onImported(track.measures, file.name, parsedData.tempo, track.name, buildBackingTracks(parsedData, index), file, instrumentOf(track));
+      onImported(track.measures, file.name, parsedData.tempo, track.name, buildBackingTracks(parsedData, index), file, instrumentOf(track), track.openStringMidi);
     }
   };
 

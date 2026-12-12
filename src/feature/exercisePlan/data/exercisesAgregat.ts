@@ -62,6 +62,7 @@ import { palmMuteChugAndStabExercise, palmMuteOpenChugExercise } from "feature/e
 import { pentatonicPlayalongExercise } from "feature/exercisePlan/data/exerises/pentatonicPlayalong/pentatonicPlayalong";
 import { powerChordFirstShapesExercise, powerChordShiftsExercise } from "feature/exercisePlan/data/exerises/powerChords/powerChords";
 import { offBeatChopsExercise, palmMuteSixteenthChugExercise, powerChordStopsExercise } from "feature/exercisePlan/data/exerises/rhythmGuitar/rhythmGuitar";
+import { scaleNoteHuntExercise, scaleNoteHuntMicExercise } from "feature/exercisePlan/data/exerises/scaleHunt/scaleNoteHunt";
 import { bluesScaleBoxExercise, majorPentatonicBoxExercise, majorScaleOpenPositionExercise, naturalMinorPositionExercise, seventhChordArpeggiosExercise } from "feature/exercisePlan/data/exerises/scalePositions/scalePositions";
 import { diatonicTriadArpeggiosExercise, minorScaleChordToneTargetsExercise, minorScaleRhythmPyramidExercise, pentatonicDiagonalShiftsExercise, stringSkippingMajorScaleExercise } from "feature/exercisePlan/data/exerises/scaleStudies/scaleStudies";
 import { sevenNationArmyRiffPreviewExercise } from "feature/exercisePlan/data/exerises/sevenNationArmyRiffPreview/sevenNationArmyRiffPreview";
@@ -493,6 +494,8 @@ const rawExercises: Exercise[] = [
   randomNoteHuntExercise,
   chromaticNoteHuntExercise,
   noteRecallExercise,
+  scaleNoteHuntExercise,
+  scaleNoteHuntMicExercise,
   fretboardRegionHuntExercise,
   fretClickLowEOpenExercise,
   fretClickLowEHighExercise,

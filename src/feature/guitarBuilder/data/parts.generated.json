@@ -697,7 +697,9 @@
       "height": 189,
       "nutX": 3,
       "axisY": 92.6,
-      "nutWidth": 69.3
+      "nutWidth": 69.3,
+      "maps": "/images/guitar-builder/heads/three-three.maps.webp",
+      "finishL": 0.182
     },
     {
       "key": "three-three-black",
@@ -747,7 +749,9 @@
       "height": 171,
       "nutX": 3,
       "axisY": 83.1,
-      "nutWidth": 68
+      "nutWidth": 68,
+      "maps": "/images/guitar-builder/heads/offset.maps.webp",
+      "finishL": 0.641
     },
     {
       "key": "aurelis-gold",

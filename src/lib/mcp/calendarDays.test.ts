@@ -124,6 +124,30 @@ describe("buildDaySlots", () => {
     ]);
   });
 
+  it("tells plan slots apart by the plan they play", () => {
+    const plan = (planId: string) => ({
+      type: "new" as const,
+      draft: {
+        kind: "plan" as const,
+        area: "technique" as const,
+        minutes: 30,
+        role: "main" as const,
+        planId,
+        title: "Routine",
+      },
+    });
+    const result = buildDaySlots(
+      [slot({ id: "p", kind: "plan", planId: "a", title: "Routine", done: true })],
+      [plan("b"), plan("a")],
+      ids(),
+    );
+    if ("error" in result) throw new Error(result.error);
+    expect(result.items.map((item) => [item.id, item.done])).toEqual([
+      ["new-1", false],
+      ["p", true],
+    ]);
+  });
+
   it("keeps a slot by id, optionally at a new length", () => {
     const goal = slot({
       id: "g",

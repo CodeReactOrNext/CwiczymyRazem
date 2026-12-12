@@ -236,6 +236,16 @@ export const GUITAR_BOMS: Record<number, ScrapBom> = {
   ],
   97: SINGLECUT,
   98: SINGLECUT,
+  // Ambient & Space
+  99: TWIN,
+  100: TWIN,
+  101: SINGLECUT,
+  102: SINGLECUT,
+  103: SINGLECUT,
+  104: TWIN,
+  105: SINGLECUT,
+  106: SINGLECUT,
+  107: SUPER_HSS,
 };
 
 /** Fallback for any guitar id added before its BOM is authored. */

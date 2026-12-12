@@ -14,6 +14,9 @@ export interface SessionTunerSource {
 interface SessionTunerStore {
   source: SessionTunerSource | null;
   setSource: (source: SessionTunerSource | null) => void;
+  /** A tuner is on screen: the open strings it asks for start nothing then. */
+  isDialogOpen: boolean;
+  setDialogOpen: (isDialogOpen: boolean) => void;
 }
 
 /**
@@ -25,4 +28,6 @@ interface SessionTunerStore {
 export const useSessionTunerStore = create<SessionTunerStore>()((set) => ({
   source: null,
   setSource: (source) => set({ source }),
+  isDialogOpen: false,
+  setDialogOpen: (isDialogOpen) => set({ isDialogOpen }),
 }));

@@ -319,29 +319,76 @@ export const openFeedbackPost = async (
   );
 };
 
+/**
+ * Puts an edited thread on its post: the opening message always, the post's
+ * name only when the title changed — Discord lets a channel be renamed twice
+ * in ten minutes, so a fix to the text alone must not spend one.
+ * On an archived (closed) post Discord refuses; the site keeps the new text.
+ */
+export const editFeedbackPost = async (
+  discord: FeedbackDiscordThread,
+  input: FeedbackPostInput,
+  titleChanged: boolean,
+): Promise<void> => {
+  if (!isFeedbackDiscordConfigured()) return;
+  // The opening message's id is the post's own.
+  await discordCall(
+    "PATCH",
+    `/channels/${discord.threadId}/messages/${discord.threadId}`,
+    starterMessage(input),
+  );
+  if (titleChanged) {
+    await discordCall("PATCH", `/channels/${discord.threadId}`, {
+      name: postName(input),
+    });
+  }
+};
+
+interface FeedbackCommentInput {
+  body: string;
+  author: FeedbackAuthor;
+}
+
+const commentMessage = (number: number, comment: FeedbackCommentInput) => ({
+  embeds: [
+    {
+      author: embedAuthor(comment.author),
+      description: describe(comment.body, number),
+      color: comment.author.isOwner ? 0xf5b700 : 0x52525b,
+    },
+  ],
+  allowed_mentions: { parse: [] },
+});
+
 /** Posts a comment written on the site into the post. Returns the message id, or null. */
 export const postFeedbackComment = async (
   discord: FeedbackDiscordThread,
   number: number,
-  comment: { body: string; author: FeedbackAuthor },
+  comment: FeedbackCommentInput,
 ): Promise<string | null> => {
   if (!isFeedbackDiscordConfigured()) return null;
 
   const message = await discordCall<{ id: string }>(
     "POST",
     `/channels/${discord.threadId}/messages`,
-    {
-      embeds: [
-        {
-          author: embedAuthor(comment.author),
-          description: describe(comment.body, number),
-          color: comment.author.isOwner ? 0xf5b700 : 0x52525b,
-        },
-      ],
-      allowed_mentions: { parse: [] },
-    },
+    commentMessage(number, comment),
   );
   return message?.id ?? null;
+};
+
+/** Puts a comment's new text on the message the site posted for it. */
+export const editFeedbackMessage = async (
+  discord: FeedbackDiscordThread,
+  messageId: string,
+  number: number,
+  comment: FeedbackCommentInput,
+): Promise<void> => {
+  if (!isFeedbackDiscordConfigured()) return;
+  await discordCall(
+    "PATCH",
+    `/channels/${discord.threadId}/messages/${messageId}`,
+    commentMessage(number, comment),
+  );
 };
 
 /**

@@ -24,6 +24,12 @@ files:
   - "!electron/vst/build.sh"
   - "!electron/vst/README.md"
   - "!electron/vst/**/*.test.js"
+  # Patched audify: ship the loader (index.js) and the prebuilt addon (bin/)
+  # only, not the build script, its inputs or the module source.
+  - "!electron/audify/src/**"
+  - "!electron/audify/build/**"
+  - "!electron/audify/build.mjs"
+  - "!electron/audify/README.md"
   - public/favicon/**/*
   - package.json
   # Exclude the whole Next.js dependency tree, then whitelist the native audio

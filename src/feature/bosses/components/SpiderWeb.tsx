@@ -1,10 +1,17 @@
-import { memo } from "react";
+import { memo, useId } from "react";
 
 const CENTER = { x: 240, y: 172 } as const;
 const SPOKES = 14;
 const RINGS = 8;
 const RING_START = 34;
 const RING_STEP = 27;
+/** How far the outer ring reaches: further than the art's box (480 × 380) on every side. */
+const REACH = RING_START + RING_STEP * RINGS + 40;
+/**
+ * The fade toward the box's edges: an ellipse reaching the nearest edge (the
+ * top, 172 up) and the sides (240 out), whole silk to half-way.
+ */
+const FADE_TRANSFORM = `translate(${CENTER.x} ${CENTER.y}) scale(1 0.72) translate(${-CENTER.x} ${-CENTER.y})`;
 
 interface Segment {
   d: string;
@@ -28,7 +35,7 @@ const scatter = (a: number, b: number) => {
 };
 
 const SPOKE_PATHS = Array.from({ length: SPOKES }, (_, i) => {
-  const end = point(i, RING_START + RING_STEP * RINGS + 40);
+  const end = point(i, REACH);
   return `M${CENTER.x} ${CENTER.y} L${f(end.x)} ${f(end.y)}`;
 });
 
@@ -51,34 +58,72 @@ interface SpiderWebProps {
   torn: number;
   /** Silk colour; the default sits quietly behind the spider. */
   stroke?: string;
+  /**
+   * Thin out toward the art's edges. The web reaches past its box, which
+   * would cut it off in straight lines — behind the spider, it dissolves instead.
+   */
+  fadeEdges?: boolean;
 }
 
 /**
  * The Fretweaver's web, drawn in the art's own viewBox. Every hit that takes
  * HP off the boss tears silk out of it — the fight's progress, drawn.
  */
-const SpiderWebImpl = ({ torn, stroke = "#3f3f46" }: SpiderWebProps) => {
+const SpiderWebImpl = ({ torn, stroke = "#3f3f46", fadeEdges = false }: SpiderWebProps) => {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const fadeId = `web-fade-${uid}`;
   // The frame never fully goes: a shredded web still hangs from its spokes.
   const cut = Math.min(1, Math.max(0, torn)) * 0.92;
   return (
-    <g aria-hidden>
-      {SPOKE_PATHS.map((d, i) => (
-        <path key={i} d={d} stroke={stroke} strokeWidth={1.2} fill='none' />
-      ))}
-      {RING_SEGMENTS.map((segment, i) => (
-        <path
-          key={i}
-          d={segment.d}
-          stroke={stroke}
-          strokeWidth={1.1}
-          fill='none'
-          style={{
-            opacity: segment.tearAt < cut ? 0 : 0.9,
-            transition: "opacity 400ms",
-          }}
-        />
-      ))}
-    </g>
+    <>
+      {fadeEdges && (
+        <defs>
+          <radialGradient
+            id={`${fadeId}-light`}
+            gradientUnits='userSpaceOnUse'
+            cx={CENTER.x}
+            cy={CENTER.y}
+            r={CENTER.x}
+            gradientTransform={FADE_TRANSFORM}>
+            <stop offset='50%' stopColor='#fff' />
+            <stop offset='100%' stopColor='#000' />
+          </radialGradient>
+          <mask
+            id={fadeId}
+            maskUnits='userSpaceOnUse'
+            x={CENTER.x - REACH}
+            y={CENTER.y - REACH}
+            width={REACH * 2}
+            height={REACH * 2}>
+            <rect
+              x={CENTER.x - REACH}
+              y={CENTER.y - REACH}
+              width={REACH * 2}
+              height={REACH * 2}
+              fill={`url(#${fadeId}-light)`}
+            />
+          </mask>
+        </defs>
+      )}
+      <g aria-hidden mask={fadeEdges ? `url(#${fadeId})` : undefined}>
+        {SPOKE_PATHS.map((d, i) => (
+          <path key={i} d={d} stroke={stroke} strokeWidth={1.2} fill='none' />
+        ))}
+        {RING_SEGMENTS.map((segment, i) => (
+          <path
+            key={i}
+            d={segment.d}
+            stroke={stroke}
+            strokeWidth={1.1}
+            fill='none'
+            style={{
+              opacity: segment.tearAt < cut ? 0 : 0.9,
+              transition: "opacity 400ms",
+            }}
+          />
+        ))}
+      </g>
+    </>
   );
 };
 

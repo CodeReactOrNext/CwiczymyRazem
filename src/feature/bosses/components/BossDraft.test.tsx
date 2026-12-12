@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { TooltipProvider } from "assets/components/ui/tooltip";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { FRETWEAVER } from "../data/fretweaver";
@@ -9,6 +11,9 @@ import { fightWith,FIXTURE_SEED } from "../utils/fightFixtures";
 import type { PhasePlan } from "../utils/phaseGenerator";
 import { generatePhase } from "../utils/phaseGenerator";
 import { BossDraft } from "./BossDraft";
+
+/** Rendered as on the site: the app's tooltips need their provider (it sits in _app there). */
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: TooltipProvider });
 
 const openDraft = (draft = ["armor", "blade", "bandage"] as const, rerollsLeft = 1) =>
   useBossFightStore.setState({
@@ -59,7 +64,8 @@ describe("BossDraft", () => {
   it("shows the player's HP to weigh the cards against", () => {
     useBossFightStore.setState((state) => ({ fight: { ...state.fight, playerHp: 62 } }));
     render(<BossDraft boss={FRETWEAVER} />);
-    expect(screen.getByText("62 / 100")).toBeTruthy();
+    // The number and its max are split into two sizes, as in the arena.
+    expect(screen.getByText("HP").parentElement?.textContent).toContain("62 / 100");
   });
 
   it("puts what stayed the same on one line", () => {
@@ -105,7 +111,9 @@ describe("BossDraft", () => {
     expect(screen.getByText("eighths → triplets")).toBeTruthy();
     expect(screen.getByText("string skipping")).toBeTruthy();
     expect(screen.getByText("frets 7–10")).toBeTruthy();
-    expect(screen.getByText("New: Slams, Venom")).toBeTruthy();
+    // Each new threat on its own, with its icon.
+    expect(screen.getByText("New: Slams")).toBeTruthy();
+    expect(screen.getByText("New: Venom")).toBeTruthy();
     expect(screen.getByText("Gone: Frenzy")).toBeTruthy();
   });
 

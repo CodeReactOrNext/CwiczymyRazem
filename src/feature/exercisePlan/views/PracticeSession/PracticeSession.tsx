@@ -125,6 +125,8 @@ import { useTrackConfigChange } from "./hooks/useTrackConfigChange";
 import { useUpdateRequiredGate } from "./hooks/useUpdateRequiredGate";
 import SessionModal from "./modals/SessionModal";
 import { useStageModeStore } from "./stage/stageModeStore";
+import { openAStringHz } from "./startByNote/startNoteHold";
+import { useStartByNoteDetector } from "./startByNote/useStartByNoteDetector";
 import { DRILL_PASSES, DRILL_SPEED } from "./utils/barPasses";
 import type { FreePlayFrame } from "./utils/freePlay";
 import { buildLearnSteps } from "./utils/learnSteps";
@@ -1167,6 +1169,18 @@ const PracticeSessionInner = ({
   }, [isInputOpen, isListening, audioRefs.frequencyRef, audioRefs.volumeRef, guitarTuning.tuning, guitarTuning.isLocked, setTunerSource]);
   useEffect(() => () => setTunerSource(null), [setTunerSource]);
 
+  // Start by playing the open A string — only while a key waits on the player,
+  // never while the exercise itself is listening for notes: learn mode answers
+  // to each note, an ear riddle is answered by playing.
+  const startNoteHz = useMemo(() => openAStringHz(guitarTuning.tuning), [guitarTuning.tuning]);
+  useStartByNoteDetector({
+    frequencyRef: audioRefs.frequencyRef,
+    volumeRef: audioRefs.volumeRef,
+    targetHz: startNoteHz,
+    active: isMicEnabled && isListening && sessionPhase === "ready" && !isPlaying
+      && !learnEnabled && !currentExercise.riddleConfig,
+  });
+
   // Restore this exercise's persisted pitch-detection preference (exam mode
   // manages mic enablement itself via the mic_prompt flow above).
   useEffect(() => {
@@ -1971,6 +1985,8 @@ const PracticeSessionInner = ({
       customGoalStrings={huntTarget?.strings ?? currentExercise.customGoalStrings}
       noteHuntMode={currentExercise.noteHuntConfig?.mode}
       noteHuntCanShowNotes={!!currentExercise.noteHuntConfig?.pickTargets}
+      noteHuntAnyOctave={!!currentExercise.noteHuntConfig?.anyOctave}
+      noteHuntStrictAnswer={!!currentExercise.noteHuntConfig?.strictAnswer}
       noteHuntSecondsLeft={noteHuntSecondsLeft}
       noteHuntSecondsTotal={noteHuntSecondsTotal}
       noteHuntStreak={huntStreak}

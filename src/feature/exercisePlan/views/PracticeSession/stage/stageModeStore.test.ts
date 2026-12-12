@@ -9,13 +9,13 @@ import {
 
 describe("stageTabHeight", () => {
   it("goes by the screen's width on a tall enough window", () => {
-    expect(stageTabHeight(1440, 900)).toBe(352);
-    expect(stageTabHeight(1920, 1080)).toBe(474);
+    expect(stageTabHeight(1440, 900)).toBe(259);
+    expect(stageTabHeight(1920, 1080)).toBe(346);
   });
 
-  it("leaves the wall its room on a low window, but never goes under a fifth of the width", () => {
-    expect(stageTabHeight(1536, 800)).toBe(340);
-    expect(stageTabHeight(1536, 600)).toBe(311);
+  it("leaves the wall its room on a low window, down to the readability limit", () => {
+    expect(stageTabHeight(1536, 800)).toBe(264);
+    expect(stageTabHeight(1536, 600)).toBe(220);
   });
 
   it("stays readable on a narrow window and stops growing on a wide one", () => {

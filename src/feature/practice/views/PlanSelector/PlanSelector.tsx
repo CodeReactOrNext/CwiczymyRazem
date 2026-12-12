@@ -17,6 +17,10 @@ import { PAGE_CONTENT } from "components/PageShell/PageShell";
 import { tabNavListClass, tabNavTriggerClass } from "components/PageTabs/tabNav";
 import { SectionHeader } from "components/SectionHeader/SectionHeader";
 import { SegmentedControl } from "components/SegmentedControl/SegmentedControl";
+import {
+  CommunityPlanList,
+  CommunityPlanListSkeleton,
+} from "feature/exercisePlan/components/CommunityPlans/CommunityPlanList";
 import { PlanCard } from "feature/exercisePlan/components/PlanCard";
 import { PlanPreviewDialog } from "feature/exercisePlan/components/PlanPreviewDialog";
 import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
@@ -292,14 +296,20 @@ export const PlanSelector = ({ onBack, onSelectPlan, loadingPlanId }: PlanSelect
 
               <TabsContent value="community" className="mt-6 focus-visible:outline-none space-y-8">
                 {isLoadingCommunity ? (
-                  <PlanGridSkeleton />
+                  <CommunityPlanListSkeleton />
                 ) : communityPlans.length === 0 ? (
                   <div className='rounded-lg bg-zinc-800/40 p-12 text-center'>
                     <p className='text-zinc-400 text-sm'>{t("practice_hub:no_community_plans")}</p>
                     <p className='text-zinc-500 text-xs mt-2'>{t("practice_hub:publish_hint")}</p>
                   </div>
                 ) : (
-                  renderDifficultyGroups(communityPlans, false)
+                  <CommunityPlanList
+                    plans={communityPlans}
+                    currentUserId={userAuth ?? null}
+                    onPreview={setPreviewPlan}
+                    onStart={handleStartPlan}
+                    loadingPlanId={loadingPlanId}
+                  />
                 )}
               </TabsContent>
             </Tabs>
@@ -309,6 +319,7 @@ export const PlanSelector = ({ onBack, onSelectPlan, loadingPlanId }: PlanSelect
         onClose={() => setPreviewPlan(null)}
         onOpenPlan={handleStartPlan}
         isLoading={!!previewPlan && loadingPlanId === previewPlan.id}
+        community={!!previewPlan && communityPlans.some((p) => p.id === previewPlan.id)}
       />
       <UpgradeModal isOpen={showUpgradeModal} onClose={() => setShowUpgradeModal(false)} />
     </>

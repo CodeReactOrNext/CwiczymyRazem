@@ -1,4 +1,5 @@
 import { Button } from "assets/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
 import Avatar from "components/UI/Avatar/Avatar";
 import { selectUserAvatar, selectUserName } from "feature/user/store/userSlice";
@@ -12,7 +13,7 @@ import { bossCuePlayer } from "../audio/bossCuePlayer";
 import { useBossText } from "../hooks/useBossText";
 import { useBossFightStore } from "../store/bossFightStore";
 import { useBossSoundStore } from "../store/bossSoundStore";
-import type { BossDefinition, BossId, BossRecord } from "../types/boss.types";
+import type { BossDefinition, BossId } from "../types/boss.types";
 import { buildOf } from "../utils/boons";
 import { artPhaseFor, legPatternFor, moodFor, stageStyle } from "../utils/bossArt";
 import type { BossFightState } from "../utils/bossEngine";
@@ -39,6 +40,7 @@ import { threatsOf } from "../utils/phaseChanges";
 import { BoonIcon } from "./BoonIcon";
 import { BossArt } from "./BossArt";
 import { BossShots } from "./BossShots";
+import { HealthBar, LOW_HP, playerHpFill } from "./HealthBar";
 import { ThreatIcon } from "./ThreatIcon";
 
 /**
@@ -131,8 +133,6 @@ const TabTies = ({ boss }: { boss: BossId }) =>
     </svg>
   );
 
-/** Under this share of HP the player's bar warns. */
-const LOW_HP = 0.25;
 /** From this share of a full charge the sword reads as ready to strike. */
 const SWORD_READY = 0.8;
 
@@ -146,7 +146,7 @@ interface ArenaEvent {
   zone: ArenaZone;
   tone: ArenaTone;
   text: string;
-  /** Under the main text: the strike's multiplier. */
+  /** Under the main text: what hit the player. A strike's multiplier is the sword's to show. */
   detail?: string;
   /** Horizontal spread, -1…1, so quick events don't stack. */
   drift: number;
@@ -205,35 +205,33 @@ const useStrikeOnBeat = () => {
   return shown;
 };
 
-/** The numbers one change of the fight puts up. */
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/**
+ * The numbers one change of the fight puts up. `bitesOnNotes`: the boss's
+ * shot puts a bite's damage on the note it hit (BossShots — the desktop's, and
+ * only with motion on), so the player's side doesn't say it a second time.
+ */
 const eventsFor = (
   fight: BossFightState,
   previous: BossFightState,
   t: Translate,
+  bitesOnNotes: boolean,
 ): Omit<ArenaEvent, "id" | "drift">[] => {
   const out: Omit<ArenaEvent, "id" | "drift">[] = [];
   if (fight.strikeTick > previous.strikeTick && fight.lastStrike) {
-    out.push({
-      zone: "boss",
-      tone: "strike",
-      text: String(fight.lastStrike.damage),
-      detail: fight.lastStrike.multiplier > 1 ? `×${fight.lastStrike.multiplier}` : undefined,
-    });
+    out.push({ zone: "boss", tone: "strike", text: String(fight.lastStrike.damage) });
   }
+  // The payout as damage, like a strike: the board's combo shows it in gold, with its multiplier.
   if (fight.bankTick > previous.bankTick && fight.lastCombo) {
-    out.push({
-      zone: "boss",
-      tone: "combo",
-      text: `+${fight.lastCombo.value}`,
-      detail: t("combo.banked", { multiplier: fight.lastCombo.multiplier }),
-    });
+    out.push({ zone: "boss", tone: "combo", text: String(fight.lastCombo.value) });
   }
   if (fight.biteTick > previous.biteTick) {
-    out.push(
-      fight.lastBiteCaught
-        ? { zone: "player", tone: "block", text: t(`arena.caught_${fight.lastBiteCaught}`) }
-        : { zone: "player", tone: "hurt", text: `−${fight.lastBite}` },
-    );
+    if (fight.lastBiteCaught) {
+      out.push({ zone: "player", tone: "block", text: t(`arena.caught_${fight.lastBiteCaught}`) });
+    } else if (!bitesOnNotes) {
+      out.push({ zone: "player", tone: "hurt", text: `−${fight.lastBite}` });
+    }
   }
   if (fight.slamTick > previous.slamTick && fight.lastSlam) {
     out.push(
@@ -250,14 +248,17 @@ const eventsFor = (
 
 /**
  * Damage numbers, blocks and heals. Fed from the store's own subscription,
- * not from renders, so nothing is lost when notes come ten a second.
+ * not from renders, so nothing is lost when notes come ten a second. The
+ * desktop's arena fires the boss's shots (BossShots); the compact one doesn't.
  */
-const useArenaEvents = (t: Translate) => {
+const useArenaEvents = (t: Translate, firesShots: boolean) => {
   const [events, setEvents] = useState<ArenaEvent[]>([]);
   const tRef = useRef(t);
+  const firesShotsRef = useRef(firesShots);
   useEffect(() => {
     tRef.current = t;
-  }, [t]);
+    firesShotsRef.current = firesShots;
+  }, [t, firesShots]);
 
   useEffect(() => {
     let nextId = 0;
@@ -269,7 +270,8 @@ const useArenaEvents = (t: Translate) => {
         setEvents([]);
         return;
       }
-      const fresh = eventsFor(state.fight, previous.fight, tRef.current).map((event) => {
+      const bitesOnNotes = firesShotsRef.current && !prefersReducedMotion();
+      const fresh = eventsFor(state.fight, previous.fight, tRef.current, bitesOnNotes).map((event) => {
         const id = nextId++;
         return { ...event, id, drift: Math.sin(id * 2.4) };
       });
@@ -306,7 +308,7 @@ const useArenaEvents = (t: Translate) => {
 
 const TONE_CLASS: Record<ArenaTone, string> = {
   strike: "text-zinc-50",
-  combo: "text-amber-300",
+  combo: "text-zinc-50",
   hurt: "text-orange-300",
   block: "text-emerald-300",
   heal: "text-emerald-300",
@@ -340,19 +342,15 @@ const EventLayer = ({
             <span
               className={cn(
                 "font-teko font-semibold tabular-nums",
-                e.tone === "combo"
+                e.tone === "strike" || e.tone === "combo"
                   ? compact
-                    ? "text-4xl"
-                    : "text-6xl"
-                  : e.tone === "strike"
-                    ? compact
-                      ? "text-3xl"
-                      : "text-5xl"
-                    : e.tone === "block"
-                      ? "font-display text-base"
-                      : compact
-                        ? "text-xl"
-                        : "text-3xl",
+                    ? "text-3xl"
+                    : "text-5xl"
+                  : e.tone === "block"
+                    ? "font-display text-base"
+                    : compact
+                      ? "text-xl"
+                      : "text-3xl",
               )}>
               {e.text}
             </span>
@@ -375,7 +373,7 @@ const useAnimateOn = <T extends HTMLElement>(
   const framesRef = useRef(keyframes);
   useEffect(() => {
     if (!tick) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (prefersReducedMotion()) return;
     ref.current?.animate?.(framesRef.current, { duration, easing: "ease-out" });
   }, [tick, duration]);
   return ref;
@@ -391,66 +389,35 @@ const SHAKE: Keyframe[] = [
 const FLASH: Keyframe[] = [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }];
 
 /**
- * A health bar whose loss lingers for a beat, so every hit shows what it took.
- * `from` picks the end it drains away from: the boss's bar empties toward the
- * middle of the face-off, like the player's.
+ * The sword fills with every hit and strikes when full; a miss shatters it.
+ * As thick as the HP bars, with the streak's multiplier in big digits: the
+ * player reads it from the corner of an eye while watching the tab.
  */
-const HealthBar = ({
-  value,
-  max,
-  fillClass,
-  from = "left",
-  size = "lg",
+const SwordMeter = ({
+  fight,
+  strikeTick,
+  compact,
+  t,
 }: {
-  value: number;
-  max: number;
-  fillClass: string;
-  from?: "left" | "right";
-  size?: "md" | "lg";
+  fight: BossFightState;
+  strikeTick: number;
+  compact: boolean;
+  t: Translate;
 }) => {
-  const share = max > 0 ? (value / max) * 100 : 0;
-  const anchor = from === "left" ? "left-0" : "right-0";
-  return (
-    <div
-      className={cn(
-        "relative w-full overflow-hidden rounded-full bg-zinc-950/70",
-        size === "lg" ? "h-5" : "h-3",
-      )}>
-      <div
-        className={cn(
-          "absolute inset-y-0 rounded-full bg-zinc-200/40 transition-[width] delay-[250ms] duration-slow",
-          anchor,
-        )}
-        style={{ width: `${share}%` }}
-      />
-      <div
-        className={cn(
-          "bar-shine absolute inset-y-0 rounded-full transition-[width,background-color] duration-fast",
-          anchor,
-          fillClass,
-        )}
-        style={{ width: `${share}%` }}
-      />
-    </div>
-  );
-};
-
-/** The sword fills with every hit and strikes when full; a miss shatters it. */
-const SwordMeter = ({ fight, strikeTick, t }: { fight: BossFightState; strikeTick: number; t: Translate }) => {
   const fill = Math.min(1, fight.charge / fight.chargeMax);
   const strikeRef = useAnimateOn<HTMLDivElement>(strikeTick, FLASH, 300);
   const shatterRef = useAnimateOn<HTMLDivElement>(fight.shatterTick, SHAKE, 260);
   const poisoned = fight.poisonedNotes > 0;
   const ready = !poisoned && fill >= SWORD_READY;
   return (
-    <div ref={shatterRef} className='flex items-center gap-2'>
+    <div ref={shatterRef} className='flex items-center gap-2.5'>
       <Sword
-        className={cn("h-4 w-4 shrink-0 transition-colors duration-fast", ready ? "text-zinc-50" : "text-zinc-500")}
+        className={cn("h-5 w-5 shrink-0 transition-colors duration-fast", ready ? "text-zinc-50" : "text-zinc-500")}
         aria-hidden
       />
       <div
         ref={strikeRef}
-        className='relative h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800'
+        className={cn("relative min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800", compact ? "h-3" : "h-4")}
         role='meter'
         aria-label={t("arena.sword")}
         aria-valuemin={0}
@@ -466,20 +433,32 @@ const SwordMeter = ({ fight, strikeTick, t }: { fight: BossFightState; strikeTic
       </div>
       <span
         className={cn(
-          "w-24 shrink-0 truncate text-right text-xs tabular-nums",
+          "shrink-0 whitespace-nowrap text-xs tabular-nums",
           poisoned ? "text-purple-300" : ready ? "font-medium text-zinc-50" : "text-zinc-400",
         )}>
         {poisoned
           ? t("arena.poisoned_short")
           : ready
             ? t("arena.sword_ready")
-            : t("arena.streak", { count: fight.combo, multiplier: fightMultiplier(fight) })}
+            : t("arena.streak", { count: fight.combo })}
+      </span>
+      {/* Teko's digits sit high in their line; the padding centres them on the bar. */}
+      <span
+        className={cn(
+          "shrink-0 pt-[0.15em] font-teko font-semibold leading-[0.85] tabular-nums text-zinc-50",
+          compact ? "text-2xl" : "text-3xl",
+        )}>
+        ×{fightMultiplier(fight)}
       </span>
     </div>
   );
 };
 
-/** The run's boons as icons, with stacks — or what is left of a shield or second wind. */
+/**
+ * The run's boons as icons, with stacks — or what is left of a shield or second
+ * wind. Grey in the fight, like the rest of the player's side: rarity is the
+ * draft's and the result's to show.
+ */
 const BuildIcons = ({ fight, t }: { fight: BossFightState; t: Translate }) => {
   const build = buildOf(fight.boons);
   if (!build.length) return null;
@@ -496,16 +475,17 @@ const BuildIcons = ({ fight, t }: { fight: BossFightState; t: Translate }) => {
         const label =
           remaining !== undefined ? `${name} (${remaining})` : stacks > 1 ? `${name} ×${stacks}` : name;
         return (
-          <li
-            key={id}
-            className={cn("flex items-center gap-1", remaining === 0 && "opacity-40")}
-            title={label}
-            aria-label={label}>
-            <BoonIcon id={id} className='h-5 w-5' />
-            {count !== null && (
-              <span className='font-teko text-base leading-none tabular-nums text-zinc-300'>{count}</span>
-            )}
-          </li>
+          <Tooltip key={id}>
+            <TooltipTrigger asChild>
+              <li className={cn("flex items-center gap-1", remaining === 0 && "opacity-40")} aria-label={label}>
+                <BoonIcon id={id} className='h-5 w-5 text-zinc-400' />
+                {count !== null && (
+                  <span className='font-teko text-base leading-none tabular-nums text-zinc-300'>{count}</span>
+                )}
+              </li>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
         );
       })}
     </ul>
@@ -520,6 +500,8 @@ interface LiveAlert {
   /** 0–1 — the slam's wind-up, the web or weak spot running out. */
   progress: number;
   tone: "danger" | "chance" | "info";
+  /** The weak change it calls, if that is what it calls: the label under the threats steps aside for it. */
+  change?: string;
 }
 
 /** The one thing to watch right now, most urgent first: a slam or quake, the web, a weak spot, healing. */
@@ -569,6 +551,7 @@ const liveAlert = (fight: BossFightState, t: Translate): LiveAlert | null => {
       }),
       progress: 0,
       tone: "chance",
+      change: fight.weakChange,
     };
   }
   if (isWeakSpotOpen(fight)) {
@@ -595,6 +578,16 @@ const ALERT_BAR: Record<LiveAlert["tone"], string> = {
   chance: "bg-emerald-400",
   info: "bg-zinc-400",
 };
+/**
+ * The alert's own ground, in its colour: on the desktop the arena stands on
+ * the bare page, and a dark plate there was the page's own shade — only the
+ * words showed.
+ */
+const ALERT_SURFACE: Record<LiveAlert["tone"], string> = {
+  danger: "bg-orange-500/10",
+  chance: "bg-emerald-500/10",
+  info: "bg-zinc-800/60",
+};
 
 /** The live alert, large and under the boss's threats — read in a glance from the tab. */
 const AlertPill = ({
@@ -613,7 +606,11 @@ const AlertPill = ({
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0 }}
-        className='pointer-events-none flex w-full flex-col gap-1.5 rounded-lg bg-zinc-950/85 px-3 py-2'
+        className={cn(
+          "pointer-events-none flex w-full flex-col rounded-lg",
+          compact ? "gap-2 px-3 py-2.5" : "gap-3 px-4 py-3.5",
+          ALERT_SURFACE[alert.tone],
+        )}
         role='status'>
         <span
           className={cn(
@@ -622,10 +619,11 @@ const AlertPill = ({
             ALERT_TEXT[alert.tone],
           )}>
           <ThreatIcon id={alert.threat} boss={boss} className={cn("shrink-0", compact ? "h-5 w-5" : "h-6 w-6")} />
-          <span className='truncate'>{alert.text}</span>
+          {/* Wraps rather than truncates: the number that matters comes last. */}
+          <span className='min-w-0 leading-snug'>{alert.text}</span>
         </span>
         {alert.progress > 0 && (
-          <span className='relative h-1 w-full overflow-hidden rounded-full bg-zinc-800'>
+          <span className={cn("relative w-full overflow-hidden rounded-full bg-zinc-950/45", compact ? "h-1.5" : "h-2")}>
             <span
               className={cn(
                 "absolute inset-y-0 left-0 rounded-full transition-[width] duration-fast",
@@ -640,7 +638,11 @@ const AlertPill = ({
   </AnimatePresence>
 );
 
-/** The phase's threats as icons; the one in play right now lights up. */
+/**
+ * The phase's threats as icons; the one in play right now lights up. Bites
+ * aren't one of them: every phase bites and none calls it, so its icon never lit.
+ * A phase with none shows no row.
+ */
 const ThreatIcons = ({
   fight,
   boss,
@@ -653,26 +655,35 @@ const ThreatIcons = ({
   live: ThreatId | null;
   t: Translate;
   align: "start" | "end";
-}) => (
-  <ul className={cn("flex flex-wrap items-center gap-2.5", align === "end" && "justify-end")}>
-    {(["bites", ...threatsOf(fight.plan)] as const).map((id) => {
-      const name = t(`threats.${id}`);
-      return (
-        <li key={id} title={name} aria-label={name}>
-          <ThreatIcon
-            id={id}
-            boss={boss}
-            className={cn(
-              "transition-colors duration-fast",
-              align === "end" ? "h-6 w-6" : "h-5 w-5",
-              live === id ? (id === "weak_spots" ? "text-emerald-400" : "text-orange-400") : "text-zinc-500",
-            )}
-          />
-        </li>
-      );
-    })}
-  </ul>
-);
+}) => {
+  const threats = threatsOf(fight.plan);
+  if (!threats.length) return null;
+  return (
+    <ul className={cn("flex flex-wrap items-center gap-2.5", align === "end" && "justify-end")}>
+      {threats.map((id) => {
+        const name = t(`threats.${id}`);
+        return (
+          <Tooltip key={id}>
+            <TooltipTrigger asChild>
+              <li aria-label={name}>
+                <ThreatIcon
+                  id={id}
+                  boss={boss}
+                  className={cn(
+                    "transition-colors duration-fast",
+                    align === "end" ? "h-6 w-6" : "h-5 w-5",
+                    live === id ? (id === "weak_spots" ? "text-emerald-400" : "text-orange-400") : "text-zinc-500",
+                  )}
+                />
+              </li>
+            </TooltipTrigger>
+            <TooltipContent>{name}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </ul>
+  );
+};
 
 // ── Arena ───────────────────────────────────────────────────────────────────
 
@@ -683,20 +694,21 @@ const SoundToggle = ({ t, className }: { t: Translate; className?: string }) => 
   const label = t(enabled ? "arena.sounds_off" : "arena.sounds_on");
   const Icon = enabled ? Volume2 : VolumeX;
   return (
-    <Button
-      type='button'
-      variant='ghost'
-      size='icon'
-      onClick={() => setEnabled(!enabled)}
-      aria-pressed={enabled}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "text-zinc-400",
-        className ?? "absolute right-2 top-2 z-20",
-      )}>
-      <Icon aria-hidden />
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          onClick={() => setEnabled(!enabled)}
+          aria-pressed={enabled}
+          aria-label={label}
+          className={cn("text-zinc-400", className ?? "absolute right-2 top-2 z-20")}>
+          <Icon aria-hidden />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 };
 
@@ -713,8 +725,6 @@ const BOSS_BAR: Record<BossId, string> = {
 
 interface BossArenaProps {
   boss: BossDefinition;
-  /** The player's best, shown beside their name. */
-  record: BossRecord;
   /** Phone layout: the spider beside the boss's bar, the player's below. */
   compact?: boolean;
 }
@@ -723,16 +733,18 @@ interface BossArenaProps {
  * The fight above the tab, staged like a fighting game: the spider hangs large
  * in the middle of a lit stage, the player's side — HP, sword, build — faces
  * the boss's — HP, threats — across it, the phase sits over its head, and
- * whatever it is about to do is called out at its feet. Display only — the
+ * whatever it is about to do is called out at its feet. Each side is named
+ * once, with nothing under the name: the difficulty and the record are the
+ * poster's and the result's, the boss's title the poster's. Display only — the
  * fight lives in the store — so the desktop and phone views can both mount it.
  */
-export const BossArena = ({ boss, record, compact = false }: BossArenaProps) => {
-  const { t, bossName, bossTitle } = useBossText(boss);
+export const BossArena = ({ boss, compact = false }: BossArenaProps) => {
+  const { t, bossName } = useBossText(boss);
   const fight = useBossFightStore((s) => s.fight);
   const draftOpen = useBossFightStore((s) => s.draftOpen);
   const playerName = useAppSelector(selectUserName) ?? t("arena.you");
   const playerAvatar = useAppSelector(selectUserAvatar);
-  const events = useArenaEvents(t);
+  const events = useArenaEvents(t, !compact);
   const strike = useStrikeOnBeat();
   const bossHp = strike.heldHp ?? fight.bossHp;
   const playerRef = useAnimateOn<HTMLDivElement>(fight.playerHurtTick, SHAKE, 300);
@@ -757,7 +769,9 @@ export const BossArena = ({ boss, record, compact = false }: BossArenaProps) => 
       {!compact && <TabTies boss={boss.id} />}
       <BossArt
         boss={boss}
-        className='h-full w-full'
+        // Hung over the tab, its foot would end on the box's straight edge, 80px into
+        // the tab — it thins out into the tab instead.
+        className={cn("h-full w-full", !compact && "[mask-image:linear-gradient(to_bottom,#000_84%,transparent)]")}
         mood={moodFor(fight)}
         // A combo paid out cuts the changeling like a strike.
         strikeTick={strike.tick + fight.bankTick}
@@ -797,18 +811,9 @@ export const BossArena = ({ boss, record, compact = false }: BossArenaProps) => 
       <div className='flex items-end justify-between gap-4'>
         <div className='flex min-w-0 items-center gap-3'>
           {!compact && <Avatar name={playerName} avatarURL={playerAvatar} size='sm' />}
-          <div className='min-w-0'>
-            <p className={cn("truncate font-semibold text-zinc-100", compact ? "text-sm" : "text-base")}>
-              {compact ? t("arena.your_hp") : playerName}
-            </p>
-            {!compact && (
-              <p className='truncate text-xs text-zinc-400'>
-                {t(`difficulty.${fight.difficulty}`)}
-                {(record.reached[fight.difficulty] ?? 0) > 0 &&
-                  ` · ${t("arena.record", { phase: record.reached[fight.difficulty] })}`}
-              </p>
-            )}
-          </div>
+          <p className={cn("min-w-0 truncate font-semibold text-zinc-100", compact ? "text-sm" : "text-base")}>
+            {compact ? t("arena.your_hp") : playerName}
+          </p>
         </div>
         {hpNumber(fight.playerHp, fight.playerMaxHp, lowHp)}
       </div>
@@ -816,14 +821,10 @@ export const BossArena = ({ boss, record, compact = false }: BossArenaProps) => 
         value={fight.playerHp}
         max={fight.playerMaxHp}
         size={compact ? "md" : "lg"}
-        fillClass={
-          lowHp
-            ? "bg-gradient-to-r from-orange-500 to-orange-300"
-            : "bg-gradient-to-r from-emerald-600 to-emerald-400"
-        }
+        fillClass={playerHpFill(lowHp)}
       />
       <EventLayer events={events} zone='player' compact={compact} />
-      <SwordMeter fight={fight} strikeTick={strike.tick} t={t} />
+      <SwordMeter fight={fight} strikeTick={strike.tick} compact={compact} t={t} />
       <BuildIcons fight={fight} t={t} />
     </div>
   );
@@ -831,12 +832,14 @@ export const BossArena = ({ boss, record, compact = false }: BossArenaProps) => 
   const bossSide = (
     <div className='w-full space-y-3'>
       <div className={cn("flex items-end justify-between gap-4", !compact && "flex-row-reverse")}>
-        <div className={cn("min-w-0", !compact && "text-right")}>
-          <p className={cn("truncate font-semibold text-zinc-100", compact ? "text-sm" : "text-base")}>
-            {bossName}
-          </p>
-          {!compact && <p className='truncate text-xs text-zinc-400'>{bossTitle}</p>}
-        </div>
+        <p
+          className={cn(
+            "min-w-0 truncate font-semibold text-zinc-100",
+            compact ? "text-sm" : "text-base",
+            !compact && "text-right",
+          )}>
+          {bossName}
+        </p>
         {hpNumber(bossHp, fight.bossMaxHp)}
       </div>
       <HealthBar
@@ -853,10 +856,13 @@ export const BossArena = ({ boss, record, compact = false }: BossArenaProps) => 
         t={t}
         align={compact ? "start" : "end"}
       />
-      {fight.weakChange && (
-        <p className={cn("text-xs text-zinc-400", !compact && "text-right")}>
+      {/* Once, not twice: while the alert calls the weak change, the label waits. */}
+      {fight.weakChange && alert?.change !== fight.weakChange && (
+        <p className={cn("text-sm text-zinc-400", !compact && "text-right")}>
           {t("arena.weak_change_label")}{" "}
-          <span className='font-medium tabular-nums text-emerald-400'>{changeLabel(fight.weakChange)}</span>
+          <span className={cn("font-semibold tabular-nums text-emerald-400", compact ? "text-base" : "text-lg")}>
+            {changeLabel(fight.weakChange)}
+          </span>
         </p>
       )}
     </div>

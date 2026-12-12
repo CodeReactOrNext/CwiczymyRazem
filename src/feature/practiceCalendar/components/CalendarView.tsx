@@ -8,6 +8,9 @@ import { PageTabs } from "components/PageTabs/PageTabs";
 import { HeroBanner, HeroPattern } from "components/UI/HeroBanner";
 import { LIBRARY_HERO_CLASS, LIBRARY_TABS } from "constants/navTabs";
 import { exercisesAgregat } from "feature/exercisePlan/data/exercisesAgregat";
+import { defaultPlans } from "feature/exercisePlan/data/plansAgregat";
+import { useUserExercisePlans } from "feature/exercisePlan/hooks/useExercisePlans";
+import { useLocalizePlan } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { ExercisePlan } from "feature/exercisePlan/types/exercise.types";
 import { PracticeSession } from "feature/exercisePlan/views/PracticeSession/PracticeSession";
 import { useSessionEntryGate } from "feature/sessionEntry/useSessionEntryGate";
@@ -70,6 +73,26 @@ export const CalendarView = () => {
   const { formatDate, t } = useCalendarDisplay();
   const calendar = useCalendar(uid);
   const sources = usePlannerSources(uid);
+  const localizePlan = useLocalizePlan();
+  // The player's routines are read only once a routine sits on the calendar.
+  const hasPlanSlots = useMemo(
+    () =>
+      Object.values(calendar.days).some((items) =>
+        items.some((item) => item.kind === "plan"),
+      ),
+    [calendar.days],
+  );
+  const ownPlans = useUserExercisePlans(hasPlanSlots ? uid : null);
+  const plansById = useMemo(
+    () =>
+      new Map(
+        [...defaultPlans, ...(ownPlans.data ?? [])].map((plan) => [
+          plan.id,
+          localizePlan(plan),
+        ]),
+      ),
+    [ownPlans.data, localizePlan],
+  );
 
   const [today] = useState(() => toDateKey(new Date()));
   // `?week=` comes back from the auto-planner, on the first day it filled.
@@ -151,7 +174,13 @@ export const CalendarView = () => {
   const fail = () => toast.error(t("toast.error"));
 
   const startSession = (date: string, items: CalendarItem[]) => {
-    const plan = buildDayPlan(date, items, EXERCISES_BY_ID, sources.gpSongIds);
+    const plan = buildDayPlan(
+      date,
+      items,
+      EXERCISES_BY_ID,
+      sources.gpSongIds,
+      plansById,
+    );
     if (!plan) {
       toast.error(t("toast.nothing_to_play"));
       return false;
@@ -462,7 +491,6 @@ export const CalendarView = () => {
           uid={uid}
           sources={sources}
           onAdd={(item) => calendar.addItem(dialog.date, item)}
-          onAddMany={(items) => calendar.addItems(dialog.date, items)}
           onClose={() => setDialog(null)}
         />
       )}

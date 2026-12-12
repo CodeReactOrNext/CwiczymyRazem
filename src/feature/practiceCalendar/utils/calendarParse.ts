@@ -15,6 +15,7 @@ const KINDS: CalendarItemKind[] = [
   "song",
   "goal",
   "roadmap",
+  "plan",
   "custom",
 ];
 export const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,6 +57,7 @@ export const parseItem = (raw: unknown): CalendarItem | null => {
     ...(typeof data.bpm === "number" && { bpm: data.bpm }),
     ...(str(data.roadmapId) && { roadmapId: str(data.roadmapId) }),
     ...(str(data.stepId) && { stepId: str(data.stepId) }),
+    ...(str(data.planId) && { planId: str(data.planId) }),
     ...(str(data.title) && { title: str(data.title) }),
     ...(str(data.note) && { note: str(data.note) }),
   };

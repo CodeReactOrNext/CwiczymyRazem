@@ -36,6 +36,9 @@ export const updateExercisePlan = async (
       ...plan,
       updatedAt: Timestamp.now(),
     });
+    // Plays, views and ratings are the backend's to write — the rules refuse
+    // an update that carries them (lib/exercisePlans/planEngagement).
+    delete dataToUpdate.stats;
 
     const planRef = doc(db, EXERCISE_PLANS_COLLECTION, planId);
     await updateDoc(planRef, dataToUpdate);

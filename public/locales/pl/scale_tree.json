@@ -37,7 +37,9 @@
   "grid": {
     "title": "{{scale}} {{root}}",
     "done": "zrobione",
-    "key": "Tonacja"
+    "key": "Tonacja",
+    "progress": "Postęp drzewa",
+    "continue": "Dalej"
   },
   "shape": {
     "box": "Pudełko {{n}}",
@@ -54,23 +56,32 @@
     "sequence_4_notes": "Sekwencja 4"
   },
   "patterns_short": {
-    "ascending": "w górę",
-    "descending": "w dół",
-    "ascending_descending": "góra i dół",
-    "intervals_thirds": "tercje",
-    "intervals_fourths": "kwarty",
-    "sequence_3_notes": "sekw. 3 dźwięki",
-    "sequence_4_notes": "sekw. 4 dźwięki"
+    "ascending": "W górę",
+    "descending": "W dół",
+    "ascending_descending": "Góra i dół",
+    "intervals_thirds": "Tercje",
+    "intervals_fourths": "Kwarty",
+    "sequence_3_notes": "Sekw. 3",
+    "sequence_4_notes": "Sekw. 4"
   },
   "node": {
     "record": "Rekord: {{bpm}} BPM",
+    "record_short": "{{bpm}} bpm",
     "reward": "Nagroda",
     "single_string": "Jedna struna",
-    "single_string_cap": "Jedna struna"
+    "single_string_cap": "Jedna struna",
+    "start": "Start"
+  },
+  "tooltip": {
+    "unlock": "Zalicz {{name}}, żeby odblokować",
+    "exam": "Egzamin: {{bpm}} BPM",
+    "passed": "Zaliczone",
+    "passed_record": "Zaliczone · rekord {{bpm}} bpm"
   },
   "reward": {
     "collected": "Nagroda za pudełko odebrana",
     "collect": "Pudełko zaliczone — odbierz nagrodę",
+    "collect_short": "Odbierz",
     "left_final": "Zostało kształtów: {{count}} — to pudełko kończy drzewo",
     "left_final_one": "Został 1 kształt — to pudełko kończy drzewo",
     "left": "Zostało kształtów w tym pudełku: {{count}}",
@@ -82,6 +93,7 @@
     "frets": "Progi {{low}}–{{high}}",
     "key_of": "Tonacja {{root}}",
     "locked": "Ukończ wymagane ćwiczenia, aby odblokować",
+    "open_node": "Otwórz: {{name}}",
     "practice": "Ćwicz",
     "retake": "Powtórz",
     "exam": "Egzamin",

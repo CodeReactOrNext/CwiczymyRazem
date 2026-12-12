@@ -6,6 +6,8 @@ import { convertMsToHMS } from "utils/converter/timeConverter";
 
 import { useTimerContext } from "../contexts/TimerContext";
 import { sumSessionTime, useSessionTimeStore } from "../hooks/sessionTimeStore";
+import { StartByNoteCue } from "../startByNote/StartByNoteCue";
+import { useStartByNoteKey } from "../startByNote/useStartByNoteKey";
 import { SessionTooltip } from "./SessionTooltip";
 
 interface SessionTransportProps {
@@ -53,9 +55,23 @@ export const SessionTransport = ({
   const label = isPlaying ? t("controls.pause") : hasStarted ? t("controls.resume") : t("start");
   const showsKey = !hidePlay && !clockOnly && !isFinished;
   const showsAgain = !hidePlay && !clockOnly && isFinished;
+  // Start, Resume or Again — never Pause.
+  const noteKey = useStartByNoteKey(showsAgain ? onRestart : onToggle, {
+    enabled: !isPlaying && (showsKey || showsAgain),
+  });
+  const noteAction = showsAgain ? "again" : hasStarted ? "resume" : "start";
 
   return (
-    <div className='flex items-center gap-3'>
+    <div className='relative flex items-center gap-3'>
+      {/* Beside the key, out of the row: the key stays in the middle of the bar. */}
+      {noteKey.isLive && (
+        <StartByNoteCue
+          action={noteAction}
+          phase={noteKey.phase}
+          size='chip'
+          className='absolute right-full top-1/2 mr-3 hidden -translate-y-1/2 xl:flex'
+        />
+      )}
       {onBack ? (
         <Button variant='subtle' size='icon-touch' onClick={onBack} aria-label={t("common:back")} title={t("common:back")}>
           <SkipBack />
@@ -65,14 +81,14 @@ export const SessionTransport = ({
       )}
 
       {showsAgain ? (
-        <Button variant='subtle' size='xl' className='h-14' onClick={onRestart}>
+        <Button {...noteKey.keyProps} variant='subtle' size='xl' className='h-14' onClick={onRestart}>
           <RotateCcw />
           {t("controls.again")}
         </Button>
       ) : (
         <SessionTooltip side='top' label={<SessionTime />}>
           {showsKey ? (
-            <Button size='xl' className='h-16 min-w-60 gap-4 px-7 [&_svg]:size-7' onClick={onToggle} aria-label={label}>
+            <Button {...noteKey.keyProps} size='xl' className='h-16 min-w-60 gap-4 px-7 [&_svg]:size-7' onClick={onToggle} aria-label={label}>
               {isPlaying ? <Pause className='fill-current' /> : <Play className='fill-current' />}
               <span className={cn(CLOCK, "min-w-16 pt-1")}>{formattedTimeLeft}</span>
               <span className='min-w-16 text-left font-bold'>{label}</span>

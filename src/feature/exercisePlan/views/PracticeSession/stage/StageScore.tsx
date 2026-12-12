@@ -1,9 +1,21 @@
 import { cn } from "assets/lib/utils";
-import { AnimatePresence, motion, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import { useTranslation } from "hooks/useTranslation";
+import { Flame } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 
-import { COMBO_PER_MULTIPLIER, getMultiplierTier, MAX_MULTIPLIER, useMultiplierRose } from "../components/MicHud";
+import {
+  COMBO_PER_MULTIPLIER,
+  getMultiplierTier,
+  MAX_MULTIPLIER,
+  useMultiplierRose,
+} from "../components/MicHud";
 import { useNoteScore } from "../contexts/NoteMatchingContext";
 import { getAccuracyDisplay } from "../hooks/noteMatchingFeedback";
 
@@ -17,7 +29,7 @@ const GAIN_HOLD_MS = 800;
  * fixed size a laptop's "100%" or "×8" stood on a case. Full size from 1920 px.
  * The count-in stands in the same place, at the same size.
  */
-export const STAGE_SCORE_TEXT = "text-[clamp(3rem,4.6vw,5.5rem)]";
+export const STAGE_SCORE_TEXT = "text-[clamp(3rem,min(6vw,11vh),8rem)]";
 export const STAGE_SCORE_BAR = "w-[clamp(3.5rem,5vw,6rem)]";
 
 /** The points of a run of notes, added up while they keep coming. */
@@ -28,7 +40,11 @@ function useRunningGain(score: number) {
   useEffect(() => {
     const points = score - last.current;
     last.current = score;
-    if (points <= 0) return undefined;
+    if (points <= 0) {
+      run.current.until = 0;
+      setGain(null);
+      return undefined;
+    }
     const now = performance.now();
     if (now < run.current.until) run.current.points += points;
     else run.current = { points, id: run.current.id + 1, until: 0 };
@@ -41,16 +57,19 @@ function useRunningGain(score: number) {
 }
 
 /**
- * Stage mode's score: centred over the tab, where the eyes already are. The
- * number counts up instead of jumping; a run of notes adds up into one
- * "+points" that rises into it; the multiplier, on its left, wears its tier's
- * colour over a bar filling toward the next tier; accuracy, on its right, stands
- * over the streak.
+ * The wall shows the multiplier ring and accuracy around the score.
+ * A run of notes adds up into one gain above the score.
  *
  * `split`: a video stands over the tab, and nothing may lie on it — the number
  * goes to the column on its left, the rest to the one on its right.
  */
-export const StageScore = memo(function StageScore({ className, split = false }: { className?: string; split?: boolean }) {
+export const StageScore = memo(function StageScore({
+  className,
+  split = false,
+}: {
+  className?: string;
+  split?: boolean;
+}) {
   const { t } = useTranslation("session");
   const { gameState, sessionAccuracy, sessionStats } = useNoteScore();
   const { score, combo, multiplier } = gameState;
@@ -68,23 +87,34 @@ export const StageScore = memo(function StageScore({ className, split = false }:
   const multiplierRose = useMultiplierRose(multiplier);
   const lit = multiplier > 1;
   const atMax = multiplier >= MAX_MULTIPLIER;
-  const toNext = atMax ? 1 : (combo % COMBO_PER_MULTIPLIER) / COMBO_PER_MULTIPLIER;
+  const toNext = atMax
+    ? 1
+    : (combo % COMBO_PER_MULTIPLIER) / COMBO_PER_MULTIPLIER;
   const accuracy = getAccuracyDisplay(sessionAccuracy, sessionStats);
-  const accuracyText = accuracy.kind === "silent" ? t("hud.no_notes", accuracy.text) : accuracy.text;
+  const accuracyText =
+    accuracy.kind === "silent"
+      ? t("hud.no_notes", accuracy.text)
+      : accuracy.text;
   // The numbers either side of the score. After the size: cn() drops a line height that comes before one.
   const sideNumber = cn(
     "font-teko font-semibold tabular-nums",
-    split ? "text-[3.25rem]" : "text-[clamp(1.75rem,2.7vw,3.25rem)]",
+    split ? "text-[3.25rem]" : "text-[clamp(1.75rem,min(3.2vw,6vh),4rem)]",
     "leading-[0.75]",
   );
 
   const multiplierNumber = (
     <motion.span
       key={multiplier}
-      initial={reduced || !multiplierRose ? false : { scale: 1.4, opacity: 0.5 }}
+      initial={
+        reduced || !multiplierRose ? false : { scale: 1.4, opacity: 0.5 }
+      }
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: "spring", stiffness: 360, damping: 16 }}
-      className={cn(sideNumber, "origin-right justify-self-end", lit ? tier.text : "text-zinc-400")}>
+      className={cn(
+        sideNumber,
+        "origin-right justify-self-end",
+        lit || !split ? tier.text : "text-zinc-400",
+      )}>
       ×{multiplier}
     </motion.span>
   );
@@ -103,7 +133,10 @@ export const StageScore = memo(function StageScore({ className, split = false }:
         animate={{ width: `${Math.max(toNext * 100, 0)}%` }}
         transition={{ type: "spring", stiffness: 240, damping: 30 }}>
         {toNext > 0.15 && (
-          <span aria-hidden className='light-hide absolute inset-x-1.5 top-[3px] h-[3px] rounded-full bg-white/30' />
+          <span
+            aria-hidden
+            className='light-hide absolute inset-x-1.5 top-[3px] h-[3px] rounded-full bg-white/30'
+          />
         )}
       </motion.div>
     </div>
@@ -134,12 +167,20 @@ export const StageScore = memo(function StageScore({ className, split = false }:
   const scoreBlock = (
     <div className='relative'>
       {/* Beside a video the number stands on the tab: nothing fits under it. */}
-      {split && <div className='pointer-events-none absolute inset-x-0 -top-10 flex justify-center'>{gainMark}</div>}
+      {split && (
+        <div className='pointer-events-none absolute inset-x-0 -top-10 flex justify-center'>
+          {gainMark}
+        </div>
+      )}
       <motion.span
         className={cn(
           "block font-teko font-semibold tabular-nums text-zinc-50",
           // In the side column a seven-figure score has to fit a quarter of the window.
-          split ? "text-[clamp(3rem,5.4vw,5.5rem)]" : STAGE_SCORE_TEXT,
+          split
+            ? "text-[clamp(3rem,5.4vw,5.5rem)]"
+            : score >= 1000000
+              ? "text-[clamp(2rem,4.4vw,6rem)]"
+              : STAGE_SCORE_TEXT,
           // After the size: cn() drops a line height that comes before one.
           "leading-[0.75]",
         )}>
@@ -150,20 +191,29 @@ export const StageScore = memo(function StageScore({ className, split = false }:
 
   const accuracyNumber = (
     <span
-      title={accuracy.kind === "value" ? undefined : t(`hud.${accuracy.kind}_hint`, accuracy.hint)}
+      title={
+        accuracy.kind === "value"
+          ? undefined
+          : t(`hud.${accuracy.kind}_hint`, accuracy.hint)
+      }
       className={cn(
         "justify-self-start",
         // "No notes heard" is a sentence, not a number.
-        accuracy.kind === "silent" ? "text-sm font-bold leading-none" : sideNumber,
-        accuracy.color,
+        accuracy.kind === "silent"
+          ? "text-xs font-bold leading-tight"
+          : sideNumber,
+        !split && accuracy.kind === "value" && sessionAccuracy >= 85
+          ? "text-emerald-400"
+          : accuracy.color,
       )}>
       {accuracyText}
     </span>
   );
 
   const streak = (
-    <span className='self-center justify-self-start text-sm leading-none tabular-nums text-zinc-400'>
-      {t("hud.streak")} <span className='font-semibold text-zinc-200'>{combo}</span>
+    <span className='self-center justify-self-start text-sm tabular-nums leading-none text-zinc-400'>
+      {t("hud.streak")}{" "}
+      <span className='font-semibold text-zinc-200'>{combo}</span>
     </span>
   );
 
@@ -180,19 +230,58 @@ export const StageScore = memo(function StageScore({ className, split = false }:
       </div>
     );
   }
-  // The three numbers on one line, what each is heading for under it.
   return (
     <div
       className={cn(
-        "grid grid-cols-[clamp(4rem,6.6vw,8rem)_auto_clamp(4rem,6.6vw,8rem)] items-baseline justify-center gap-x-[clamp(1rem,2vw,2.5rem)] gap-y-3",
+        "flex items-center justify-center gap-[2vw] text-center",
         className,
       )}>
-      {multiplierNumber}
-      {scoreBlock}
-      {accuracyNumber}
-      {multiplierBar}
-      <div className='pointer-events-none relative flex h-3.5 items-center justify-center self-center'>{gainMark}</div>
-      {streak}
+      <div className='relative flex aspect-square w-[clamp(4rem,min(7vw,12vh),8rem)] flex-col items-center justify-center'>
+        <svg
+          aria-hidden
+          className='absolute inset-0 h-full w-full'
+          viewBox='0 0 100 100'
+          fill='none'
+          strokeWidth='6'
+          strokeLinecap='round'>
+          <path
+            d='M 14 77 A 45 45 0 1 1 86 77'
+            stroke='currentColor'
+            className='text-white/15'
+          />
+          <motion.path
+            d='M 14 77 A 45 45 0 1 1 86 77'
+            stroke={tier.from}
+            initial={false}
+            animate={{ pathLength: toNext, opacity: toNext ? 1 : 0 }}
+            transition={{ duration: reduced ? 0 : 0.2 }}
+          />
+        </svg>
+        {multiplierNumber}
+        <span className='absolute bottom-0 text-[clamp(0.7rem,0.95vw,1rem)] text-zinc-300'>
+          {t("hud.multiplier")}
+        </span>
+      </div>
+      <div className='flex min-w-[12vw] flex-col items-center gap-[0.8vh]'>
+        <div className='relative flex h-4 items-center justify-center whitespace-nowrap text-sm text-zinc-300'>
+          {gainMark}
+          {!gain && t("success.score")}
+        </div>
+        {scoreBlock}
+        <div className='flex items-center gap-1.5 text-[clamp(0.875rem,1.3vw,1.625rem)] font-semibold tabular-nums leading-none text-orange-300'>
+          <Flame
+            className='h-[1em] w-[1em] fill-orange-400 text-orange-400'
+            aria-hidden
+          />
+          {combo} {t("hud.streak")}
+        </div>
+      </div>
+      <div className='relative flex aspect-square w-[clamp(4rem,min(7vw,12vh),8rem)] flex-col items-center justify-center'>
+        {accuracyNumber}
+        <span className='absolute bottom-0 text-[clamp(0.7rem,0.95vw,1rem)] text-zinc-300'>
+          {t("success.accuracy")}
+        </span>
+      </div>
     </div>
   );
 });

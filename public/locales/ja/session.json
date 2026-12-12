@@ -700,6 +700,7 @@
     "open": "曲を開く"
   },
   "hud": {
+    "multiplier": "倍率",
     "idle_hint": "最初の音を弾くと正確さが表示されます",
     "silent_hint": "ピッチ検出がまだ音を捉えていません — マイクがギターの音を拾っているか確認してください",
     "no_notes": "音が聴こえません",
@@ -969,6 +970,33 @@
     "mic_off": "マイクなしで弾く",
     "mic_off_detail": "練習時間はちゃんとカウントされます"
   },
+  "start_note": {
+    "setting": "A弦でスタート",
+    "title": "A弦を開放で弾く",
+    "hearing": "A弦を聴き取っています…",
+    "hearing_detail": "そのまま鳴らして",
+    "hearing_short": "Aを聴き取り中…",
+    "start": {
+      "detail": "弾くとスタートします",
+      "short": "開放のAでスタート",
+      "done": "スタート…"
+    },
+    "resume": {
+      "detail": "弾くと再開します",
+      "short": "開放のAで再開",
+      "done": "再開…"
+    },
+    "again": {
+      "detail": "弾くともう一度弾けます",
+      "short": "開放のAでもう一度",
+      "done": "もう一度…"
+    },
+    "retake": {
+      "detail": "弾くと試験をやり直します",
+      "short": "開放のAでやり直す",
+      "done": "やり直し…"
+    }
+  },
   "mic_open_failed": {
     "title": "マイクがオンになりませんでした",
     "action": "入力設定",
@@ -1056,5 +1084,59 @@
     "title": "休憩",
     "over": "いつでもどうぞ",
     "more": "+1分"
+  },
+  "scale_hunt": {
+    "box_label": "{{scale}} · ボックス{{box}}",
+    "box": "ボックス{{box}}",
+    "scales": {
+      "minor_pentatonic": "{{root}}マイナーペンタトニック",
+      "major_pentatonic": "{{root}}メジャーペンタトニック"
+    },
+    "scale_names": {
+      "minor_pentatonic": "マイナーペンタトニック",
+      "major_pentatonic": "メジャーペンタトニック"
+    },
+    "picker": {
+      "scale": "スケール",
+      "key": "キー",
+      "box": "ボックス",
+      "hints": "ヒント",
+      "order": "順番"
+    },
+    "orders": {
+      "any": "自由な順番",
+      "up": "低い音から",
+      "down": "高い音から",
+      "upAndBack": "上って戻る"
+    },
+    "hints": {
+      "all": "全部の音",
+      "roots": "ルートだけ",
+      "none": "ヒントなし"
+    },
+    "learn_title": "ボックスを覚えよう",
+    "learn_hint": "{{count}}音。ルートは{{root}}です。",
+    "hear_box": "ボックスを聴く",
+    "practise": "練習する",
+    "show_box": "ボックスを表示",
+    "find_all": "{{count}}音すべてを見つけよう",
+    "play_all": "{{count}}音すべてを弾こう",
+    "title_up": "低い音から高い音へ",
+    "title_down": "高い音から低い音へ",
+    "title_upAndBack": "上って、また下りる",
+    "hint_any": "順番は自由。自分のペースでどうぞ。",
+    "hint_up": "太いE弦から始めましょう。",
+    "hint_down": "細いe弦から始めましょう。",
+    "hint_upAndBack_up": "まず細いe弦まで上りましょう。",
+    "hint_upAndBack_down": "今度は下りましょう。",
+    "not_in_box": "{{note}}はこのボックスにありません。",
+    "early_lower": "まだです。先にもっと低い音を。",
+    "early_higher": "まだです。先にもっと高い音を。",
+    "solved": "ボックス完了",
+    "solved_hint": "{{count}}音すべてを{{time}}で。",
+    "again": "もう一度",
+    "pays": "正解は{{percent}}%のポイント",
+    "mic_off": "音を弾くにはマイクをオンにしてください。",
+    "turn_on_mic": "マイクをオンにする"
   }
 }

@@ -192,11 +192,10 @@
   },
   "arena": {
     "you": "Du",
-    "record": "Rekord: Phase {{phase}}",
     "your_hp": "HP",
     "sword": "Schwert",
     "poisoned": "Gift — lädt halb so schnell",
-    "streak": "Serie {{count}} · ×{{multiplier}}",
+    "streak": "Serie {{count}}",
     "phase": "Phase {{phase}}",
     "phase_caption": "Phase {{phase}} · {{bpm}} BPM",
     "slam_coming": "Schmetterschlag naht — halte eine Serie von {{streak}}",
@@ -232,7 +231,6 @@
   },
   "result": {
     "title": "Im Netz gefangen",
-    "body": "Dein Lauf endete in Phase {{phase}}.",
     "new_record": "Neuer Rekord",
     "phase": "Erreichte Phase",
     "damage": "Verursachter Schaden",
@@ -267,7 +265,7 @@
     "start_at": "Start bei",
     "skip_note_one": "Überspringt {{count}} Phase — schaff Phase {{phase}}, damit ihre HP in deine Punkte eingehen.",
     "skip_note_other": "Überspringt {{count}} Phasen — schaff Phase {{phase}}, damit ihre HP in deine Punkte eingehen.",
-    "phase_label": "Phase",
+    "record_label": "Rekord: Phase",
     "on_computer": "Kämpfe am Computer",
     "skill": "Chromatische Läufe"
   },
@@ -275,6 +273,7 @@
     "eyebrow": "Phase {{phase}} beginnt",
     "title": "Wähle eine Verbesserung",
     "reroll": "Neu mischen ({{count}})",
+    "take": "Nehmen",
     "owned": "Du hast: {{count}}",
     "counters": "Hilft gegen: {{threat}}",
     "pairs": "Passt zu: {{list}}"
@@ -431,11 +430,9 @@
     "sevenths": "Septakkorde"
   },
   "board": {
-    "now": "Jetzt",
     "first_chord": "Erster Akkord",
     "first_in_one": "Erster Akkord in {{count}} Schlag",
     "first_in_other": "Erster Akkord in {{count}} Schlägen",
-    "then": "Danach",
     "next": "Als Nächstes",
     "next_in_one": "Nächster in {{count}} Schlag",
     "next_in_other": "Nächster in {{count}} Schlägen",

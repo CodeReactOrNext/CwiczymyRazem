@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { getUniformTuningShift } from "utils/audio/tunings";
 
 import { useNoteMatchingContext } from "../contexts/NoteMatchingContext";
-import { huntPositions } from "../hooks/useNoteHunt";
+import { huntPositions, isPromptAnswered } from "../hooks/useNoteHunt";
 import { ClickableFretboard, useShowFullNeck } from "./ClickableFretboard";
 import { DetectionWave } from "./DetectionWave";
 import { HuntOctaveLabel, HuntOctaves } from "./HuntOctaves";
@@ -69,7 +69,9 @@ export function NoteHuntDetector({
   // Prompt mode (Interval Hunt): the card shows a question (root + interval) and
   // the answer note stays hidden until the player plays it.
   const isPrompt = !!customGoalPrompt;
-  const solved = foundOctaves.length >= 1;
+  // The same test that ends the round: a note outside the window gets the
+  // wrong-octave line below instead of the answer.
+  const solved = isPromptAnswered({ octaves, foundOctaves });
   const isRotating = noteHuntSecondsLeft !== null;
 
   // Unit of progress for the success bursts: octaves normally, or "solved once"
@@ -109,16 +111,27 @@ export function NoteHuntDetector({
     },
     [showNotes, regionPositions, foundOctavesKey],
   );
-  const hintLabels = useMemo(
-    () => Object.fromEntries(hintKeys.map(key => [key, targetNote])),
-    [hintKeys, targetNote],
+  // Interval rounds that mark the root: its cells in the window, drawn like the
+  // root the click lessons place, under its name. The answer is never drawn.
+  const rootCells = isPrompt ? customGoalPrompt?.rootCells : undefined;
+  const rootKeys = useMemo(() => rootCells?.map(cell => `${cell.string}-${cell.fret}`) ?? [], [rootCells]);
+  const rootNote = customGoalPrompt?.title;
+  const cellLabels = useMemo(
+    () => ({
+      ...Object.fromEntries(hintKeys.map(key => [key, targetNote])),
+      ...(rootNote ? Object.fromEntries(rootKeys.map(key => [key, rootNote])) : {}),
+    }),
+    [hintKeys, targetNote, rootKeys, rootNote],
   );
   const liveCell = isMatch && detectedOctave !== null
     ? regionPositions.find(p => p.octave === detectedOctave)
     : undefined;
   // Only meaningful where the goal narrows the octaves down — in whole-neck mode
-  // every octave the guitar can produce already counts.
-  const wrongOctave = !isPrompt && !!noteHuntRegion && isMatch && detectedOctave !== null
+  // every octave the guitar can produce already counts, and so it does in an
+  // interval round whose window is only a hint (its octaves are all of them).
+  // The interval rounds show it too: the player has just played the answer, so
+  // naming it gives nothing away, and without it the round silently stays up.
+  const wrongOctave = !!noteHuntRegion && isMatch && detectedOctave !== null
     && octaves.length > 0 && !octaves.includes(detectedOctave);
 
   // The whole neck, every octave: the note, its one instruction, and an equal tile
@@ -414,7 +427,8 @@ export function NoteHuntDetector({
           lastClick={null}
           liveKey={liveCell ? `${liveCell.string}-${liveCell.fret}` : null}
           revealKeys={hintKeys}
-          cellLabels={hintLabels}
+          markedKeys={rootKeys}
+          cellLabels={cellLabels}
           showFullNeck={showFullNeck}
         />
       }

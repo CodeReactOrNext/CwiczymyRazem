@@ -25,6 +25,26 @@ describe("buildTablatureRenderData fingering", () => {
   });
 });
 
+describe("buildTablatureRenderData ties", () => {
+  const data = buildTablatureRenderData([
+    { timeSignature: [4, 4], beats: [{ duration: 2, notes: [{ string: 3, fret: 5 }] }, { duration: 2, notes: [], ties: [{ string: 3, fret: 5 }] }] },
+    { timeSignature: [4, 4], beats: [{ duration: 1, notes: [], ties: [{ string: 3, fret: 5 }] }, { duration: 3, notes: [] }] },
+  ]);
+  const [picked, held, overBar, rest] = data.renderBeats;
+
+  it("draws a beat that holds a note on as sound, not a rest", () => {
+    expect(held.isRest).toBe(false);
+    expect(held.notes).toEqual([]);
+    expect(rest.isRest).toBe(true);
+  });
+
+  it("knows which picked note a tie holds, through the bar line", () => {
+    expect(held.ties[0]).toMatchObject({ string: 3, fret: 5, originKey: picked.notes[0].noteKey, opensBar: false });
+    expect(overBar.ties[0]).toMatchObject({ originKey: picked.notes[0].noteKey, opensBar: true });
+    expect(overBar.ties[0].noteY).toBe(picked.notes[0].noteY);
+  });
+});
+
 describe("buildTablatureRenderData dynamics", () => {
   const bar = (...levels: (number | undefined)[]) =>
     buildTablatureRenderData([

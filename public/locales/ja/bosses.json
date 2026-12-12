@@ -192,11 +192,10 @@
   },
   "arena": {
     "you": "あなた",
-    "record": "記録：フェーズ{{phase}}",
     "your_hp": "HP",
     "sword": "剣",
     "poisoned": "毒 — チャージが半分の速さに",
-    "streak": "連続{{count}} · ×{{multiplier}}",
+    "streak": "連続{{count}}",
     "phase": "フェーズ{{phase}}",
     "phase_caption": "フェーズ{{phase}} · {{bpm}} BPM",
     "slam_coming": "叩きつけが来る — 連続{{streak}}を保とう",
@@ -232,7 +231,6 @@
   },
   "result": {
     "title": "巣に捕まった",
-    "body": "挑戦はフェーズ{{phase}}で終わりました。",
     "new_record": "新記録",
     "phase": "到達フェーズ",
     "damage": "与えたダメージ",
@@ -267,7 +265,7 @@
     "start_at": "開始位置",
     "skip_note_one": "{{count}}フェーズを飛ばします — フェーズ{{phase}}をクリアすると、そのHPがスコアに入ります。",
     "skip_note_other": "{{count}}フェーズを飛ばします — フェーズ{{phase}}をクリアすると、それらのHPがスコアに入ります。",
-    "phase_label": "フェーズ",
+    "record_label": "記録：フェーズ",
     "on_computer": "パソコンで戦おう",
     "skill": "半音のラン"
   },
@@ -275,6 +273,7 @@
     "eyebrow": "フェーズ{{phase}}開始",
     "title": "恩恵を選ぶ",
     "reroll": "引き直し（{{count}}）",
+    "take": "選ぶ",
     "owned": "{{count}}個所持",
     "counters": "対策：{{threat}}",
     "pairs": "相性：{{list}}"
@@ -431,11 +430,9 @@
     "sevenths": "セブンスコード"
   },
   "board": {
-    "now": "今",
     "first_chord": "最初のコード",
     "first_in_one": "{{count}}拍後に最初のコード",
     "first_in_other": "{{count}}拍後に最初のコード",
-    "then": "その次",
     "next": "次",
     "next_in_one": "{{count}}拍後に次",
     "next_in_other": "{{count}}拍後に次",

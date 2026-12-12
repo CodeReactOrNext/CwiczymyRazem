@@ -12,6 +12,9 @@ import type { ReactNode, RefObject } from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { GiMetronome } from "react-icons/gi";
 
+import { StartByNoteCue } from "../startByNote/StartByNoteCue";
+import { useStartByNoteKey } from "../startByNote/useStartByNoteKey";
+
 /**
  * Whether the start gate still stands: until the session's clock has run once,
  * or the player chose to look around first. Once down it stays down for the
@@ -207,6 +210,8 @@ export const StartGate = memo(function StartGate({
 }: StartGateProps) {
   const { t } = useTranslation("session");
   const showLeakNotice = useBackingLeakNotice(micOn);
+  // Over the bar: the gate's Start is the one the A string presses.
+  const startKey = useStartByNoteKey(onStart, { priority: 1 });
 
   return (
     <div
@@ -261,12 +266,20 @@ export const StartGate = memo(function StartGate({
           {/* Called bare: onStart can be the timer's startTimer(delayMs), and the
             click event landing in delayMs started the clock at NaN. */}
           <Button
+            {...startKey.keyProps}
             size='xl'
             onClick={() => onStart()}
             className={cn("font-extrabold", mic && "w-full max-w-xl")}>
             <Play className='fill-current' />
             {t("start_gate.start")}
           </Button>
+          {startKey.isLive && (
+            <StartByNoteCue
+              action='start'
+              phase={startKey.phase}
+              className={cn("w-full", mic ? "max-w-xl" : "max-w-xs")}
+            />
+          )}
           {onPreview ? (
             <div className='flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-zinc-400'>
               {!intro && (

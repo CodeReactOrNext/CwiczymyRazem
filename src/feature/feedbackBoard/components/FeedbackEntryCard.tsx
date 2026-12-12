@@ -23,6 +23,7 @@ import {
   CircleDot,
   CircleSlash,
   Ellipsis,
+  Pencil,
   Tag,
   Trash2,
 } from "lucide-react";
@@ -60,7 +61,12 @@ interface FeedbackEntryCardProps {
   source: "site" | "discord";
   /** Written by whoever opened the thread — GitHub's "Author" tag. */
   isThreadAuthor: boolean;
+  /** Set once its author changed it: an "edited" mark beside the time. */
+  editedAt?: string | null;
+  onEdit?: () => void;
   onDelete?: () => void;
+  /** Shown in place of the text while it is being edited. */
+  editor?: ReactNode;
   /** Under the opening post: where the app was running. */
   footer?: ReactNode;
 }
@@ -72,11 +78,15 @@ export const FeedbackEntryCard = ({
   createdAt,
   source,
   isThreadAuthor,
+  editedAt,
+  onEdit,
   onDelete,
+  editor,
   footer,
 }: FeedbackEntryCardProps) => {
   const { t } = useTranslation("feedback");
   const timeAgo = useTimeAgo();
+  const hasMenu = !editor && (!!onEdit || !!onDelete);
 
   return (
     <article className='rounded-lg bg-zinc-900/40 p-4 sm:p-5'>
@@ -101,8 +111,15 @@ export const FeedbackEntryCard = ({
         <time dateTime={createdAt} className='text-xs text-zinc-400'>
           {timeAgo(createdAt)}
         </time>
+        {editedAt && (
+          <span
+            className='text-xs text-zinc-400'
+            title={t("board.thread.edited_at", { time: timeAgo(editedAt) })}>
+            {t("board.thread.edited")}
+          </span>
+        )}
 
-        {onDelete && (
+        {hasMenu && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -114,18 +131,26 @@ export const FeedbackEntryCard = ({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end'>
-              <DropdownMenuItem
-                onSelect={onDelete}
-                className='gap-2 text-red-400 focus:text-red-300'>
-                <Trash2 className='h-4 w-4' />
-                {t("board.thread.delete_comment")}
-              </DropdownMenuItem>
+              {onEdit && (
+                <DropdownMenuItem onSelect={onEdit} className='gap-2'>
+                  <Pencil className='h-4 w-4' />
+                  {t("board.thread.edit")}
+                </DropdownMenuItem>
+              )}
+              {onDelete && (
+                <DropdownMenuItem
+                  onSelect={onDelete}
+                  className='gap-2 text-red-400 focus:text-red-300'>
+                  <Trash2 className='h-4 w-4' />
+                  {t("board.thread.delete_comment")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
       </header>
 
-      <LinkifiedText text={body} className='mt-3' />
+      {editor || <LinkifiedText text={body} className='mt-3' />}
 
       {footer && (
         <div className='mt-5 flex flex-wrap items-center gap-3'>{footer}</div>

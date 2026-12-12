@@ -63,7 +63,7 @@ const BLOCK_PAD = 4;    // left padding from beat start
 const STAFF_TOP = 62;
 const STEM_TOP_Y = 12;
 // Noteheads sit low in the lane so the stems get a readable length (~19px).
-const RHY_HEAD_Y = STAFF_TOP - 31;
+let RHY_HEAD_Y = STAFF_TOP - 31;
 const RHY_HEAD_R = 4;
 const RHY_STEM_W = 1.1;
 // Picking-direction markers (⊓ / ⋁) sit in the empty strip between the rhythm
@@ -288,6 +288,16 @@ interface NoteRD {
   finger?: number;
 }
 
+/** A note held on from the beat before — see tablatureRenderData. */
+interface TieRD {
+  string: number;
+  noteY: number;
+  fret: number;
+  color: string;
+  originKey?: string;
+  opensBar: boolean;
+}
+
 interface BeatRD {
   offsetX: number;
   duration: number;
@@ -298,6 +308,8 @@ interface BeatRD {
   prevBeamRight: boolean;
   prevBeamRight2: boolean;
   notes: NoteRD[];
+  /** Absent in data built before ties existed. */
+  ties?: TieRD[];
   isRest: boolean;
   tuplet?: number;
   /** Written note value in quarters (a triplet eighth is 0.5); falls back to `duration`. */
@@ -1891,7 +1903,7 @@ function drawChordBox(x: number, w: number, topY: number, bottomY: number, activ
 // column. Each name is painted once into a bitmap at device resolution and only
 // blitted per frame, at whole device pixels, so the text stays exactly as sharp
 // as text drawn straight on the board.
-const CHORD_FONT = "700 20px Inter, sans-serif";
+let CHORD_FONT = "700 20px Inter, sans-serif";
 /** Tall enough for a "j" or a "g". */
 const CHORD_TAG_H = 23;
 /** The part of it over the neck's top edge: what stays out of the dimming, and clear of the cursor. */
@@ -2326,6 +2338,7 @@ function paintFrame(frameStamp?: number) {
   // so a stretched (or shrunk) window shows the same world height (BASE_H).
   const viewW = W / vscale;
   const viewH = H / vscale;
+  const neckBottom = STAFF_TOP + staffSpan() + neckPad();
   // Left inset for the pinned tuning gutter — all scrolling content shifts right
   // by this much so the first notes clear the string-name labels. 0 when no gutter.
   const contentLeft = tuningStrings.length > 0 ? GUTTER_W : 0;
@@ -2566,7 +2579,6 @@ function paintFrame(frameStamp?: number) {
   // read as one more fret. Parity runs on across repetitions so two unwashed
   // bars never meet at the loop seam.
   const neckTop = STAFF_TOP - neckPad();
-  const neckBottom = STAFF_TOP + staffSpan() + neckPad();
   if (showMeasureLines && !hideNotes && measureEndPx.length > 0) {
     ctx.font = BAR_NUMBER_FONT;
     ctx.textAlign = "center";
@@ -2721,7 +2733,7 @@ function paintFrame(frameStamp?: number) {
     const chordTagBefore = chordTagEnd;
     if (beat.chordName && inView && showChordNames) {
       const tagX = beatL + CHORD_TAG_X;
-      const tagY = STAFF_TOP - BLOCK_H / 2 - CHORD_TAG_GAP - CHORD_TAG_H;
+      const tagY = seeThrough ? 29 : STAFF_TOP - BLOCK_H / 2 - CHORD_TAG_GAP - CHORD_TAG_H;
       chordTagEnd = drawChordTag(beat.chordName, tagX, tagY);
       // Beats come in order, so the last one the cursor has reached stands.
       if (reached) currentChordTag = { x: tagX + tileOff, y: tagY, w: chordTagEnd - tagX };
@@ -2944,6 +2956,33 @@ function paintFrame(frameStamp?: number) {
           chordRings = true;
         }
       }
+      // ── Ties — a note held on from the beat before ──────────────────────
+      // Nothing is picked here, so there is no head: the held note's tail runs
+      // on along its string, from where the block before ended to where this
+      // one does. Over a bar line the fret comes again in brackets, as tab
+      // writes it. Played, it keeps its colour if the note it holds was hit.
+      if (beat.ties?.length) {
+        const tieH = toPixel(Math.max(6, Math.round(BLOCK_H * 0.42)));
+        const tieX0 = blockX - BLOCK_PAD - BLOCK_GAP;
+        for (const tie of beat.ties) {
+          const originHit = reached && !!tie.originKey
+            && (!!tileHit[tie.originKey] || !!liveFillOn(liveFills, tie.originKey, tile));
+          const tieDrained = originHit ? 0 : drained;
+          const tieY = toPixel(tie.noteY - tieH / 2);
+          ctx.globalAlpha = TAIL_ALPHA * (seeThrough ? 1 - 0.42 * tieDrained : 1);
+          drawBar(ctx, scale, tieX0, blockX + blockW, tieY, tieH, playedColor(tie.color, tieDrained));
+          ctx.globalAlpha = 1;
+          drawTailGloss(tieX0, blockX + blockW, tieY, isBehind);
+          if (tie.opensBar) {
+            const label = `(${tie.fret})`;
+            drawMark(label, blockX + markWidth(label) / 2, tie.noteY);
+          }
+          // A slur or slide after the held note starts where it stops ringing.
+          const held = stringLastPos.get(tie.noteY);
+          if (held) stringLastPos.set(tie.noteY, { ...held, x: blockX + blockW });
+        }
+      }
+
       // Heads sized for a tail: a chord's, or every note's with tails on.
       const headsOnly = noteTails || isChordBox;
       const pillH = toPixel(BLOCK_H);
@@ -2960,7 +2999,7 @@ function paintFrame(frameStamp?: number) {
         const ghostAlpha = 1.0; // Disabled transparency for ghost notes
         const dynAlpha = hasDynamics && note.dynamics !== undefined ? 0.3 + 0.7 * dyn : 1.0;
         const isMissed = reached && !isHit && !!tileMissed[note.noteKey];
-        const baseAlpha = dynAlpha * ghostAlpha;
+        const baseAlpha = dynAlpha * ghostAlpha * (seeThrough ? 1 - 0.42 * drained : 1);
         // The string's colour, gone once the note was played without a hit.
         const stringColor = isHit ? note.color : playedColor(note.color, drained);
         // Drawn in place of the string's colour for the head, tail and edge.
@@ -4032,8 +4071,8 @@ function paintFrame(frameStamp?: number) {
     }
     // Paused it is simply the board's ink — red read as an error. Learn mode
     // keeps no time, so there it rests on the target in the learn colour.
-    ctx.strokeStyle = isPlaying ? CURSOR_COLOR : isLearning ? withAlpha(learnColor(), 0.6) : withAlpha(inkColor, 0.7);
-    ctx.lineWidth = isLearning ? 2 : 1.5;
+    ctx.strokeStyle = seeThrough && !isLearning ? "#22d3ee" : isPlaying ? CURSOR_COLOR : isLearning ? withAlpha(learnColor(), 0.6) : withAlpha(inkColor, 0.7);
+    ctx.lineWidth = isLearning || seeThrough ? 2 : 1.5;
     // It stops short of the counting row: the count under the cursor is the one
     // being read, and the line struck it through.
     const counting = showCounting && !hideNotes && countRowY() <= BASE_H - 6;
@@ -4049,7 +4088,13 @@ function paintFrame(frameStamp?: number) {
       ctx.clip("evenodd");
     }
     ctx.beginPath();
-    ctx.moveTo(cursorX, 0); ctx.lineTo(cursorX, counting ? countRowY() - CURSOR_COUNT_CLEAR : viewH);
+    if (seeThrough && !lite) {
+      ctx.shadowColor = "#22d3ee";
+      ctx.shadowBlur = 6 * devicePx;
+    }
+    const cursorBottom = seeThrough ? neckBottom : counting ? countRowY() - CURSOR_COUNT_CLEAR : viewH;
+    ctx.moveTo(cursorX, 0);
+    ctx.lineTo(cursorX, cursorBottom);
     ctx.stroke();
     ctx.restore();
     // A marker on top of the line, pointing down it.
@@ -4485,7 +4530,14 @@ self.onmessage = (e: MessageEvent) => {
       if (msg.showTechniqueLabels !== undefined) showTechniqueLabels = msg.showTechniqueLabels;
       if (msg.hitAnimations !== undefined) hitAnimations = msg.hitAnimations;
       if (msg.reportCursor !== undefined) reportCursor = msg.reportCursor;
-      if (msg.seeThrough !== undefined) seeThrough = msg.seeThrough;
+      if (msg.seeThrough !== undefined && msg.seeThrough !== seeThrough) {
+        seeThrough = msg.seeThrough;
+        // Reserve a separate line below the beams on the shorter stage board.
+        RHY_HEAD_Y = seeThrough ? 25 : STAFF_TOP - 31;
+        CHORD_FONT = seeThrough ? "700 15px Inter, sans-serif" : "700 20px Inter, sans-serif";
+        chordTagWidths.clear();
+        chordTagSprites.clear();
+      }
       if (msg.lite !== undefined && msg.lite !== lite) {
         lite = msg.lite;
         resetFramePace(framePace);

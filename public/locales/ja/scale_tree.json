@@ -37,7 +37,9 @@
   "grid": {
     "title": "{{root}} {{scale}}",
     "done": "完了",
-    "key": "キー"
+    "key": "キー",
+    "progress": "ツリーの進捗",
+    "continue": "続ける"
   },
   "shape": {
     "box": "ボックス{{n}}",
@@ -59,18 +61,27 @@
     "ascending_descending": "上昇・下降",
     "intervals_thirds": "3度",
     "intervals_fourths": "4度",
-    "sequence_3_notes": "3音シーケンス",
-    "sequence_4_notes": "4音シーケンス"
+    "sequence_3_notes": "3音ずつ",
+    "sequence_4_notes": "4音ずつ"
   },
   "node": {
     "record": "記録：{{bpm}} BPM",
+    "record_short": "{{bpm}} BPM",
     "reward": "報酬",
     "single_string": "1本の弦",
-    "single_string_cap": "1本の弦"
+    "single_string_cap": "1本の弦",
+    "start": "スタート"
+  },
+  "tooltip": {
+    "unlock": "{{name}}に合格すると解放",
+    "exam": "試験：{{bpm}} BPM",
+    "passed": "合格",
+    "passed_record": "合格・記録 {{bpm}} BPM"
   },
   "reward": {
     "collected": "ボックスの報酬は受け取り済み",
     "collect": "ボックスをクリア — 受け取ろう",
+    "collect_short": "受け取る",
     "left_final": "残り{{count}}つの形 — このボックスでツリーが完成します",
     "left_final_one": "残り1つの形 — このボックスでツリーが完成します",
     "left": "このボックスの残り{{count}}つの形",
@@ -82,6 +93,7 @@
     "frets": "{{low}}〜{{high}}フレット",
     "key_of": "キー：{{root}}",
     "locked": "解放するには、必要なエクササイズを完了してください",
+    "open_node": "{{name}}を開く",
     "practice": "練習",
     "retake": "受け直す",
     "exam": "試験",

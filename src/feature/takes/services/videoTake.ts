@@ -130,8 +130,8 @@ export async function startVideoTake(opts: VideoTakeOptions): Promise<RunningTak
     stopCamera();
     throw new Error("This build cannot encode video");
   }
-  /** The window's picture is filmed: the tab alone, or the tab under the camera. */
-  const filmsPage = !camera || (camera.layout === "tab" && hasBoard);
+  /** The window's picture is filmed: the tab alone, or the tab with the camera. */
+  const filmsPage = !camera || (camera.layout.show === "tab" && hasBoard);
   // A camera later than the guitar's usual schedule pushes the whole take later.
   const transitMs = guitarTransitFor(GUITAR_TRANSIT_MS, camera?.delayMs ?? null);
 

@@ -25,6 +25,8 @@ export const isOpenExercise = (exercise: Exercise): boolean =>
   !exercise.riddleConfig &&
   // Listening quizzes render EarQuizPanel in the player slot.
   !exercise.earQuizConfig &&
+  // Scale Note Hunt renders ScaleHuntPanel.
+  !exercise.scaleHuntConfig &&
   !exercise.customGoal &&
   !exercise.rerollCustomGoal &&
   !exercise.rollHuntTarget &&

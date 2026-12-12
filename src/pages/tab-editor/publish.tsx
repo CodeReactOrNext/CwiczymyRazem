@@ -22,7 +22,9 @@ import {
   clearTabEditorDraft,
   readTabEditorDraft,
   readTabEditorDraftInstrument,
+  readTabEditorDraftTuningId,
 } from "feature/exercisePlan/utils/tabEditorDraft";
+import { resolveTabEditorTuning } from "feature/exercisePlan/utils/tabEditorTuning";
 import { TablatureViewer } from "feature/exercisePlan/views/PracticeSession/components/TablatureViewer";
 import { guitarSkills } from "feature/skills/data/guitarSkills";
 import type { GuitarSkillId } from "feature/skills/skills.types";
@@ -146,6 +148,8 @@ const PublishExercisePage: NextPageWithLayout = () => {
 
   const [tablature, setTablature] = useState<TablatureMeasure[]>([]);
   const [instrument, setInstrument] = useState<Instrument>("guitar");
+  // The tuning picked in the Tab Editor; absent = the instrument's standard.
+  const [tuningId, setTuningId] = useState<string | null>(null);
   // A Guitar Pro upload from the plan creator. The Tab Editor can't open those,
   // so the way back leads to My Exercises instead of an empty grid.
   const [hasGpFile, setHasGpFile] = useState(false);
@@ -172,6 +176,7 @@ const PublishExercisePage: NextPageWithLayout = () => {
     if (draft) {
       setTablature(draft);
       setInstrument(readTabEditorDraftInstrument(editId) ?? "guitar");
+      setTuningId(readTabEditorDraftTuningId(editId));
     }
   }, [router.isReady, editId]);
 
@@ -197,7 +202,10 @@ const PublishExercisePage: NextPageWithLayout = () => {
       setHasGpFile(!!ex.gpFileUrl);
       // Fall back to the saved tablature if the editor draft was lost.
       setTablature((prev) => (prev.length > 0 ? prev : (ex.tablature ?? [])));
-      if (!readTabEditorDraft(editId)) setInstrument(ex.instrument ?? "guitar");
+      if (!readTabEditorDraft(editId)) {
+        setInstrument(ex.instrument ?? "guitar");
+        setTuningId(ex.tuningId ?? null);
+      }
     });
   }, [editId, publishRequested]);
 
@@ -206,6 +214,7 @@ const PublishExercisePage: NextPageWithLayout = () => {
   // stored as no tablature at all, which is what makes the session render the
   // open-exercise panel instead of an empty tab.
   const hasTab = hasTablatureNotes(tablature);
+  const tabTuning = resolveTabEditorTuning(instrument, tuningId);
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -243,6 +252,8 @@ const PublishExercisePage: NextPageWithLayout = () => {
       tablature: hasTab ? tablature : [],
       // Always written, so turning a bass tab back into a guitar one sticks on update.
       instrument,
+      // Same for the tuning: going back to standard has to overwrite a Drop D.
+      tuningId: tabTuning.id,
       isPublic,
     };
 
@@ -442,6 +453,8 @@ const PublishExercisePage: NextPageWithLayout = () => {
                   </div>
                   <p className='text-xs text-zinc-500'>
                     {t("publish.measures_loaded", { count: tablature.length })}
+                    {" · "}
+                    {tabTuning.name} {tabTuning.notation}
                   </p>
                 </div>
               ) : (

@@ -6,6 +6,7 @@ import {
   beatsDurationInQuarters,
   measureDurationInQuarters,
 } from "feature/exercisePlan/utils/measureDuration";
+import { isRestBeat, withTies } from "feature/exercisePlan/utils/tabTies";
 
 /** Triplet grids give durations of 1/3, which never sum to an exact integer. */
 const EPSILON = 1e-6;
@@ -52,8 +53,8 @@ const restBeat = (duration: number): TablatureBeat => ({ notes: [], duration });
  * was — the invariant that lets a bar hold notes longer than one grid step.
  *
  * Growing a beat swallows the steps after it (a half note *is* the following
- * beats), so their notes go with them; growth stops at the bar line, since a
- * note that ran past it would need a tie the model can't express. Shrinking
+ * beats), so their notes go with them; growth stops at the bar line — a note
+ * held past it is tied over (utils/tabTies), not made longer. Shrinking
  * leaves a gap, which comes back as rests.
  */
 function resizeBeatAt(
@@ -133,7 +134,7 @@ export function setBeatsDuration(
   return { ...measure, beats };
 }
 
-/** Strips the notes from `beatIndices`, turning those beats into rests. */
+/** Strips the notes and ties from `beatIndices`, turning those beats into rests. */
 export function restBeatsAt(
   measure: TablatureMeasure,
   beatIndices: number[],
@@ -142,8 +143,8 @@ export function restBeatsAt(
   return {
     ...measure,
     beats: measure.beats.map((beat, beatIdx) =>
-      wanted.has(beatIdx) && beat.notes.length > 0
-        ? { ...beat, notes: [] }
+      wanted.has(beatIdx) && !isRestBeat(beat)
+        ? withTies({ ...beat, notes: [] }, [])
         : beat,
     ),
   };
@@ -186,7 +187,7 @@ function padWithRests(
 ): TablatureMeasure {
   const beats = [...measure.beats];
   const last = beats[beats.length - 1];
-  const growable = !!last && last.notes.length === 0;
+  const growable = !!last && isRestBeat(last);
   if (growable) beats.pop();
   const gap = growable ? last.duration : 0;
 
@@ -213,7 +214,7 @@ function trimTrailingRests(
 
   while (left > EPSILON && beats.length > 0) {
     const last = beats[beats.length - 1];
-    if (last.notes.length > 0) break;
+    if (!isRestBeat(last)) break;
     beats.pop();
     if (last.duration > left + EPSILON) {
       beats.push(

@@ -257,13 +257,15 @@ export const ChordLane = ({ variation, live, current, started, veiled, t, stillA
   const base = live.changeTick + (started ? 0 : 1);
   const changing = started && live.beatsLeft <= 1;
 
+  // Only where a label carries something: the white card is "now" by itself and the
+  // faded one "then" — what is left to say is when, before the run and on the next card.
   const labelOf = (slot: number) => {
     if (slot === 0) {
-      if (started) return t("board.now");
+      if (started) return null;
       return live.beatsLeft > 0 ? t("board.first_in", { count: live.beatsLeft }) : t("board.first_chord");
     }
     if (slot === 1) return started ? t("board.next_in", { count: live.beatsLeft }) : t("board.next");
-    return t("board.then");
+    return null;
   };
 
   return (
@@ -296,7 +298,8 @@ export const ChordLane = ({ variation, live, current, started, veiled, t, stillA
                       : "bg-zinc-800/80 text-zinc-200"
                     : "bg-zinc-800/30 text-zinc-500",
               )}>
-              <p className='flex items-center justify-between gap-2 text-xs tabular-nums opacity-70'>
+              {/* The row stays when the label goes, so the chords line up. */}
+              <p className='flex min-h-4 items-center justify-between gap-2 text-xs tabular-nums opacity-70'>
                 <span className='truncate'>{labelOf(slot)}</span>
                 {landed && <Check className='h-4 w-4 shrink-0' aria-label={t("board.landed")} />}
               </p>
@@ -352,7 +355,8 @@ export const ChangesBoard = ({ boss }: { boss: BossDefinition }) => {
     : t("board.scale_for", { chord });
 
   return (
-    <div className='absolute inset-0 z-20 flex flex-col gap-3 overflow-hidden rounded-lg bg-zinc-900 px-5 py-4 text-left'>
+    // The tab's corner keys stay over the board; its bottom leaves them the room the tab asks for.
+    <div className='absolute inset-0 z-20 flex flex-col gap-3 overflow-hidden rounded-lg bg-zinc-900 px-5 pb-[var(--tab-keys-room,1rem)] pt-4 text-left'>
       <ChordLane variation={variation} live={live} current={current} started={started} veiled={veiled} t={t} />
 
       <div className='flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-2'>

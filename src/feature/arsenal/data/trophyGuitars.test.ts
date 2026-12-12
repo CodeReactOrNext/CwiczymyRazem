@@ -11,6 +11,7 @@ import {
 } from "feature/arsenal/data/guitarDefinitions";
 import {
   isTrophyGuitar,
+  OPEN_ROADMAP_REWARD_GUITARS,
   ROADMAP_TROPHY_GUITARS,
   TROPHY_GUITAR_IDS,
 } from "feature/arsenal/data/trophyGuitars";
@@ -69,6 +70,23 @@ describe("roadmap trophy guitars", () => {
         `${rarity} pool is empty`,
       ).toBeGreaterThan(0);
     });
+  });
+
+  it("drops the opened artist Mythics while their roadmaps still award them", () => {
+    const rewards = new Set(Object.values(ROADMAP_TROPHY_GUITARS));
+    OPEN_ROADMAP_REWARD_GUITARS.forEach((id) => {
+      expect(rewards.has(id), `${id} is a roadmap reward`).toBe(true);
+      expect(isTrophyGuitar(id), `${id} is still exclusive`).toBe(false);
+      expect(
+        DROPPABLE_GUITARS.some((guitar) => guitar.id === id),
+        `${id} cannot drop`,
+      ).toBe(true);
+    });
+    // The skill roadmaps keep theirs to themselves.
+    expect(TROPHY_GUITAR_IDS.size).toBe(
+      rewards.size - OPEN_ROADMAP_REWARD_GUITARS.size,
+    );
+    expect(TROPHY_GUITAR_IDS.size).toBeGreaterThan(0);
   });
 
   it("never features a trophy in the rotating Featured pool", () => {

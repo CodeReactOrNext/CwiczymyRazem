@@ -162,10 +162,11 @@ describe("riff.quest MCP server", () => {
   // also takes the review, and a checkpoint its six questions), then from
   // 49.5k for the syllabus on the save and the tempo ceiling in the exercise
   // list (~0.4k), then from 50k for choosing and changing a roadmap's
-  // visibility (~0.9k).
+  // visibility (~0.9k), then from 51.5k for a note's finger and tie in the
+  // tab format the tab tools share (~0.5k).
   it("keeps the tool list within its size budget", async () => {
     const { tools } = await client.listTools();
-    expect(JSON.stringify({ tools }).length).toBeLessThanOrEqual(51_000);
+    expect(JSON.stringify({ tools }).length).toBeLessThanOrEqual(52_500);
   });
 
   it("refuses arguments a tool doesn't take", async () => {

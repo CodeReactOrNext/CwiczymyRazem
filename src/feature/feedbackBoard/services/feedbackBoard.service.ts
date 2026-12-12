@@ -70,6 +70,18 @@ export const deleteFeedbackThread = (number: number) =>
     action: "delete",
   });
 
+export const editFeedbackThread = (
+  number: number,
+  input: { title: string; body: string },
+) => post<FeedbackThread>("/api/feedback-board/edit", { number, ...input });
+
+export const editFeedbackComment = (
+  number: number,
+  entryId: string,
+  body: string,
+) =>
+  post<FeedbackThread>("/api/feedback-board/edit", { number, entryId, body });
+
 export const deleteFeedbackComment = (number: number, entryId: string) =>
   post<FeedbackThread>("/api/feedback-board/delete-comment", {
     number,

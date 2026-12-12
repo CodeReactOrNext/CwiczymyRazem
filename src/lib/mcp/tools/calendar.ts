@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { communityToExercise } from "feature/communityExercises/utils/communityToExercise";
+import { EXERCISE_PLANS_COLLECTION } from "feature/exercisePlan/services/constants";
+import type { Exercise } from "feature/exercisePlan/types/exercise.types";
 import type {
   CalendarDays,
   CalendarItem,
@@ -11,6 +13,7 @@ import {
   MAX_SLOT_MINUTES,
   MIN_SLOT_MINUTES,
   newItemId,
+  planToSlot,
 } from "feature/practiceCalendar/utils/calendarItems";
 import {
   parseDays,
@@ -94,6 +97,12 @@ const slotInput = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("plan"),
+      planId: docId().describe("From riffquest_list_my_plans"),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("custom"),
       title: z.string().min(1).max(80),
       minutes: minutesInput,
@@ -127,6 +136,7 @@ const slotView = (item: CalendarItem) => {
     ...(item.song && { artist: item.song.artist, songId: item.song.id }),
     ...(item.song && item.songMode && { mode: item.songMode }),
     ...(item.exerciseId && { exerciseId: item.exerciseId }),
+    ...(item.planId && { planId: item.planId }),
     ...(item.kind === "goal" && item.bpm && { bpm: item.bpm }),
     ...(item.note && { note: item.note }),
     area: item.area,
@@ -164,6 +174,23 @@ export function registerCalendarTools(server: McpServer, context: McpContext) {
     label: string,
   ): Promise<SlotPlan> {
     if (slot.type === "keep") return slot;
+    if (slot.type === "plan") {
+      const plan = (
+        await firestore.collection(EXERCISE_PLANS_COLLECTION).doc(slot.planId).get()
+      ).data();
+      const exercises = (plan?.exercises ?? []) as Exercise[];
+      if (!plan || plan.userId !== uid || exercises.length === 0) {
+        throw new McpToolError(
+          `${label}: no plan "${slot.planId}" of yours with items — see riffquest_list_my_plans.`,
+        );
+      }
+      const { id: _id, auto: _auto, done: _done, ...draft } = planToSlot({
+        id: slot.planId,
+        title: String(plan.title ?? ""),
+        exercises,
+      });
+      return { type: "new", draft };
+    }
     if (slot.type === "custom") {
       const note = slot.note?.trim();
       return {
@@ -292,7 +319,7 @@ export function registerCalendarTools(server: McpServer, context: McpContext) {
     "riffquest_set_calendar_days",
     {
       title: "Plan calendar days",
-      description: `Replaces the slots on up to ${MAX_DAYS_PER_WRITE} calendar days (other days stay; [] clears one). A slot playing what the day had keeps its tick; {type:"keep", slotId} keeps one as is, e.g. a goal slot. Changed days stop repeating with linked days. Up to ${CALENDAR_DAYS_AHEAD} days ahead.`,
+      description: `Replaces the slots on up to ${MAX_DAYS_PER_WRITE} calendar days (other days stay; [] clears one). A slot playing what the day had keeps its tick; {type:"keep", slotId} keeps one as is, e.g. a goal slot; {type:"plan"} is a whole plan as one slot. Changed days stop repeating with linked days. Up to ${CALENDAR_DAYS_AHEAD} days ahead.`,
       inputSchema: strictInput({
         days: z
           .array(

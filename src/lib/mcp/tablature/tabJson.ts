@@ -2,7 +2,9 @@ import type {
   TablatureBeat,
   TablatureMeasure,
   TablatureNote,
+  TiedNote,
 } from "feature/exercisePlan/types/exercise.types";
+import { isFretFinger } from "feature/exercisePlan/utils/importedTabNote";
 import { tabStringNames } from "utils/audio/tunings";
 import { z } from "zod";
 
@@ -86,6 +88,17 @@ const noteSchema = z
     slideIn: z.enum(SLIDES_IN).optional(),
     slideOut: z.enum(SLIDES_OUT).optional(),
     harmonic: z.enum(HARMONICS).optional(),
+    finger: z
+      .number()
+      .int()
+      .min(1)
+      .max(4)
+      .optional()
+      .describe("Fretting finger, 1 = index … 4 = pinky"),
+    tie: z
+      .literal(true)
+      .optional()
+      .describe("Held on from the same fret before, not picked again"),
   })
   .strict();
 
@@ -149,8 +162,20 @@ function noteToStored(note: NoteJson): TablatureNote {
   if (note.slideIn) stored.slideIn = SLIDES_IN.indexOf(note.slideIn) + 1;
   if (note.slideOut) stored.slideOut = SLIDES_OUT.indexOf(note.slideOut) + 1;
   if (note.harmonic) stored.harmonicType = HARMONICS.indexOf(note.harmonic) + 1;
+  if (isFretFinger(note.finger)) stored.finger = note.finger;
   return stored;
 }
+
+/** Whether a note carries what only a played note can. A tied one isn't played: it has its string and fret, and nothing else. */
+const playedOnly = (note: NoteJson): boolean =>
+  !!(
+    note.techniques?.length ||
+    note.bend ||
+    note.slideIn ||
+    note.slideOut ||
+    note.harmonic ||
+    note.finger
+  );
 
 /**
  * The tab as the app stores it, plus the problems only this format can have
@@ -190,13 +215,25 @@ export function tabToMeasures(tab: TabJson): {
         const written =
           NOTE_VALUES[beat.duration] *
           DOT_FACTORS[(beat.dots ?? 0) as 0 | 1 | 2];
+        const listed = beat.rest ? [] : (beat.notes ?? []);
+        if (listed.some((note) => note.tie && playedOnly(note))) {
+          issues.push({
+            ...at,
+            message:
+              "a tied note is held, not played — give it only string, fret and tie: true; its techniques and finger belong on the note it holds",
+          });
+        }
+        const ties: TiedNote[] = listed
+          .filter((note) => note.tie)
+          .map((note) => ({ string: note.string, fret: note.fret }));
         const stored: TablatureBeat = {
           duration:
             beat.tuplet && tupletOf
               ? (written * tupletOf) / beat.tuplet
               : written,
-          notes: beat.rest ? [] : (beat.notes ?? []).map(noteToStored),
+          notes: listed.filter((note) => !note.tie).map(noteToStored),
         };
+        if (ties.length > 0) stored.ties = ties;
         if (beat.tuplet && tupletOf) stored.tuplet = beat.tuplet;
         if (beat.pick) stored.pickStroke = beat.pick;
         if (beat.chord) stored.chordName = beat.chord;
@@ -284,6 +321,7 @@ function noteToJson(note: TablatureNote): NoteJson {
     ...(note.harmonicType && HARMONICS[note.harmonicType - 1]
       ? { harmonic: HARMONICS[note.harmonicType - 1] }
       : {}),
+    ...(note.finger ? { finger: note.finger } : {}),
   };
 }
 
@@ -307,8 +345,17 @@ export function measuresToTab(measures: TablatureMeasure[]): TabJson {
         beats: measure.beats.map(
           (beat): BeatJson => ({
             ...writtenValue(beat),
-            ...(beat.notes?.length
-              ? { notes: beat.notes.map(noteToJson) }
+            ...(beat.notes?.length || beat.ties?.length
+              ? {
+                  notes: [
+                    ...(beat.notes ?? []).map(noteToJson),
+                    ...(beat.ties ?? []).map((tie) => ({
+                      string: tie.string,
+                      fret: tie.fret,
+                      tie: true as const,
+                    })),
+                  ],
+                }
               : { rest: true as const }),
             ...(beat.pickStroke ? { pick: beat.pickStroke } : {}),
             ...(beat.chordName ? { chord: beat.chordName } : {}),

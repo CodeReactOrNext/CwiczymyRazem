@@ -320,6 +320,9 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
     </>
   ) : undefined;
 
+  // A plan song carries its cover, while the song practice page uses imageUrl.
+  const stageCover = p.currentExercise.songData?.coverUrl ?? (p.plan.song ? p.currentExercise.imageUrl ?? undefined : undefined);
+
   return (
     <div
       // Hides MobileBottomNav on tablets, see globals.css.
@@ -332,8 +335,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
         <StageRoom
           title={p.currentExercise.songData?.title ?? p.currentExercise.title}
           bpm={p.effectiveBpm}
-          // A song from the plan carries its cover; the song practice page puts it in imageUrl.
-          coverUrl={p.currentExercise.songData?.coverUrl ?? (p.plan.song ? p.currentExercise.imageUrl ?? undefined : undefined)}
+          coverUrl={stageCover}
           isPlaying={p.isPlaying}
           live={p.isMicEnabled}
           belowTitlebar={isElectron}
@@ -439,6 +441,7 @@ export const DesktopSessionView = React.memo(function DesktopSessionView(p: Desk
                     isVideoRun={isVideoRun}
                     songSectionMapSlot={p.songSectionMapSlot}
                     stage={stage}
+                    stageHasCover={!!stageCover}
                     onEnterStage={stageAvailable ? enterStage : undefined}
                     obscured={p.setupOpen}
                     runPanel={onBreak ? undefined : p.verdict?.panel}

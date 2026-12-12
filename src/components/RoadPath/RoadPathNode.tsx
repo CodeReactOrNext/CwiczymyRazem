@@ -1,6 +1,7 @@
 import { cn } from "assets/lib/utils";
-import { m } from "framer-motion";
 import type { CSSProperties, ReactNode, Ref } from "react";
+
+import { StartTag } from "./StartTag";
 
 /**
  * What a stop on a road is:
@@ -110,16 +111,7 @@ export const RoadPathNode = ({
 
   return (
     <div className='relative flex flex-col items-center'>
-      {startLabel && (
-        <m.span
-          aria-hidden
-          className='absolute -top-10 z-20 whitespace-nowrap rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-950'
-          animate={{ y: [0, -5, 0] }}
-          transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}>
-          {startLabel}
-          <span className='absolute -bottom-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 bg-zinc-100' />
-        </m.span>
-      )}
+      {startLabel && <StartTag label={startLabel} />}
       <div
         className={cn(
           "rounded-full transition-colors",

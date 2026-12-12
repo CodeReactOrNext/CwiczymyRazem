@@ -78,6 +78,8 @@ export interface FeedbackEntry {
   closeReason?: FeedbackCloseReason | null;
   /** For "relabeled": the label it moved to. */
   kind?: FeedbackKind;
+  /** A comment its author changed after posting: when they last did. */
+  editedAt?: string;
 }
 
 export interface FeedbackThread extends FeedbackThreadSummary {
@@ -85,12 +87,16 @@ export interface FeedbackThread extends FeedbackThreadSummary {
   /** Where the app was when a bug was filed ("Desktop 0.2.17 · Windows"). */
   client: string | null;
   entries: FeedbackEntry[];
+  /** When its author last changed the title or the text; null if never. */
+  editedAt: string | null;
   /** The Discord post, once the bot has opened it. */
   discordUrl: string | null;
   /** Who liked it, site +1s first. */
   likers: FeedbackLiker[];
   /** The viewer may close and reopen it: its author, or the owner. */
   canClose: boolean;
+  /** The viewer wrote it on the site, so may fix its title and text. */
+  canEdit: boolean;
   /** The viewer is the owner: relabel and delete too. */
   canModerate: boolean;
 }

@@ -37,6 +37,8 @@ import {
   deleteFeedbackMessage,
   deleteFeedbackPost,
   DISCORD_EMPTY_BODY,
+  editFeedbackMessage,
+  editFeedbackPost,
   type FeedbackDiscordContext,
   type FeedbackDiscordLiker,
   type FeedbackDiscordThread,
@@ -218,6 +220,7 @@ export const toEntry = (id: string, data: DocumentData): FeedbackEntry => ({
   createdAt: iso(data.createdAt),
   ...(isCloseReason(data.closeReason) ? { closeReason: data.closeReason } : {}),
   ...(isKind(data.kind) ? { kind: data.kind } : {}),
+  ...(data.editedAt ? { editedAt: iso(data.editedAt) } : {}),
 });
 
 const discordOf = (data: DocumentData): FeedbackDiscordThread | null =>
@@ -238,6 +241,19 @@ export const canCloseThread = (
   if (data.authorUid !== viewer.uid) return false;
   return data.status !== "closed" || data.closedByUid === viewer.uid;
 };
+
+/**
+ * Only its author changes what somebody wrote, and only what was written on
+ * the site: a post or reply from Discord has its original there, which the
+ * bot cannot edit. The owner moderates by deleting, never by rewording.
+ */
+export const canEditFeedbackPost = (
+  viewer: { uid: string },
+  data: DocumentData,
+): boolean =>
+  data.source !== "discord" &&
+  typeof data.authorUid === "string" &&
+  data.authorUid === viewer.uid;
 
 /**
  * Whether closing a thread pays its author: closed as completed, an account to
@@ -558,9 +574,11 @@ export async function readFeedbackThread(
     body: data.body ?? "",
     client: data.client ?? null,
     entries: timeline,
+    editedAt: data.editedAt ? iso(data.editedAt) : null,
     discordUrl: discord ? feedbackDiscordUrl(discord) : null,
     likers: await readLikers(data),
     canClose: canCloseThread(session, data),
+    canEdit: canEditFeedbackPost(session, data),
     canModerate: session.isOwner,
   };
 }
@@ -995,6 +1013,91 @@ export async function setFeedbackStatus(
         ...(changed.paid ? { tokens: FEEDBACK_DONE_REWARD_TOKENS } : {}),
       });
     }
+  }
+
+  return readFeedbackThread(session, number);
+}
+
+/**
+ * Its author fixes a thread's title and text. Not a new event in the timeline
+ * and not activity on the board — the thread keeps its place — just the
+ * "edited" mark, and the Discord post brought up to date.
+ */
+export async function editFeedbackThread(
+  session: PlayerSession,
+  number: number,
+  input: Record<string, unknown>,
+): Promise<FeedbackThread> {
+  const title = requireText(input.title, FEEDBACK_TITLE_MAX);
+  const body = requireText(input.body, FEEDBACK_BODY_MAX);
+
+  const edited = await firestore.runTransaction(async (tx: Transaction) => {
+    const snap = await tx.get(threadRef(number));
+    if (!snap.exists) throw new FeedbackError("NOT_FOUND");
+    const data = snap.data() ?? {};
+    if (!canEditFeedbackPost(session, data)) {
+      throw new FeedbackError("FORBIDDEN");
+    }
+    if (data.title === title && data.body === body) return null;
+
+    tx.update(threadRef(number), {
+      title,
+      body,
+      editedAt: FieldValue.serverTimestamp(),
+    });
+    return data;
+  });
+
+  const discord = edited ? discordOf(edited) : null;
+  if (edited && discord) {
+    await editFeedbackPost(
+      discord,
+      postInput(number, { ...edited, title, body }),
+      edited.title !== title,
+    );
+  }
+
+  return readFeedbackThread(session, number);
+}
+
+/** Its author fixes a comment, on Discord too when the site put it there. */
+export async function editFeedbackComment(
+  session: PlayerSession,
+  number: number,
+  entryId: unknown,
+  rawBody: unknown,
+): Promise<FeedbackThread> {
+  if (typeof entryId !== "string" || !entryId) {
+    throw new FeedbackError("BAD_INPUT");
+  }
+  const body = requireText(rawBody, FEEDBACK_COMMENT_MAX);
+  const entryRef = entriesRef(number).doc(entryId);
+
+  const edited = await firestore.runTransaction(async (tx: Transaction) => {
+    const [thread, entry] = await Promise.all([
+      tx.get(threadRef(number)),
+      tx.get(entryRef),
+    ]);
+    if (!thread.exists || !entry.exists) throw new FeedbackError("NOT_FOUND");
+    const entryData = entry.data() ?? {};
+    if ((entryData.type ?? "comment") !== "comment") {
+      throw new FeedbackError("BAD_INPUT");
+    }
+    if (!canEditFeedbackPost(session, entryData)) {
+      throw new FeedbackError("FORBIDDEN");
+    }
+    if (entryData.body === body) return null;
+
+    tx.update(entryRef, { body, editedAt: FieldValue.serverTimestamp() });
+    return { thread: thread.data() ?? {}, entry: entryData };
+  });
+
+  const discord = edited ? discordOf(edited.thread) : null;
+  if (edited && discord && typeof edited.entry.discordMessageId === "string") {
+    await editFeedbackMessage(discord, edited.entry.discordMessageId, number, {
+      body,
+      author: authorOf(edited.entry),
+    });
   }
 
   return readFeedbackThread(session, number);

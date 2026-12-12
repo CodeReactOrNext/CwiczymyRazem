@@ -117,12 +117,15 @@ export const CalendarItemRow = ({
               {done ? t("item.undo_done") : t("item.mark_done")}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            onSelect={onChangeLength}
-            className='gap-2.5 rounded-lg py-2 focus:bg-zinc-800'>
-            <Timer className='h-4 w-4 text-zinc-400' />
-            {t("item.change_length")}
-          </DropdownMenuItem>
+          {/* A routine plays at the lengths it has in the routine. */}
+          {item.kind !== "plan" && (
+            <DropdownMenuItem
+              onSelect={onChangeLength}
+              className='gap-2.5 rounded-lg py-2 focus:bg-zinc-800'>
+              <Timer className='h-4 w-4 text-zinc-400' />
+              {t("item.change_length")}
+            </DropdownMenuItem>
+          )}
           {href && (
             <DropdownMenuItem
               asChild

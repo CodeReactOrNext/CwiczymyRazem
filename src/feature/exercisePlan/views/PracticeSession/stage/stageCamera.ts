@@ -10,10 +10,10 @@
 /** Distance from the eye to the picture plane, shared by every perspective box. */
 export const STAGE_PERSPECTIVE = "90vw";
 /** Where the eye looks, as a share of the viewport — the horizon of the room. */
-export const STAGE_ORIGIN = "50% 40%";
+export const STAGE_ORIGIN_Y = 0.34;
 /** The two above as numbers, for the WebGL camera of the 3D tab. */
 export const STAGE_PERSPECTIVE_VW = 90;
-export const STAGE_ORIGIN_Y = 0.4;
+export const STAGE_ORIGIN = "50% " + STAGE_ORIGIN_Y * 100 + "%";
 
 /** How far the eye moves and turns at the edge of the screen (aim = ±1). */
 const SHIFT_X_VW = 4;

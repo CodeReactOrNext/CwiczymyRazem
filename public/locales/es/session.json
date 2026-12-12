@@ -630,6 +630,7 @@
     "open": "Abrir canción"
   },
   "hud": {
+    "multiplier": "Multiplicador",
     "idle_hint": "La precisión aparece tras tu primera nota",
     "silent_hint": "La detección aún no ha reconocido ninguna nota: comprueba que el micrófono oye tu guitarra",
     "no_notes": "No se oyen notas",
@@ -889,6 +890,33 @@
     "mic_off": "Tocar sin micrófono",
     "mic_off_detail": "Tu tiempo de práctica cuenta igual"
   },
+  "start_note": {
+    "setting": "Empezar tocando La",
+    "title": "Toca la cuerda La al aire",
+    "hearing": "Se oye la cuerda La…",
+    "hearing_detail": "Déjala sonar",
+    "hearing_short": "Se oye La…",
+    "start": {
+      "detail": "para empezar",
+      "short": "La al aire para empezar",
+      "done": "Empezamos…"
+    },
+    "resume": {
+      "detail": "para seguir",
+      "short": "La al aire para seguir",
+      "done": "Seguimos…"
+    },
+    "again": {
+      "detail": "para tocarlo otra vez",
+      "short": "La al aire para repetir",
+      "done": "Otra vez…"
+    },
+    "retake": {
+      "detail": "para repetir el examen",
+      "short": "La al aire para repetir",
+      "done": "Otra vez…"
+    }
+  },
   "mic_open_failed": {
     "title": "El micrófono no se activó",
     "action": "Configurar entrada",
@@ -1001,5 +1029,59 @@
     "title": "Pausa",
     "over": "Cuando quieras",
     "more": "+1 min"
+  },
+  "scale_hunt": {
+    "box_label": "{{scale}} · Caja {{box}}",
+    "box": "Caja {{box}}",
+    "scales": {
+      "minor_pentatonic": "{{root}} pentatónica menor",
+      "major_pentatonic": "{{root}} pentatónica mayor"
+    },
+    "scale_names": {
+      "minor_pentatonic": "Pentatónica menor",
+      "major_pentatonic": "Pentatónica mayor"
+    },
+    "picker": {
+      "scale": "Escala",
+      "key": "Tonalidad",
+      "box": "Caja",
+      "hints": "Pistas",
+      "order": "Orden"
+    },
+    "orders": {
+      "any": "Cualquier orden",
+      "up": "De grave a agudo",
+      "down": "De agudo a grave",
+      "upAndBack": "Subir y bajar"
+    },
+    "hints": {
+      "all": "Todas las notas",
+      "roots": "Solo raíces",
+      "none": "Sin pistas"
+    },
+    "learn_title": "Aprende la caja",
+    "learn_hint": "{{count}} notas. Las raíces son {{root}}.",
+    "hear_box": "Escuchar la caja",
+    "practise": "Practicar",
+    "show_box": "Mostrar la caja",
+    "find_all": "Encuentra las {{count}} notas",
+    "play_all": "Toca las {{count}} notas",
+    "title_up": "De grave a agudo",
+    "title_down": "De agudo a grave",
+    "title_upAndBack": "Subir y volver a bajar",
+    "hint_any": "En cualquier orden, a tu ritmo.",
+    "hint_up": "Empieza en la cuerda gruesa, la E.",
+    "hint_down": "Empieza en la cuerda fina, la e.",
+    "hint_upAndBack_up": "Primero sube hasta la cuerda fina, la e.",
+    "hint_upAndBack_down": "Ahora vuelve a bajar.",
+    "not_in_box": "{{note}} no está en esta caja.",
+    "early_lower": "Todavía no. Primero una nota más grave.",
+    "early_higher": "Todavía no. Primero una nota más aguda.",
+    "solved": "Caja encontrada",
+    "solved_hint": "Las {{count}} en {{time}}.",
+    "again": "Otra vez",
+    "pays": "Cada acierto vale el {{percent}} %",
+    "mic_off": "Activa el micrófono para tocar las notas.",
+    "turn_on_mic": "Activar el micrófono"
   }
 }

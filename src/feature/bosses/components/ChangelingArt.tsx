@@ -17,7 +17,7 @@ interface ChangelingArtProps {
   biteTick?: number;
   /** Bumped when a rush lands — it drops and its orbs flare. */
   slamTick?: number;
-  /** A rush is coming: it rises with its hands raised. */
+  /** A rush is coming: it rises with its hands raised, its eyes the orange of what hurts. */
   windup?: boolean;
   /** A rush is under way: the whole changeling flickers. */
   quaking?: boolean;
@@ -62,6 +62,7 @@ const CSS = `
 .cg-orb { transition: opacity 300ms, stroke 400ms; }
 .cg-drop { transition: transform 500ms cubic-bezier(0.22,1,0.36,1), opacity 500ms; }
 .cg-lost { transform: translateY(70px) rotate(var(--cg-tumble)); opacity: 0; }
+.cg-windup { --cg-eye: #fb923c; }
 .cg-windup .cg-body { transform: translateY(-14px); transition-duration: 300ms; }
 .cg-windup .cg-hand { transform: rotate(-28deg) translateY(-16px); }
 .cg-quaking .cg-float { animation: cg-flicker 0.14s linear infinite; }
@@ -72,7 +73,7 @@ const CSS = `
 .cg-defeated .cg-hand { transform: rotate(14deg) translateY(18px); }
 .cg-victorious .cg-hand { transform: rotate(-20deg) translateY(-8px); }
 .cg-hitstop, .cg-hitstop * { animation-play-state: paused !important; }
-.cg-exposed .cg-orb { animation: cg-expose 0.45s ease-in-out infinite alternate; }
+.cg-exposed .cg-orb { animation: cg-expose 0.9s ease-in-out infinite alternate; }
 @keyframes cg-expose { from { stroke: var(--cg-mark); } to { stroke: #f4f4f5; } }
 @keyframes cg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes cg-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(3deg); } }

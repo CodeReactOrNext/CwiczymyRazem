@@ -43,6 +43,7 @@ type ModeSource = Pick<
   | "tablature"
   | "strummingPatterns"
   | "noteHuntConfig"
+  | "scaleHuntConfig"
   | "earQuizConfig"
   | "riddleConfig"
   | "noGuitarNeeded"
@@ -63,7 +64,7 @@ export const getExerciseModes = (exercise: ModeSource): PracticeMode[] => {
   if (exercise.metronomeSpeed) modes.push("bpm");
   if (exercise.tablature?.length) modes.push("tab");
   if (exercise.strummingPatterns?.length) modes.push("strum");
-  if (exercise.noteHuntConfig) modes.push("fretboard");
+  if (exercise.noteHuntConfig || exercise.scaleHuntConfig) modes.push("fretboard");
   if (exercise.earQuizConfig) modes.push("ear");
   if (exercise.riddleConfig) modes.push("open");
 

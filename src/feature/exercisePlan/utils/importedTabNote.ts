@@ -25,6 +25,10 @@ const NUMBER_FIELDS = [
   "slideOut",
 ] as const satisfies readonly (keyof TablatureNote)[];
 
+/** A fretting-hand finger as the tab marks it: 1 = index … 4 = pinky. */
+export const isFretFinger = (value: unknown): value is NonNullable<TablatureNote["finger"]> =>
+  value === 1 || value === 2 || value === 3 || value === 4;
+
 const isBendCurve = (value: unknown): value is BendPoint[] =>
   Array.isArray(value) &&
   value.every(
@@ -52,8 +56,6 @@ export function importedTabNote(raw: Record<string, unknown>): TablatureNote {
     if (typeof value === "number" && Number.isFinite(value)) note[field] = value;
   }
   if (isBendCurve(raw.bendCurve)) note.bendCurve = raw.bendCurve;
-  if (raw.finger === 1 || raw.finger === 2 || raw.finger === 3 || raw.finger === 4) {
-    note.finger = raw.finger;
-  }
+  if (isFretFinger(raw.finger)) note.finger = raw.finger;
   return note;
 }

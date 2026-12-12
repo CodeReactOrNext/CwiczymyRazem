@@ -8,6 +8,7 @@ import { applySinkId } from "utils/applyAudioSinkId";
 
 import { isMobileDevice } from "../../components/Metronome/utils/deviceDetection";
 import type { TablatureBeat, TablatureNote, TabTrackType } from "../../types/exercise.types";
+import { tiedLengths } from "../../utils/tabTies";
 import { createTempoRulerFromMeasures } from "../../views/PracticeSession/hooks/tempoBeatClock";
 import { BASS_STRING_MIDI, MAIN_TRACK_BOOST } from "./audio.constants";
 import { createGuitarRoom, createGuitarToneInput, GUITAR_ROOM_SEND, strumDelays } from "./guitarTone";
@@ -130,6 +131,8 @@ export const useTablatureAudio = ({
     warpedOffsets:   number[];
     /** Each beat's sounding length in warped beats, so a note in a fast bar is shorter. */
     warpedDurations: number[];
+    /** How many warped beats longer a note rings for the ties after it (utils/tabTies). */
+    tiedOn:        Map<TablatureNote, number>;
     totalDuration: number;
     loopStartIdx:  number;
     loopStartOff:  number;
@@ -177,6 +180,7 @@ export const useTablatureAudio = ({
 
       trackDataRef.current[track.id] = {
         flattened, warpedOffsets, warpedDurations, totalDuration: ruler.toWarped(cursor),
+        tiedOn: tiedLengths(flattened, warpedDurations),
         loopStartIdx, loopStartOff, loopDuration: loopEndOff - loopStartOff,
         loopEndIdx, loopEndOff,
       };
@@ -503,8 +507,11 @@ export const useTablatureAudio = ({
           const trackType = track.trackType ?? "guitar";
           // A sampled guitar's chord is strummed across its strings, not struck at once.
           const delays = trackType === "guitar" && !track.generated ? strumDelays(beat.notes, beat.pickStroke) : null;
+          // A tied note rings on through the beats it is held over; the ties
+          // themselves play nothing.
           beat.notes.forEach((n: TablatureNote, i: number) => {
-            playNote(n, t + (delays?.[i] ?? 0), track.id, beatDuration, trackType, track.generated, track.tuningOffsets);
+            const heldFor = beatDuration + (data.tiedOn.get(n) ?? 0) * secondsPerBeat;
+            playNote(n, t + (delays?.[i] ?? 0), track.id, heldFor, trackType, track.generated, track.tuningOffsets);
           });
         }
 

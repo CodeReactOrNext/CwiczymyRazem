@@ -10,6 +10,8 @@ type StoredDraft = {
   measures: TablatureMeasure[];
   /** What the tab is written for; absent in drafts from before the bass. */
   instrument?: Instrument;
+  /** The tuning preset the tab is written in; absent = standard. */
+  tuningId?: string;
 };
 
 /**
@@ -23,9 +25,10 @@ export const saveTabEditorDraft = (
   exerciseId: string | null,
   measures: TablatureMeasure[],
   instrument: Instrument = "guitar",
+  tuningId?: string,
 ) => {
   try {
-    const draft: StoredDraft = { exerciseId, measures, instrument };
+    const draft: StoredDraft = { exerciseId, measures, instrument, ...(tuningId && { tuningId }) };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   } catch {}
 };
@@ -69,6 +72,23 @@ export const readTabEditorDraftInstrument = (
   try {
     const parsed = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
     return parsed?.instrument === "bass" ? "bass" : "guitar";
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The tuning the stored draft is written in, under the same ownership rule as
+ * readTabEditorDraft — null when the draft is another exercise's, has none, or
+ * there is no draft, so the caller falls back to the exercise's own.
+ */
+export const readTabEditorDraftTuningId = (
+  exerciseId: string | null,
+): string | null => {
+  if (!readTabEditorDraft(exerciseId)) return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    return typeof parsed?.tuningId === "string" ? parsed.tuningId : null;
   } catch {
     return null;
   }

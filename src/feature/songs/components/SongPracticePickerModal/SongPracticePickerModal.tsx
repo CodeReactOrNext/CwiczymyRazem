@@ -305,7 +305,7 @@ function UploadedTabs({
               {tabMatchesSong(file.name, songTitle) ? (
                 <span className='block text-xs font-normal text-emerald-400'>{t("picker.matches_song")}</span>
               ) : (
-                file.location === "local" && (
+                file.location !== "cloud" && (
                   <span className='flex items-center gap-1 text-xs font-normal text-amber-300/90'>
                     <Monitor className='h-3 w-3 shrink-0' />
                     {t("picker.desktop_only")}

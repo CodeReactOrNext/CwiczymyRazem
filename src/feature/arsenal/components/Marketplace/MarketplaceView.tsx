@@ -7,6 +7,7 @@ import {
 } from "feature/user/store/userSlice";
 import { useTranslation } from "hooks/useTranslation";
 import { Store } from "lucide-react";
+import { useRouter } from "next/router";
 import { useMemo } from "react";
 import { useAppSelector } from "store/hooks";
 
@@ -16,10 +17,13 @@ import {
   useCancelListing,
   useMarketplace,
 } from "../../hooks/useMarketplace";
+import { usePartRequests } from "../../hooks/usePartRequests";
 import { buildDexLookup } from "../../utils/dex";
+import { Segment, SegmentGroup } from "../SegmentedControl";
 import { MarketListingCard } from "./MarketListingCard";
+import { PartRequestsSection } from "./PartRequestsSection";
 
-export const MarketplaceView = () => {
+const ListingsGrid = () => {
   const { data: listings, isLoading } = useMarketplace();
   const { t } = useTranslation("arsenal");
   const { data: arsenal } = useArsenalData();
@@ -77,6 +81,67 @@ export const MarketplaceView = () => {
           isCancelling={isCancelling && cancelVars?.listingId === listing.id}
         />
       ))}
+    </div>
+  );
+};
+
+type MarketView = "listings" | "requests";
+
+/** The view rides in the URL (`?tab=market&market=requests`) so a notification can open it. */
+const MARKET_VIEW_PARAM = "market";
+
+/** The quiet count after a segment's label — the same one the app's filters wear. */
+const SegmentCount = ({ value }: { value: number | undefined }) =>
+  value === undefined ? null : (
+    <>
+      {" "}
+      <span className='font-medium tabular-nums text-zinc-400'>{value}</span>
+    </>
+  );
+
+/**
+ * Two rooms, one at a time, like the Workshop's: what players are selling, and
+ * what they are asking for. Selling is the browse most visits come for, so it
+ * opens first.
+ */
+export const MarketplaceView = () => {
+  const { t } = useTranslation("arsenal");
+  const router = useRouter();
+  const view: MarketView =
+    router.query[MARKET_VIEW_PARAM] === "requests" ? "requests" : "listings";
+  const { data: listings } = useMarketplace();
+  const { data: requests } = usePartRequests();
+
+  const setView = (next: MarketView) => {
+    const { [MARKET_VIEW_PARAM]: _previous, ...rest } = router.query;
+    router.replace(
+      {
+        query:
+          next === "requests" ? { ...rest, [MARKET_VIEW_PARAM]: next } : rest,
+      },
+      undefined,
+      { shallow: true },
+    );
+  };
+
+  return (
+    <div className='flex flex-col gap-6'>
+      <SegmentGroup aria-label={t("market.views_label")}>
+        <Segment
+          active={view === "listings"}
+          onClick={() => setView("listings")}>
+          {t("market.listings_title")}
+          <SegmentCount value={listings?.length} />
+        </Segment>
+        <Segment
+          active={view === "requests"}
+          onClick={() => setView("requests")}>
+          {t("market.requests.title")}
+          <SegmentCount value={requests?.length} />
+        </Segment>
+      </SegmentGroup>
+
+      {view === "requests" ? <PartRequestsSection /> : <ListingsGrid />}
     </div>
   );
 };

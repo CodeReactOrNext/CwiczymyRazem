@@ -1,4 +1,5 @@
-import { Button } from "assets/components/ui/button";
+import { Button, PRESSABLE_IN_GROUP } from "assets/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
 import { AnimatePresence, m } from "framer-motion";
 import type { Translate } from "lib/i18n/translate";
@@ -17,6 +18,7 @@ import type { BossFightState } from "../utils/bossEngine";
 import { momentumStreakFor, multiplierStreakFor, phaseNumber } from "../utils/bossEngine";
 import { threatsOf } from "../utils/phaseChanges";
 import { BoonIcon, RARITY_TEXT } from "./BoonIcon";
+import { HealthBar, LOW_HP, playerHpFill } from "./HealthBar";
 import { PhaseBriefing } from "./PhaseBriefing";
 
 /** Every number a card's text may quote, as percentages where it reads better. */
@@ -43,31 +45,49 @@ const RARITY_CARD: Record<BoonRarity, string> = {
   epic: "bg-amber-950/40 hover:bg-amber-950/70",
 };
 
-/** HP and the build so far — what a card is weighed against. */
+/**
+ * HP and the build so far — what a card is weighed against. HP reads as it
+ * does in the arena: a number and a bar, orange once it runs low.
+ */
 const PlayerStatus = ({ fight, t }: { fight: BossFightState; t: Translate }) => {
   const build = buildOf(fight.boons);
+  const low = fight.playerHp / fight.playerMaxHp < LOW_HP;
   return (
     <div className='flex flex-wrap items-center gap-x-5 gap-y-2 text-sm'>
-      <span className='tabular-nums'>
-        <span className='text-zinc-400'>{t("arena.your_hp")} </span>
-        <span className='font-medium text-emerald-400'>
-          {fight.playerHp} / {fight.playerMaxHp}
+      <div className='flex w-64 max-w-full items-center gap-3'>
+        <span className='text-zinc-400'>{t("arena.your_hp")}</span>
+        {/* Teko's digits sit high in their line; the padding centres them on the bar. */}
+        <span
+          className={cn(
+            "shrink-0 pt-[0.15em] font-teko text-2xl leading-[0.85] tabular-nums",
+            low ? "text-orange-300" : "text-zinc-50",
+          )}>
+          {fight.playerHp}
+          <span className='text-base text-zinc-500'> / {fight.playerMaxHp}</span>
         </span>
-      </span>
+        <div className='min-w-0 flex-1'>
+          <HealthBar value={fight.playerHp} max={fight.playerMaxHp} size='sm' fillClass={playerHpFill(low)} />
+        </div>
+      </div>
       {build.length > 0 && (
         <ul className='flex flex-wrap items-center gap-2' aria-label={t("result.build")}>
           {build.map(({ id, stacks }) => {
             const name = t(`boons.${id}.name`);
             const label = stacks > 1 ? `${name} ×${stacks}` : name;
             return (
-              <li key={id} className='flex items-center gap-0.5' title={label} aria-label={label}>
-                <BoonIcon id={id} className='h-5 w-5' />
-                {stacks > 1 && (
-                  <span className='font-teko text-base leading-none tabular-nums text-zinc-300'>
-                    {stacks}
-                  </span>
-                )}
-              </li>
+              <Tooltip key={id}>
+                <TooltipTrigger asChild>
+                  <li className='flex items-center gap-0.5' aria-label={label}>
+                    <BoonIcon id={id} className='h-5 w-5' />
+                    {stacks > 1 && (
+                      <span className='font-teko text-base leading-none tabular-nums text-zinc-300'>
+                        {stacks}
+                      </span>
+                    )}
+                  </li>
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+              </Tooltip>
             );
           })}
         </ul>
@@ -146,7 +166,7 @@ export const BossDraft = ({ boss }: { boss: BossDefinition }) => {
                 </Button>
               </header>
 
-              <PhaseBriefing fight={fight} t={t} />
+              <PhaseBriefing fight={fight} boss={boss.id} t={t} />
 
               <m.ul
                 key={draft.join()}
@@ -166,15 +186,10 @@ export const BossDraft = ({ boss }: { boss: BossDefinition }) => {
                         type='button'
                         onClick={() => pick(id)}
                         className={cn(
-                          "flex h-full w-full flex-col gap-4 rounded-lg p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                          "group flex h-full w-full flex-col gap-4 rounded-lg p-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                           RARITY_CARD[def.rarity],
                         )}>
-                        <span className='flex items-start justify-between gap-3'>
-                          <BoonIcon id={id} className='h-12 w-12' />
-                          <kbd className='hidden rounded bg-zinc-950/60 px-2 py-0.5 font-sans text-xs tabular-nums text-zinc-400 sm:inline-block'>
-                            {i + 1}
-                          </kbd>
-                        </span>
+                        <BoonIcon id={id} className='h-12 w-12' />
                         <span className='space-y-1'>
                           <span className={cn("block text-xs font-medium", RARITY_TEXT[def.rarity])}>
                             {t(`rarity.${def.rarity}`)}
@@ -208,10 +223,23 @@ export const BossDraft = ({ boss }: { boss: BossDefinition }) => {
                           </span>
                         )}
                         {owned > 0 && (
-                          <span className='text-xs tabular-nums text-zinc-500'>
+                          <span className='text-xs tabular-nums text-zinc-400'>
                             {t("draft.owned", { count: owned })}
                           </span>
                         )}
+                        {/* The whole card is the button; this key says what pressing
+                            it does, and which number takes it from the keyboard. */}
+                        <span
+                          aria-hidden
+                          className={cn(
+                            PRESSABLE_IN_GROUP,
+                            "flex h-10 w-full items-center justify-center gap-2 rounded-lg border-b-black/25 bg-zinc-800/60 text-sm text-zinc-200 transition-colors group-hover:bg-zinc-800 group-hover:text-white",
+                          )}>
+                          {t("draft.take")}
+                          <kbd className='hidden rounded bg-black/30 px-1.5 py-px font-sans text-xs font-medium tabular-nums text-zinc-300 sm:inline-block'>
+                            {i + 1}
+                          </kbd>
+                        </span>
                       </button>
                     </m.li>
                   );

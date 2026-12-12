@@ -1,24 +1,26 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render as rtlRender, screen } from "@testing-library/react";
+import { TooltipProvider } from "assets/components/ui/tooltip";
 import type { NoteJudgement } from "feature/exercisePlan/views/PracticeSession/hooks/useNoteMatching";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { bossCuePlayer } from "../audio/bossCuePlayer";
 import { FRETWEAVER } from "../data/fretweaver";
 import { useBossFightStore } from "../store/bossFightStore";
-import type { BossRecord } from "../types/boss.types";
 import type { BossFightState } from "../utils/bossEngine";
 import { PHASE_HEAL, SLAM_DAMAGE } from "../utils/bossEngine";
 import { fightWith } from "../utils/fightFixtures";
 import { BossArena } from "./BossArena";
 
+/** Rendered as on the site: the app's tooltips need their provider (it sits in _app there). */
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: TooltipProvider });
+
 vi.mock("store/hooks", () => ({
   useAppSelector: () => undefined,
   useAppDispatch: () => vi.fn(),
 }));
-
-const NO_RECORD: BossRecord = { bestPhase: 0, bestDamage: 0, bestScore: 0, reached: {}, runs: 0 };
 
 const note = (hit: boolean): NoteJudgement => ({
   noteKey: "0-0-0",
@@ -31,9 +33,9 @@ const note = (hit: boolean): NoteJudgement => ({
 const judge = (...notes: NoteJudgement[]) =>
   act(() => notes.forEach((n) => useBossFightStore.getState().judge(n)));
 
-const renderArena = (fight: BossFightState, record = NO_RECORD) => {
+const renderArena = (fight: BossFightState) => {
   useBossFightStore.setState({ fight, draftOpen: false });
-  return render(<BossArena boss={FRETWEAVER} record={record} />);
+  return render(<BossArena boss={FRETWEAVER} />);
 };
 
 /** An HP readout — the number and its "/ max" sit in nested spans. */
@@ -59,16 +61,37 @@ describe("BossArena", () => {
     expect(screen.getByRole("meter", { name: "Sword" }).getAttribute("aria-valuenow")).toBe("0");
   });
 
-  it("shows every threat of the phase as an icon", () => {
+  it("shows every threat of the phase as an icon — bites, never called, aren't one", () => {
     renderArena(fightWith({}, { slams: true, weakSpots: true, affixes: ["venom", "regen"] }));
-    for (const name of ["Bites", "Slams", "Weak spots", "Venom", "Regeneration"]) {
+    for (const name of ["Slams", "Weak spots", "Venom", "Regeneration"]) {
       expect(screen.getByLabelText(name)).toBeTruthy();
     }
+    expect(screen.queryByLabelText("Bites")).toBeNull();
   });
 
-  it("shows the player's record beside their name", () => {
-    renderArena(fightWith(), { bestPhase: 6, bestDamage: 4000, bestScore: 4000, reached: { normal: 6 }, runs: 3 });
-    expect(screen.getByText("Normal · Record: phase 6")).toBeTruthy();
+  it("names each side once, with nothing under the name", () => {
+    renderArena(fightWith());
+    expect(screen.getByText("The Fretweaver")).toBeTruthy();
+    // The difficulty, the record and the boss's title are the poster's and the result's.
+    expect(screen.queryByText(/Record: phase/)).toBeNull();
+    expect(screen.queryByText("Queen of the chromatic web")).toBeNull();
+  });
+
+  it("puts a combo's payout over the boss as bare damage — its multiplier is the board's to show", () => {
+    renderArena(fightWith());
+    act(() => {
+      const { fight } = useBossFightStore.getState();
+      useBossFightStore.setState({
+        fight: {
+          ...fight,
+          bankTick: fight.bankTick + 1,
+          lastCombo: { tricks: ["onTheOne", "smooth"], points: 6, multiplier: 2, value: 12 },
+        },
+      });
+    });
+    expect(screen.getByText("12")).toBeTruthy();
+    expect(screen.queryByText("+12")).toBeNull();
+    expect(screen.queryByText("Combo ×2")).toBeNull();
   });
 
   it("charges the sword with hits and strikes when it is full", () => {
@@ -93,8 +116,16 @@ describe("BossArena", () => {
     renderArena({ ...fightWith(), playerHp: 30 });
     judge(note(false));
     expect(hp(20, 100)).toBeTruthy();
-    expect(screen.getByText("−10")).toBeTruthy();
+    // On a desktop the boss's shot shows the −10 on the note it hit (BossShots): not twice.
+    expect(screen.queryByText("−10")).toBeNull();
     expect(hp(20, 100).className).toContain("text-orange-300");
+  });
+
+  it("shows a bite's damage over the player's HP on a phone, where the boss doesn't shoot", () => {
+    useBossFightStore.setState({ fight: { ...fightWith(), playerHp: 30 }, draftOpen: false });
+    render(<BossArena boss={FRETWEAVER} compact />);
+    judge(note(false));
+    expect(screen.getByText("−10")).toBeTruthy();
   });
 
   it("warns of a slam, and shows it land on a player off their streak", () => {

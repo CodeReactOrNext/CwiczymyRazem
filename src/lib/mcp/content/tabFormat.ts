@@ -32,7 +32,7 @@ as tab and notation in \`riffquest_preview_tab\` and in the app.
 tab     = { timeSignature?: "4/4", measures: measure[] }
 measure = { timeSignature?: "3/4", beats: beat[] }          — only where it changes
 beat    = { duration, dots?, tuplet?, notes? | rest: true, pick?: "down"|"up", chord?: "Am" }
-note    = { string, fret, techniques?, bend?, slideIn?, slideOut?, harmonic? }
+note    = { string, fret, techniques?, bend?, slideIn?, slideOut?, harmonic?, finger?, tie? }
 \`\`\`
 
 ## The rules that matter
@@ -88,9 +88,28 @@ On the note, all optional:
   a pre-bend, \`"release": true\` to let it back down.
 - \`slideIn\`: \`from-below\` | \`from-above\`. \`slideOut\`: \`shift\` | \`legato\`.
 - \`harmonic\`: \`natural\` | \`artificial\` | \`tapped\` | \`pinch\` | \`semi\`.
+- \`finger\`: the fretting-hand finger — \`1\` = index, \`2\` = middle, \`3\` = ring,
+  \`4\` = pinky. Drawn next to the note. Leave it off open strings.
 
 On the beat: \`pick: "down" | "up"\` for the picking direction, \`chord: "C"\` for a
 chord symbol above the tab.
+
+## Ties: a note held on
+
+A note that rings on into the next beat without being picked again — over a bar
+line, or for a length one note value can't write — is a **tie**: in the next
+beat, write the same string and fret with \`"tie": true\` and nothing else. A beat
+can tie one string and pick others. The note is picked and scored once; the app
+rings it on through its ties.
+
+\`\`\`
+{ "duration": "half",    "notes": [{ "string": 3, "fret": 7 }] }                  ← end of a bar
+{ "duration": "quarter", "notes": [{ "string": 3, "fret": 7, "tie": true }] }     ← next bar
+\`\`\`
+
+A tie needs that fret ringing on that string in the beat right before it, picked
+or tied. Its techniques and finger go on the note it holds, not on the tie. Don't
+fake a tie with \`let-ring\` and a rest.
 
 ## Good exercises
 

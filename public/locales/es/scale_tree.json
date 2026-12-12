@@ -37,7 +37,9 @@
   "grid": {
     "title": "{{scale}} de {{root}}",
     "done": "hecho",
-    "key": "Tonalidad"
+    "key": "Tonalidad",
+    "progress": "Progreso del árbol",
+    "continue": "Continuar"
   },
   "shape": {
     "box": "Caja {{n}}",
@@ -54,23 +56,32 @@
     "sequence_4_notes": "Secuencia 4"
   },
   "patterns_short": {
-    "ascending": "ascendente",
-    "descending": "descendente",
-    "ascending_descending": "sube y baja",
-    "intervals_thirds": "terceras",
-    "intervals_fourths": "cuartas",
-    "sequence_3_notes": "sec. 3 notas",
-    "sequence_4_notes": "sec. 4 notas"
+    "ascending": "Ascendente",
+    "descending": "Descendente",
+    "ascending_descending": "Sube y baja",
+    "intervals_thirds": "Terceras",
+    "intervals_fourths": "Cuartas",
+    "sequence_3_notes": "Sec. 3",
+    "sequence_4_notes": "Sec. 4"
   },
   "node": {
     "record": "Récord: {{bpm}} BPM",
+    "record_short": "{{bpm}} bpm",
     "reward": "Recompensa",
     "single_string": "Una cuerda",
-    "single_string_cap": "Una cuerda"
+    "single_string_cap": "Una cuerda",
+    "start": "Empezar"
+  },
+  "tooltip": {
+    "unlock": "Supera {{name}} para desbloquearlo",
+    "exam": "Examen a {{bpm}} BPM",
+    "passed": "Superado",
+    "passed_record": "Superado · récord {{bpm}} bpm"
   },
   "reward": {
     "collected": "Recompensa de la caja recogida",
     "collect": "Caja superada — recógela",
+    "collect_short": "Recoger",
     "left_final": "Quedan {{count}} formas — esta caja completa el árbol",
     "left_final_one": "Queda 1 forma — esta caja completa el árbol",
     "left": "Quedan {{count}} formas en esta caja",
@@ -82,6 +93,7 @@
     "frets": "Trastes {{low}}–{{high}}",
     "key_of": "Tonalidad de {{root}}",
     "locked": "Completa los ejercicios requeridos para desbloquear",
+    "open_node": "Abrir {{name}}",
     "practice": "Practicar",
     "retake": "Repetir",
     "exam": "Examen",

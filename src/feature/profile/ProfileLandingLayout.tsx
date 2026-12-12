@@ -3,7 +3,10 @@ import { cn } from "assets/lib/utils";
 import { useActivityLog } from "components/ActivityLog/hooks/useActivityLog";
 import { PAGE_CONTENT, PageShell } from "components/PageShell/PageShell";
 import { getRarityColor } from "feature/arsenal/components/RarityBadge";
-import { getEquippedRarity } from "feature/arsenal/data/equippedGuitar";
+import {
+  getEquippedRarity,
+  resolveProfileGuitarImage,
+} from "feature/arsenal/data/equippedGuitar";
 import {
   guitarDefinitionByImageId,
   GUITARS_BY_ID,
@@ -158,7 +161,10 @@ const ProfileLandingLayout = ({
     ],
   );
 
-  const imgPath = userInfo?.selectedGuitar;
+  const imgPath = resolveProfileGuitarImage(
+    equippedGuitar,
+    userInfo?.selectedGuitar,
+  );
   const isSpecialGuitar = isGuitarImageId(imgPath);
   const specialGuitarDef = isSpecialGuitar
     ? guitarDefinitionByImageId(imgPath)

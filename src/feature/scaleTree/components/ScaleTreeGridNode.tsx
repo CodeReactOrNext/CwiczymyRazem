@@ -1,9 +1,22 @@
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from 'assets/components/ui/tooltip';
+import { cn } from 'assets/lib/utils';
+import { StartTag } from 'components/RoadPath/StartTag';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'hooks/useTranslation';
-import { Lock, Music4,Trophy } from 'lucide-react';
+import { Music4, Trophy } from 'lucide-react';
 
 import { BASE_ROOT_NOTE, transposeFret } from '../data/scaleTreeKeys';
-import type { NodeStatus } from '../types/scaleTree.types';
+import type { NodeStatus, RequiredExercise } from '../types/scaleTree.types';
+
+/** What the hover tooltip says about a node: its name, and where it stands. */
+export interface ScaleNodeHint {
+  title: string;
+  detail?: string;
+}
 
 interface ScaleTreeGridNodeProps {
   node: any;
@@ -11,6 +24,10 @@ interface ScaleTreeGridNodeProps {
   rootNote?: string;
   status: NodeStatus;
   isSelected: boolean;
+  /** Shown on hover, so a node far from the column names still says what it is. */
+  hint?: ScaleNodeHint;
+  /** The bobbing tag over the node Continue opens, as on the Journey road. */
+  startLabel?: string;
   onClick: () => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -44,9 +61,17 @@ const SCALE_GEOMETRY: Record<string, { sides: number; rotation: number }> = {
   locrian: { sides: 3, rotation: 0 },
 };
 
+// The board is `force-dark`, so these stay hex: a done node's glyph cut out of
+// its face, and the two greys a locked node is drawn in.
+const DONE_INK = '#18181b';
+const NEXT_FACE = '#18181b';
+const LOCKED_FACE = '#141417';
+const LOCKED_GLYPH = '#3f3f46';
+const LOCKED_LABEL = '#52525b';
+
 // Mixes a hex accent toward black (positive ratio) or white (negative) — used
-// for the extruded side of a node and for the highlight on its dots, the same
-// trick the learning path uses: a bright face sitting on a darker lip.
+// for the extruded lip under a node, the same trick the learning path uses: a
+// face sitting on a darker lip.
 function shade(hex: string, ratio: number): string {
   const n = parseInt(hex.slice(1), 16);
   const mix = (channel: number) =>
@@ -68,110 +93,76 @@ function regularPolygon(sides: number, rotationDeg: number, cx = 50, cy = 50, ra
   return pts.join(' ');
 }
 
-export function ScaleTreeGridNode({
-  node,
-  rootNote = BASE_ROOT_NOTE,
-  status,
-  isSelected,
-  onClick,
-  onMouseEnter,
-  onMouseLeave,
-}: ScaleTreeGridNodeProps) {
-  const { t } = useTranslation('scale_tree');
-  const isReward = node.type === 'rewardNode';
-  const isSingleString = node.id.includes('single_string');
-  const family = node.data?.scaleFamily || 'diatonic';
-  const colors = FAMILY_COLORS[family as keyof typeof FAMILY_COLORS] || FAMILY_COLORS.diatonic;
-  const isLocked = status === 'locked';
-  const isSubnode = node.id.includes('_pos') && !node.id.endsWith('_asc');
+interface ScaleNodeFaceProps {
+  id: string;
+  scaleType?: string;
+  scaleFamily?: string;
+  requiredExercises?: RequiredExercise[];
+  status: NodeStatus;
+  rootNote?: string;
+  isSelected?: boolean;
+  isReward?: boolean;
+  isClaimed?: boolean;
+  /** `badge` is the small copy in the node's sheet, beside its title. */
+  size?: 'board' | 'badge';
+}
 
-  const fillGradId = `fill-grad-${node.id}`;
-  const strokeGradId = `stroke-grad-${node.id}`;
-  const glossGradId = `gloss-grad-${node.id}`;
-  const bevelGradId = `bevel-grad-${node.id}`;
-  const shadowFilterId = `soft-shadow-${node.id}`;
+/**
+ * The drawing of a node — its shape, lip and glyph — without the button around
+ * it, so the node's sheet can show the very node it was opened from. Fills a
+ * `relative` box sized by the caller.
+ *
+ * Three looks a player tells apart at a glance: done is a solid block of the
+ * family's colour, next is a dark face ringed in it, locked is a flat shadow
+ * with its glyph barely there.
+ */
+export function ScaleNodeFace({
+  id,
+  scaleType,
+  scaleFamily,
+  requiredExercises,
+  status,
+  rootNote = BASE_ROOT_NOTE,
+  isSelected = false,
+  isReward = false,
+  isClaimed = false,
+  size = 'board',
+}: ScaleNodeFaceProps) {
+  const isSingleString = id.includes('single_string');
+  const colors =
+    FAMILY_COLORS[(scaleFamily || 'diatonic') as keyof typeof FAMILY_COLORS] ||
+    FAMILY_COLORS.diatonic;
+  const isLocked = status === 'locked';
+  const isDone = status === 'completed';
+  const isNext = !isLocked && !isDone;
+  const isSubnode = id.includes('_pos') && !id.endsWith('_asc');
+  const isBadge = size === 'badge';
+
+  // What the glyph, numeral or icon is drawn in.
+  const ink = isDone ? DONE_INK : isLocked ? LOCKED_GLYPH : colors.accent;
+  // Numerals and the gate's icon name a whole row, so they stay legible locked.
+  const labelInk = isLocked ? LOCKED_LABEL : ink;
 
   // Thickness of the extruded lip, in viewBox units (~4% of the node).
   const depth = isSubnode ? 4 : 5;
 
-  const getShapePoints = () => {
-    if (isSingleString) return '50,2 98,50 50,98 2,50';
-    const scaleType = node.data?.scaleType as string | undefined;
-    const geom = (scaleType && SCALE_GEOMETRY[scaleType]) || { sides: 6, rotation: 0 };
-    return regularPolygon(geom.sides, geom.rotation);
-  };
+  const points = isSingleString
+    ? '50,2 98,50 50,98 2,50'
+    : (() => {
+        const geom = (scaleType && SCALE_GEOMETRY[scaleType]) || { sides: 6, rotation: 0 };
+        return regularPolygon(geom.sides, geom.rotation);
+      })();
 
-  const getShapeSvg = () => {
-    const points = getShapePoints();
-    // Locked nodes keep the depth but in near-black, so they stay recessive
-    const lipColor = isLocked ? '#0a0a0d' : shade(colors.accent, 0.74);
-
-    return (
-      <g filter={`url(#${shadowFilterId})`}>
-        {/* Extruded lip — an offset copy underneath gives the node thickness */}
-        <polygon
-          points={points}
-          transform={`translate(0 ${depth})`}
-          fill={lipColor}
-          stroke="none"
-        />
-        {/* Opaque backing so the lip never shows through the translucent face */}
-        <polygon
-          points={points}
-          fill="#15151a"
-          stroke="none"
-        />
-        <polygon
-          points={points}
-          className="transition-all duration-base"
-          fill={isLocked ? 'none' : `url(#${fillGradId})`}
-          stroke={isSelected ? colors.accent : `url(#${strokeGradId})`}
-          strokeWidth={isSelected ? 2.4 : 1.4}
-          strokeLinejoin="round"
-        />
-        {/* Top-light + bottom shade across the face — sells the 3D read */}
-        <polygon
-          points={points}
-          fill={`url(#${glossGradId})`}
-          stroke="none"
-          className="pointer-events-none"
-        />
-        {/* Inner bevel — a thin rim light along the upper edges */}
-        {!isLocked && (
-          <polygon
-            points={points}
-            transform="translate(50 50) scale(0.9) translate(-50 -50)"
-            fill="none"
-            stroke={`url(#${bevelGradId})`}
-            strokeWidth={1.2}
-            strokeLinejoin="round"
-            className="pointer-events-none"
-          />
-        )}
-      </g>
-    );
-  };
-
-  const req = node.data?.requiredExercises?.[0];
+  const req = requiredExercises?.[0];
   const patternType = req?.patternType;
 
-  // One glyph per node: the pattern's contour. The faint fretboard sketch that
-  // used to sit behind it doubled every node's detail for nothing.
+  // One glyph per node: the pattern's contour. A locked node keeps it, dimmed,
+  // so the board shows what is coming without a padlock on every shape.
   const getIconContent = () => {
-    if (isLocked) {
-      return (
-        <Lock
-          className={`${isSubnode ? 'h-4 w-4' : 'h-5 w-5'} text-zinc-600`}
-          strokeWidth={2}
-        />
-      );
-    }
-
     if (isReward) {
-      const isClaimed = node.data?.claimed;
       return (
         <Trophy
-          className={`h-8 w-8 ${isClaimed ? 'text-emerald-400' : 'text-amber-400'}`}
+          className={`h-8 w-8 ${isClaimed ? 'text-emerald-400' : isLocked ? 'text-zinc-600' : 'text-amber-400'}`}
           strokeWidth={2.2}
         />
       );
@@ -180,8 +171,8 @@ export function ScaleTreeGridNode({
     if (isSingleString) {
       return (
         <Music4
-          className="h-8 w-8"
-          style={{ color: colors.accent }}
+          className={isBadge ? 'h-5 w-5' : 'h-6 w-6 sm:h-8 sm:w-8'}
+          style={{ color: labelInk }}
           strokeWidth={2.2}
         />
       );
@@ -190,41 +181,44 @@ export function ScaleTreeGridNode({
     if (isSubnode && patternType) {
       const renderDots = (pts: Array<[number, number]>) =>
         pts.map(([cx, cy], i) => (
-          <circle key={i} cx={cx} cy={cy} r={5.5} fill={colors.accent} stroke="none" />
+          <circle key={i} cx={cx} cy={cy} r={5.5} fill={ink} stroke='none' />
         ));
 
       return (
         <svg
-          viewBox="0 0 100 100"
-          className="w-10 h-10 z-10 pointer-events-none"
-          stroke={colors.accent}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
+          viewBox='0 0 100 100'
+          className={cn(
+            'z-10 pointer-events-none',
+            isBadge ? 'h-7 w-7' : 'h-8 w-8 sm:h-10 sm:w-10'
+          )}
+          stroke={ink}
+          strokeWidth='2.5'
+          strokeLinecap='round'
+          strokeLinejoin='round'
+          fill='none'
         >
           {patternType === 'descending' && (
             <>
-              <polyline points="20,30 40,47 60,64 80,81" />
+              <polyline points='20,30 40,47 60,64 80,81' />
               {renderDots([[20, 30], [40, 47], [60, 64], [80, 81]])}
             </>
           )}
           {patternType === 'ascending_descending' && (
             <>
-              <polyline points="15,75 32,55 50,35 68,55 85,75" />
+              <polyline points='15,75 32,55 50,35 68,55 85,75' />
               {renderDots([[15, 75], [32, 55], [50, 35], [68, 55], [85, 75]])}
             </>
           )}
           {patternType === 'intervals_thirds' && (
             <>
-              <path d="M 20 65 Q 35 25 50 65" />
-              <path d="M 50 65 Q 65 25 80 65" />
+              <path d='M 20 65 Q 35 25 50 65' />
+              <path d='M 50 65 Q 65 25 80 65' />
               {renderDots([[20, 65], [50, 65], [80, 65]])}
             </>
           )}
           {patternType === 'intervals_fourths' && (
             <>
-              <path d="M 18 70 Q 50 10 82 70" />
+              <path d='M 18 70 Q 50 10 82 70' />
               {renderDots([[18, 70], [82, 70]])}
             </>
           )}
@@ -234,7 +228,7 @@ export function ScaleTreeGridNode({
                 [18, 70], [32, 58], [46, 46],
                 [54, 60], [68, 48], [82, 36],
               ])}
-              <line x1="46" y1="46" x2="54" y2="60" strokeDasharray="3 3" strokeWidth="2" />
+              <line x1='46' y1='46' x2='54' y2='60' strokeDasharray='3 3' strokeWidth='2' />
             </g>
           )}
           {patternType === 'sequence_4_notes' && (
@@ -243,7 +237,7 @@ export function ScaleTreeGridNode({
                 [12, 75], [24, 65], [36, 55], [48, 45],
                 [54, 60], [66, 50], [78, 40], [90, 30],
               ])}
-              <line x1="48" y1="45" x2="54" y2="60" strokeDasharray="3 3" strokeWidth="2" />
+              <line x1='48' y1='45' x2='54' y2='60' strokeDasharray='3 3' strokeWidth='2' />
             </g>
           )}
         </svg>
@@ -259,10 +253,13 @@ export function ScaleTreeGridNode({
           ? String(transposeFret(req.position, rootNote))
           : '?';
     return (
-      <div className="flex flex-col items-center justify-center gap-[2px] z-10 pointer-events-none select-none">
+      <div className='z-10 flex flex-col items-center justify-center gap-[2px] pointer-events-none select-none'>
         <span
-          className="text-[22px] font-black tracking-tighter leading-none tabular-nums"
-          style={{ color: colors.accent }}
+          className={cn(
+            'font-black leading-none tracking-tighter tabular-nums',
+            isBadge ? 'text-base' : 'text-lg sm:text-[22px]'
+          )}
+          style={{ color: labelInk }}
         >
           {numeral}
         </span>
@@ -270,113 +267,131 @@ export function ScaleTreeGridNode({
     );
   };
 
+  return (
+    <>
+      <svg
+        viewBox='0 0 100 100'
+        className='absolute inset-0 h-full w-full'
+        style={{ overflow: 'visible' }}
+        aria-hidden
+      >
+        {/* Locked nodes lie flat: no lip, nothing to press yet. */}
+        {!isLocked && (
+          <polygon
+            points={points}
+            transform={`translate(0 ${depth})`}
+            fill={shade(colors.accent, isDone ? 0.5 : 0.74)}
+            stroke='none'
+          />
+        )}
+        <polygon
+          points={points}
+          className='transition-colors duration-base'
+          fill={isDone ? colors.accent : isLocked ? LOCKED_FACE : NEXT_FACE}
+          stroke={isSelected && !isLocked ? '#fafafa' : isNext ? colors.accent : 'none'}
+          strokeWidth={isSelected && !isLocked ? 3 : isNext ? 3.5 : 0}
+          strokeLinejoin='round'
+        />
+      </svg>
+
+      <div className='relative z-10 flex items-center justify-center'>
+        {getIconContent()}
+      </div>
+    </>
+  );
+}
+
+export function ScaleTreeGridNode({
+  node,
+  rootNote = BASE_ROOT_NOTE,
+  status,
+  isSelected,
+  hint,
+  startLabel,
+  onClick,
+  onMouseEnter,
+  onMouseLeave,
+}: ScaleTreeGridNodeProps) {
+  const { t } = useTranslation('scale_tree');
+  const isReward = node.type === 'rewardNode';
+  const isLocked = status === 'locked';
+  const isSubnode = node.id.includes('_pos') && !node.id.endsWith('_asc');
+
   // Personal best above the exam tempo, kept per shape (shared across keys).
   const recordBpm = node.data?.record?.bpm as number | undefined;
 
-  return (
+  const body = (
     <div
-      className="relative flex flex-col items-center cursor-pointer select-none group"
+      className='group relative flex cursor-pointer select-none flex-col items-center'
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
+      {/* Smaller and lower on a phone, where the rows sit closer together. */}
+      {startLabel && (
+        <StartTag
+          label={startLabel}
+          className='-top-7 px-2.5 py-1 text-[11px] sm:-top-10 sm:px-3 sm:py-1.5 sm:text-xs'
+        />
+      )}
       <motion.div
         whileHover={isLocked ? {} : { y: -3 }}
         // Pressing pushes the face down onto its lip, like the learning path nodes
         whileTap={isLocked ? {} : { y: 2, scale: 0.97 }}
         className={`relative flex items-center justify-center animate-fade-in ${
-          isSingleString
-            ? 'w-[72px] h-[72px] sm:w-24 sm:h-24'
-            : isSubnode
-              ? 'w-[52px] h-[52px] sm:w-[68px] sm:h-[68px]'
-              : 'w-[62px] h-[62px] sm:w-[82px] sm:h-[82px]'
+          isSubnode
+            ? 'h-[52px] w-[52px] sm:h-[68px] sm:w-[68px]'
+            : 'h-[62px] w-[62px] sm:h-[82px] sm:w-[82px]'
         }`}
       >
-        <svg
-          viewBox="0 0 100 100"
-          className="w-full h-full absolute inset-0"
-          style={{ overflow: 'visible' }}
-        >
-          <defs>
-            <linearGradient id={fillGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={colors.accent} stopOpacity={isSelected ? 0.32 : 0.22} />
-              <stop offset="100%" stopColor={colors.accent} stopOpacity={isSelected ? 0.08 : 0.05} />
-            </linearGradient>
-
-            <linearGradient id={strokeGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              {isLocked ? (
-                <>
-                  <stop offset="0%" stopColor="rgba(255,255,255,0.06)" stopOpacity={1} />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0.02)" stopOpacity={1} />
-                </>
-              ) : (
-                <>
-                  <stop offset="0%" stopColor={colors.accent} stopOpacity={0.55} />
-                  <stop offset="50%" stopColor={colors.accent} stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0.06)" stopOpacity={1} />
-                </>
-              )}
-            </linearGradient>
-
-            <linearGradient id={glossGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity={isLocked ? 0.06 : 0.2} />
-              <stop offset="45%" stopColor="#ffffff" stopOpacity={0} />
-              <stop offset="100%" stopColor="#000000" stopOpacity={isLocked ? 0.16 : 0.26} />
-            </linearGradient>
-
-            <linearGradient id={bevelGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity={0.28} />
-              <stop offset="55%" stopColor="#ffffff" stopOpacity={0} />
-              <stop offset="100%" stopColor="#000000" stopOpacity={0.2} />
-            </linearGradient>
-
-            <filter
-              id={shadowFilterId}
-              x="-30%"
-              y="-30%"
-              width="160%"
-              height="160%"
-              colorInterpolationFilters="sRGB"
-            >
-              <feDropShadow
-                dx="0"
-                dy={isSubnode ? 2.5 : 3}
-                stdDeviation={2.5}
-                floodColor="#000000"
-                floodOpacity={isLocked ? 0.35 : 0.5}
-              />
-            </filter>
-          </defs>
-
-          {getShapeSvg()}
-        </svg>
-
-        <div className="relative z-10 flex items-center justify-center">
-          {getIconContent()}
-        </div>
-
-        {/* Record tempo rides on the node itself, so the map reads as a scoreboard */}
-        {recordBpm && !isLocked && !isReward && (
-          <span
-            title={t('node.record', { bpm: recordBpm })}
-            className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 rounded-full bg-orange-500 px-1.5 py-[1px] text-[11px] font-bold leading-tight tabular-nums text-zinc-950"
-          >
-            {recordBpm}
-          </span>
-        )}
+        <ScaleNodeFace
+          id={node.id}
+          scaleType={node.data?.scaleType}
+          scaleFamily={node.data?.scaleFamily}
+          requiredExercises={node.data?.requiredExercises}
+          status={status}
+          rootNote={rootNote}
+          isSelected={isSelected}
+          isReward={isReward}
+          isClaimed={Boolean(node.data?.claimed)}
+        />
       </motion.div>
 
-      {/* Pattern names sit once above the columns (ScaleTreeGrid), not under
-          each of the thirty-odd nodes; only the lone gate node names itself. */}
-      {(isReward || isSingleString) && (
+      {/* The record sits under the shape, out of the layout, so the row's
+          lines still meet every node at its centre. */}
+      {recordBpm && !isLocked && !isReward && (
+        <span className='pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold leading-none tabular-nums text-zinc-300'>
+          {t('node.record_short', { bpm: recordBpm })}
+        </span>
+      )}
+
+      {isReward && (
         <span
-          className={`mt-2.5 text-[11px] font-medium transition-colors text-center ${
+          className={`mt-2.5 text-center text-[11px] font-medium transition-colors ${
             isLocked ? 'text-zinc-600' : 'text-zinc-400 group-hover:text-zinc-200'
           }`}
         >
-          {isReward ? t('node.reward') : t('node.single_string')}
+          {t('node.reward')}
         </span>
       )}
     </div>
+  );
+
+  if (!hint) return body;
+
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>{body}</TooltipTrigger>
+      <TooltipContent
+        side='top'
+        sideOffset={10}
+        className='tooltip-ink z-[100] flex translate-y-0 flex-col gap-0.5 px-3 py-2'
+      >
+        <span className='text-[13px] font-bold'>{hint.title}</span>
+        {hint.detail && (
+          <span className='text-xs font-medium text-black/60'>{hint.detail}</span>
+        )}
+      </TooltipContent>
+    </Tooltip>
   );
 }

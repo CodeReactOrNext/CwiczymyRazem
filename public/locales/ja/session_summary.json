@@ -104,5 +104,8 @@
     "on_time": "タイミング一致",
     "streak_score_other": "最長 {{count}} ノート連続 · スコア {{score}}",
     "score_label": "スコア"
+  },
+  "plan_rating": {
+    "heading": "このプランはどうでしたか？"
   }
 }

@@ -108,5 +108,8 @@
     "streak_score_one": "{{count}} nota seguida como máximo · puntuación {{score}}",
     "streak_score_other": "{{count}} notas seguidas como máximo · puntuación {{score}}",
     "score_label": "Puntuación"
+  },
+  "plan_rating": {
+    "heading": "¿Qué tal este plan?"
   }
 }

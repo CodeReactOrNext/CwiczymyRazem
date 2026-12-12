@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { ArsenalUserData, InventoryItem } from "../types/arsenal.types";
-import { findEquippedGuitar, getEquippedRarity } from "./equippedGuitar";
-import { GUITARS_BY_ID } from "./guitarDefinitions";
+import {
+  findEquippedGuitar,
+  getEquippedRarity,
+  resolveProfileGuitarImage,
+} from "./equippedGuitar";
+import { guitarDefinitionByImageId, GUITARS_BY_ID } from "./guitarDefinitions";
 
 const EPIC = GUITARS_BY_ID.get(1)!;
 const OTHER_EPIC = GUITARS_BY_ID.get(3)!;
@@ -74,5 +78,26 @@ describe("getEquippedRarity", () => {
 
   it("has no rarity to report without a guitar", () => {
     expect(getEquippedRarity(item({ buildLevel: 3 }), null)).toBeNull();
+  });
+});
+
+describe("resolveProfileGuitarImage", () => {
+  it("shows the equipped guitar even when selectedGuitar drifted to another", () => {
+    // The rack once wrote its first hook into selectedGuitar: the profile
+    // showed that guitar, at its mint rarity, instead of the promoted one.
+    const equipped = item({ buildLevel: 3 });
+    const image = resolveProfileGuitarImage(equipped, OTHER_EPIC.imageId);
+
+    expect(image).toBe(EPIC.imageId);
+    expect(getEquippedRarity(equipped, guitarDefinitionByImageId(image))).toBe(
+      "Legendary",
+    );
+  });
+
+  it("falls back to selectedGuitar while nothing is equipped or loaded", () => {
+    expect(resolveProfileGuitarImage(null, OTHER_EPIC.imageId)).toBe(
+      OTHER_EPIC.imageId,
+    );
+    expect(resolveProfileGuitarImage(null, undefined)).toBeUndefined();
   });
 });

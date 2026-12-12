@@ -1,7 +1,7 @@
 import { cn } from "assets/lib/utils";
 import { SectionHeader } from "components/SectionHeader/SectionHeader";
 import { useTranslation } from "hooks/useTranslation";
-import { Swords } from "lucide-react";
+import { Sword } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** A picture of a part of the fight, on the arena's own dark ground. */
@@ -43,13 +43,13 @@ const FacePicture = () => (
   </Picture>
 );
 
-/** The sword filling up, and its blow. */
+/** The sword filling up, and its blow — white, as the arena draws it; amber is Fame's. */
 const SwordPicture = () => (
   <Picture>
     <span className='flex items-center gap-4'>
-      <Swords className='size-9 shrink-0 text-amber-400' />
-      <Bar fill='bg-amber-400' width='88%' className='flex-1' />
-      <span className='font-teko text-4xl leading-none tabular-nums text-amber-300'>−48</span>
+      <Sword className='size-9 shrink-0 text-zinc-50' />
+      <Bar fill='bar-shine bg-zinc-50' width='88%' className='flex-1' />
+      <span className='font-teko text-4xl leading-none tabular-nums text-zinc-50'>−48</span>
     </span>
   </Picture>
 );

@@ -3760,6 +3760,38 @@
         "2": "Spiel den Basston etwas lauter als den Akkord, damit die Linie gut zu hören ist.",
         "3": "Beginne bei 40–50 BPM; wenn alle zwölf Takte sauber sind, erhöhe das Tempo um 5 BPM."
       }
+    },
+    "scale_note_hunt": {
+      "title": "Tonleiter-Tonjagd — Klicken",
+      "description": "Wähle Tonleiter, Tonart und Box, lerne, wo ihre Töne liegen, und klick dann jeden davon an. Keine Tabs, kein Tempo.",
+      "whyItMatters": "Eine Box im Tempo zu spielen klappt erst, wenn du weißt, wo ihre Töne liegen. Das hier ist der Schritt davor: eine Box nach der anderen, in deinem Tempo, bis du sie auf dem leeren Hals siehst.",
+      "instructions": {
+        "0": "Wähle unter dem Hals eine Tonleiter, eine Tonart und eine Box.",
+        "1": "Lerne zuerst die Box: Jeder Ton steht mit Namen da, die Grundtöne in Bernstein. „Box anhören“ spielt sie einmal durch.",
+        "2": "Drück „Üben“ und klick jeden Ton der Box an. Nimm die Hilfen weg, sobald es sitzt: alle Töne, nur Grundtöne, dann keine.",
+        "3": "Für mehr Schwierigkeit wähle eine Reihenfolge: tief nach hoch, hoch nach tief oder hoch und zurück."
+      },
+      "tips": {
+        "0": "Sag den Namen jedes Tons, wenn du ihn findest, damit Name und Stelle zusammen hängen bleiben.",
+        "1": "Finde zuerst die Grundtöne. Der Rest der Box liegt in jeder Tonart in derselben Form um sie herum.",
+        "2": "Wenn alle fünf Boxen ohne Hilfen sitzen, nimm eine mit in die Scale Map und spiel sie im Tempo."
+      }
+    },
+    "scale_note_hunt_mic": {
+      "title": "Tonleiter-Tonjagd — Mit Mikro",
+      "description": "Wähle Tonleiter, Tonart und Box, lerne, wo ihre Töne liegen, und spiel dann jeden davon ins Mikro. Keine Tabs, kein Tempo.",
+      "whyItMatters": "Eine Box im Tempo zu spielen klappt erst, wenn du weißt, wo ihre Töne liegen. Das hier ist der Schritt davor: eine Box nach der anderen, in deinem Tempo, bis du sie auf dem leeren Hals siehst.",
+      "instructions": {
+        "0": "Wähle unter dem Hals eine Tonleiter, eine Tonart und eine Box.",
+        "1": "Lerne zuerst die Box: Jeder Ton steht mit Namen da, die Grundtöne in Bernstein. „Box anhören“ spielt sie einmal durch.",
+        "2": "Drück „Üben“ und spiel jeden Ton der Box. Das Mikro markiert jeden, sobald es ihn hört, in seiner eigenen Oktave.",
+        "3": "Nimm die Hilfen weg, sobald es sitzt, und wähle eine Reihenfolge: tief nach hoch, hoch nach tief oder hoch und zurück."
+      },
+      "tips": {
+        "0": "Sag den Namen jedes Tons, wenn du ihn findest, damit Name und Stelle zusammen hängen bleiben.",
+        "1": "Finde zuerst die Grundtöne. Der Rest der Box liegt in jeder Tonart in derselben Form um sie herum.",
+        "2": "Wenn alle fünf Boxen ohne Hilfen sitzen, nimm eine mit in die Scale Map und spiel sie im Tempo."
+      }
     }
   },
   "plan": {

@@ -35,6 +35,22 @@ export const findEquippedGuitar = (
 };
 
 /**
+ * The picture a profile shows: the equipped item's, whenever there is one.
+ *
+ * `selectedGuitar` is a copy of that picture on the user document, and copies
+ * drift — the rack used to overwrite it with whatever hung on its first hook,
+ * so a player could equip one guitar and be introduced with another. It stays
+ * the answer while the arsenal is still loading, and for players with nothing
+ * equipped (picks made before the arsenal existed live only there).
+ */
+export const resolveProfileGuitarImage = (
+  item: InventoryItem | null,
+  selectedGuitar: string | number | null | undefined,
+): string | number | null | undefined =>
+  (item ? GUITARS_BY_ID.get(item.guitarId)?.imageId : undefined) ??
+  selectedGuitar;
+
+/**
  * What the equipped guitar's rarity actually is: the catalogue's mint rarity,
  * promoted by whatever the workshop has built into the item.
  *

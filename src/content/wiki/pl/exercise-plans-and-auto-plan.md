@@ -24,6 +24,18 @@ Etykieta trudności wygenerowanego planu jest wyliczana z ćwiczeń, które fakt
 
 <ClickPath steps="Ćwicz|Plan automatyczny" caption="Wybierz długość, naciśnij start, graj." />
 
+## Plany udostępnione przez innych graczy
+
+Publiczne plany innych graczy są w zakładce Społeczność ułożone jak ranking, więc na górze lądują te, do których ludzie naprawdę wracają.
+
+<ClickPath steps="Ćwicz|Plany ćwiczeń|Społeczność" caption="Szukaj po nazwie planu albo autorze, sortuj i otwórz dowolny plan, żeby zobaczyć, co w nim jest, zanim zaczniesz." />
+
+<Checklist items="Popularne::Najpierw najczęściej grane. Przy remisie wygrywa plan, który otworzyło więcej osób|Najlepiej oceniane::Kciuki w górę i w dół od graczy, którzy zagrali plan. Plan z kilkoma kciukami w górę nie przeskoczy tego, który ma ich setki, tylko dlatego, że jest nowy|Nowe::Najpierw najświeżej udostępnione, żeby nowe plany też miały szansę" />
+
+Zagranie liczy się, gdy ktoś skończy sesję z planu i dostanie za nią punkty, raz na gracza dziennie. Otwarcie planu liczy się jako wejście, też raz dziennie. Twoje własne zagrania i wejścia nigdy nie liczą się do twojego planu.
+
+Po sesji z cudzego planu podsumowanie pyta, jak ci się podobał: kciuk w górę albo w dół. Zdanie możesz zmienić później w podglądzie planu. Odsetek kciuków w górę pokazuje się, gdy plan ma trzy oceny.
+
 ## Co jest w ćwiczeniu
 
 <Checklist items="Trudność i kategoria::Żeby dało się je filtrować i żeby twój czas był prawidłowo oznaczony|Szacowana długość::Z niej korzysta plan automatyczny, żeby wypełnić twoją sesję|Instrukcje i wskazówki::Krok po kroku, napisane tak, by dało się je śledzić z gitarą w rękach|Sugerowane tempo::Tam, gdzie ma sens zakres metronomu|Powiązane umiejętności::Co ćwiczenie zasila na twoim ekranie umiejętności|Tabulatura lub podkład::Gdy ćwiczenie je ma" />
@@ -50,6 +62,6 @@ Wyciszone dźwięki, czyli perkusyjny szmer, gdy lewa ręka tylko leży na strun
 
 ## Pytania, które ludzie zadają
 
-<FaqList items="Czy muszę ukończyć rutynę, żeby się liczyła?::Nie, zapisuje się to, co faktycznie zagrałeś. Ukończenie oznacza po prostu, że wszystko jest odhaczone|Czy mogę edytować gotowy plan?::Nie w miejscu, ale możesz zbudować własną wersję z ćwiczeniami, które lubisz|Czy rutyna jest warta więcej punktów niż swobodne ćwiczenie?::Nie. Czas to czas. Podążanie za planem pozwala zaznaczyć nawyk Plan ćwiczeń, wart punkt|Co się stanie z udostępnionym ćwiczeniem, jeśli znów ustawię je jako prywatne?::Znika z listy społeczności. Oceny i Fame, które już zdobyłeś, zostają" />
+<FaqList items="Czy muszę ukończyć rutynę, żeby się liczyła?::Nie, zapisuje się to, co faktycznie zagrałeś. Ukończenie oznacza po prostu, że wszystko jest odhaczone|Czy mogę edytować gotowy plan?::Nie w miejscu, ale możesz zbudować własną wersję z ćwiczeniami, które lubisz|Czy rutyna jest warta więcej punktów niż swobodne ćwiczenie?::Nie. Czas to czas. Podążanie za planem pozwala zaznaczyć nawyk Plan ćwiczeń, wart punkt|Co się stanie z udostępnionym ćwiczeniem, jeśli znów ustawię je jako prywatne?::Znika z listy społeczności. Oceny i Fame, które już zdobyłeś, zostają|Czy mogę ocenić plan społeczności, którego nie grałem?::Nie. Kciuki odblokowują się, gdy skończysz sesję z tego planu, więc oceny pochodzą od ludzi, którzy go spróbowali" />
 
 <ReadNext links="Sposoby ćwiczenia::/wiki/practice-modes-overview|Zapisywanie sesji ćwiczeniowej::/wiki/practice-sessions-and-logging|Umiejętności i osiągnięcia::/wiki/skills-and-achievements" />

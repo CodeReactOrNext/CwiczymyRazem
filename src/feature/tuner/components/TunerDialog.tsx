@@ -2,9 +2,11 @@ import { Button } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { useTranslation } from "hooks/useTranslation";
 import { Lock, X } from "lucide-react";
+import { useEffect } from "react";
 import type { GuitarTuningPreset } from "utils/audio/tunings";
 
 import { TUNER_IN_TUNE_CENTS, useLiveTuner } from "../hooks/useLiveTuner";
+import { useSessionTunerStore } from "../store/sessionTunerStore";
 import { ArcTuner } from "./ArcTuner";
 
 /** Splits a reference name like "F#2" into the note letter and its octave. */
@@ -45,6 +47,12 @@ export function TunerDialog({
   onClose,
 }: TunerDialogProps) {
   const { t } = useTranslation("session");
+  // Tuning the A string must not press Start under the dialog.
+  const setDialogOpen = useSessionTunerStore((s) => s.setDialogOpen);
+  useEffect(() => {
+    setDialogOpen(true);
+    return () => setDialogOpen(false);
+  }, [setDialogOpen]);
   const { cents, hasNote, activeIndex, strings, tuned } = useLiveTuner(
     frequencyRef,
     volumeRef,

@@ -222,7 +222,7 @@
     "custom_submit": "Dodaj do tego dnia",
     "custom_added": "Dodano {{title}}",
     "length_minutes": "Długość (min)",
-    "routine_hint": "Każdy element zachowuje długość ustawioną w rutynie.",
+    "routine_hint": "Rutyna trafia do kalendarza jako jeden slot. Play uruchamia ją w całości, razem z przerwami, i odhacza ją po skończeniu.",
     "routine_summary_one": "{{count}} element · {{time}}",
     "routine_summary_few": "{{count}} elementy · {{time}}",
     "routine_summary_many": "{{count}} elementów · {{time}}",

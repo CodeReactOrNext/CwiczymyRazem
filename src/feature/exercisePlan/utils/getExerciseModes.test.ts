@@ -37,6 +37,12 @@ describe("getExerciseModes", () => {
     expect(modes).not.toContain("noGuitar");
   });
 
+  it("marks Scale Note Hunt as a fretboard drill, without the guitar only when clicked", () => {
+    const clicked = getExerciseModes({ ...base, scaleHuntConfig: { input: "click" } });
+    expect(clicked).toEqual(["fretboard", "noGuitar"]);
+    expect(getExerciseModes({ ...base, scaleHuntConfig: { input: "mic" } })).toEqual(["fretboard"]);
+  });
+
   it("falls back to open practice when nothing is scored mechanically", () => {
     expect(getExerciseModes({ ...base })).toEqual(["open"]);
   });
@@ -63,8 +69,8 @@ describe("the real library", () => {
     expect(count("bpm")).toBe(247);
     expect(count("tab")).toBe(195);
     expect(count("strum")).toBe(34);
-    expect(count("fretboard")).toBe(54);
+    expect(count("fretboard")).toBe(56);
     expect(count("ear")).toBe(22);
-    expect(count("noGuitar")).toBe(57);
+    expect(count("noGuitar")).toBe(58);
   });
 });

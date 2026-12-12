@@ -30,6 +30,7 @@ const EFFECT_ICONS: Record<EffectType, LucideIcon> = {
   Fuzz: Radio,
   Boost: TrendingUp,
   Delay: Repeat,
+  Looper: Repeat,
   Reverb: Waves,
   Chorus: Layers,
   Phaser: Wind,

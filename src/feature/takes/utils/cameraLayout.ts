@@ -1,20 +1,47 @@
 /**
- * The picture of a camera take: the player on camera, with the fretboard (or
- * the tablature) under or over them.
+ * The picture of a camera take: the player on camera, with the fretboard or
+ * the tablature above, below or over them.
+ *
+ * A layout is three choices the player makes separately — what goes with the
+ * camera, where it goes, and the picture's shape — rather than a fixed list,
+ * so "the tab above me" is there without anyone having had to think of it.
  *
  * Every layout comes out at a standard size — 1920×1080, or 1080×1920 for the
- * vertical one — so the file plays and uploads like any other video and stays
+ * tall one — so the file plays and uploads like any other video and stays
  * inside what an H.264 encoder takes at 60 fps. The camera fills its slot and
  * is cropped to it rather than letterboxed.
  */
 import type { Box, Size } from "./takeFrame";
 
-export type TakeLayout = "below" | "over" | "tab" | "vertical";
+/** What goes in the picture with the camera. */
+export type FrameShow = "neck" | "tab" | "none";
+/** Where it goes: a strip above or below the camera, or a panel over its picture. */
+export type FramePlace = "above" | "below" | "over";
+/** Landscape, or portrait for Shorts and Reels. */
+export type FrameShape = "wide" | "tall";
 
-export const TAKE_LAYOUTS: readonly TakeLayout[] = ["below", "over", "tab", "vertical"];
+export interface TakeLayout {
+  show: FrameShow;
+  place: FramePlace;
+  shape: FrameShape;
+}
 
-export function isTakeLayout(value: unknown): value is TakeLayout {
-  return typeof value === "string" && (TAKE_LAYOUTS as readonly string[]).includes(value);
+export const FRAME_SHOWS: readonly FrameShow[] = ["neck", "tab", "none"];
+export const FRAME_PLACES: readonly FramePlace[] = ["above", "below", "over"];
+export const FRAME_SHAPES: readonly FrameShape[] = ["wide", "tall"];
+
+export const DEFAULT_TAKE_LAYOUT: TakeLayout = { show: "neck", place: "below", shape: "wide" };
+
+function oneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === "string" && (list as readonly string[]).includes(value);
+}
+
+/** A stored layout, or null when it is not one (an older or damaged value). */
+export function parseTakeLayout(value: unknown): TakeLayout | null {
+  if (!value || typeof value !== "object") return null;
+  const { show, place, shape } = value as Record<string, unknown>;
+  if (!oneOf(FRAME_SHOWS, show) || !oneOf(FRAME_PLACES, place) || !oneOf(FRAME_SHAPES, shape)) return null;
+  return { show, place, shape };
 }
 
 export interface CameraFramePlan extends Size {
@@ -22,70 +49,66 @@ export interface CameraFramePlan extends Size {
   camera: Box;
   /** The fretboard strip, or null when the layout has none. */
   neck: Box | null;
-  /** The tablature cut out of the window ("tab" only). */
+  /** The tablature cut out of the window, or null when the layout has none. */
   board: Box | null;
-  /** The neck sits over the picture on a see-through panel. */
+  /** The neck or the tab sits over the picture on a see-through panel. */
   overlay: boolean;
 }
 
-const WIDE: Size = { width: 1920, height: 1080 };
-const TALL: Size = { width: 1080, height: 1920 };
-/** Space between the panel of an overlaid neck and the picture's edges. */
+const SIZE: Record<FrameShape, Size> = {
+  wide: { width: 1920, height: 1080 },
+  tall: { width: 1080, height: 1920 },
+};
+/** Height of the strip beside the camera. The tab gets more: it is cut from a window, not drawn to fit. */
+const STRIP: Record<FrameShape, Record<"neck" | "tab", number>> = {
+  wide: { neck: 270, tab: 360 },
+  tall: { neck: 360, tab: 420 },
+};
+/** Height of the panel laid over the picture — smaller, to keep the player in view. */
+const PANEL: Record<FrameShape, Record<"neck" | "tab", number>> = {
+  wide: { neck: 230, tab: 320 },
+  tall: { neck: 300, tab: 360 },
+};
+/** Space between an overlaid panel and the picture's edges. */
 const OVERLAY_INSET = 48;
-const OVERLAY_NECK_HEIGHT = 230;
 
 /**
  * Lays a camera take's picture out, in pixels of the encoded video.
  *
  * @param hasTab  whether the session has a tablature — without one there is
- *                nothing to draw a neck or a board from, and the camera gets
+ *                nothing to draw a neck or cut a tab from, and the camera gets
  *                the whole picture.
  */
 export function planCameraFrame(layout: TakeLayout, hasTab: boolean): CameraFramePlan {
-  const size = layout === "vertical" ? TALL : WIDE;
+  const size = SIZE[layout.shape];
   const whole: Box = { x: 0, y: 0, ...size };
-  if (!hasTab) return { ...size, camera: whole, neck: null, board: null, overlay: false };
+  if (!hasTab || layout.show === "none") return { ...size, camera: whole, neck: null, board: null, overlay: false };
 
-  switch (layout) {
-    case "below":
-      return {
-        ...size,
-        camera: { x: 0, y: 0, width: 1920, height: 810 },
-        neck: { x: 0, y: 810, width: 1920, height: 270 },
-        board: null,
-        overlay: false,
-      };
-    case "over":
-      return {
-        ...size,
-        camera: whole,
-        neck: {
-          x: OVERLAY_INSET,
-          y: size.height - OVERLAY_INSET - OVERLAY_NECK_HEIGHT,
-          width: size.width - OVERLAY_INSET * 2,
-          height: OVERLAY_NECK_HEIGHT,
-        },
-        board: null,
-        overlay: true,
-      };
-    case "tab":
-      return {
-        ...size,
-        camera: { x: 0, y: 0, width: 1920, height: 720 },
-        neck: null,
-        board: { x: 0, y: 720, width: 1920, height: 360 },
-        overlay: false,
-      };
-    default:
-      // "vertical"
-      return {
-        ...size,
-        camera: { x: 0, y: 0, width: 1080, height: 1560 },
-        neck: { x: 0, y: 1560, width: 1080, height: 360 },
-        board: null,
-        overlay: false,
-      };
+  const show = layout.show;
+  let camera: Box;
+  let strip: Box;
+  if (layout.place === "over") {
+    const height = PANEL[layout.shape][show];
+    camera = whole;
+    strip = {
+      x: OVERLAY_INSET,
+      y: size.height - OVERLAY_INSET - height,
+      width: size.width - OVERLAY_INSET * 2,
+      height,
+    };
+  } else {
+    const height = STRIP[layout.shape][show];
+    const stripOnTop = layout.place === "above";
+    camera = { x: 0, y: stripOnTop ? height : 0, width: size.width, height: size.height - height };
+    strip = { x: 0, y: stripOnTop ? 0 : size.height - height, width: size.width, height };
   }
+  return {
+    ...size,
+    camera,
+    neck: show === "neck" ? strip : null,
+    board: show === "tab" ? strip : null,
+    overlay: layout.place === "over",
+  };
 }
 
 /**

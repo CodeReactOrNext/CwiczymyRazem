@@ -187,25 +187,31 @@ export function mapSelectedNotes(
   });
 }
 
-/** Drops every note the selection covers, leaving the beats as rests. */
+/** Drops every note and tie the selection covers, leaving the beats as rests. */
 export function clearSelectedNotes(
   measures: TablatureMeasure[],
   selection: TabSelection | null,
 ): TablatureMeasure[] {
   if (!selection) return measures;
   const { firstString, lastString } = normalizeSelection(selection);
+  const outside = (item: { string: number }) =>
+    item.string - 1 < firstString || item.string - 1 > lastString;
 
   return measures.map((measure, measureIdx) => {
     let measureChanged = false;
 
     const beats = measure.beats.map((beat, beatIdx) => {
       if (!isBeatInSelection(selection, measureIdx, beatIdx)) return beat;
-      const notes = beat.notes.filter(
-        (note) => note.string - 1 < firstString || note.string - 1 > lastString,
-      );
-      if (notes.length === beat.notes.length) return beat;
+      const notes = beat.notes.filter(outside);
+      const ties = beat.ties?.filter(outside);
+      if (
+        notes.length === beat.notes.length &&
+        ties?.length === beat.ties?.length
+      )
+        return beat;
       measureChanged = true;
-      return { ...beat, notes };
+      const { ties: _cleared, ...rest } = beat;
+      return ties?.length ? { ...rest, notes, ties } : { ...rest, notes };
     });
 
     return measureChanged ? { ...measure, beats } : measure;

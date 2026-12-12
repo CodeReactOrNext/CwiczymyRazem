@@ -6,7 +6,9 @@ import type { PhaseRecord } from "../utils/bossEngine";
 /** About the width the verdict gives it, so a column stays near its 24px cap on screen. */
 const WIDTH = 440;
 const PLOT = 88;
-const AXIS = 16;
+/** Room under the columns for the phase numbers, 12px — the smallest text the app sets. */
+const AXIS = 20;
+const LABEL_SIZE = 12;
 const MAX_BAR = 24;
 /** A phase that cost nothing still gets a sliver, so it reads as played. */
 const STUB = 2;
@@ -20,7 +22,7 @@ const columnPath = (x: number, w: number, h: number) => {
 
 /**
  * The run phase by phase: HP lost in each, one column per phase, the hardest
- * in the accent. Hovering a column reads out its tempo, rhythm and cost in the
+ * in the accent. No baseline: the columns stand on one line of their own. Hovering a column reads out its tempo, rhythm and cost in the
  * line above the plot; a table carries the same for screen readers.
  */
 export const RunChart = ({ log, t }: { log: PhaseRecord[]; t: Translate }) => {
@@ -57,7 +59,6 @@ export const RunChart = ({ log, t }: { log: PhaseRecord[]; t: Translate }) => {
         role='img'
         aria-label={t("result.chart_title")}
         onMouseLeave={() => setHovered(null)}>
-        <line x1={0} x2={WIDTH} y1={PLOT + 0.5} y2={PLOT + 0.5} stroke='#27272a' strokeWidth={1} />
         {log.map((p, i) => {
           const x = i * slot + (slot - barW) / 2;
           const h = most > 0 ? Math.max(STUB, (p.damageTaken / most) * (PLOT - 4)) : STUB;
@@ -69,10 +70,10 @@ export const RunChart = ({ log, t }: { log: PhaseRecord[]; t: Translate }) => {
               {i % labelEvery === 0 && (
                 <text
                   x={x + barW / 2}
-                  y={PLOT + 12}
+                  y={PLOT + 16}
                   textAnchor='middle'
-                  fontSize={9}
-                  fill='#71717a'
+                  fontSize={LABEL_SIZE}
+                  fill='#a1a1aa'
                   style={{ fontVariantNumeric: "tabular-nums" }}>
                   {p.phase}
                 </text>

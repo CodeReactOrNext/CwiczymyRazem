@@ -183,6 +183,12 @@ export const EFFECT_IMAGE_ASPECT: Record<number | string, number> = {
   59: 492 / 749,
   60: 559 / 736,
   61: 525 / 761,
+  62: 294 / 511,
+  63: 548 / 486,
+  64: 341 / 526,
+  65: 480 / 453,
+  66: 222 / 445,
+  67: 540 / 438,
 };
 
 /** How finely `packInOrder` walks a row past a tall enclosure above it. */

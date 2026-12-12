@@ -30,6 +30,8 @@ import { useTimerContext } from "../contexts/TimerContext";
 import { strumSynthVolume } from "../helpers/strumSynthVolume";
 import type { RiddleProgress } from "../hooks/useRiddleSequenceMatcher";
 import { useLingeringControls, useTabFullscreen } from "../hooks/useTabFullscreen";
+import { StartByNoteToggle } from "../startByNote/StartByNoteMenuItem";
+import { useStartByNoteKey } from "../startByNote/useStartByNoteKey";
 
 export type PhoneOrientation = "portrait" | "landscape";
 
@@ -236,6 +238,15 @@ export function PhoneSessionModal({
   const gateIntro = useGateIntro(currentExercise);
   const showStartGate = startGate.open && !heroSlot && (!!activeTablature?.length || !!gateIntro)
     && currentExercise.riddleConfig?.mode !== "sequenceRepeat";
+  // The open A string presses the strip's Start, or full screen's while that is
+  // up — the gate's and a verdict's own keys take it while they stand.
+  const isGateUp = showStartGate && !isPanelExpanded;
+  const playKey = useStartByNoteKey(handleToggleTimer, {
+    enabled: !isPlaying && !isFullscreen && !verdict && !isGateUp,
+  });
+  const fullscreenPlayKey = useStartByNoteKey(handleToggleTimer, {
+    enabled: !isPlaying && isFullscreen,
+  });
   // The tab's own controls (look, zoom, full screen) live in the top bar — a row under the
   // tab cost it height on a screen that has none to spare.
   const [tabControlsSlot, setTabControlsSlot] = useState<HTMLElement | null>(null);
@@ -347,6 +358,7 @@ export function PhoneSessionModal({
               compact
             />
             <RestsButton wide />
+            {!currentExercise.disableMic && <StartByNoteToggle />}
             <LeaderboardButton exercise={currentExercise} examMode={examMode} wide />
             <MobileInstructionsCard exercise={currentExercise} />
 
@@ -564,7 +576,7 @@ export function PhoneSessionModal({
                           className="shrink-0 text-amber-400 hover:text-amber-300">
                           <RotateCcw />
                         </Button>
-                        <Button onClick={handleToggleTimer} size="icon-touch" className="shrink-0">
+                        <Button {...fullscreenPlayKey.keyProps} onClick={handleToggleTimer} size="icon-touch" className="shrink-0">
                           {isPlaying ? <Pause /> : <PlayIcon />}
                         </Button>
                         <Button onClick={exitFullscreen} variant="subtle" size="icon-touch"
@@ -660,8 +672,9 @@ export function PhoneSessionModal({
 
                     {/* The one main action — white, like every primary button in the app. The
                         gate's Start and a verdict's Continue are it while they are up. */}
-                    {!verdict && !(showStartGate && !isPanelExpanded) && (
+                    {!verdict && !isGateUp && (
                       <Button
+                        {...playKey.keyProps}
                         onClick={handleToggleTimer}
                         size="icon-touch"
                         className="shrink-0"

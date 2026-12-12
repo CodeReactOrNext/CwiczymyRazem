@@ -1,6 +1,6 @@
 import type { Translate } from "lib/i18n/translate";
 
-import type { NotesPerBeat } from "../types/boss.types";
+import type { BossId, NotesPerBeat } from "../types/boss.types";
 import { subdivisionKey } from "../utils/bossArt";
 import type { BossFightState } from "../utils/bossEngine";
 import { changesRhythmKey, chordRhythmKey, phaseBpm } from "../utils/bossEngine";
@@ -10,6 +10,7 @@ import { describeChangesChanges, describeChordChanges, describePhaseChanges } fr
 import { buildSpiderTablature } from "../utils/spiderTab";
 import { ChordDiagram } from "./ChordDiagram";
 import { MiniTab } from "./MiniTab";
+import { ThreatIcon } from "./ThreatIcon";
 
 /** Under this the notes count as coming at the same speed. */
 const SAME_SPEED = 0.02;
@@ -55,7 +56,7 @@ const spiderBriefing = (fight: BossFightState, t: Translate) => {
   ];
   const preview = (
     <figure className='w-full max-w-sm space-y-1'>
-      <figcaption className='text-xs text-zinc-500'>{t("briefing.first_bar")}</figcaption>
+      <figcaption className='text-xs text-zinc-400'>{t("briefing.first_bar")}</figcaption>
       <MiniTab measure={buildSpiderTablature(fight.plan.variation)[0]} label={t("briefing.first_bar")} />
     </figure>
   );
@@ -93,7 +94,7 @@ const chordBriefing = (fight: BossFightState, t: Translate) => {
   ];
   const preview = (
     <figure className='space-y-1'>
-      <figcaption className='text-xs text-zinc-500'>{t("briefing.shapes")}</figcaption>
+      <figcaption className='text-xs text-zinc-400'>{t("briefing.shapes")}</figcaption>
       <ul className='flex flex-wrap gap-3'>
         {fight.plan.variation.progression.map((chord) => (
           <li key={chord} className='flex flex-col items-center gap-0.5'>
@@ -140,7 +141,7 @@ const changesBriefing = (fight: BossFightState, t: Translate) => {
   ];
   const preview = (
     <figure className='space-y-1'>
-      <figcaption className='text-xs text-zinc-500'>{t("briefing.tones")}</figcaption>
+      <figcaption className='text-xs text-zinc-400'>{t("briefing.tones")}</figcaption>
       <ul className='flex flex-wrap gap-x-6 gap-y-2'>
         {[...new Set(variation.progression)].map((chord) => (
           <li key={chord} className='space-y-0.5'>
@@ -162,9 +163,9 @@ const changesBriefing = (fight: BossFightState, t: Translate) => {
  * What the next phase does differently, led by the one number that tells
  * how much harder it is — how much faster the notes (or the changes) come.
  * Only what changes gets a line of its own; what stays the same shares one
- * dim line.
+ * dim line. A new threat wears the icon it will light up with in the arena.
  */
-export const PhaseBriefing = ({ fight, t }: { fight: BossFightState; t: Translate }) => {
+export const PhaseBriefing = ({ fight, boss, t }: { fight: BossFightState; boss: BossId; t: Translate }) => {
   const briefing = spiderBriefing(fight, t) ?? chordBriefing(fight, t) ?? changesBriefing(fight, t);
   if (!briefing) return null;
   const { changes, lines, preview } = briefing;
@@ -196,21 +197,19 @@ export const PhaseBriefing = ({ fight, t }: { fight: BossFightState; t: Translat
       )}
 
       {(gained.length > 0 || lost.length > 0) && (
-        <p className='text-sm'>
-          {gained.length > 0 && (
-            <span className='font-medium text-orange-400'>
-              {t("briefing.gained", { list: threatNames(gained) })}
-            </span>
-          )}
-          {gained.length > 0 && lost.length > 0 && <span className='text-zinc-600'> · </span>}
-          {lost.length > 0 && (
-            <span className='text-zinc-500'>{t("briefing.lost", { list: threatNames(lost) })}</span>
-          )}
-        </p>
+        <ul className='flex flex-wrap items-center gap-x-5 gap-y-2 text-sm'>
+          {gained.map((id) => (
+            <li key={id} className='flex items-center gap-2 font-medium text-orange-400'>
+              <ThreatIcon id={id} boss={boss} className='h-5 w-5 shrink-0' />
+              {t("briefing.gained", { list: t(`threats.${id}`) })}
+            </li>
+          ))}
+          {lost.length > 0 && <li className='text-zinc-500'>{t("briefing.lost", { list: threatNames(lost) })}</li>}
+        </ul>
       )}
 
       {unchanged.length > 0 && (
-        <p className='text-xs text-zinc-500'>
+        <p className='text-xs text-zinc-400'>
           {t("briefing.unchanged", {
             list: unchanged.map((line) => `${line.label}: ${line.value}`).join(" · "),
           })}

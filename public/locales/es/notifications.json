@@ -57,6 +57,7 @@
     "duel_opponent_played": "Tu rival ya jugó vuestro duelo — te toca",
     "duel_opponent_played_named": "{{name}} ya jugó vuestro duelo — te toca",
     "duel_challenge": "te reta a un duelo",
-    "open_challenge": "Abrir reto"
+    "open_challenge": "Abrir reto",
+    "request_filled": "te vendió {{item}} por {{fame}}"
   }
 }

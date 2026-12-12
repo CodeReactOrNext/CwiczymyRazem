@@ -9,12 +9,12 @@
 // shape (device/channel/rate/frameSize/duplex) needs to change, not on every
 // attach/detach — attaching a second consumer onto an already-correctly-shaped
 // stream is free.
-const { RtAudioFormat, RtAudioApi, RtAudioErrorType, RtAudioStreamFlags } = require("audify");
+const { RtAudioFormat, RtAudioApi, RtAudioErrorType, RtAudioStreamFlags } = require("./audify");
 const { AmpChain } = require("./ampSim");
 const { AppAudioMixer, addInto: addAppAudioInto, DEFAULT_TARGET_MS: APP_AUDIO_TARGET_MS } = require("./appAudioMixer");
 const { OutputQueueMonitor } = require("./outputQueueMonitor");
 const shared = require("./rtaudio");
-const { pickRequestedFrameSize } = require("./streamShape");
+const { pickRequestedFrameSize, shapesEqual } = require("./streamShape");
 const toneStore = require("./toneStore");
 const vstRack = require("./vst/vstRack");
 
@@ -30,7 +30,15 @@ const vstRack = require("./vst/vstRack");
 // thread) but on WASAPI it makes RtAudio run its callback thread at
 // time-critical priority, which is what every other low-latency WASAPI host
 // does. No downside on either API.
-const STREAM_FLAGS = RtAudioStreamFlags ? RtAudioStreamFlags.RTAUDIO_SCHEDULE_REALTIME : 0;
+//
+// RTAUDIO_KEEP_DEVICE_RATE (our patched audify, see ./audify/README.md): an
+// ASIO interface already running at 44.1 or 48 kHz stays there instead of
+// being switched to the rate we ask for. Its clock is shared with the Windows
+// side of the driver, so switching it garbles whatever Windows plays through
+// the interface on some drivers (a Line 6 Helix buzzes). Stock audify ignores
+// the bit; either way the rate a stream really got comes from
+// readStreamSampleRate().
+const STREAM_FLAGS = RtAudioStreamFlags.RTAUDIO_SCHEDULE_REALTIME | RtAudioStreamFlags.RTAUDIO_KEEP_DEVICE_RATE;
 
 /** Resolves a cabinet `irId` and/or a NAM `namModelId` in an amp params patch to
  *  actual file contents (Float32 samples / raw .nam JSON) before handing the patch
@@ -59,9 +67,13 @@ let ampChain = null;
 // that they then refuse to actually switch to — probeDeviceOpen fails instead of
 // negotiating. Once we've found a rate a given device will actually open at,
 // remember it (per device id) so we ask for that rate directly next time instead
-// of re-triggering the same failed attempt + retry dance.
+// of re-triggering the same failed attempt + retry dance. It is the rate we ASKED
+// for that opened — with RTAUDIO_KEEP_DEVICE_RATE the stream may run at another
+// one (openShape.sampleRate), and asking again for that one would make the
+// device's own rate a ceiling for the rest of the session.
 const negotiatedSampleRateByDevice = new Map();
-// What's actually open right now: { deviceId, deviceName, channel, sampleRate,
+// What's actually open right now: { deviceId, deviceName, channel, sampleRate
+// (what the stream runs at), requestedSampleRate (what we asked for),
 // requestedFrameSize, frameSize (actual negotiated), duplex, outDeviceId, outChannels,
 // streamLatencyFrames } | null
 let openShape = null;
@@ -231,9 +243,21 @@ async function openStreamWithRetry(rt, outParams, inParams, sampleRateCandidates
         `[audio] Stream opened with an oversized buffer after ${MAX_OPEN_ATTEMPTS} attempts: got ${actualFrame} frames, asked for ${requestedFrameSize} — this session's latency will be noticeably higher than usual until the amp is restarted (and may or may not shake loose next time).`
       );
     }
-    return { frame: actualFrame, sampleRate };
+    return { frame: actualFrame, sampleRate, streamSampleRate: readStreamSampleRate(rt, sampleRate) };
   }
   throw lastErr;
+}
+
+/** The rate an open stream really runs at. Not always the one asked for: with
+ *  RTAUDIO_KEEP_DEVICE_RATE an ASIO device already at 44.1 kHz stays there when
+ *  48 kHz was asked for. Stock audify reports the asked rate, which is then right. */
+function readStreamSampleRate(rt, asked) {
+  try {
+    const rate = rt.getStreamSampleRate();
+    return rate > 0 ? rate : asked;
+  } catch {
+    return asked;
+  }
 }
 
 // ── Connection loss / hot-plug recovery ──────────────────────────────────────
@@ -517,21 +541,6 @@ function computeDesiredShape() {
     outFirstChannel,
     outChannels,
   };
-}
-
-function shapesEqual(open, desired) {
-  if (!open || !desired) return false;
-  return (
-    open.deviceId === desired.deviceId &&
-    open.channel === desired.channel &&
-    open.sampleRate === desired.sampleRate &&
-    open.requestedFrameSize === desired.requestedFrameSize &&
-    open.duplex === desired.duplex &&
-    open.appAudio === desired.appAudio &&
-    open.outDeviceId === desired.outDeviceId &&
-    open.outFirstChannel === desired.outFirstChannel &&
-    open.outChannels === desired.outChannels
-  );
 }
 
 function recomputeInfos() {
@@ -990,8 +999,11 @@ async function reconcileStream() {
       throw err;
     }
   }
-  const { frame: actualFrame, sampleRate: actualSampleRate } = opened;
-  negotiatedSampleRateByDevice.set(desired.deviceId, actualSampleRate);
+  const { frame: actualFrame, sampleRate: askedSampleRate, streamSampleRate: actualSampleRate } = opened;
+  negotiatedSampleRateByDevice.set(desired.deviceId, askedSampleRate);
+  if (actualSampleRate !== askedSampleRate) {
+    console.log(`[audio] ${desired.deviceName} kept its own ${actualSampleRate} Hz (asked for ${askedSampleRate} Hz)`);
+  }
 
   // Built from the rate that actually opened, not the (possibly wrong) guess in
   // desired.sampleRate — AmpChain's filters/delay lines are tuned to it.
@@ -1016,6 +1028,7 @@ async function reconcileStream() {
 
   openShape = {
     ...desired,
+    requestedSampleRate: askedSampleRate,
     sampleRate: actualSampleRate,
     frameSize: actualFrame || desired.requestedFrameSize,
     streamLatencyFrames,

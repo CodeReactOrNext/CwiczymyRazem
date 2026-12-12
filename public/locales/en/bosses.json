@@ -192,11 +192,10 @@
   },
   "arena": {
     "you": "You",
-    "record": "Record: phase {{phase}}",
     "your_hp": "HP",
     "sword": "Sword",
     "poisoned": "Poisoned — charges at half speed",
-    "streak": "Streak {{count}} · ×{{multiplier}}",
+    "streak": "Streak {{count}}",
     "phase": "Phase {{phase}}",
     "phase_caption": "Phase {{phase}} · {{bpm}} BPM",
     "slam_coming": "Slam incoming — be on a streak of {{streak}}",
@@ -232,7 +231,6 @@
   },
   "result": {
     "title": "Caught in the web",
-    "body": "Your run ended in phase {{phase}}.",
     "new_record": "New record",
     "phase": "Phase reached",
     "damage": "Damage dealt",
@@ -267,7 +265,7 @@
     "start_at": "Start at",
     "skip_note_one": "Skips {{count}} phase — clear phase {{phase}} to bank its HP into your score.",
     "skip_note_other": "Skips {{count}} phases — clear phase {{phase}} to bank their HP into your score.",
-    "phase_label": "Phase",
+    "record_label": "Record: phase",
     "on_computer": "Fight on a computer",
     "skill": "Chromatic runs"
   },
@@ -275,6 +273,7 @@
     "eyebrow": "Phase {{phase}} begins",
     "title": "Pick a boon",
     "reroll": "Reroll ({{count}})",
+    "take": "Take",
     "owned": "You have {{count}}",
     "counters": "Counters: {{threat}}",
     "pairs": "Pairs with: {{list}}"
@@ -431,11 +430,9 @@
     "sevenths": "seventh chords"
   },
   "board": {
-    "now": "Now",
     "first_chord": "First chord",
     "first_in_one": "First chord in {{count}} beat",
     "first_in_other": "First chord in {{count}} beats",
-    "then": "Then",
     "next": "Next",
     "next_in_one": "Next in {{count}} beat",
     "next_in_other": "Next in {{count}} beats",

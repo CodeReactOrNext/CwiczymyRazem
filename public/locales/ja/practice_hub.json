@@ -142,5 +142,31 @@
   "no_community_plans": "コミュニティのプランはまだ公開されていません。",
   "publish_hint": "マイプランで自分のプランを公開すると、ここで共有されます。",
   "time_splitter_practiced": "{{song}}を{{time}}練習しました。",
-  "which_part": "どのパートを弾きましたか？"
+  "which_part": "どのパートを弾きましたか？",
+  "community_plans": {
+    "sort": "並び替え",
+    "sort_popular": "人気",
+    "sort_top": "高評価",
+    "sort_new": "新着",
+    "search": "プランや作成者を検索",
+    "clear_search": "検索をクリア",
+    "col_plan": "プラン",
+    "col_length": "時間",
+    "col_plays": "プレイ数",
+    "col_rating": "評価",
+    "views_other": "閲覧 {{count}}",
+    "ratings_other": "評価 {{count}}件",
+    "no_ratings": "評価なし",
+    "liked_line": "高評価 {{percent}}% · {{ratings}}",
+    "no_match": "検索に一致するプランはありません。",
+    "you": "あなた",
+    "by": "作成：{{name}}",
+    "min": "{{count}}分",
+    "plays_label": "プレイ",
+    "views_label": "閲覧",
+    "liked_label": "高評価",
+    "your_rating": "あなたの評価",
+    "rate_up": "良いプラン",
+    "rate_down": "合わなかった"
+  }
 }

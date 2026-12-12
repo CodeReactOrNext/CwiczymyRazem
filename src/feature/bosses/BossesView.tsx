@@ -2,6 +2,7 @@ import { Button, PRESSABLE_KEY } from "assets/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "assets/components/ui/tooltip";
 import { cn } from "assets/lib/utils";
 import { PAGE_CONTENT } from "components/PageShell/PageShell";
+import { Segment, SegmentGroup } from "components/SegmentedControl/SegmentedControl";
 import { selectUserAuth } from "feature/user/store/userSlice";
 import type { Translate } from "lib/i18n/translate";
 import { CircleHelp, Loader2, Monitor, Swords } from "lucide-react";
@@ -28,50 +29,52 @@ const signedPercent = (share: number) => {
   return percent === 0 ? "±0%" : `${percent > 0 ? "+" : "−"}${Math.abs(percent)}%`;
 };
 
-/** A key on a poster: dark glass over the boss's colour, lit when picked. */
+/** A key on a poster: dark glass over the boss's colour. */
 const POSTER_KEY = cn(
   PRESSABLE_KEY,
-  "flex items-center justify-center rounded-lg text-sm font-semibold text-white transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+  "flex items-center justify-center rounded-lg bg-black/30 text-sm font-semibold text-white transition-colors duration-fast hover:bg-black/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
 );
-const posterKeyFace = (selected: boolean) => (selected ? "bg-white/25 hover:bg-white/30" : "bg-black/30 hover:bg-black/45");
 
-const PosterKey = ({
-  selected,
+/**
+ * One choice of the app's segmented switch, with what it means a tooltip
+ * away. The segment is wrapped: it hands no ref or props on, and the trigger
+ * needs both.
+ */
+const SetupSegment = ({
+  active,
   onClick,
   tip,
   className,
   children,
 }: {
-  selected: boolean;
+  active: boolean;
   onClick: () => void;
   tip?: string;
   className?: string;
   children: ReactNode;
 }) => {
-  const key = (
-    <button
-      type='button'
-      role='radio'
-      aria-checked={selected}
-      onClick={onClick}
-      className={cn(POSTER_KEY, posterKeyFace(selected), className)}>
+  const segment = (
+    <Segment active={active} onClick={onClick} className={className}>
       {children}
-    </button>
+    </Segment>
   );
   return tip ? (
     <Tooltip>
-      <TooltipTrigger asChild>{key}</TooltipTrigger>
+      <TooltipTrigger asChild>
+        <span className='inline-flex'>{segment}</span>
+      </TooltipTrigger>
       <TooltipContent>{tip}</TooltipContent>
     </Tooltip>
   ) : (
-    key
+    segment
   );
 };
 
 /**
  * How the next run is entered: its difficulty, and — once a gate is reached —
- * the phase it starts at. What a difficulty changes is a tooltip away: the
- * four names already say it.
+ * the phase it starts at, each one switch with the picked choice raised as a
+ * key. What a difficulty changes is a tooltip away: the four names already
+ * say it.
  */
 const FightSetup = ({
   record,
@@ -98,26 +101,28 @@ const FightSetup = ({
 
   return (
     <>
-      <div role='radiogroup' aria-label={t("lair.difficulty")} className='grid grid-cols-4 gap-2'>
+      <SegmentGroup aria-label={t("lair.difficulty")}>
         {DIFFICULTIES.map((d) => (
-          <PosterKey key={d} selected={d === difficulty} onClick={() => onDifficulty(d)} tip={effects(d)} className='h-11 min-w-0 px-2'>
+          <SetupSegment key={d} active={d === difficulty} onClick={() => onDifficulty(d)} tip={effects(d)}>
             {t(`difficulty.${d}`)}
-          </PosterKey>
+          </SetupSegment>
         ))}
-      </div>
+      </SegmentGroup>
       {savepoints.length > 1 && (
-        <div role='radiogroup' aria-label={t("lair.start_at")} className='flex flex-wrap items-center gap-2'>
-          <span className='mr-1 text-sm text-white/85'>{t("lair.start_at")}</span>
-          {savepoints.map((phase) => (
-            <PosterKey
-              key={phase}
-              selected={phase === start}
-              onClick={() => onStart(phase)}
-              tip={phase > 1 ? t("lair.skip_note", { count: phase - 1, phase }) : undefined}
-              className='h-9 min-w-11 px-2 tabular-nums'>
-              {phase}
-            </PosterKey>
-          ))}
+        <div className='flex flex-wrap items-center gap-3'>
+          <span className='text-sm text-white/85'>{t("lair.start_at")}</span>
+          <SegmentGroup aria-label={t("lair.start_at")}>
+            {savepoints.map((phase) => (
+              <SetupSegment
+                key={phase}
+                active={phase === start}
+                onClick={() => onStart(phase)}
+                tip={phase > 1 ? t("lair.skip_note", { count: phase - 1, phase }) : undefined}
+                className='min-w-10 justify-center tabular-nums'>
+                {phase}
+              </SetupSegment>
+            ))}
+          </SegmentGroup>
         </div>
       )}
     </>
@@ -139,6 +144,8 @@ const BossPoster = ({ boss, selected, onSelect }: { boss: BossDefinition; select
   const [chosenStart, setChosenStart] = useState(1);
   // A savepoint picked on another difficulty may not be open on this one.
   const start = savepointsFor(record, difficulty).includes(chosenStart) ? chosenStart : 1;
+  // The record on the picked difficulty — the one the arena shows and a run is measured against.
+  const best = record.reached[difficulty] ?? 0;
   const fightHref = `/practice/boss/${boss.id}?difficulty=${difficulty}${start > 1 ? `&start=${start}` : ""}`;
   // The changeling is played unlike the others: it has a guide of its own, shown before its first fight.
   const hasGuide = boss.drill === "changes";
@@ -168,9 +175,9 @@ const BossPoster = ({ boss, selected, onSelect }: { boss: BossDefinition; select
         <BossArt boss={boss} className='aspect-[480/380] h-full max-w-none' pattern={[1, 3, 2, 4]} />
       </div>
 
-      {record.runs > 0 && (
+      {best > 0 && (
         <p className={cn("absolute left-5 top-4 text-sm text-white/90", !selected && "max-lg:hidden")}>
-          {t("lair.phase_label")} <span className='font-teko text-3xl leading-none tabular-nums text-white'>{record.bestPhase}</span>
+          {t("lair.record_label")} <span className='font-teko text-3xl leading-none tabular-nums text-white'>{best}</span>
         </p>
       )}
 
@@ -226,7 +233,7 @@ const BossPoster = ({ boss, selected, onSelect }: { boss: BossDefinition; select
                       type='button'
                       onClick={() => setHowOpen(true)}
                       aria-label={t("guide.open")}
-                      className={cn(POSTER_KEY, posterKeyFace(false), "h-12 w-12 shrink-0")}>
+                      className={cn(POSTER_KEY, "h-12 w-12 shrink-0")}>
                       <CircleHelp aria-hidden className='size-6' />
                     </button>
                   </TooltipTrigger>

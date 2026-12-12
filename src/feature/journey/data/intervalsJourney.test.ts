@@ -35,6 +35,15 @@ describe("Interval Mastery path", () => {
     }
   });
 
+  it("states each Play exam's own rule for where the answer counts", () => {
+    const played = steps.filter((step) => exerciseOf(step.suggestedExerciseId)?.noteHuntConfig?.mode === "interval");
+    expect(played.length).toBeGreaterThan(0);
+    for (const step of played) {
+      const anyOctave = exerciseOf(step.suggestedExerciseId)!.noteHuntConfig!.anyOctave;
+      expect(step.examGoal, step.id).toContain(anyOctave ? "in any octave" : "inside the frets the round highlights");
+    }
+  });
+
   it("gives every interval a lesson of its own", () => {
     const taughtAlone = steps
       .map((step) => exerciseOf(step.suggestedExerciseId))

@@ -611,6 +611,7 @@ export function stageTablatureStyle(
     ...stageSizes(style),
     ...(isLightBoard && { background: color, ink }),
     seeThrough: true,
+    showCounting: false,
     // The stage's effects need to know where the cursor stands; nothing else does.
     reportCursor: true,
   };

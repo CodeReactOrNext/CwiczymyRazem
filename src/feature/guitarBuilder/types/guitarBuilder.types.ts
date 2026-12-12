@@ -66,6 +66,13 @@ export interface HeadPart {
   nutX: number;
   axisY: number;
   nutWidth: number;
+  /**
+   * Only on heads whose face is plain paint: they take the build's finish (a
+   * matching headstock). Same channels as BodyPart.maps, R = finish weight.
+   */
+  maps?: string;
+  /** Average lightness of the face's paint, with `maps`. */
+  finishL?: number;
 }
 
 /** Grey figure tile (128 = flat), repeated over a body's finish. */

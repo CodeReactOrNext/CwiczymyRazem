@@ -630,6 +630,7 @@
     "open": "Song öffnen"
   },
   "hud": {
+    "multiplier": "Multiplikator",
     "idle_hint": "Die Genauigkeit erscheint nach deinem ersten Ton",
     "silent_hint": "Die Tonerkennung hat noch keinen Ton zugeordnet – prüf, ob das Mikrofon deine Gitarre hört",
     "no_notes": "Keine Töne gehört",
@@ -889,6 +890,33 @@
     "mic_off": "Ohne Mikrofon",
     "mic_off_detail": "Deine Übungszeit zählt trotzdem"
   },
+  "start_note": {
+    "setting": "Mit der A-Saite starten",
+    "title": "Spiel die leere A-Saite",
+    "hearing": "Die A-Saite ist zu hören…",
+    "hearing_detail": "Lass sie klingen",
+    "hearing_short": "A ist zu hören…",
+    "start": {
+      "detail": "zum Starten",
+      "short": "Leere A-Saite zum Starten",
+      "done": "Los geht's…"
+    },
+    "resume": {
+      "detail": "zum Weiterspielen",
+      "short": "Leere A-Saite zum Weiterspielen",
+      "done": "Weiter…"
+    },
+    "again": {
+      "detail": "für noch einen Durchgang",
+      "short": "Leere A-Saite für noch mal",
+      "done": "Noch mal…"
+    },
+    "retake": {
+      "detail": "um die Prüfung zu wiederholen",
+      "short": "Leere A-Saite zum Wiederholen",
+      "done": "Neuer Versuch…"
+    }
+  },
   "mic_open_failed": {
     "title": "Das Mikrofon ging nicht an",
     "action": "Eingang einrichten",
@@ -1001,5 +1029,59 @@
     "title": "Pause",
     "over": "Weiter, wenn du bereit bist",
     "more": "+1 Min."
+  },
+  "scale_hunt": {
+    "box_label": "{{scale}} · Box {{box}}",
+    "box": "Box {{box}}",
+    "scales": {
+      "minor_pentatonic": "{{root}}-Moll-Pentatonik",
+      "major_pentatonic": "{{root}}-Dur-Pentatonik"
+    },
+    "scale_names": {
+      "minor_pentatonic": "Moll-Pentatonik",
+      "major_pentatonic": "Dur-Pentatonik"
+    },
+    "picker": {
+      "scale": "Tonleiter",
+      "key": "Tonart",
+      "box": "Box",
+      "hints": "Hilfen",
+      "order": "Reihenfolge"
+    },
+    "orders": {
+      "any": "Beliebig",
+      "up": "Tief nach hoch",
+      "down": "Hoch nach tief",
+      "upAndBack": "Hoch und zurück"
+    },
+    "hints": {
+      "all": "Alle Töne",
+      "roots": "Nur Grundtöne",
+      "none": "Keine Hilfen"
+    },
+    "learn_title": "Lerne die Box",
+    "learn_hint": "{{count}} Töne. Die Grundtöne sind {{root}}.",
+    "hear_box": "Box anhören",
+    "practise": "Üben",
+    "show_box": "Box zeigen",
+    "find_all": "Finde alle {{count}} Töne",
+    "play_all": "Spiel alle {{count}} Töne",
+    "title_up": "Von tief nach hoch",
+    "title_down": "Von hoch nach tief",
+    "title_upAndBack": "Hoch und wieder runter",
+    "hint_any": "Beliebige Reihenfolge, in deinem Tempo.",
+    "hint_up": "Fang auf der dicken E-Saite an.",
+    "hint_down": "Fang auf der dünnen e-Saite an.",
+    "hint_upAndBack_up": "Erst hoch bis zur dünnen e-Saite.",
+    "hint_upAndBack_down": "Jetzt wieder runter.",
+    "not_in_box": "{{note}} gehört nicht zu dieser Box.",
+    "early_lower": "Noch nicht. Erst ein tieferer Ton.",
+    "early_higher": "Noch nicht. Erst ein höherer Ton.",
+    "solved": "Box gefunden",
+    "solved_hint": "Alle {{count}} in {{time}}.",
+    "again": "Nochmal",
+    "pays": "Treffer zählen {{percent}} %",
+    "mic_off": "Schalte das Mikro ein, um die Töne zu spielen.",
+    "turn_on_mic": "Mikro einschalten"
   }
 }

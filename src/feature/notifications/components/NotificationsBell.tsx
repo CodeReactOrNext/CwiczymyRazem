@@ -190,6 +190,28 @@ const typeConfig = {
       </span>
     ),
   },
+  marketplace_request_filled: {
+    icon: <Store />,
+    tone: "amber",
+    label: (n: any, t: Translate) => (
+      <span className='inline-flex flex-wrap items-center gap-1'>
+        <Interpolate
+          text={t("bell.request_filled")}
+          values={{
+            item: (
+              <span className='font-semibold text-zinc-100'>{n.itemName}</span>
+            ),
+            fame: n.fameAwarded,
+          }}
+        />
+        <img
+          src='/images/tokens/coin.png'
+          alt='coin'
+          className='h-3 w-3 object-contain'
+        />
+      </span>
+    ),
+  },
   playlist_saved: {
     icon: <ListMusic />,
     tone: "emerald",
@@ -743,7 +765,8 @@ export const NotificationsBell = () => {
                             <ArrowRight className='h-3 w-3' />
                           </p>
                         )}
-                      {n.type === "marketplace_sold" && (
+                      {(n.type === "marketplace_sold" ||
+                        n.type === "marketplace_request_filled") && (
                         <p className='mt-1 flex items-center gap-1 text-xs font-medium text-amber-400/80'>
                           {t("bell.open_market")}
                           <ArrowRight className='h-3 w-3' />

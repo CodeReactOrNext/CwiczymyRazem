@@ -108,5 +108,8 @@
     "streak_score_one": "{{count}} note in a row at best · score {{score}}",
     "streak_score_other": "{{count}} notes in a row at best · score {{score}}",
     "score_label": "Score"
+  },
+  "plan_rating": {
+    "heading": "How was this plan?"
   }
 }

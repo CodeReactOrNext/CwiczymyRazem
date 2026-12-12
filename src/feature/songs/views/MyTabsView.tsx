@@ -39,6 +39,7 @@ import { ensureSongPackRecording } from "feature/songPack/services/songPackBridg
 import { ARRANGEMENT_XML_EXTENSION } from "feature/songPack/utils/arrangementXml";
 import { isSongPackTab } from "feature/songPack/utils/songPackFiles";
 import { SongThumb } from "feature/songs/components/SongRow/SongRow";
+import { LinkTabFolderDialog } from "feature/songs/components/TabFolders/LinkTabFolderDialog";
 import { DESKTOP_APP_PAGE, TabUploadGuide } from "feature/songs/components/TabUploadGuide/TabUploadGuide";
 import {
   GP_EXTENSIONS,
@@ -50,8 +51,11 @@ import { readTabParts, rememberTabParts } from "feature/songs/services/tabPartsC
 import {
   deleteUserGpFile,
   fetchGpFileAsFile,
+  getTabFoldersApi,
   getUserGpFiles,
+  getUserGpLibrary,
   isLocalGpLibraryAvailable,
+  isTabFolderLibraryAvailable,
   MAX_GP_FILE_SIZE_BYTES,
   MAX_USER_GP_FILES,
   moveUserGpFile,
@@ -68,6 +72,15 @@ import {
 } from "feature/songs/services/userGpFolders.service";
 import { getAllUserSongProgress } from "feature/songs/services/userSongProgress.service";
 import { splitTabName, type TabPart, visibleParts } from "feature/songs/utils/tabFileCard.utils";
+import {
+  childFolders,
+  compareTabNames,
+  dirTrail,
+  filesInDir,
+  folderTrailNames,
+  matchesTabQuery,
+} from "feature/songs/utils/tabFolderTree";
+import { PinToSongDialog } from "feature/tabSync/components/PinToSongDialog";
 import { readTabRecordingStatus } from "feature/tabSync/services/tabSyncStore";
 import { selectUserAuth, selectUserInfo } from "feature/user/store/userSlice";
 import { doc, getDoc } from "firebase/firestore";
@@ -81,18 +94,24 @@ import {
   ChevronRight,
   Clock,
   Drum,
+  ExternalLink,
   FileMusic,
   Folder,
   FolderOpen,
   FolderPlus,
   GripVertical,
+  HardDrive,
   Infinity,
   Loader2,
   Monitor,
+  MoreHorizontal,
   Music2,
+  Pin,
   Play,
   Plus,
+  Search,
   Trash2,
+  Unlink,
   Upload,
   X,
   Zap,
@@ -103,6 +122,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
+import type { LinkedTabFolder, TabFolderScan } from "types/tabFolders";
 import { readDroppedFiles } from "utils/droppedFiles";
 import { db } from "utils/firebase/client/firebase.utils";
 
@@ -136,6 +156,19 @@ const TIME_PRESETS = [5, 10, 15, 20, 30];
 
 /** Custom DataTransfer type used to drag a file row onto a folder card/breadcrumb to move it. */
 const DRAG_FILE_MIME = "application/x-gp-file-id";
+
+/** Search results drawn at once; the count above them says how many there are. */
+const SEARCH_LIMIT = 100;
+
+/** The player's words for an error electron/tabFolderStore.js threw by code. */
+const tabFolderErrorKey = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes("too-many-files")) return "gp.link_problem_too_many";
+  if (message.includes("already-linked")) return "gp.link_problem_already_linked";
+  if (message.includes("inside-linked")) return "gp.link_problem_inside_linked";
+  if (message.includes("holds-linked")) return "gp.link_problem_holds_linked";
+  return "gp.link_failed";
+};
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -270,6 +303,16 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const [dragOverRoot, setDragOverRoot] = useState(false);
+  // Folders of the player's own (a "Transcriptions" folder Guitar Pro reads
+  // too), linked in the desktop app and read where they are.
+  const takesTabFolders = useSyncExternalStore(noopSubscribe, isTabFolderLibraryAvailable, () => false);
+  const [linkedFolders, setLinkedFolders] = useState<LinkedTabFolder[]>([]);
+  const [openFolder, setOpenFolder] = useState<{ id: string; dir: string } | null>(null);
+  const [justLinkedId, setJustLinkedId] = useState<string | null>(null);
+  const [folderScan, setFolderScan] = useState<TabFolderScan | null>(null);
+  const [isLinkingFolder, setIsLinkingFolder] = useState(false);
+  const [pinTarget, setPinTarget] = useState<UserGpFile | null>(null);
+  const [query, setQuery] = useState("");
 
   const loadForPractice = useCallback(
     async (file: UserGpFile) => {
@@ -299,12 +342,14 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
     const load = async () => {
       setIsLoading(true);
       try {
-        const [gpFiles, gpFolders, progress] = await Promise.all([
-          getUserGpFiles(userId),
+        const [library, gpFolders, progress] = await Promise.all([
+          getUserGpLibrary(userId),
           getUserGpFolders(userId),
           getAllUserSongProgress(userId),
         ]);
+        const gpFiles = library.files;
         setFiles(gpFiles);
+        setLinkedFolders(library.linkedFolders);
         setFolders(gpFolders);
         const requested = practiceRequest ? gpFiles.find((file) => file.id === practiceRequest) : undefined;
         if (requested) void loadForPractice(requested);
@@ -373,9 +418,39 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
   // and can be deleted. Such files fall back to the root instead of vanishing.
   const folderOf = (file: UserGpFile) =>
     file.folderId && folders.some((f) => f.id === file.folderId) ? file.folderId : null;
+  // Tabs of a linked folder show only inside it, in the folders they have on disk.
+  const shelfFiles = files.filter((f) => f.location !== "folder");
   const visibleFolders = folders.filter((f) => (f.parentId ?? null) === currentFolderId);
-  const visibleFiles = files.filter((f) => folderOf(f) === currentFolderId);
+  const visibleFiles = shelfFiles.filter((f) => folderOf(f) === currentFolderId);
   const moveTargets = useMemo(() => flattenFoldersForMove(folders), [folders]);
+  const showsLinkedFolders = !currentFolder && linkedFolders.length > 0;
+
+  // Inside a linked folder (null once it is unlinked or its disk is gone).
+  const openLinked = linkedFolders.find((f) => f.id === openFolder?.id && f.available) ?? null;
+  const openDir = openLinked ? (openFolder?.dir ?? "") : "";
+  const linkedSubfolders = openLinked ? childFolders(files, openLinked.id, openDir) : [];
+  const linkedFiles = openLinked ? filesInDir(files, openLinked.id, openDir) : [];
+
+  // Search runs over every tab, wherever it sits, and says where that is.
+  const needle = query.trim();
+  const pathOf = (file: UserGpFile): string[] => {
+    if (file.tabFolder) {
+      const linked = linkedFolders.find((f) => f.id === file.tabFolder?.folderId);
+      return [linked?.name ?? "", ...dirTrail(file.tabFolder.dir).map((step) => step.name)].filter(Boolean);
+    }
+    return folderTrailNames(folderOf(file), folders);
+  };
+  const searchResults = needle
+    ? files
+        .map((file) => ({ file, path: pathOf(file) }))
+        .filter(({ file, path }) => matchesTabQuery(`${file.name} ${path.join(" ")}`, needle))
+        .sort((a, b) => compareTabNames(a.file, b.file))
+    : [];
+
+  const goToRoot = () => {
+    setCurrentFolderId(null);
+    setOpenFolder(null);
+  };
   // Only cloud files count towards the cap, and the desktop never adds any.
   const cloudFileCount = files.filter((f) => f.location === "cloud").length;
   const atFileCap = !isLocalLibrary && cloudFileCount >= MAX_USER_GP_FILES;
@@ -397,6 +472,86 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
   };
 
   const handleLoadForPractice = (file: UserGpFile) => void loadForPractice(file);
+
+  // ── Linked folders ─────────────────────────────────────────────────────────
+  const reloadLibrary = async () => {
+    if (!userId) return;
+    const library = await getUserGpLibrary(userId);
+    setFiles(library.files);
+    setLinkedFolders(library.linkedFolders);
+  };
+
+  const pickTabFolder = async () => {
+    const api = getTabFoldersApi();
+    if (!api) return;
+    try {
+      const scan = await api.pickFolder();
+      if (scan) setFolderScan(scan);
+    } catch (error) {
+      toast.error(t(tabFolderErrorKey(error)));
+    }
+  };
+
+  const linkScannedFolder = async () => {
+    const api = getTabFoldersApi();
+    if (!api || !folderScan) return;
+    setIsLinkingFolder(true);
+    try {
+      const linked = await api.addScanned(folderScan.scanId);
+      await reloadLibrary();
+      setFolderScan(null);
+      setJustLinkedId(linked.id);
+      toast.success(t("gp.folder_linked", { name: linked.name, count: linked.tabCount }));
+    } catch (error) {
+      toast.error(t(tabFolderErrorKey(error)));
+    } finally {
+      setIsLinkingFolder(false);
+    }
+  };
+
+  const unlinkFolder = async (folder: LinkedTabFolder) => {
+    const api = getTabFoldersApi();
+    if (!api) return;
+    try {
+      await api.remove(folder.id);
+      if (openFolder?.id === folder.id) setOpenFolder(null);
+      await reloadLibrary();
+      toast.success(t("gp.folder_unlinked", { name: folder.name }));
+    } catch {
+      toast.error(t("gp.unlink_failed"));
+    }
+  };
+
+  const showLinkedFolder = async (folder: LinkedTabFolder) => {
+    const shown = await getTabFoldersApi()?.showFolder(folder.id).catch(() => false);
+    if (!shown) toast.error(t("gp.link_folder_missing"));
+  };
+
+  /** "Open in Guitar Pro": the system's app for the file, to edit it there. */
+  const openInEditor = async (file: UserGpFile) => {
+    const opened = await getTabFoldersApi()?.openFile(file.id).catch(() => false);
+    if (!opened) toast.error(t("gp.open_failed"));
+  };
+
+  const showFileInFolder = async (file: UserGpFile) => {
+    const shown = await getTabFoldersApi()?.showFile(file.id).catch(() => false);
+    if (!shown) toast.error(t("gp.file_missing"));
+  };
+
+  // A song has one tab: pinning moves the song to this one.
+  const handlePinned = (file: UserGpFile, song: { id: string; title: string; artist: string; coverUrl?: string }) => {
+    setLinkedSongs((prev) => {
+      const next: Record<string, LinkedSong[]> = {};
+      for (const [fileId, songs] of Object.entries(prev)) {
+        next[fileId] = songs.filter((entry) => entry.songId !== song.id);
+      }
+      next[file.id] = [
+        ...(next[file.id] ?? []),
+        { songId: song.id, title: song.title, artist: song.artist, coverUrl: song.coverUrl },
+      ];
+      return next;
+    });
+  };
 
   const handleTrackSelect = (index: number) => {
     if (!staged) return;
@@ -701,6 +856,227 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
     }
   };
 
+  // One tab in the list. With `path` it says where the tab sits instead of its
+  // size and date: search results come from every folder at once.
+  const renderFileRow = (file: UserGpFile, path?: string[]) => {
+    const { title, artist } = splitTabName(file.name);
+    const fileParts = tabParts?.[file.id] ?? [];
+    const { shown: shownParts, hidden: hiddenParts } = visibleParts(fileParts);
+    const hasBacking = !!recordingStatus?.[file.id];
+    const linked = linkedSongs[file.id] ?? [];
+    const isDeleting = deletingId === file.id;
+    const isThisLoading = loadingFileId === file.id;
+    // A linked folder's tab is the player's own file: arranged and deleted on disk.
+    const inLinkedFolder = file.location === "folder";
+    const canDrag = folders.length > 0 && !inLinkedFolder;
+
+    return (
+      <div
+        key={file.id}
+        draggable={canDrag}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DRAG_FILE_MIME, file.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        className="rounded-lg bg-zinc-800/40 p-5 transition-colors hover:bg-zinc-700/40"
+      >
+        <div className="flex flex-wrap items-center gap-4 sm:flex-nowrap">
+          {/* Drag handle */}
+          {canDrag && (
+            <GripVertical className="h-4 w-4 flex-shrink-0 cursor-grab text-zinc-600" />
+          )}
+
+          {/* Icon */}
+          <SongThumb
+            size="sm"
+            coverUrl={linked[0]?.coverUrl}
+            alt={linked[0]?.title}
+            fallbackIcon={FileMusic}
+          />
+
+          {/* Info */}
+          <div className="min-w-0 flex-1">
+            <p
+              title={file.name}
+              className="truncate text-base font-semibold leading-snug tracking-tight text-white">
+              {title}
+            </p>
+            {(artist || file.location === "local") && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-normal text-zinc-400">
+                {artist && <span className="min-w-0 truncate">{artist}</span>}
+                {artist && file.location === "local" && <span className="text-zinc-600">·</span>}
+                {file.location === "local" && (
+                  <span
+                    title={t("gp.desktop_only_hint")}
+                    className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
+                    <Monitor className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    {t("gp.desktop_only")}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs tabular-nums text-zinc-500">
+              {shownParts.length > 0 && (
+                <span
+                  title={fileParts.map((part) => part.name).join(", ")}
+                  className="inline-flex flex-wrap items-center gap-1.5">
+                  {shownParts.map((part, index) => (
+                    <Chip
+                      key={`${part.name}-${index}`}
+                      size="sm"
+                      color="gray"
+                      className="bg-zinc-700/50 font-medium hover:bg-zinc-700/50">
+                      {part.name}
+                    </Chip>
+                  ))}
+                  {hiddenParts > 0 && <span>+{hiddenParts}</span>}
+                </span>
+              )}
+              {path ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-zinc-400">
+                  {inLinkedFolder ? (
+                    <HardDrive className="h-3 w-3 flex-shrink-0" />
+                  ) : (
+                    <Folder className="h-3 w-3 flex-shrink-0" />
+                  )}
+                  <span className="truncate">{path.length > 0 ? path.join(" › ") : t("gp.all_files")}</span>
+                </span>
+              ) : (
+                <span>
+                  {formatSize(file.size)} · {formatDate(file.uploadedAt, intlLocale)}
+                </span>
+              )}
+              {linked.map((song) => (
+                <Link
+                  key={song.songId}
+                  href={`/songs/practice/${song.songId}`}
+                  className="inline-flex min-w-0 items-center gap-1.5 font-medium text-zinc-400 transition-colors hover:text-white">
+                  {song.coverUrl ? (
+                    <img src={song.coverUrl} alt="" className="h-4 w-4 flex-shrink-0 rounded object-cover" />
+                  ) : (
+                    <Music2 className="h-3 w-3 flex-shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {song.title} – {song.artist}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex w-full flex-shrink-0 items-center justify-end gap-2.5 sm:w-auto">
+            {hasRecordings && (
+              <Button
+                asChild
+                variant='ghost'
+                className={cn(
+                  "mr-auto justify-start px-3 text-[13px] sm:mr-0 sm:w-48",
+                  hasBacking ? "font-medium text-zinc-400" : "text-white",
+                )}>
+                <Link href={`/gp-tabs/sync/${encodeURIComponent(file.id)}`}>
+                  {hasBacking ? <AudioLines className="text-emerald-400" /> : <Plus />}
+                  {hasBacking ? t("gp.backing_track") : t("gp.add_backing_track")}
+                </Link>
+              </Button>
+            )}
+            {inLinkedFolder ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size='icon'
+                    variant='ghost'
+                    className="text-zinc-400"
+                    aria-label={t("gp.file_actions", { name: file.name })}
+                  >
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {userId && (
+                    <DropdownMenuItem onClick={() => setPinTarget(file)}>
+                      <Pin />
+                      {t("gp.pin_to_song")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={() => void openInEditor(file)}>
+                    <ExternalLink />
+                    {t("gp.open_in_editor")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void showFileInFolder(file)}>
+                    <FolderOpen />
+                    {t("gp.show_in_folder")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size='icon'
+                      variant='ghost'
+                      disabled={folders.length === 0}
+                      className="text-zinc-400"
+                      aria-label={t("gp.move_to_folder")}
+                    >
+                      <FolderOpen />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {folderOf(file) !== null && (
+                      <DropdownMenuItem onClick={() => handleMoveFile(file, null)}>
+                        {t("gp.all_files_no_folder")}
+                      </DropdownMenuItem>
+                    )}
+                    {moveTargets
+                      .filter(({ folder }) => folder.id !== folderOf(file))
+                      .map(({ folder, depth }) => (
+                        <DropdownMenuItem
+                          key={folder.id}
+                          onClick={() => handleMoveFile(file, folder.id)}
+                        >
+                          {depth === 2 ? `↳ ${folder.name}` : folder.name}
+                        </DropdownMenuItem>
+                      ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  size='icon'
+                  variant='ghost'
+                  aria-label={t("gp.delete_file", { name: file.name })}
+                  onClick={() => handleDelete(file)}
+                  disabled={isDeleting || !!loadingFileId}
+                  className="text-zinc-400 hover:text-red-400"
+                >
+                  {isDeleting ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <Trash2 />
+                  )}
+                </Button>
+              </>
+            )}
+            <Button
+              type="button"
+              size='icon'
+              aria-label={t("gp.practice_file", { name: file.name })}
+              onClick={() => handleLoadForPractice(file)}
+              disabled={!!loadingFileId}
+              className="w-11 shrink-0"
+            >
+              {isThisLoading ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Play className="fill-current" />
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // ── Practice session fullscreen ──────────────────────────────────────────────
   const sessionOpen = useSessionEntryGate(!!sessionPlan);
 
@@ -796,16 +1172,31 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             <button
-              onClick={() => setCurrentFolderId(null)}
+              onClick={goToRoot}
               {...makeFolderDropHandlers(null)}
               className={cn(
                 "rounded px-1.5 py-0.5 transition-colors hover:text-white",
-                currentFolder ? "text-zinc-400" : "text-cyan-400",
+                currentFolder || openLinked ? "text-zinc-400" : "text-cyan-400",
                 dragOverRoot && "bg-cyan-500/10 text-cyan-400"
               )}
             >
               {t("gp.all_files")}
             </button>
+            {openLinked &&
+              [{ name: openLinked.name, dir: "" }, ...dirTrail(openDir)].map((step) => (
+                <span key={step.dir || "/"} className="flex items-center gap-2">
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                  <button
+                    onClick={() => setOpenFolder({ id: openLinked.id, dir: step.dir })}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 transition-colors hover:text-white",
+                      step.dir === openDir ? "text-cyan-400" : "text-zinc-400"
+                    )}
+                  >
+                    {step.name}
+                  </button>
+                </span>
+              ))}
             {breadcrumbTrail.map((folder) => (
               <span key={folder.id} className="flex items-center gap-2">
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
@@ -824,22 +1215,52 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
             ))}
           </div>
 
-          <div className="flex items-center gap-4">
-            <span
-              className={cn(
-                "text-xs font-medium",
-                atFileCap ? "text-amber-400" : "text-zinc-400"
-              )}
-            >
-              {isLocalLibrary
-                ? t("gp.quota_desktop", { count: files.length })
-                : t("gp.quota", {
-                    used: cloudFileCount,
-                    max: MAX_USER_GP_FILES,
-                    size: formatSize(MAX_GP_FILE_SIZE_BYTES),
-                  })}
-            </span>
-            {canCreateFolderHere && (
+          <div className="flex flex-wrap items-center gap-4">
+            {openLinked ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+                <Monitor className="h-3.5 w-3.5 shrink-0" />
+                {t("gp.desktop_only")}
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  "text-xs font-medium",
+                  atFileCap ? "text-amber-400" : "text-zinc-400"
+                )}
+              >
+                {isLocalLibrary
+                  ? t("gp.quota_desktop", { count: shelfFiles.length })
+                  : t("gp.quota", {
+                      used: cloudFileCount,
+                      max: MAX_USER_GP_FILES,
+                      size: formatSize(MAX_GP_FILE_SIZE_BYTES),
+                    })}
+              </span>
+            )}
+            {files.length > 0 && (
+              <div className="relative w-full sm:w-60">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("gp.search_tabs")}
+                  aria-label={t("gp.search_tabs")}
+                  className="h-9 pl-9"
+                />
+              </div>
+            )}
+            {takesTabFolders && !openLinked && !currentFolder && (
+              <Button
+                onClick={() => void pickTabFolder()}
+                variant="ghost"
+                className="bg-zinc-800/60 text-zinc-200 hover:bg-zinc-700/60 hover:text-white"
+              >
+                <HardDrive />
+                {t("gp.link_folder")}
+              </Button>
+            )}
+            {canCreateFolderHere && !openLinked && (
               <Button
                 onClick={() => setShowNewFolderDialog(true)}
                 variant="ghost"
@@ -909,7 +1330,45 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
               </div>
             ))}
           </div>
-        ) : visibleFolders.length === 0 && visibleFiles.length === 0 ? (
+        ) : needle ? (
+          // Search: every tab, wherever it sits.
+          <div className="space-y-3">
+            <p className="text-xs font-medium tabular-nums text-zinc-400">
+              {searchResults.length > SEARCH_LIMIT
+                ? t("gp.search_more", { shown: SEARCH_LIMIT, count: searchResults.length })
+                : t("gp.tabs_count", { count: searchResults.length })}
+            </p>
+            {searchResults.length === 0 ? (
+              <p className="py-12 text-center text-sm text-zinc-400">{t("gp.search_none", { query: needle })}</p>
+            ) : (
+              searchResults.slice(0, SEARCH_LIMIT).map(({ file, path }) => renderFileRow(file, path))
+            )}
+          </div>
+        ) : openLinked ? (
+          // Inside a linked folder: its folders and tabs as they are on disk.
+          <div className="space-y-3">
+            {linkedSubfolders.length > 0 && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {linkedSubfolders.map((sub) => (
+                  <button
+                    key={sub.dir}
+                    type="button"
+                    onClick={() => setOpenFolder({ id: openLinked.id, dir: sub.dir })}
+                    className="flex flex-col gap-2 rounded-lg bg-zinc-800/40 p-4 text-left transition-colors hover:bg-zinc-700/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <Folder className="h-8 w-8 text-zinc-400" />
+                    <span className="truncate text-sm font-bold text-white">{sub.name}</span>
+                    <span className="text-xs text-zinc-400">{t("gp.tabs_count", { count: sub.tabCount })}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {linkedFiles.map((file) => renderFileRow(file))}
+            {linkedSubfolders.length === 0 && linkedFiles.length === 0 && (
+              <p className="py-12 text-center text-sm text-zinc-400">{t("gp.folder_empty")}</p>
+            )}
+          </div>
+        ) : visibleFolders.length === 0 && visibleFiles.length === 0 && !showsLinkedFolders ? (
           // An empty folder gets a plain icon; an empty library gets Kostek.
           <EmptyState
             mood='wait'
@@ -924,10 +1383,18 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
             }
             action={
               <div className='flex flex-col items-center gap-4'>
-                <Button onClick={openFilePicker} disabled={atFileCap}>
-                  <Upload />
-                  {t("gp.upload_gp")}
-                </Button>
+                <div className='flex flex-wrap items-center justify-center gap-3'>
+                  <Button onClick={openFilePicker} disabled={atFileCap}>
+                    <Upload />
+                    {t("gp.upload_gp")}
+                  </Button>
+                  {takesTabFolders && !currentFolder && (
+                    <Button variant='ghost' onClick={() => void pickTabFolder()}>
+                      <HardDrive />
+                      {t("gp.link_folder")}
+                    </Button>
+                  )}
+                </div>
                 {/* Playing along with a recording lives in the desktop app: one quiet way there. */}
                 {!hasRecordings && !currentFolder && (
                   <Link
@@ -943,8 +1410,72 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
         ) : (
           <div className="space-y-3">
             {/* Folders */}
-            {visibleFolders.length > 0 && (
+            {(visibleFolders.length > 0 || showsLinkedFolders) && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {/* Linked folders come first: they are the player's own, read from disk. */}
+                {showsLinkedFolders &&
+                  linkedFolders.map((folder) => (
+                    <div
+                      key={folder.id}
+                      className={cn(
+                        "group relative flex flex-col gap-2 rounded-lg bg-zinc-800/40 p-4 transition-colors",
+                        folder.available && "cursor-pointer hover:bg-zinc-700/40"
+                      )}
+                      onClick={() => {
+                        if (!folder.available) return;
+                        setJustLinkedId(null);
+                        setOpenFolder({ id: folder.id, dir: "" });
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <HardDrive className="h-8 w-8 text-zinc-400" />
+                        <div className="flex items-center gap-2">
+                          {justLinkedId === folder.id && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              {t("gp.folder_new")}
+                            </span>
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant='ghost'
+                                size='icon-sm'
+                                aria-label={t("gp.folder_actions", { name: folder.name })}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-zinc-400 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                              >
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                              {folder.available && (
+                                <DropdownMenuItem onClick={() => void showLinkedFolder(folder)}>
+                                  <FolderOpen />
+                                  {t("gp.show_in_folder")}
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem onClick={() => void unlinkFolder(folder)}>
+                                <Unlink />
+                                {t("gp.unlink_folder")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                      <p className="text-sm font-bold text-white truncate">{folder.name}</p>
+                      <p className={cn("text-xs", folder.available ? "text-zinc-400" : "text-amber-300")}>
+                        {folder.available
+                          ? [
+                              t("gp.tabs_count", { count: folder.tabCount }),
+                              folder.folderCount > 0 ? t("gp.folders_count", { count: folder.folderCount }) : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : t("gp.link_folder_missing")}
+                      </p>
+                    </div>
+                  ))}
                 {visibleFolders.map((folder) => {
                   const childFileCount = files.filter((f) => folderOf(f) === folder.id).length;
                   const childFolderCount = folders.filter((f) => f.parentId === folder.id).length;
@@ -993,177 +1524,7 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
             )}
 
             {/* Files */}
-            {visibleFiles.map((file) => {
-              const { title, artist } = splitTabName(file.name);
-              const fileParts = tabParts?.[file.id] ?? [];
-              const { shown: shownParts, hidden: hiddenParts } = visibleParts(fileParts);
-              const hasBacking = !!recordingStatus?.[file.id];
-              const linked = linkedSongs[file.id] ?? [];
-              const isDeleting = deletingId === file.id;
-              const isThisLoading = loadingFileId === file.id;
-
-              return (
-                <div
-                  key={file.id}
-                  draggable={folders.length > 0}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData(DRAG_FILE_MIME, file.id);
-                    e.dataTransfer.effectAllowed = "move";
-                  }}
-                  className="rounded-lg bg-zinc-800/40 p-5 transition-colors hover:bg-zinc-700/40"
-                >
-                  <div className="flex flex-wrap items-center gap-4 sm:flex-nowrap">
-                    {/* Drag handle */}
-                    {folders.length > 0 && (
-                      <GripVertical className="h-4 w-4 flex-shrink-0 cursor-grab text-zinc-600" />
-                    )}
-
-                    {/* Icon */}
-                    <SongThumb
-                      size="sm"
-                      coverUrl={linked[0]?.coverUrl}
-                      alt={linked[0]?.title}
-                      fallbackIcon={FileMusic}
-                    />
-
-                    {/* Info */}
-                    <div className="min-w-0 flex-1">
-                      <p
-                        title={file.name}
-                        className="truncate text-base font-semibold leading-snug tracking-tight text-white">
-                        {title}
-                      </p>
-                      {(artist || file.location === "local") && (
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-normal text-zinc-400">
-                          {artist && <span className="min-w-0 truncate">{artist}</span>}
-                          {artist && file.location === "local" && <span className="text-zinc-600">·</span>}
-                          {file.location === "local" && (
-                            <span
-                              title={t("gp.desktop_only_hint")}
-                              className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
-                              <Monitor className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                              {t("gp.desktop_only")}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs tabular-nums text-zinc-500">
-                        {shownParts.length > 0 && (
-                          <span
-                            title={fileParts.map((part) => part.name).join(", ")}
-                            className="inline-flex flex-wrap items-center gap-1.5">
-                            {shownParts.map((part, index) => (
-                              <Chip
-                                key={`${part.name}-${index}`}
-                                size="sm"
-                                color="gray"
-                                className="bg-zinc-700/50 font-medium hover:bg-zinc-700/50">
-                                {part.name}
-                              </Chip>
-                            ))}
-                            {hiddenParts > 0 && <span>+{hiddenParts}</span>}
-                          </span>
-                        )}
-                        <span>
-                          {formatSize(file.size)} · {formatDate(file.uploadedAt, intlLocale)}
-                        </span>
-                        {linked.map((song) => (
-                          <Link
-                            key={song.songId}
-                            href={`/songs/practice/${song.songId}`}
-                            className="inline-flex min-w-0 items-center gap-1.5 font-medium text-zinc-400 transition-colors hover:text-white">
-                            {song.coverUrl ? (
-                              <img src={song.coverUrl} alt="" className="h-4 w-4 flex-shrink-0 rounded object-cover" />
-                            ) : (
-                              <Music2 className="h-3 w-3 flex-shrink-0" />
-                            )}
-                            <span className="truncate">
-                              {song.title} – {song.artist}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex w-full flex-shrink-0 items-center justify-end gap-2.5 sm:w-auto">
-                      {hasRecordings && (
-                        <Button
-                          asChild
-                          variant='ghost'
-                          className={cn(
-                            "mr-auto justify-start px-3 text-[13px] sm:mr-0 sm:w-48",
-                            hasBacking ? "font-medium text-zinc-400" : "text-white",
-                          )}>
-                          <Link href={`/gp-tabs/sync/${encodeURIComponent(file.id)}`}>
-                            {hasBacking ? <AudioLines className="text-emerald-400" /> : <Plus />}
-                            {hasBacking ? t("gp.backing_track") : t("gp.add_backing_track")}
-                          </Link>
-                        </Button>
-                      )}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            size='icon'
-                            variant='ghost'
-                            disabled={folders.length === 0}
-                            className="text-zinc-400"
-                            aria-label={t("gp.move_to_folder")}
-                          >
-                            <FolderOpen />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {folderOf(file) !== null && (
-                            <DropdownMenuItem onClick={() => handleMoveFile(file, null)}>
-                              {t("gp.all_files_no_folder")}
-                            </DropdownMenuItem>
-                          )}
-                          {moveTargets
-                            .filter(({ folder }) => folder.id !== folderOf(file))
-                            .map(({ folder, depth }) => (
-                              <DropdownMenuItem
-                                key={folder.id}
-                                onClick={() => handleMoveFile(file, folder.id)}
-                              >
-                                {depth === 2 ? `↳ ${folder.name}` : folder.name}
-                              </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <Button
-                        size='icon'
-                        variant='ghost'
-                        aria-label={t("gp.delete_file", { name: file.name })}
-                        onClick={() => handleDelete(file)}
-                        disabled={isDeleting || !!loadingFileId}
-                        className="text-zinc-400 hover:text-red-400"
-                      >
-                        {isDeleting ? (
-                          <Loader2 className="animate-spin" />
-                        ) : (
-                          <Trash2 />
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        size='icon'
-                        aria-label={t("gp.practice_file", { name: file.name })}
-                        onClick={() => handleLoadForPractice(file)}
-                        disabled={!!loadingFileId}
-                        className="w-11 shrink-0"
-                      >
-                        {isThisLoading ? (
-                          <Loader2 className="animate-spin" />
-                        ) : (
-                          <Play className="fill-current" />
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {visibleFiles.map((file) => renderFileRow(file))}
           </div>
         )}
       </div>
@@ -1188,6 +1549,31 @@ export const MyTabsView = ({ renderHeader }: MyTabsViewProps) => {
               })
         }
       />
+
+      <LinkTabFolderDialog
+        scan={folderScan}
+        isLinking={isLinkingFolder}
+        onClose={() => setFolderScan(null)}
+        onChange={() => void pickTabFolder()}
+        onLink={() => void linkScannedFolder()}
+      />
+
+      {userId && pinTarget && (
+        <PinToSongDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPinTarget(null);
+          }}
+          userId={userId}
+          fileId={pinTarget.id}
+          fileName={pinTarget.name}
+          trackIndex={0}
+          tabNames={Object.fromEntries(files.map((file) => [file.id, file.name]))}
+          description={t("gp.pin_body")}
+          pinnedMessage={(title) => t("gp.pinned", { title })}
+          onPinned={(song) => handlePinned(pinTarget, song)}
+        />
+      )}
 
       {/* ── New folder dialog ────────────────────────────────────────────── */}
       <Dialog open={showNewFolderDialog} onOpenChange={setShowNewFolderDialog}>

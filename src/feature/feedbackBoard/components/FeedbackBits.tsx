@@ -143,6 +143,18 @@ export const LinkifiedText = ({
   </div>
 );
 
+/** A counter that only shows up once it matters. */
+export const LengthHint = ({ length, max }: { length: number; max: number }) =>
+  length > max * 0.8 ? (
+    <span
+      className={cn(
+        "text-xs tabular-nums",
+        length >= max ? "text-red-400" : "text-zinc-400",
+      )}>
+      {length}/{max}
+    </span>
+  ) : null;
+
 /** "3 days ago", in the player's language. */
 export const useTimeAgo = () => {
   const locale = useDateFnsLocale();

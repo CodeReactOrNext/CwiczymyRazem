@@ -57,7 +57,8 @@ describe("BossResultOverlay", () => {
     loseIn(7);
     expect(await screen.findByRole("dialog", {}, { timeout: 2000 })).toBeTruthy();
     expect(screen.getByText("Caught in the web")).toBeTruthy();
-    expect(screen.getByText("Your run ended in phase 7.")).toBeTruthy();
+    // The phase it reached, on its tile.
+    expect(screen.getByText("Phase reached").parentElement?.textContent).toContain("7");
     // The score — on normal, the damage itself — and the damage line under it.
     expect(screen.getAllByText((4321).toLocaleString())).toHaveLength(2);
     expect(screen.getByText("57")).toBeTruthy();

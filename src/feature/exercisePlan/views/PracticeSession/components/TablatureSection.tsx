@@ -18,11 +18,13 @@ import { useNoteMarks, useNoteMatchingContext } from "../contexts/NoteMatchingCo
 import { useSessionUI } from "../contexts/SessionUIContext";
 import { useTabOverlay } from "../contexts/TabOverlayContext";
 import { useTabPlayUntilStore } from "../hooks/tabPlayUntilStore";
+import { createBeatClock } from "../hooks/tempoBeatClock";
 import { FIT_MIN_OVER_VIDEO_PX, useFitTabHeight } from "../hooks/useFitTabHeight";
 import { StageCountIn } from "../stage/StageCountIn";
 import { type StageCursor, StageEffects } from "../stage/StageEffects";
 import { StageGlassLight } from "../stage/StageGlassLight";
-import { STAGE_GLASS_BOTTOM_PX, useStageModeStore, useStageTabHeight } from "../stage/stageModeStore";
+import { STAGE_GLASS_BOTTOM_PX, useStageLayout, useStageModeStore } from "../stage/stageModeStore";
+import { StageProgress } from "../stage/StageProgress";
 import { StageScore } from "../stage/StageScore";
 import { STAGE_VIDEO_TAB_BOTTOM_PX, useStageVideoLayout } from "../stage/stageVideoLayout";
 import { accuracyPerMeasure } from "../utils/measureAccuracy";
@@ -76,6 +78,12 @@ const tabKey = (size: "default" | "icon") =>
     "bg-zinc-800 hover:bg-zinc-700 [&_svg]:size-3.5",
   );
 
+/**
+ * The strip those keys take at the board's foot (bottom-3, h-9 and a gap),
+ * passed down for a board laid over the tab (TabOverlayContext) to keep clear of.
+ */
+const CORNER_KEYS_ROOM = { "--tab-keys-room": "3.5rem" } as React.CSSProperties;
+
 interface TablatureSectionProps {
   /** The fitted note spacing and any later change to it are remembered under this. */
   exerciseId?: string;
@@ -87,6 +95,7 @@ interface TablatureSectionProps {
   /** Stage mode (desktop): the board alone, hanging in the studio room —
    *  see StageRoom. Everything around it steps aside. */
   stage?: boolean;
+  stageHasCover?: boolean;
   /** The way into stage mode; absent where the session cannot offer it. */
   onEnterStage?: () => void;
   isAudioPlaying: boolean;
@@ -201,6 +210,7 @@ export const TablatureSection = memo(function TablatureSection({
   baseTempo,
   showAlphaTabScore,
   stage = false,
+  stageHasCover = false,
   onEnterStage,
   isAudioPlaying,
   onSeek,
@@ -267,7 +277,7 @@ export const TablatureSection = memo(function TablatureSection({
     settings.stringSpacing,
     settings.flipStrings,
   );
-  const { measureEndXs, totalBeats } = renderData;
+  const { measureEndXs, totalBeats, tempoMap } = renderData;
 
   // Left-gutter tuning legend for the flat tab: each string's tuned note under
   // the active tuning.
@@ -321,7 +331,7 @@ export const TablatureSection = memo(function TablatureSection({
   // player made it, even when that pushes the keys under it off the screen.
   const hasVideo = useStageModeStore((s) => s.hasVideo);
   const fitHeight = useFitTabHeight(boardRef, belowRef, !gameMode && !stage, hasVideo ? FIT_MIN_OVER_VIDEO_PX : undefined);
-  const stageHeight = useStageTabHeight(stage);
+  const { tab: stageHeight, score: scoreSpace } = useStageLayout(stage);
   // A session that plays to a video: the board stands under it, as tall as the two fit together.
   const videoLayout = useStageVideoLayout(hasVideo && stage);
   // The stage counts in over the tab; a video stands there instead where there is one.
@@ -358,6 +368,12 @@ export const TablatureSection = memo(function TablatureSection({
     [onSeek, settleBeat],
   );
 
+  // Reset the clocks before the playback effect reads the new exercise.
+  useEffect(() => {
+    seekedBeatRef.current = 0;
+    currentBeatRef.current = 0;
+  }, [tabResetKey]);
+
   // Advance the playhead via rAF while playing; also triggers loop restart when
   // end is reached. The position lands in a ref — the minimap paints itself off
   // it — so this loop costs one subtraction and no render at all.
@@ -365,14 +381,15 @@ export const TablatureSection = memo(function TablatureSection({
     isRestartingRef.current = false; // clear guard on every effect re-run (new play session)
     if (!isMetronomePlaying || !startTime || countInRemaining > 0) {
       settleBeat(seekedBeatRef.current);
-      return;
+      return undefined;
     }
+    const stageClock = stage && tempoMap.length ? createBeatClock(tempoMap, totalBeats, effectiveBpm) : null;
     let rafId: number;
     const tick = () => {
       // The metronome back-dates startTime by the seeked position, so elapsed
       // already measures from beat 0 — adding seekedBeatRef here would double-count.
       const elapsed = (Date.now() - startTime!) / 1000;
-      const rawBeats = elapsed * (effectiveBpm / 60);
+      const rawBeats = stageClock ? stageClock.toBeats(elapsed) : elapsed * (effectiveBpm / 60);
 
       // Loop restart: fire once when cursor crosses loopEnd
       if (
@@ -415,20 +432,14 @@ export const TablatureSection = memo(function TablatureSection({
     startTime,
     effectiveBpm,
     totalBeats,
+    tempoMap,
+    stage,
     countInRemaining,
     loopStart,
     loopEnd,
     onLoopRestart,
     settleBeat,
   ]);
-
-  // Reset loop + beat when exercise changes
-  useEffect(() => {
-    seekedBeatRef.current = 0;
-    setLoopStart(null);
-    setLoopEnd(null);
-    settleBeat(0);
-  }, [tabResetKey, settleBeat]);
 
   // Learn mode keeps no time, so nothing moves the cursor: park it on the note
   // the lesson is waiting for. The metronome stays out of it (no onSeek).
@@ -468,6 +479,9 @@ export const TablatureSection = memo(function TablatureSection({
   // rather than in an effect — avoids an extra render pass and the cascading-setState lint rule.
   if (prevResetKey !== tabResetKey) {
     setPrevResetKey(tabResetKey);
+    setLoopStart(null);
+    setLoopEnd(null);
+    setRestingBeat(0);
     setScoreEverShown(showAlphaTabScore);
   } else if (showAlphaTabScore && !scoreEverShown) {
     setScoreEverShown(true);
@@ -658,13 +672,14 @@ export const TablatureSection = memo(function TablatureSection({
           style={videoLayout ? { bottom: STAGE_VIDEO_TAB_BOTTOM_PX } : undefined}>
           {/* The score stands right over the tab, where the eyes already are — beside the video, where there is one. */}
           {stage && (
-            <div className='relative flow-root'>
+            <div className='relative flow-root'
+              style={videoLayout ? undefined : { marginBottom: stageHasCover ? scoreSpace.gap : scoreSpace.centeredGap, height: scoreSpace.height }}>
               {isMicEnabled && !gameMode && (
                 <StageScore
                   split={!!videoLayout}
                   className={cn(
-                    "mb-6 transition-opacity duration-fast",
-                    videoLayout && "px-3",
+                    "transition-opacity duration-fast",
+                    videoLayout ? "mb-6 px-3" : "h-full",
                     countsInOverTab && "opacity-0",
                   )}
                 />
@@ -683,7 +698,7 @@ export const TablatureSection = memo(function TablatureSection({
               // photographs are soft already — a depth of field that costs nothing.) It rises in
               // when the stage opens.
               // The neck runs to the glass's edge on the side the music comes in from.
-              stage && "pointer-events-auto relative overflow-hidden bg-zinc-950/55 bg-gradient-to-b from-amber-100/[0.05] to-transparent pt-5 backdrop-blur-xl duration-slow animate-in fade-in slide-in-from-bottom-4",
+              stage && "pointer-events-auto relative overflow-hidden bg-zinc-950/75 bg-gradient-to-b from-amber-100/[0.05] to-transparent pt-5 backdrop-blur-xl duration-slow animate-in fade-in slide-in-from-bottom-4",
               stage && videoLayout && "rounded-2xl pb-1",
               stage && (settings.rightToLeft
                 ? videoLayout ? "pr-2" : "pr-[1.5vw]"
@@ -692,6 +707,16 @@ export const TablatureSection = memo(function TablatureSection({
             // The strip under the board, where the room's keys come up.
             style={stage && !videoLayout ? { paddingBottom: STAGE_GLASS_BOTTOM_PX } : undefined}>
           {stage && <StageGlassLight />}
+          {stage && !videoLayout && (
+            <StageProgress
+              beatRef={currentBeatRef}
+              restingBeat={shownBeat}
+              playing={isMetronomePlaying}
+              totalBeats={totalBeats}
+              tempoMap={tempoMap}
+              bpm={effectiveBpm}
+            />
+          )}
           {/* The hand for the current grip — draws nothing unless the notes carry fingering. */}
           {settings.showFingeringHand && !hideNotes && !stage && !obscured && (
             <FingeringHand
@@ -705,7 +730,11 @@ export const TablatureSection = memo(function TablatureSection({
           {/* What a camera take draws its fretboard from (feature/takes). */}
           <TakeFretboardFeed tablature={activeTablature} isPlaying={isMetronomePlaying} />
           {/* What a video take films (feature/takes): the board, without the controls on it. */}
-          <div ref={boardRef} data-take-region='board' className='relative min-w-0 flex-1'>
+          <div
+            ref={boardRef}
+            data-take-region='board'
+            className='relative min-w-0 flex-1'
+            style={stage ? undefined : CORNER_KEYS_ROOM}>
             {tabOverlay}
             <TablatureViewer
               measures={activeTablature}

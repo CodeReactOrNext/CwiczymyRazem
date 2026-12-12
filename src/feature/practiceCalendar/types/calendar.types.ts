@@ -6,6 +6,7 @@ import type { SongPracticeMode } from "feature/exercisePlan/types/exercise.types
  * - "song": a song from the player's library.
  * - "goal": the exercise of an open tempo goal, at its current milestone.
  * - "roadmap": the next step of a roadmap the player started.
+ * - "plan": a whole routine, played as it is — breaks, own exercises and all.
  * - "custom": anything of the player's own, played on a plain timer.
  */
 export type CalendarItemKind =
@@ -13,6 +14,7 @@ export type CalendarItemKind =
   | "song"
   | "goal"
   | "roadmap"
+  | "plan"
   | "custom";
 
 /**
@@ -71,7 +73,9 @@ export interface CalendarItem {
   /** Roadmap slots: which roadmap and which step. */
   roadmapId?: string;
   stepId?: string;
-  /** Roadmap and custom slots: what the slot is called. Exercises are named from the catalog. */
+  /** Plan slots: the routine it plays — one of the player's own or a ready-made one. */
+  planId?: string;
+  /** Roadmap, plan and custom slots: what the slot is called. Exercises are named from the catalog. */
   title?: string;
   /** Roadmap: the roadmap's name. Custom: the player's note. */
   note?: string;

@@ -44,7 +44,9 @@ const sameSlot = (a: SlotDraft, b: CalendarItem) =>
   a.kind === b.kind &&
   (a.kind === "song"
     ? songKey(a.song) === songKey(b.song)
-    : slotKey(a) === slotKey(b));
+    : a.kind === "plan"
+      ? a.planId === b.planId
+      : slotKey(a) === slotKey(b));
 
 /**
  * A day's new slots, in the order asked. A new slot playing the same thing

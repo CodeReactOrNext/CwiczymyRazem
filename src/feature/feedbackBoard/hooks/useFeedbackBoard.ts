@@ -9,6 +9,8 @@ import {
   createFeedbackThread,
   deleteFeedbackComment,
   deleteFeedbackThread,
+  editFeedbackComment,
+  editFeedbackThread,
   feedbackBoardQueryKey,
   feedbackErrorCode,
   feedbackThreadQueryKey,
@@ -118,6 +120,20 @@ export const useFeedbackThreadActions = (number: number) => {
     onError,
   });
 
+  const edit = useMutation({
+    mutationFn: (input: { title: string; body: string }) =>
+      editFeedbackThread(number, input),
+    onSuccess,
+    onError,
+  });
+
+  const editComment = useMutation({
+    mutationFn: ({ entryId, body }: { entryId: string; body: string }) =>
+      editFeedbackComment(number, entryId, body),
+    onSuccess,
+    onError,
+  });
+
   const removeComment = useMutation({
     mutationFn: (entryId: string) => deleteFeedbackComment(number, entryId),
     onSuccess,
@@ -133,7 +149,15 @@ export const useFeedbackThreadActions = (number: number) => {
     onError,
   });
 
-  return { comment, setStatus, relabel, removeComment, removeThread };
+  return {
+    comment,
+    setStatus,
+    relabel,
+    edit,
+    editComment,
+    removeComment,
+    removeThread,
+  };
 };
 
 /** Thumbs-up from a list row or a thread: every cached copy of the thread takes the new count. */

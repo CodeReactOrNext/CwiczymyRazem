@@ -5,7 +5,10 @@ import { cn } from "assets/lib/utils";
 import { BackLink } from "components/BackLink/BackLink";
 import { PAGE_CONTENT } from "components/PageShell/PageShell";
 import { SupportToken } from "components/UI/SupportToken";
-import { KIND_ICON } from "feature/feedbackBoard/components/FeedbackBits";
+import {
+  KIND_ICON,
+  LengthHint,
+} from "feature/feedbackBoard/components/FeedbackBits";
 import {
   FEEDBACK_BODY_MAX,
   FEEDBACK_DONE_REWARD_TOKENS,
@@ -31,18 +34,6 @@ import { useRouter } from "next/router";
 import { useMemo, useState } from "react";
 import { FaDiscord } from "react-icons/fa6";
 import { useAppSelector } from "store/hooks";
-
-/** A counter that only shows up once it matters. */
-const LengthHint = ({ length, max }: { length: number; max: number }) =>
-  length > max * 0.8 ? (
-    <span
-      className={cn(
-        "text-xs tabular-nums",
-        length >= max ? "text-red-400" : "text-zinc-400",
-      )}>
-      {length}/{max}
-    </span>
-  ) : null;
 
 /**
  * /feedback/new — GitHub's "new issue": pick what it is, give it a title,

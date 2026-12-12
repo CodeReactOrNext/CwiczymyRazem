@@ -25,4 +25,30 @@ function pickRequestedFrameSize(captureRequested, ampRequested) {
   return DEFAULT_FRAME_SIZE;
 }
 
-module.exports = { pickRequestedFrameSize, DEFAULT_FRAME_SIZE };
+/**
+ * Whether the open stream already is the stream `desired` asks for, so no
+ * reopen is needed. The rate compared is the one the open stream was ASKED for
+ * (`requestedSampleRate`), not the one it runs at (`sampleRate`): with
+ * RTAUDIO_KEEP_DEVICE_RATE an ASIO device at 44.1 kHz stays there when 48 kHz
+ * is asked for, and comparing the running rate would reopen the stream on
+ * every attach — every Pitch Detect toggle, every amp setting — for good.
+ * @param {object | null} open  the engine's openShape
+ * @param {object | null} desired  computeDesiredShape()'s result
+ * @returns {boolean}
+ */
+function shapesEqual(open, desired) {
+  if (!open || !desired) return false;
+  return (
+    open.deviceId === desired.deviceId &&
+    open.channel === desired.channel &&
+    open.requestedSampleRate === desired.sampleRate &&
+    open.requestedFrameSize === desired.requestedFrameSize &&
+    open.duplex === desired.duplex &&
+    open.appAudio === desired.appAudio &&
+    open.outDeviceId === desired.outDeviceId &&
+    open.outFirstChannel === desired.outFirstChannel &&
+    open.outChannels === desired.outChannels
+  );
+}
+
+module.exports = { pickRequestedFrameSize, shapesEqual, DEFAULT_FRAME_SIZE };

@@ -21,6 +21,8 @@ import { createFrameRing, ringSlotsFor } from "./frameRing";
 import { fretboardRange, fretboardSnapshotAt } from "./fretboardFeed";
 
 const BACKGROUND = "#0f0f12";
+/** A tab laid over the camera lets a little of the player show through it. */
+const OVERLAID_TAB_ALPHA = 0.9;
 const DEFAULT_RANGE: NeckRange = { lo: 0, hi: 12 };
 
 export interface CameraPictureOptions {
@@ -30,7 +32,7 @@ export interface CameraPictureOptions {
   hasTab: boolean;
   /** How long a camera frame waits before it goes in, ms. */
   cameraHoldMs: number;
-  /** The window capture, for the "tab" layout: its playing video and how long its frames wait. */
+  /** The window capture, when the tab goes in: its playing video and how long its frames wait. */
   page: { video: HTMLVideoElement; holdMs: number } | null;
   /** How far behind the session the fretboard is drawn, ms. */
   fretboardLagMs: number;
@@ -87,7 +89,7 @@ export async function startCameraPicture(opts: CameraPictureOptions): Promise<Ca
     ringSlotsFor(opts.cameraHoldMs, Math.max(fps, 30)),
   );
 
-  // ── The tablature from the window ("tab") ──────────────────────────────────
+  // ── The tablature from the window ──────────────────────────────────────────
   const page = plan.board ? opts.page : null;
   let boardRing: FrameRing | null = null;
   let boardEl = page ? findTakeRegion("board") : null;
@@ -133,7 +135,11 @@ export async function startCameraPicture(opts: CameraPictureOptions): Promise<Ca
     if (frame) output.drawImage(frame, plan.camera.x, plan.camera.y);
     if (plan.board && boardRing && page) {
       const board = boardRing.dueAt(wallMs - page.holdMs);
-      if (board) output.drawImage(board, plan.board.x, plan.board.y);
+      if (board) {
+        output.globalAlpha = plan.overlay ? OVERLAID_TAB_ALPHA : 1;
+        output.drawImage(board, plan.board.x, plan.board.y);
+        output.globalAlpha = 1;
+      }
     }
     if (plan.neck) {
       const layer = currentNeck();

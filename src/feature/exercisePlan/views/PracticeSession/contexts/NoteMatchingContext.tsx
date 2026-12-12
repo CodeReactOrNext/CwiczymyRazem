@@ -19,7 +19,7 @@ import type { IntervalClickState } from "../hooks/useIntervalClickHunt";
 import { useIntervalClickHunt } from "../hooks/useIntervalClickHunt";
 import type { LearnModeState } from "../hooks/useLearnModeMatcher";
 import type { NoteHuntState } from "../hooks/useNoteHunt";
-import { useNoteHunt } from "../hooks/useNoteHunt";
+import { isPromptAnswered, useNoteHunt } from "../hooks/useNoteHunt";
 import type { HuntRoundEnd } from "../hooks/useNoteHuntRotation";
 import type { NoteJudgement } from "../hooks/useNoteMatching";
 import { useNoteMatching } from "../hooks/useNoteMatching";
@@ -302,6 +302,10 @@ interface NoteMatchingProviderProps {
   noteHuntMode: "octaves" | "region" | "interval" | "chord" | "click" | "accumulate" | "intervalClick" | undefined;
   // the hunt offers "show the note on the neck" (noteHuntConfig.pickTargets)
   noteHuntCanShowNotes?: boolean;
+  // interval mode: the fret window is only a hint, any octave answers (noteHuntConfig.anyOctave)
+  noteHuntAnyOctave?: boolean;
+  // interval mode: the answer has to be played in the round, held and in tune (noteHuntConfig.strictAnswer)
+  noteHuntStrictAnswer?: boolean;
   // countdown until the note-hunt target rotates (null when not rotating)
   noteHuntSecondsLeft: number | null;
   // the round length that countdown starts from (null when not rotating)
@@ -367,6 +371,8 @@ export function NoteMatchingProvider({
   customGoalStrings,
   noteHuntMode,
   noteHuntCanShowNotes = false,
+  noteHuntAnyOctave = false,
+  noteHuntStrictAnswer = false,
   noteHuntSecondsLeft,
   noteHuntSecondsTotal = null,
   noteHuntStreak = 0,
@@ -502,12 +508,20 @@ export function NoteMatchingProvider({
   // The learning hunt can draw the answer on the neck; finds made that way pay a fraction.
   const huntNotesShown = useNoteLearnerStore(state => state.showNotes) && noteHuntCanShowNotes;
   const huntRunKey = `${currentExerciseIndex}:${huntRestarts}`;
+  // A window that is only a hint still shows on the neck, but the mic grades
+  // the answer as if there were none: every octave of it counts.
+  const scoredFretRange = isPromptHunt && noteHuntAnyOctave ? undefined : fretRange;
+  const noteEventsRef = audioRefs.noteEventsRef;
+  const strictAnswer = useMemo(
+    () => (isPromptHunt && noteHuntStrictAnswer ? { noteEventsRef } : null),
+    [isPromptHunt, noteHuntStrictAnswer, noteEventsRef],
+  );
   const { state: noteHunt, markOctave: markNoteHuntOctave } = useNoteHunt(
     customGoal ?? "",
     audioRefs.frequencyRef,
     audioRefs.volumeRef,
     isMicEnabled && isNoteHunt,
-    fretRange,
+    scoredFretRange,
     huntStrings,
     huntTuningShift,
     isPromptHunt,
@@ -518,6 +532,7 @@ export function NoteMatchingProvider({
     // Nothing counts until Start is pressed, and nothing while paused.
     isPlaying,
     huntNotesShown ? SHOWN_NOTES_SCORE_FACTOR : 1,
+    strictAnswer,
   );
 
   // Chord-mode: derive the chord's member pitch classes from its name.
@@ -585,7 +600,7 @@ export function NoteMatchingProvider({
       ? intervalClickHunt.complete
       : isNoteHunt
         ? noteHuntMode === "interval"
-          ? noteHunt.foundOctaves.length >= 1
+          ? isPromptAnswered(noteHunt)
           : noteHunt.octaves.length > 0 && noteHunt.octaves.every(o => noteHunt.foundOctaves.includes(o))
         : false;
   useEffect(() => {

@@ -37,7 +37,9 @@
   "grid": {
     "title": "{{root}} {{scale}}",
     "done": "done",
-    "key": "Key"
+    "key": "Key",
+    "progress": "Tree progress",
+    "continue": "Continue"
   },
   "shape": {
     "box": "Box {{n}}",
@@ -54,23 +56,32 @@
     "sequence_4_notes": "Sequence 4"
   },
   "patterns_short": {
-    "ascending": "ascending",
-    "descending": "descending",
-    "ascending_descending": "ascending descending",
-    "intervals_thirds": "thirds",
-    "intervals_fourths": "fourths",
-    "sequence_3_notes": "seq 3 notes",
-    "sequence_4_notes": "seq 4 notes"
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "ascending_descending": "Both ways",
+    "intervals_thirds": "Thirds",
+    "intervals_fourths": "Fourths",
+    "sequence_3_notes": "Seq 3",
+    "sequence_4_notes": "Seq 4"
   },
   "node": {
     "record": "Record: {{bpm}} BPM",
+    "record_short": "{{bpm}} bpm",
     "reward": "Reward",
     "single_string": "Single string",
-    "single_string_cap": "Single String"
+    "single_string_cap": "Single String",
+    "start": "Start"
+  },
+  "tooltip": {
+    "unlock": "Pass {{name}} to unlock",
+    "exam": "Exam at {{bpm}} BPM",
+    "passed": "Passed",
+    "passed_record": "Passed · record {{bpm}} bpm"
   },
   "reward": {
     "collected": "Box reward collected",
     "collect": "Box cleared — collect it",
+    "collect_short": "Collect",
     "left_final": "{{count}} shapes left — this box finishes the tree",
     "left_final_one": "1 shape left — this box finishes the tree",
     "left": "{{count}} shapes left in this box",
@@ -82,6 +93,7 @@
     "frets": "Frets {{low}}–{{high}}",
     "key_of": "Key of {{root}}",
     "locked": "Complete the required exercises to unlock",
+    "open_node": "Open {{name}}",
     "practice": "Practice",
     "retake": "Retake",
     "exam": "Exam",

@@ -706,6 +706,7 @@
     "open": "Open song"
   },
   "hud": {
+    "multiplier": "Multiplier",
     "idle_hint": "Accuracy appears after your first note",
     "silent_hint": "Pitch Detect hasn't matched a note yet — check that the mic hears your guitar",
     "no_notes": "No notes heard",
@@ -978,6 +979,33 @@
     "mic_off": "Play without",
     "mic_off_detail": "Your practice time still counts"
   },
+  "start_note": {
+    "setting": "Start by playing A",
+    "title": "Play the open A string",
+    "hearing": "Hearing the A string…",
+    "hearing_detail": "Let it ring",
+    "hearing_short": "Hearing A…",
+    "start": {
+      "detail": "to start",
+      "short": "Play open A to start",
+      "done": "Starting…"
+    },
+    "resume": {
+      "detail": "to resume",
+      "short": "Play open A to resume",
+      "done": "Resuming…"
+    },
+    "again": {
+      "detail": "to play it again",
+      "short": "Play open A to go again",
+      "done": "Again…"
+    },
+    "retake": {
+      "detail": "to retake the exam",
+      "short": "Play open A to retake",
+      "done": "Retaking…"
+    }
+  },
   "mic_open_failed": {
     "title": "The microphone didn't turn on",
     "action": "Input setup",
@@ -1030,12 +1058,22 @@
     "camera": {
       "label": "Camera",
       "off": "Off",
-      "layout_label": "Layout",
-      "layout": {
-        "below": "Fretboard below",
-        "over": "Fretboard over",
-        "tab": "Tab below",
-        "vertical": "Vertical"
+      "show_label": "With you",
+      "show": {
+        "neck": "Fretboard",
+        "tab": "Tab",
+        "none": "Nothing"
+      },
+      "place_label": "Where",
+      "place": {
+        "above": "Above",
+        "below": "Below",
+        "over": "Over"
+      },
+      "shape_label": "Picture",
+      "shape": {
+        "wide": "Wide",
+        "tall": "Tall (Shorts)"
       },
       "delay": "Camera delay",
       "not_measured": "Not measured",
@@ -1133,5 +1171,59 @@
     "title": "Break",
     "over": "Ready when you are",
     "more": "+1 min"
+  },
+  "scale_hunt": {
+    "box_label": "{{scale}} · Box {{box}}",
+    "box": "Box {{box}}",
+    "scales": {
+      "minor_pentatonic": "{{root}} minor pentatonic",
+      "major_pentatonic": "{{root}} major pentatonic"
+    },
+    "scale_names": {
+      "minor_pentatonic": "Minor pentatonic",
+      "major_pentatonic": "Major pentatonic"
+    },
+    "picker": {
+      "scale": "Scale",
+      "key": "Key",
+      "box": "Box",
+      "hints": "Hints",
+      "order": "Order"
+    },
+    "orders": {
+      "any": "Any order",
+      "up": "Low to high",
+      "down": "High to low",
+      "upAndBack": "Up and back"
+    },
+    "hints": {
+      "all": "All notes",
+      "roots": "Roots only",
+      "none": "No hints"
+    },
+    "learn_title": "Learn the box",
+    "learn_hint": "{{count}} notes. The roots are {{root}}.",
+    "hear_box": "Hear the box",
+    "practise": "Practise",
+    "show_box": "Show the box",
+    "find_all": "Find all {{count}} notes",
+    "play_all": "Play all {{count}} notes",
+    "title_up": "Low to high",
+    "title_down": "High to low",
+    "title_upAndBack": "Up and back down",
+    "hint_any": "Any order, at your own speed.",
+    "hint_up": "Start on the thick E string.",
+    "hint_down": "Start on the thin e string.",
+    "hint_upAndBack_up": "Up to the thin e string first.",
+    "hint_upAndBack_down": "Now back down.",
+    "not_in_box": "{{note}} is not in this box.",
+    "early_lower": "Not yet. A lower note first.",
+    "early_higher": "Not yet. A higher note first.",
+    "solved": "Box found",
+    "solved_hint": "All {{count}} in {{time}}.",
+    "again": "Again",
+    "pays": "Finds pay {{percent}}%",
+    "mic_off": "Turn on the mic to play the notes.",
+    "turn_on_mic": "Turn on the mic"
   }
 }

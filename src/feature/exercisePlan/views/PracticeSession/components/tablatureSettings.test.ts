@@ -168,8 +168,15 @@ describe("stageTablatureStyle", () => {
       ink: "#ffffff",
       hitFill: "#06b6d4",
       seeThrough: true,
+      showCounting: false,
       reportCursor: true,
     });
+  });
+
+  it("hides beat counts on stage without changing the saved preference", () => {
+    const style = { showCounting: true };
+    expect(stageTablatureStyle(style, false).showCounting).toBe(false);
+    expect(style.showCounting).toBe(true);
   });
 
   it("makes the notes and the gaps between the strings larger", () => {

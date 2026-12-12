@@ -1,7 +1,10 @@
 import type { IntervalDefinition } from "feature/exercisePlan/intervals/intervalDefinitions";
 import { INTERVALS, intervalsByIds, noteAtInterval } from "feature/exercisePlan/intervals/intervalDefinitions";
+import type { NeckCell } from "feature/exercisePlan/intervals/intervalShapes";
+import { shapeTargets } from "feature/exercisePlan/intervals/intervalShapes";
 import type { FretWindow } from "feature/exercisePlan/intervals/intervalWindows";
 import { pickIntervalWindow } from "feature/exercisePlan/intervals/intervalWindows";
+import { getNotePositionsInRange } from "feature/exercisePlan/scales/fretboardMapper";
 import type { Exercise } from "feature/exercisePlan/types/exercise.types";
 import { NOTES } from "utils/audio/noteUtils";
 
@@ -30,6 +33,8 @@ interface IntervalHuntConfig {
   instructions: string[];
   tips: string[];
   whyItMatters: string;
+  /** The window is only a place to look: the answer counts in any octave. */
+  anyOctave?: boolean;
 }
 
 interface IntervalRound {
@@ -38,9 +43,22 @@ interface IntervalRound {
   target: string;
   /** The frets this round has to be played in. */
   region: FretWindow;
+  /** Where the root sits in that window, marked on the neck. */
+  rootCells: NeckCell[];
 }
 
 const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+/**
+ * The root's cells inside the window that the interval can be played from
+ * without leaving it, so no marked root is a dead end. Only the root: where
+ * the answer lies is what the round asks.
+ */
+function rootCellsIn(root: string, semitones: number, region: FretWindow): NeckCell[] {
+  return getNotePositionsInRange(NOTES.indexOf(root), region.startFret, region.endFret)
+    .map(({ string, fret }) => ({ string, fret }))
+    .filter((cell) => shapeTargets(cell, semitones, region).length > 0);
+}
 
 function rollRound(
   roots: readonly string[],
@@ -54,7 +72,8 @@ function rollRound(
     interval = pick(intervals);
   } while (roots.length * intervals.length > 1 && `${root}-${interval.id}` === `${previous?.root}-${previous?.interval.id}`);
   const target = noteAtInterval(root, interval.semitones);
-  return { root, interval, target, region: pickIntervalWindow(root, target, WINDOW_FRETS, undefined, previous?.region) };
+  const region = pickIntervalWindow(root, target, WINDOW_FRETS, undefined, previous?.region);
+  return { root, interval, target, region, rootCells: rootCellsIn(root, interval.semitones, region) };
 }
 
 function createIntervalHuntExercise(config: IntervalHuntConfig): Exercise {
@@ -65,9 +84,11 @@ function createIntervalHuntExercise(config: IntervalHuntConfig): Exercise {
   // between rotations, exactly like the other rotating hunts.
   let current = rollRound(roots, intervals);
 
+  // The root is marked on the neck; the note it leads to stays hidden until played.
   const promptFor = (round: IntervalRound) => ({
     title: round.root,
     subtitle: `${round.interval.name} ↑`,
+    rootCells: round.rootCells,
   });
 
   return {
@@ -87,20 +108,34 @@ function createIntervalHuntExercise(config: IntervalHuntConfig): Exercise {
     disableBackingTrack: true,
     customGoal: current.target,
     customGoalPrompt: promptFor(current),
-    customGoalDescription: "Play the target note inside the highlighted frets",
+    customGoalDescription: config.anyOctave
+      ? "Play the target note: any octave counts"
+      : "Play the target note inside the highlighted frets",
     customGoalRegion: current.region,
     rollHuntTarget: () => {
       current = rollRound(roots, intervals, current);
       return { goal: current.target, prompt: promptFor(current), region: current.region };
     },
-    noteHuntConfig: { rotateSeconds: 12, mode: "interval" },
+    // A stricter answer than the shared detection: these rounds were answered
+    // by the last round's note still ringing and by the root's own overtones.
+    noteHuntConfig: { rotateSeconds: 12, mode: "interval", strictAnswer: true, ...(config.anyOctave && { anyOctave: true }) },
   };
 }
 
+const ROUND_LENGTH_INSTRUCTION = "Each round stays up for 12 seconds. A round that runs out counts as missed.";
+
 const SHARED_INSTRUCTIONS = [
-  "Every round lights up a different four-fret window on the neck. Find the root inside it, then the answer, and play both there.",
+  "Every round lights up a different four-fret window on the neck, with the root marked inside it. Find the answer from there and play both.",
   "The mic can't see strings, but it hears octaves: only an octave of the answer that sits inside the window counts. The next round comes up as soon as it hears it.",
-  "Each round stays up for 12 seconds. A round that runs out counts as missed.",
+  ROUND_LENGTH_INSTRUCTION,
+];
+
+// The first played set: reading the root and the interval is the drill, so the
+// window is only a hint. The window rule starts with the next set.
+const ANY_OCTAVE_INSTRUCTIONS = [
+  "Every round lights up a four-fret window on the neck, with the root marked inside it. It is a good place to look: the answer sits inside it too.",
+  "The answer counts in any octave, anywhere on the neck. The next round comes up as soon as the mic hears it.",
+  ROUND_LENGTH_INSTRUCTION,
 ];
 
 export const intervalHuntSecondsThirdsExercise = createIntervalHuntExercise({
@@ -110,9 +145,10 @@ export const intervalHuntSecondsThirdsExercise = createIntervalHuntExercise({
   difficulty: "medium",
   timeInMinutes: 2,
   intervalIds: ["m2", "M2", "m3", "M3"],
+  anyOctave: true,
   instructions: [
     "A root and an interval appear, e.g. 'D · Minor 3rd ↑'. Only the four smallest intervals are in play.",
-    ...SHARED_INSTRUCTIONS,
+    ...ANY_OCTAVE_INSTRUCTIONS,
   ],
   tips: [
     "Stay on one string: 1, 2, 3 or 4 frets up from the root.",

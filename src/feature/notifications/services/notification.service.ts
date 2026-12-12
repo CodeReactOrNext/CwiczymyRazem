@@ -22,6 +22,7 @@ type NotificationType =
   | "season_reward"
   | "season_start"
   | "marketplace_sold"
+  | "marketplace_request_filled"
   | "playlist_saved"
   | "playlist_liked"
   | "exercise_thanked"
@@ -130,6 +131,8 @@ export const notificationHref = (n: AppNotification): string | null => {
   // Reactions and picks stay unlinked: they store the practice-log id in `recordingId`, not a
   // recording, so they must never be routed like one.
   if (n.type === "marketplace_sold") return "/arsenal?tab=market";
+  if (n.type === "marketplace_request_filled")
+    return "/arsenal?tab=market&market=requests";
   if (
     (n.type === "playlist_saved" || n.type === "playlist_liked") &&
     n.playlistId
@@ -217,6 +220,11 @@ export const notificationText = (
       return {
         title: "Item sold",
         body: `${sender}bought your ${n.itemName ?? "item"} for +${n.fameAwarded}`,
+      };
+    case "marketplace_request_filled":
+      return {
+        title: "Parts delivered",
+        body: `${sender}sold you ${n.itemName ?? "parts"} for ${n.fameAwarded}`,
       };
     case "playlist_saved":
       return {

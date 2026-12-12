@@ -31,6 +31,7 @@ import {
 } from "lib/achievements/achievementStats";
 import { buildAchievementStatsUpdate } from "lib/achievements/achievementStatsUpdate";
 import { saveCourseSession } from "lib/courses/courseSessions";
+import { recordPlanPlay } from "lib/exercisePlans/planEngagement";
 import { getUserSongListsAdmin } from "lib/report/userSongLists";
 import { readRewardLedger } from "lib/rewards/rewardLedger";
 import { ensureCurrentSeason } from "lib/seasons/ensureCurrentSeason";
@@ -427,7 +428,20 @@ export async function submitPracticeReport(
     );
   }
 
+  // A scored session of someone else's community plan is a play of it, and the
+  // summary then asks the player to rate the plan. Back-dated reports are left
+  // out, as they are from the feed: the plan was not played today.
+  const communityPlanPromise =
+    !report.isDateBackReport && report.raitingData.totalPoints > 0
+      ? recordPlanPlay(uid, inputData.planId).catch((error: unknown) => {
+          // A missed play only leaves the plan one lower on the Community list.
+          console.error("community plan play failed:", error);
+          return null;
+        })
+      : Promise.resolve(null);
+
   await Promise.all(writePromises);
+  const communityPlan = await communityPlanPromise;
 
   invalidateActivityLogsCache(uid);
 
@@ -441,6 +455,7 @@ export async function submitPracticeReport(
       fameRigBonus: fameResult.rigFame,
       fameChainBonus: fameResult.chainFame,
       fameTraitBonus: fameResult.traitFame,
+      ...(communityPlan && { communityPlan }),
     },
   };
 }

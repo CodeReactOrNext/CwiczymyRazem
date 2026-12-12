@@ -28,6 +28,12 @@ interface PinToSongDialogProps {
   trackIndex: number;
   /** Names of the player's other tabs, to say which one a song would lose. */
   tabNames: Record<string, string>;
+  /** The line under the title, when the sync tool's own doesn't fit (My Shelf). */
+  description?: string;
+  /** The toast once it is pinned, when the sync tool's own doesn't fit. */
+  pinnedMessage?: (songTitle: string) => string;
+  /** After the song has the tab: the song it went to. */
+  onPinned?: (song: Song) => void;
 }
 
 /**
@@ -43,6 +49,9 @@ export function PinToSongDialog({
   fileName,
   trackIndex,
   tabNames,
+  description,
+  pinnedMessage,
+  onPinned,
 }: PinToSongDialogProps) {
   const { t } = useTranslation("backing_track");
   const queryClient = useQueryClient();
@@ -91,7 +100,8 @@ export function PinToSongDialog({
       await queryClient.invalidateQueries({
         queryKey: ["songProgress", userId],
       });
-      toast.success(t("sync.pin_done", { title: song.title }));
+      toast.success(pinnedMessage?.(song.title) ?? t("sync.pin_done", { title: song.title }));
+      onPinned?.(song);
       onOpenChange(false);
       setPicked(null);
     } catch {
@@ -111,7 +121,7 @@ export function PinToSongDialog({
             {t("sync.pin_title")}
           </DialogTitle>
           <p className='mt-2 text-sm leading-relaxed text-zinc-400'>
-            {t("sync.pin_body")}
+            {description ?? t("sync.pin_body")}
           </p>
         </div>
         <Input

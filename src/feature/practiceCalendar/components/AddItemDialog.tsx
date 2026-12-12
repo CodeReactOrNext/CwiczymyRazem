@@ -41,8 +41,8 @@ import {
   MAX_SLOT_MINUTES,
   MIN_SLOT_MINUTES,
   newItemId,
-  planToItems,
-  sumMinutes,
+  planMinutes,
+  planToSlot,
 } from "../utils/calendarItems";
 import { categoryToArea } from "../utils/planner";
 import { MinutesInput } from "./PlannerControls";
@@ -70,10 +70,6 @@ const SONG_MODES: SongPracticeMode[] = ["sections", "gp"];
 
 const MAX_LISTED = 60;
 
-const EXERCISES_BY_ID = new Map(
-  exercisesAgregat.map((exercise) => [exercise.id, exercise]),
-);
-
 type Draft = Omit<CalendarItem, "id" | "minutes" | "auto" | "done" | "role">;
 
 interface AddItemDialogProps {
@@ -81,8 +77,6 @@ interface AddItemDialogProps {
   dateLabel: string;
   sources: PlannerSources;
   onAdd: (item: CalendarItem) => Promise<unknown>;
-  /** A whole routine at once — its slots in one write. */
-  onAddMany: (items: CalendarItem[]) => Promise<unknown>;
   onClose: () => void;
 }
 
@@ -158,15 +152,14 @@ const CandidateRow = ({
  * Puts something on one day by hand: an exercise from the catalog, a song
  * being learned, an open goal, the next roadmap step, a whole routine, or
  * anything of the player's own. Each tap adds one slot at the length set on
- * top — a routine adds all its items at their own lengths; the dialog stays
- * open for the next.
+ * top — a routine is one slot that plays the routine as it is; the dialog
+ * stays open for the next.
  */
 export const AddItemDialog = ({
   uid,
   dateLabel,
   sources,
   onAdd,
-  onAddMany,
   onClose,
 }: AddItemDialogProps) => {
   const { describe, formatMinutes, t } = useCalendarDisplay();
@@ -204,7 +197,7 @@ export const AddItemDialog = ({
           title: plan.title,
           subtitle: t("add.routine_summary", {
             count: plan.exercises.length,
-            time: formatMinutes(sumMinutes(planToItems(plan, EXERCISES_BY_ID))),
+            time: formatMinutes(planMinutes(plan)),
           }),
           Icon: ListChecks,
         },
@@ -321,7 +314,7 @@ export const AddItemDialog = ({
 
   const addRoutine = async (key: string, plan: ExercisePlan) => {
     try {
-      await onAddMany(planToItems(plan, EXERCISES_BY_ID));
+      await onAdd(planToSlot(plan));
       setAdded((current) => new Set(current).add(key));
       toast.success(t("add.routine_added", { title: plan.title }));
     } catch {

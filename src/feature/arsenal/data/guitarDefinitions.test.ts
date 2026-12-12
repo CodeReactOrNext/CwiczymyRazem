@@ -20,18 +20,18 @@ describe("roadmap trophy guitars", () => {
     }
   });
 
-  // Reversed deliberately: finishing the roadmap used to be how you were
-  // *given* one of these, with the cases as a slower second route. It is now
-  // the only route, so they are absent from every pool a draw reads.
+  // For a while the roadmap was the only route to these, which left the Dex
+  // uncompletable for anyone short of all five artist roadmaps. Since
+  // 2026-12-12 they drop again, with the roadmap as a guaranteed copy on top.
   // `trophyGuitars.test.ts` owns the full guard; this one keeps the story
   // straight in the file that builds the pools.
-  it("are absent from the pool the cases draw from", () => {
+  it("are in the pool the cases draw from", () => {
     const pool = DROPPABLE_GUITARS_BY_RARITY.Mythic ?? [];
     for (const guitar of trophies) {
       expect(
         pool.some((entry) => entry.id === guitar.id),
         String(guitar.id),
-      ).toBe(false);
+      ).toBe(true);
     }
   });
 

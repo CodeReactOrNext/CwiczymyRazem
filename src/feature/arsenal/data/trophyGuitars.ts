@@ -6,7 +6,8 @@
  * wide margin the longest thing the app asks anyone to do. Its trophy is the
  * only guitar in the game that cannot be rolled: not from a case, not from the
  * Featured rotation. Finishing the roadmap is the only way the model enters a
- * collection.
+ * collection. (That holds for the two skill-roadmap trophies; the five artist
+ * Mythics were opened up again — see `OPEN_ROADMAP_REWARD_GUITARS`.)
  *
  * That is a deliberate reversal. These models used to sit in the case pools as
  * well, which made the trophy a *guaranteed* copy of something a long enough
@@ -14,13 +15,12 @@
  *
  * ─── What this costs elsewhere ──────────────────────────────────────────────
  *
- * Five of the game's ten Mythics and two of its ten Legendaries are trophies,
- * so the droppable pools at those tiers are halved and thinned respectively.
- * Mythic odds on a case card are unchanged; what changes is that a Mythic roll
- * now spreads across five models instead of ten, which makes each remaining one
- * twice as likely. A player chasing a specific droppable Mythic is better off
- * than before, and the Dex can only be completed by finishing all seven
- * roadmaps.
+ * Two of the game's Legendaries are trophies, so that droppable pool is thinned.
+ * The five artist Mythics used to be trophies too, which halved the Mythic pool
+ * and left the Dex completable only by finishing every artist roadmap; since
+ * 2026-12-12 they are roadmap rewards that also drop (see
+ * `OPEN_ROADMAP_REWARD_GUITARS`). The Dex now asks for the two skill roadmaps
+ * and nothing more.
  *
  * ─── Why this file has no imports ───────────────────────────────────────────
  *
@@ -59,9 +59,27 @@ export const ROADMAP_TROPHY_GUITARS: Readonly<Record<string, number | string>> =
     "d44c57a7-c2e4-4115-9abb-dde4d318e5f7": 50, // Fairmont S-Contour Heavy Relic
   };
 
-/** Every guitar model that is a roadmap trophy, and therefore undroppable. */
+/**
+ * Roadmap rewards that are no longer exclusive: the five artist Mythics.
+ *
+ * Holding half the game's Mythics back for the roadmaps meant nobody short of
+ * all five artist roadmaps could ever finish the Dex — players who had pulled
+ * every droppable model were left with five slots no case and no commission
+ * could fill. Finishing the roadmap still hands the guitar over; it is simply
+ * no longer the only way to one. These five drop from cases, appear in the
+ * Featured rotation and can be ordered from the bench like any other Mythic.
+ */
+export const OPEN_ROADMAP_REWARD_GUITARS: ReadonlySet<number | string> =
+  new Set([67, 68, 69, 70, 71]);
+
+/**
+ * Every guitar model that is a roadmap trophy, and therefore undroppable: the
+ * roadmap rewards minus the ones opened up above.
+ */
 export const TROPHY_GUITAR_IDS: ReadonlySet<number | string> = new Set(
-  Object.values(ROADMAP_TROPHY_GUITARS),
+  Object.values(ROADMAP_TROPHY_GUITARS).filter(
+    (id) => !OPEN_ROADMAP_REWARD_GUITARS.has(id),
+  ),
 );
 
 /**

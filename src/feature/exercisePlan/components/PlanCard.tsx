@@ -98,6 +98,24 @@ const categoryStyles = {
   },
 };
 
+/**
+ * The icon a plan wears and the tinted tile under it: the wizard's pick when
+ * the author made one, else its category's (a play-along's red YouTube mark).
+ * Shared with the Community list's rows.
+ */
+export const getPlanBadge = (
+  plan: Pick<ExercisePlan, "exercises" | "category" | "icon" | "color">,
+): { Icon: ComponentType<{ className?: string }>; tile: string } => {
+  const hasPlayalong = plan.exercises.some(ex => ex.isPlayalong || ex.youtubeVideoId);
+  const category = hasPlayalong
+    ? categoryStyles.playalong
+    : (categoryStyles[plan.category as keyof typeof categoryStyles] || categoryStyles.mixed);
+  return {
+    Icon: getPlanIcon(plan.icon) ?? category.icon,
+    tile: getPlanColor(plan.color)?.iconTile ?? category.iconTile,
+  };
+};
+
 export const PlanCard = ({
   plan,
   onSelect,

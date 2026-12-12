@@ -54,11 +54,11 @@ describe("useTablatureAudio scheduler", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  const run = (singlePass: boolean) => {
+  const run = (singlePass: boolean, measures: TablatureMeasure[] = fullBar) => {
     const ctx = fakeContext();
     const onLoopComplete = vi.fn();
     renderHook(() => useTablatureAudio({
-      tracks: [{ id: "main", measures: fullBar, volume: 1, isMuted: false }],
+      tracks: [{ id: "main", measures, volume: 1, isMuted: false }],
       bpm: 108,
       isPlaying: true,
       startTime: 0,
@@ -84,5 +84,21 @@ describe("useTablatureAudio scheduler", () => {
     const { notes, onLoopComplete } = run(true);
     expect(notes).toBe(4);
     expect(onLoopComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("rings a tied note on through its ties instead of picking it again", () => {
+    const held: TablatureMeasure[] = [{
+      timeSignature: [4, 4],
+      beats: [
+        { duration: 2, notes: [{ string: 3, fret: 5 }] },
+        { duration: 1, notes: [], ties: [{ string: 3, fret: 5 }] },
+        { duration: 1, notes: [{ string: 3, fret: 7 }] },
+      ],
+    }];
+    expect(run(true, held).notes).toBe(2);
+    const [first, second] = vi.mocked(playStringNote).mock.calls;
+    // 108 BPM: a beat lasts 0.556 s — the half note and its tie ring for three.
+    expect(first[4]).toBeCloseTo(3 * 60 / 108, 3);
+    expect(second[4]).toBeCloseTo(60 / 108, 3);
   });
 });

@@ -9,7 +9,7 @@ import {
 } from "../data/guitarParts";
 import type { GuitarBuild } from "../types/guitarBuilder.types";
 import { layoutGuitar } from "../utils/layout";
-import { paintBody } from "../utils/paint";
+import { paintBody, paintHead } from "../utils/paint";
 import { applyStickers } from "../utils/stickers";
 
 /**
@@ -64,19 +64,20 @@ export async function renderGuitarImage(
     raw(body.surface),
     top ? raw(top.src) : Promise.resolve(null),
   ]);
+  const topTexture =
+    top && topTile
+      ? {
+          pixels: new Uint8ClampedArray(topTile.data),
+          size: top.size,
+          depth: top.depth,
+        }
+      : null;
 
   const pixels = new Uint8ClampedArray(base.data);
   paintBody(pixels, new Uint8ClampedArray(maps.data), {
     width: base.width,
     finish: build.finish,
-    top:
-      top && topTile
-        ? {
-            pixels: new Uint8ClampedArray(topTile.data),
-            size: top.size,
-            depth: top.depth,
-          }
-        : null,
+    top: topTexture,
     burst: build.burst,
     burstColor: build.burstColor,
     style: build.style,
@@ -152,7 +153,25 @@ export async function renderGuitarImage(
           raw: { width: base.width, height: base.height, channels: 4 },
         }),
       neck: async () => sharp(await fetchFile(neck.src)).ensureAlpha(),
-      head: async () => sharp(await fetchFile(head.src)).ensureAlpha(),
+      head: async () => {
+        const { maps: headMaps, finishL } = head;
+        if (!headMaps || finishL === undefined || !build.finish) {
+          return sharp(await fetchFile(head.src)).ensureAlpha();
+        }
+        // a plain-painted head takes the finish (see paintHead)
+        const [art, mask] = await Promise.all([raw(head.src), raw(headMaps)]);
+        const painted = new Uint8ClampedArray(art.data);
+        paintHead(painted, new Uint8ClampedArray(mask.data), {
+          width: art.width,
+          finishL,
+          finish: build.finish,
+          top: topTexture,
+          style: build.style,
+        });
+        return sharp(Buffer.from(painted), {
+          raw: { width: art.width, height: art.height, channels: 4 },
+        });
+      },
     };
 
   const layout = layoutGuitar(body, neck, head);

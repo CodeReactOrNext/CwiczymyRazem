@@ -1,5 +1,6 @@
-import type { TablatureBeat, TablatureMeasure, TablatureNote } from "feature/exercisePlan/types/exercise.types";
+import type { TablatureBeat, TablatureMeasure, TablatureNote, TiedNote } from "feature/exercisePlan/types/exercise.types";
 import { resolveNotatedDuration } from "feature/exercisePlan/utils/notatedDuration";
+import { isRestBeat } from "feature/exercisePlan/utils/tabTies";
 import { midiToNoteName, STANDARD_OPEN_STRING_MIDI } from "utils/audio/noteUtils";
 import type { GuitarTuningPreset } from "utils/audio/tunings";
 
@@ -45,11 +46,17 @@ function bendEffect(note: TablatureNote): string | null {
 // flagged destination instead makes AlphaTab treat that note as an origin and slur it to
 // the *next* picked note — usually on another string or in the next bar — drawing the
 // stray legato arc that spans a whole measure.
-function collectHammerPullOrigins(measures: TablatureMeasure[]): WeakSet<TablatureNote> {
-  const origins = new WeakSet<TablatureNote>();
-  const lastNoteOnString = new Map<number, TablatureNote>();
+//
+// A note held on with a tie is a note of its own in alphaTex, so a slur that
+// follows the tie starts from the tied note, not from the one first picked.
+type WrittenNote = TablatureNote | TiedNote;
+
+function collectHammerPullOrigins(measures: TablatureMeasure[]): WeakSet<WrittenNote> {
+  const origins = new WeakSet<WrittenNote>();
+  const lastNoteOnString = new Map<number, WrittenNote>();
   for (const measure of measures) {
     for (const beat of measure.beats) {
+      for (const tie of beat.ties ?? []) lastNoteOnString.set(tie.string, tie);
       for (const note of beat.notes) {
         // A chord never has two notes on one string, so `get` here always returns a note
         // from an earlier beat — the true origin of this arrival note's slur.
@@ -92,22 +99,32 @@ function noteEffects(note: TablatureNote, isHammerPullOrigin: boolean): string {
 // (This is the opposite of the *parsed model's* `Note.string`, where 1 = lowest string —
 // that's what useNoteHeadFeedback flips against, for notes read back out of an already
 // loaded score. Don't reuse that flip for text generation, the conventions differ.)
-function noteTex(note: TablatureNote, origins: WeakSet<TablatureNote>): string {
+function noteTex(note: TablatureNote, origins: WeakSet<WrittenNote>): string {
   return `${note.fret}.${note.string}${noteEffects(note, origins.has(note))}`;
 }
 
-function beatTex(beat: TablatureBeat, origins: WeakSet<TablatureNote>): string {
+// A note held on from the beat before: `t` ties it to the previous note on its
+// string, which AlphaTab draws as the tie arc in the notation and the fret in
+// brackets on its tab — and plays without a new attack.
+function tieTex(tie: TiedNote, origins: WeakSet<WrittenNote>): string {
+  return `${tie.fret}.${tie.string}{t${origins.has(tie) ? " h" : ""}}`;
+}
+
+function beatTex(beat: TablatureBeat, origins: WeakSet<WrittenNote>): string {
   // alphaTex wants the *written* value — its own `{tu N}` re-compresses a tuplet and
   // `{d}`/`{dd}` add the dots. Writing the sounding length instead makes a bar's
   // notated length mismatch its `\ts` and plays the wrong rhythm. A beat stored as
   // a bare `0.333` gets its triplet inferred rather than becoming a sixteenth.
   const { code: duration, dots, tuplet } = resolveNotatedDuration(beat.duration, beat.tuplet);
-  const content =
-    beat.notes.length === 0
-      ? "r"
-      : beat.notes.length === 1
-        ? noteTex(beat.notes[0], origins)
-        : `(${beat.notes.map((note) => noteTex(note, origins)).join(" ")})`;
+  const written = [
+    ...beat.notes.map((note) => noteTex(note, origins)),
+    ...(beat.ties ?? []).map((tie) => tieTex(tie, origins)),
+  ];
+  const content = isRestBeat(beat)
+    ? "r"
+    : written.length === 1
+      ? written[0]
+      : `(${written.join(" ")})`;
   const beatEffectTokens: string[] = [];
   if (tuplet) beatEffectTokens.push(`tu ${tuplet}`);
   // Picking direction is a beat effect in alphaTex too (`sd` = down, `su` = up),

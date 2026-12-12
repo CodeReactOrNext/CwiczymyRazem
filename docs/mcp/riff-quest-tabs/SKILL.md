@@ -21,6 +21,9 @@ format is refused, so work in this order.
    - Each measure adds up exactly to its time signature (`"4/4"` → four quarters).
    - A beat has `notes`, or `"rest": true`. `hammer-on` / `pull-off` go on the note
      you arrive at.
+   - A note held over the bar line is the same string and fret again with
+     `"tie": true` — not `let-ring` and a rest. `finger` (1 = index … 4 = pinky)
+     marks the fretting finger.
 2. **Pick skills** — `riffquest_list_exercise_taxonomy` gives the exact category, difficulty
    and skill ids. Use 1–3 skills.
 3. **Write a short loop** — 1–4 measures the player repeats. One idea per exercise.

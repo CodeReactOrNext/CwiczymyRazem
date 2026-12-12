@@ -1,5 +1,6 @@
 import type { PickStroke, TablatureMeasure } from "feature/exercisePlan/types/exercise.types";
 import { flagCountForCode, resolveNotatedDuration, TUPLET_DENOMINATORS } from "feature/exercisePlan/utils/notatedDuration";
+import { isRestBeat } from "feature/exercisePlan/utils/tabTies";
 
 import { buildTempoMap } from "../hooks/tempoBeatClock";
 import { STRING_COUNT, stringRow } from "./tablatureStringRows";
@@ -38,6 +39,18 @@ export interface NoteRD {
   finger?: number;
 }
 
+/** A note held on from the beat before (TablatureBeat.ties) — drawn as its tail running on. */
+export interface TieRD {
+  string: number;
+  noteY: number;
+  fret: number;
+  color: string;
+  /** The picked note it holds on, when that is known: its hit keeps the tie in colour. */
+  originKey?: string;
+  /** The tie stands at the start of a bar — held over the bar line, where tab writes the fret again in brackets. */
+  opensBar: boolean;
+}
+
 export interface BeatRD {
   offsetX: number;
   duration: number;
@@ -48,6 +61,8 @@ export interface BeatRD {
   prevBeamRight: boolean;
   prevBeamRight2: boolean;
   notes: NoteRD[];
+  ties: TieRD[];
+  /** Nothing picked and nothing held on (utils/tabTies). */
   isRest: boolean;
   /** The beat's tuplet — its own, or inferred from a bare triplet length. */
   tuplet?: number;
@@ -133,6 +148,8 @@ export function buildTablatureRenderData(
   // The loudest and the quietest note; one that says nothing plays at full.
   let loudest = -Infinity, quietest = Infinity;
   let prevSig: [number, number] | null = null;
+  // The picked note each string still rings from, for the ties after it.
+  let ringingKeys = new Map<number, string>();
   // first / last: the group's beats in renderBeats.
   let activeTuplet: { num: number; x1: number; x2: number; span: number; first: number; last: number } | null = null;
 
@@ -209,6 +226,22 @@ export function buildTablatureRenderData(
         };
       });
 
+      const ringingNext = new Map<number, string>();
+      const ties: TieRD[] = (beat.ties ?? []).map((tie) => {
+        const originKey = ringingKeys.get(tie.string);
+        if (originKey) ringingNext.set(tie.string, originKey);
+        return {
+          string:   tie.string,
+          noteY:    STAFF_TOP + stringRow(tie.string, flipStrings, stringCount) * stringSpacing,
+          fret:     tie.fret,
+          color:    palette[tie.string - 1] ?? "#ffffff",
+          originKey,
+          opensBar: bIdx === 0,
+        };
+      });
+      notes.forEach((note) => ringingNext.set(note.string, note.noteKey));
+      ringingKeys = ringingNext;
+
       // Highest note = smallest row, which is the LOW E once the staff is
       // flipped — so this has to be picked by row, not by string number.
       const topRow = beat.notes.length > 0 ? Math.min(...beat.notes.map(n => stringRow(n.string, flipStrings, stringCount))) : 0;
@@ -224,7 +257,8 @@ export function buildTablatureRenderData(
         prevBeamRight:  false,
         prevBeamRight2: false,
         notes,
-        isRest: beat.notes.length === 0,
+        ties,
+        isRest: isRestBeat(beat),
         tuplet,
         writtenDuration: 4 / code,
         dots,

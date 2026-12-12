@@ -37,7 +37,9 @@
   "grid": {
     "title": "{{root}} {{scale}}",
     "done": "geschafft",
-    "key": "Tonart"
+    "key": "Tonart",
+    "progress": "Fortschritt im Baum",
+    "continue": "Weiter"
   },
   "shape": {
     "box": "Box {{n}}",
@@ -54,23 +56,32 @@
     "sequence_4_notes": "Sequenz 4"
   },
   "patterns_short": {
-    "ascending": "aufwärts",
-    "descending": "abwärts",
-    "ascending_descending": "auf und ab",
+    "ascending": "Aufwärts",
+    "descending": "Abwärts",
+    "ascending_descending": "Auf und ab",
     "intervals_thirds": "Terzen",
     "intervals_fourths": "Quarten",
-    "sequence_3_notes": "Seq. 3 Töne",
-    "sequence_4_notes": "Seq. 4 Töne"
+    "sequence_3_notes": "Seq. 3",
+    "sequence_4_notes": "Seq. 4"
   },
   "node": {
     "record": "Rekord: {{bpm}} BPM",
+    "record_short": "{{bpm}} bpm",
     "reward": "Belohnung",
     "single_string": "Eine Saite",
-    "single_string_cap": "Eine Saite"
+    "single_string_cap": "Eine Saite",
+    "start": "Start"
+  },
+  "tooltip": {
+    "unlock": "Schaffe {{name}}, um es freizuschalten",
+    "exam": "Prüfung bei {{bpm}} BPM",
+    "passed": "Bestanden",
+    "passed_record": "Bestanden · Rekord {{bpm}} bpm"
   },
   "reward": {
     "collected": "Box-Belohnung abgeholt",
     "collect": "Box geschafft — hol sie dir",
+    "collect_short": "Abholen",
     "left_final": "Noch {{count}} Formen — diese Box schließt den Baum ab",
     "left_final_one": "Noch 1 Form — diese Box schließt den Baum ab",
     "left": "Noch {{count}} Formen in dieser Box",
@@ -82,6 +93,7 @@
     "frets": "Bünde {{low}}–{{high}}",
     "key_of": "Tonart {{root}}",
     "locked": "Schließ die geforderten Übungen ab, um freizuschalten",
+    "open_node": "{{name}} öffnen",
     "practice": "Üben",
     "retake": "Wiederholen",
     "exam": "Prüfung",

@@ -204,7 +204,7 @@
     "custom_submit": "Añadir a este día",
     "custom_added": "Añadido: {{title}}",
     "length_minutes": "Duración (min)",
-    "routine_hint": "Cada elemento mantiene la duración que tiene en la rutina.",
+    "routine_hint": "La rutina entra como un solo bloque. Play la reproduce tal cual, con pausas incluidas, y la marca al terminar.",
     "routine_summary_one": "{{count}} elemento · {{time}}",
     "routine_summary_other": "{{count}} elementos · {{time}}",
     "routine_added": "Añadido: {{title}}",

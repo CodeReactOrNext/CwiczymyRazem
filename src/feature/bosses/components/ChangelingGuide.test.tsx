@@ -29,7 +29,7 @@ describe("ChangelingGuide", () => {
       screen.getByRole("heading", { name: "Three chords, always" }),
     ).toBeTruthy();
     // The lane, with the chord being played and the two after it.
-    expect(screen.getByText("Now")).toBeTruthy();
+    expect(screen.getByText("Next in 2 beats")).toBeTruthy();
     expect(screen.getAllByText("Am").length).toBeGreaterThan(0);
 
     next();

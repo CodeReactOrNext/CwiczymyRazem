@@ -57,6 +57,7 @@
     "duel_opponent_played": "Dein Gegner hat euer Duell gespielt — du bist dran",
     "duel_opponent_played_named": "{{name}} hat euer Duell gespielt — du bist dran",
     "duel_challenge": "fordert dich zum Duell heraus",
-    "open_challenge": "Herausforderung öffnen"
+    "open_challenge": "Herausforderung öffnen",
+    "request_filled": "hat dir {{item}} für {{fame}} verkauft"
   }
 }

@@ -192,11 +192,10 @@
   },
   "arena": {
     "you": "Tú",
-    "record": "Récord: fase {{phase}}",
     "your_hp": "PV",
     "sword": "Espada",
     "poisoned": "Veneno — carga a la mitad",
-    "streak": "Racha {{count}} · ×{{multiplier}}",
+    "streak": "Racha {{count}}",
     "phase": "Fase {{phase}}",
     "phase_caption": "Fase {{phase}} · {{bpm}} BPM",
     "slam_coming": "Golpe en camino — mantén una racha de {{streak}}",
@@ -232,7 +231,6 @@
   },
   "result": {
     "title": "La red se cerró",
-    "body": "Tu partida terminó en la fase {{phase}}.",
     "new_record": "Nuevo récord",
     "phase": "Fase alcanzada",
     "damage": "Daño infligido",
@@ -267,7 +265,7 @@
     "start_at": "Empezar en",
     "skip_note_one": "Te saltas {{count}} fase — supera la fase {{phase}} para sumar sus PV a tu puntuación.",
     "skip_note_other": "Te saltas {{count}} fases — supera la fase {{phase}} para sumar sus PV a tu puntuación.",
-    "phase_label": "Fase",
+    "record_label": "Récord: fase",
     "on_computer": "Lucha en un ordenador",
     "skill": "Escalas cromáticas"
   },
@@ -275,6 +273,7 @@
     "eyebrow": "Empieza la fase {{phase}}",
     "title": "Elige una mejora",
     "reroll": "Barajar ({{count}})",
+    "take": "Tomar",
     "owned": "Tienes: {{count}}",
     "counters": "Contra: {{threat}}",
     "pairs": "Combina con: {{list}}"
@@ -431,11 +430,9 @@
     "sevenths": "acordes de séptima"
   },
   "board": {
-    "now": "Ahora",
     "first_chord": "Primer acorde",
     "first_in_one": "Primer acorde en {{count}} pulso",
     "first_in_other": "Primer acorde en {{count}} pulsos",
-    "then": "Después",
     "next": "Siguiente",
     "next_in_one": "Siguiente en {{count}} pulso",
     "next_in_other": "Siguiente en {{count}} pulsos",

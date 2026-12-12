@@ -24,6 +24,18 @@ La etiqueta de dificultad de un plan generado se calcula a partir de los ejercic
 
 <ClickPath steps="Práctica|Plan automático" caption="Elige una duración, pulsa empezar, toca." />
 
+## Planes compartidos por otros jugadores
+
+Los planes públicos de otros jugadores están en la pestaña Comunidad como un ranking, así que arriba quedan los que la gente realmente vuelve a usar.
+
+<ClickPath steps="Práctica|Planes de práctica|Comunidad" caption="Busca por plan o autor, ordena y abre cualquier plan para ver qué tiene antes de empezar." />
+
+<Checklist items="Populares::Primero los más tocados. Si dos planes empatan, gana el que más gente ha abierto|Mejor valorados::Pulgares arriba y abajo de jugadores que han tocado el plan. Un plan con un puñado de pulgares arriba no adelanta a uno con cientos solo por ser nuevo|Nuevos::Primero los compartidos más recientemente, para que los planes nuevos tengan su oportunidad" />
+
+Una partida cuenta cuando alguien termina una sesión del plan y gana puntos con ella, una vez por jugador y día. Abrir un plan cuenta como una visita, también una vez al día. Tus propias partidas y visitas nunca cuentan para tu propio plan.
+
+Después de una sesión con el plan de otra persona, el resumen te pregunta qué tal el plan: pulgar arriba o abajo. Puedes cambiar de opinión más tarde en la vista previa del plan. El porcentaje de pulgares arriba aparece cuando el plan tiene tres valoraciones.
+
 ## Qué hay dentro de un ejercicio
 
 <Checklist items="Dificultad y categoría::Para poder filtrarlo y para que tu tiempo quede bien etiquetado|Una duración estimada::Que es lo que usa el Plan automático para llenar tu sesión|Instrucciones y consejos::Paso a paso, escritos para seguirse con una guitarra en las manos|Un tempo sugerido::Donde tiene sentido un rango de metrónomo|Habilidades relacionadas::Lo que el ejercicio alimenta en tu pantalla de habilidades|Tablatura o una base::Cuando el ejercicio trae una" />
@@ -50,6 +62,6 @@ Las notas apagadas, ese rasgueo percusivo que sale al apoyar la mano del mástil
 
 ## Preguntas que la gente hace
 
-<FaqList items="¿Tengo que terminar una rutina para que cuente?::No, lo que realmente tocaste queda registrado. Terminar simplemente significa que todo está marcado|¿Puedo editar un plan ya hecho?::No directamente, pero puedes montar tu propia versión con los ejercicios que te gusten|¿Una rutina vale más puntos que la práctica libre?::No. El tiempo es tiempo. Seguir un plan sí te deja marcar el hábito Plan de ejercicios, que vale un punto|¿Qué pasa con un ejercicio compartido si lo vuelvo a poner privado?::Sale de la lista de la comunidad. Las valoraciones y la Fame que ya ganaste se quedan" />
+<FaqList items="¿Tengo que terminar una rutina para que cuente?::No, lo que realmente tocaste queda registrado. Terminar simplemente significa que todo está marcado|¿Puedo editar un plan ya hecho?::No directamente, pero puedes montar tu propia versión con los ejercicios que te gusten|¿Una rutina vale más puntos que la práctica libre?::No. El tiempo es tiempo. Seguir un plan sí te deja marcar el hábito Plan de ejercicios, que vale un punto|¿Qué pasa con un ejercicio compartido si lo vuelvo a poner privado?::Sale de la lista de la comunidad. Las valoraciones y la Fame que ya ganaste se quedan|¿Puedo valorar un plan de la comunidad que no he tocado?::No. Los pulgares se activan cuando terminas una sesión de ese plan, así las valoraciones vienen de gente que lo ha probado" />
 
 <ReadNext links="Formas de practicar::/wiki/practice-modes-overview|Registrar una sesión de práctica::/wiki/practice-sessions-and-logging|Habilidades y logros::/wiki/skills-and-achievements" />

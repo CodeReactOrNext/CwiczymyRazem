@@ -16,7 +16,7 @@ interface FretweaverArtProps {
   biteTick?: number;
   /** Bumped when a slam lands — a full lunge. */
   slamTick?: number;
-  /** A slam is coming: the spider rears up with its front legs raised. */
+  /** A slam is coming: the spider rears up with its front legs raised, its eyes the orange of what hurts. */
   windup?: boolean;
   /**
    * Which form it is in. Each phase brings its colours, size, fangs and pace;
@@ -91,6 +91,7 @@ const CSS = `
 .fw-defeated .fw-blink { transform: scaleY(0.12); }
 .fw-defeated .fw-thread { transform: scaleY(0.25); opacity: 0; }
 .fw-defeated .fw-body { transform: translateY(26px); opacity: 0.45; }
+.fw-windup { --fw-eye: #fb923c; }
 .fw-windup .fw-body { transform: translateY(-14px) scale(1.05); transition-duration: 300ms; }
 .fw-windup .fw-leg-0 .fw-sway { animation: none; transform: rotate(28deg); transition: transform 300ms; }
 .fw-windup .fw-fang { animation-duration: 0.25s; }
@@ -102,7 +103,7 @@ const CSS = `
 .fw-drop { transition: transform 500ms cubic-bezier(0.22,1,0.36,1), opacity 500ms; }
 .fw-lost { transform: translateY(80px); opacity: 0; }
 .fw-hitstop, .fw-hitstop * { animation-play-state: paused !important; }
-.fw-exposed .fw-folium { animation: fw-expose 0.45s ease-in-out infinite alternate; }
+.fw-exposed .fw-folium { animation: fw-expose 0.9s ease-in-out infinite alternate; }
 @keyframes fw-expose { from { fill: var(--fw-mark); stroke: var(--fw-mark); } to { fill: #f4f4f5; stroke: #f4f4f5; } }
 @keyframes fw-molt { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-3px, 1px); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, 2px); } }
 @keyframes fw-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
@@ -548,7 +549,7 @@ const FretweaverArtImpl = ({
           </radialGradient>
         </defs>
 
-        {webTorn !== undefined && <SpiderWeb torn={webTorn} />}
+        {webTorn !== undefined && <SpiderWeb torn={webTorn} fadeEdges />}
 
         <g className={cn(intro && "fw-intro")}>
           <line

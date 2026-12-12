@@ -311,6 +311,29 @@ contextBridge.exposeInMainWorld("gpLibrary", {
   deleteFile: (id) => ipcRenderer.invoke("gp:delete-file", id),
 });
 
+// Tab folders: a folder of Guitar Pro files on this computer, linked to My Shelf
+// and read in place (see electron/tabFolderStore.js). The page never gets a
+// path: it names tabs by id.
+contextBridge.exposeInMainWorld("tabFolders", {
+  isAvailable: true,
+
+  /** Native folder picker + a preview of the tabs inside. Null if the player
+   *  cancels. Nothing is linked yet. */
+  pickFolder: () => ipcRenderer.invoke("tab-folders:pick-folder"),
+  /** Links the previewed folder; resolves it as list() shows folders. */
+  addScanned: (scanId) => ipcRenderer.invoke("tab-folders:add-scanned", scanId),
+  /** Every linked folder, read again, and the tabs in it: { folders, files }. */
+  list: () => ipcRenderer.invoke("tab-folders:list"),
+  remove: (id) => ipcRenderer.invoke("tab-folders:remove", id),
+  /** { id, name } of a linked tab that is there now, or null. */
+  findFile: (fileId) => ipcRenderer.invoke("tab-folders:find-file", fileId),
+  /** { id, name, data } or null when the tab is gone. */
+  readFile: (fileId) => ipcRenderer.invoke("tab-folders:read-file", fileId),
+  openFile: (fileId) => ipcRenderer.invoke("tab-folders:open-file", fileId),
+  showFile: (fileId) => ipcRenderer.invoke("tab-folders:show-file", fileId),
+  showFolder: (id) => ipcRenderer.invoke("tab-folders:show-folder", id),
+});
+
 // Courses: folders of lesson videos on this computer (see electron/courseStore.js;
 // feature/courses on the renderer side). The page never gets a path: it names
 // lessons by id and plays them from rq-media://course/<courseId>/<fileId>.

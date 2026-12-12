@@ -17,6 +17,7 @@ import { MetronomeGapTest } from "./MetronomeGapTest";
 import { MobileTablaturePanel } from "./MobileTablaturePanel";
 import { NoteHuntDetector } from "./NoteHuntDetector";
 import { OpenExercisePanel } from "./OpenExercisePanel";
+import { ScaleHuntPanel } from "./ScaleHuntPanel";
 import { SongPracticePanel } from "./SongPracticePanel";
 import { StrummingSection } from "./StrummingSection";
 
@@ -108,6 +109,20 @@ export function MobileExerciseContent({
         isSessionRunning={isPlaying}
         onContinue={onQuizContinue}
       />
+    );
+  }
+
+  // Scale Note Hunt is the whole player slot too: its neck, its choices.
+  if (currentExercise.scaleHuntConfig) {
+    return (
+      <div className="flex w-full justify-center py-2">
+        <ScaleHuntPanel
+          input={currentExercise.scaleHuntConfig.input}
+          isPlaying={isPlaying}
+          onStart={startTimer}
+          isMicEnabled={!!isMicEnabled}
+        />
+      </div>
     );
   }
 

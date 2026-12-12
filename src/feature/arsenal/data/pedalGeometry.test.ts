@@ -15,7 +15,7 @@ import { EFFECT_DEFINITIONS } from "./effectDefinitions";
 const expansion = EFFECT_DEFINITIONS.filter(
   (effect) =>
     (Number(effect.id) >= 35 && Number(effect.id) <= 54) ||
-    (Number(effect.id) >= 55 && Number(effect.id) <= 60),
+    (Number(effect.id) >= 55 && Number(effect.id) <= 66),
 );
 
 describe("pedal geometry measured from the shipped artwork", () => {

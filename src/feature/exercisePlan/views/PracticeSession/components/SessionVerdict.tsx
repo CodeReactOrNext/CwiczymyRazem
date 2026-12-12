@@ -6,6 +6,8 @@ import type { Translate } from "lib/i18n/translate";
 import { Check, Pause, Play, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { StartByNoteCue } from "../startByNote/StartByNoteCue";
+import { useStartByNoteKey } from "../startByNote/useStartByNoteKey";
 import { DRILL_PASSES } from "../utils/barPasses";
 import type { RunLean } from "../utils/runLean";
 import type { RunVerdict } from "../utils/runVerdict";
@@ -96,6 +98,8 @@ export const RunVerdictStrip = ({
   const tone = getVerdictTone(verdict);
   const weakMeasure = verdict.kind === "rough" ? verdict.weakMeasure : null;
   const canDrill = weakMeasure !== null && !!onDrill;
+  // Again, not Continue: moving on stays a click.
+  const againKey = useStartByNoteKey(onAgain, { enabled: !isBusy, priority: 1 });
 
   const title =
     verdict.kind === "time"
@@ -124,7 +128,11 @@ export const RunVerdictStrip = ({
           className='-my-2 h-14 shrink-0 sm:h-16 shortwide:h-11'
         />
       }>
+      {againKey.isLive && (
+        <StartByNoteCue action='again' phase={againKey.phase} size='chip' className='hidden xl:flex' />
+      )}
       <Button
+        {...againKey.keyProps}
         variant='secondary'
         size='lg'
         onClick={onAgain}

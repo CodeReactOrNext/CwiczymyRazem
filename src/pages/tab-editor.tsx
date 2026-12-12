@@ -12,6 +12,7 @@ import { cn } from "assets/lib/utils";
 import { BackLink } from "components/BackLink/BackLink";
 import { ConfirmDialog } from "components/ConfirmDialog/ConfirmDialog";
 import { getCommunityExerciseById } from "feature/communityExercises/services/communityExerciseService";
+import { TabTuningSelect } from "feature/exercisePlan/components/TabTuningSelect";
 import { useTablatureAudio } from "feature/exercisePlan/hooks/useTablatureAudio";
 import type {
   PickStroke,
@@ -49,8 +50,14 @@ import {
 import {
   readTabEditorDraft,
   readTabEditorDraftInstrument,
+  readTabEditorDraftTuningId,
   saveTabEditorDraft,
 } from "feature/exercisePlan/utils/tabEditorDraft";
+import {
+  resolveTabEditorTuning,
+  TAB_EDITOR_STRING_COUNT,
+  tabEditorTuningFromFile,
+} from "feature/exercisePlan/utils/tabEditorTuning";
 import {
   beatCellWidth,
   beatIndexAtX,
@@ -72,6 +79,14 @@ import {
   selectedBeatIndices,
   selectionBeatRefs,
 } from "feature/exercisePlan/utils/tabSelection";
+import {
+  countSelectedTies,
+  importedTies,
+  isRestBeat,
+  settleTies,
+  toggleTiesInSelection,
+  withTies,
+} from "feature/exercisePlan/utils/tabTies";
 import { TablatureViewer } from "feature/exercisePlan/views/PracticeSession/components/TablatureViewer";
 import { ImportTablature } from "feature/songs/components/ImportTablature/ImportTablature";
 import { InstrumentPicker } from "feature/tuner/components/InstrumentPicker";
@@ -101,6 +116,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { Instrument } from "utils/audio/tunings";
+import { tabStringNames } from "utils/audio/tunings";
 
 type ArticulationType =
   | "isHammerOn"
@@ -307,12 +323,6 @@ const beatCellAlign = (width: number) =>
 // one undo instead of flooding the whole buffer.
 const HISTORY_COALESCE_MS = 600;
 
-// String 1 (top row) = the highest string — standard tuning labels per instrument.
-const STRING_LABELS: Record<Instrument, string[]> = {
-  guitar: ["e", "B", "G", "D", "A", "E"],
-  bass: ["G", "D", "A", "E"],
-};
-
 // Row height of one string in the grid — keep in sync with the h-8 cells. Cell
 // *widths* come from the beat's duration instead (see tabGridLayout).
 const CELL_SIZE = 32;
@@ -439,6 +449,29 @@ function RestIcon({
   );
 }
 
+/** The tie arc, as notation draws it between two noteheads. */
+function TieIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size * 0.55}
+      viewBox='0 0 16 9'
+      fill='none'
+      aria-hidden='true'>
+      <path
+        d='M1.5 2c3 5.5 10 5.5 13 0'
+        stroke='currentColor'
+        strokeWidth='1.8'
+        strokeLinecap='round'
+      />
+    </svg>
+  );
+}
+
+/** The fretting-hand fingers a note can be marked with: 1 = index … 4 = pinky. */
+const FINGERS = [1, 2, 3, 4] as const;
+type Finger = (typeof FINGERS)[number];
+
 /** Note or rest, whichever the beat is — the glyph the rhythm lane shows. */
 function BeatRhythmIcon({
   beat,
@@ -447,7 +480,7 @@ function BeatRhythmIcon({
   beat: TablatureBeat;
   size?: number;
 }) {
-  return beat.notes.length === 0 ? (
+  return isRestBeat(beat) ? (
     <RestIcon duration={beat.duration} size={size} />
   ) : (
     <NoteDurationIcon duration={beat.duration} size={size} />
@@ -573,7 +606,11 @@ export default function TabEditor() {
   ]);
   // What the tab is written for — a bass tab has four rows, G on top.
   const [instrument, setInstrument] = useState<Instrument>("guitar");
-  const stringLabels = STRING_LABELS[instrument];
+  // The tuning the tab is written in — names the rows and pitches the playback.
+  const [tuningId, setTuningId] = useState<string | undefined>(undefined);
+  const tuning = resolveTabEditorTuning(instrument, tuningId);
+  // String 1 (top row) = the highest string.
+  const stringLabels = useMemo(() => tabStringNames(tuning), [tuning]);
   const stringCount = stringLabels.length;
   const [bpm, setBpm] = useState(BPM_FALLBACK);
   // Holds what's literally in the BPM field while it's being typed, so the box
@@ -683,10 +720,13 @@ export default function TabEditor() {
 
   /**
    * The single write path for the tablature: state, the ref mirror and history
-   * always move together, so no edit can silently skip undo.
+   * always move together, so no edit can silently skip undo. Ties are settled
+   * on the way in — an edit that re-frets, moves or deletes a held note takes
+   * its ties along, so no command has to look after them itself.
    */
   const commit = useCallback(
-    (newMeasures: TablatureMeasure[], coalesceKey?: string) => {
+    (edited: TablatureMeasure[], coalesceKey?: string) => {
+      const newMeasures = settleTies(edited);
       measuresRef.current = newMeasures;
       setMeasures(newMeasures);
       saveHistory(newMeasures, coalesceKey);
@@ -731,11 +771,16 @@ export default function TabEditor() {
   useEffect(() => {
     let cancelled = false;
 
-    const seed = (initial: TablatureMeasure[], tabInstrument: Instrument) => {
+    const seed = (
+      initial: TablatureMeasure[],
+      tabInstrument: Instrument,
+      tabTuningId?: string | null,
+    ) => {
       if (cancelled) return;
       measuresRef.current = initial;
       setMeasures(initial);
       setInstrument(tabInstrument);
+      setTuningId(tabTuningId ?? undefined);
       setHistory({
         entries: [JSON.stringify(initial)],
         idx: 0,
@@ -750,7 +795,11 @@ export default function TabEditor() {
 
       const draft = readTabEditorDraft(editId);
       if (draft && draft.length > 0) {
-        seed(draft, readTabEditorDraftInstrument(editId) ?? "guitar");
+        seed(
+          draft,
+          readTabEditorDraftInstrument(editId) ?? "guitar",
+          readTabEditorDraftTuningId(editId),
+        );
         return;
       }
       if (!editId) {
@@ -760,7 +809,11 @@ export default function TabEditor() {
       }
       getCommunityExerciseById(editId).then((exercise) => {
         const saved = exercise?.tablature ?? [];
-        seed(saved.length > 0 ? saved : [createMeasure()], exercise?.instrument ?? "guitar");
+        seed(
+          saved.length > 0 ? saved : [createMeasure()],
+          exercise?.instrument ?? "guitar",
+          exercise?.tuningId,
+        );
       });
     };
 
@@ -777,13 +830,22 @@ export default function TabEditor() {
   // saved draft with the default measures before the restore is committed.
   useEffect(() => {
     if (!isSeeded) return;
-    saveTabEditorDraft(editId, measures, instrument);
-  }, [isSeeded, editId, measures, instrument]);
+    saveTabEditorDraft(editId, measures, instrument, tuning.id);
+  }, [isSeeded, editId, measures, instrument, tuning.id]);
 
-  // One track, sounding as the instrument it's written for.
+  // One track, sounding as the instrument it's written for, in its tuning.
   const audioTracks = useMemo(
-    () => [{ id: "main", measures, volume: 1, isMuted, trackType: instrument }],
-    [measures, isMuted, instrument],
+    () => [
+      {
+        id: "main",
+        measures,
+        volume: 1,
+        isMuted,
+        trackType: instrument,
+        tuningOffsets: tuning.offsets,
+      },
+    ],
+    [measures, isMuted, instrument, tuning.offsets],
   );
   useTablatureAudio({
     tracks: audioTracks,
@@ -805,7 +867,7 @@ export default function TabEditor() {
         measure.beats.reduce(
           (beatCount, beat) =>
             beatCount +
-            beat.notes.filter((note) => note.string > STRING_LABELS[next].length)
+            beat.notes.filter((note) => note.string > TAB_EDITOR_STRING_COUNT[next])
               .length,
           0,
         ),
@@ -816,6 +878,8 @@ export default function TabEditor() {
       return;
     }
     setInstrument(next);
+    // Each instrument has its own presets — start the new one on its standard.
+    setTuningId(undefined);
     setSelectedCell(null);
     setActiveSelection(null);
   };
@@ -868,6 +932,7 @@ export default function TabEditor() {
             duration: b.duration || 0.25,
             ...importedPickStroke(b.pickStroke),
             notes: (b.notes || []).map(importedTabNote),
+            ...importedTies(b.ties),
           })),
         }));
       } else {
@@ -879,6 +944,7 @@ export default function TabEditor() {
               duration: b.duration || 0.25,
               ...importedPickStroke(b.pickStroke),
               notes: (b.notes || []).map(importedTabNote),
+              ...importedTies(b.ties),
             }));
 
           while (beatsInMeasure.length < BEATS_PER_MEASURE) {
@@ -904,6 +970,7 @@ export default function TabEditor() {
       tempo: number,
       trackName: string,
       trackInstrument: Instrument,
+      openStringMidi?: number[],
     ) => {
       if (!importedMeasures || importedMeasures.length === 0) {
         showToast(t("tab_editor.no_track_notes"), "error");
@@ -911,6 +978,7 @@ export default function TabEditor() {
       }
       commit(importedMeasures);
       setInstrument(trackInstrument);
+      setTuningId(tabEditorTuningFromFile(openStringMidi, trackInstrument).id);
       if (tempo > 0) setBpm(Math.round(tempo));
       setSelectedCell(null);
       setActiveSelection(null);
@@ -1258,6 +1326,17 @@ export default function TabEditor() {
     [commit, selection, selectedCell],
   );
 
+  /**
+   * The Tie button (and L, as in Guitar Pro): holds the note before the
+   * selection on through it, or unties a selection that holds one.
+   */
+  const toggleTieOnSelection = useCallback(() => {
+    if (!selection) return;
+    const current = measuresRef.current;
+    const next = toggleTiesInSelection(current, selection);
+    if (next !== current) commit(next);
+  }, [commit, selection]);
+
   // Fret nudging with the wheel. React registers `wheel` as a passive listener
   // at the root, so an onWheel prop can never preventDefault the page scroll —
   // it has to be a native listener with { passive: false }. One listener on the
@@ -1447,6 +1526,7 @@ export default function TabEditor() {
 
         const targetBeat = next[measureIdx].beats[beatIdx];
         const notes = [...targetBeat.notes];
+        let ties = targetBeat.ties ?? [];
         beat.notes.forEach((note) => {
           const string = note.string + stringOffset;
           if (string < 1 || string > stringCount) return;
@@ -1454,14 +1534,26 @@ export default function TabEditor() {
           const pasted = { ...note, string };
           if (existing > -1) notes[existing] = pasted;
           else notes.push(pasted);
+          ties = ties.filter((tie) => tie.string !== string);
+        });
+        // A pasted tie holds whatever now rings before it — commit re-frets it.
+        (beat.ties ?? []).forEach((tie) => {
+          const string = tie.string + stringOffset;
+          if (string < 1 || string > stringCount) return;
+          const existing = notes.findIndex((n) => n.string === string);
+          if (existing > -1) notes.splice(existing, 1);
+          ties = [...ties.filter((held) => held.string !== string), { ...tie, string }];
         });
 
         // The pasted beat brings its own picking with it — copying a run of
         // alternate picking and dropping it elsewhere should keep the ⊓ / ⋁.
         const { pickStroke: _replaced, ...rest } = targetBeat;
-        const written = beat.pickStroke
-          ? { ...rest, notes, pickStroke: beat.pickStroke }
-          : { ...rest, notes };
+        const written = withTies(
+          beat.pickStroke
+            ? { ...rest, notes, pickStroke: beat.pickStroke }
+            : { ...rest, notes },
+          ties,
+        );
 
         const targetMeasure = measureIdx;
         const targetBeatIdx = beatIdx;
@@ -1494,15 +1586,14 @@ export default function TabEditor() {
 
     // Beats are flattened in playing order, so a selection that runs over a bar
     // line pastes back as one continuous run.
+    const inRange = (item: { string: number }) =>
+      item.string - 1 >= firstString && item.string - 1 <= lastString;
     const beats = selectionBeatRefs(measures, selection).map((ref) => {
       const beat = measures[ref.measureIdx].beats[ref.beatIdx];
-      return {
-        ...beat,
-        notes: beat.notes.filter(
-          (note) =>
-            note.string - 1 >= firstString && note.string - 1 <= lastString,
-        ),
-      };
+      return withTies(
+        { ...beat, notes: beat.notes.filter(inRange) },
+        (beat.ties ?? []).filter(inRange),
+      );
     });
     if (beats.length === 0) return;
 
@@ -1760,6 +1851,8 @@ export default function TabEditor() {
             setSelectedCell({ measureIdx: measureIdx + 1, beatIdx: 0, stringIdx });
           }
         }
+      } else if (e.key.toLowerCase() === "l") {
+        toggleTieOnSelection();
       } else if (
         ["h", "p", "a", "d", "v", "t", "m", "b"].includes(e.key.toLowerCase())
       ) {
@@ -1828,6 +1921,7 @@ export default function TabEditor() {
       clearSelectedNotesInGrid,
       restSelection,
       toggleArticulationOnSelection,
+      toggleTieOnSelection,
       extendSelection,
       updateFret,
       autoAdvance,
@@ -2014,6 +2108,44 @@ export default function TabEditor() {
     [selectedNotes],
   );
 
+  /** Ties the selection covers, and whether the Tie button would change anything. */
+  const selectedTieCount = React.useMemo(
+    () => countSelectedTies(measures, selection),
+    [measures, selection],
+  );
+  const canToggleTie = React.useMemo(
+    () =>
+      selectedTieCount > 0 ||
+      toggleTiesInSelection(measures, selection) !== measures,
+    [measures, selection, selectedTieCount],
+  );
+
+  /** The notes a finger can go on — not an open string or a muted note. */
+  const frettedNotes = React.useMemo(
+    () => selectedNotes.filter((note) => note.fret > 0 && !note.isDead),
+    [selectedNotes],
+  );
+  /** The finger every fretted note in the selection shares, or null. */
+  const selectedFinger: Finger | null =
+    frettedNotes.length > 0 &&
+    frettedNotes.every((note) => note.finger === frettedNotes[0].finger)
+      ? (frettedNotes[0].finger ?? null)
+      : null;
+
+  /** Marks the fretted notes with a finger; pressing the one they share clears it. */
+  const applyFinger = (finger: Finger) => {
+    if (!selection) return;
+    const clear = selectedFinger === finger;
+    commit(
+      mapSelectedNotes(measuresRef.current, selection, (note) => {
+        if (note.fret === 0 || note.isDead) return null;
+        if (!clear) return { ...note, finger };
+        const { finger: _cleared, ...rest } = note;
+        return rest;
+      }),
+    );
+  };
+
   /** True when every selected note already carries the articulation. */
   const hasArticulation = (type: ArticulationType) =>
     selectedNotes.length > 0 && selectedNotes.every((note) => note[type]);
@@ -2154,6 +2286,14 @@ export default function TabEditor() {
                 onChange={changeInstrument}
                 size='sm'
                 className='w-44'
+              />
+              <TabTuningSelect
+                instrument={instrument}
+                value={tuning.id}
+                onChange={setTuningId}
+                label={t("tab_editor.tuning")}
+                className='w-56 bg-zinc-900/60'
+                contentClassName='z-[70]'
               />
               <div className='flex items-center gap-1 rounded-lg bg-zinc-900/60 p-1'>
                 <Button
@@ -2321,7 +2461,7 @@ export default function TabEditor() {
 
               <Button
                 onClick={() => {
-                  saveTabEditorDraft(editId, measures, instrument);
+                  saveTabEditorDraft(editId, measures, instrument, tuning.id);
                   router.push(
                     editId
                       ? `/tab-editor/publish?edit=${editId}`
@@ -2390,6 +2530,7 @@ export default function TabEditor() {
                       _backingTracks,
                       _rawFile,
                       trackInstrument,
+                      openStringMidi,
                     ) =>
                       handleGpImported(
                         importedMeasures,
@@ -2397,6 +2538,7 @@ export default function TabEditor() {
                         tempo,
                         trackName,
                         trackInstrument,
+                        openStringMidi,
                       )
                     }
                   />
@@ -2453,7 +2595,7 @@ export default function TabEditor() {
             </div>
             <div>
               <div className='flex'>
-                {/* String labels (standard tuning, highest string on top) */}
+                {/* String labels (the tab's tuning, highest string on top) */}
                 <div className='mr-2 flex flex-col pt-[25px]'>
                   {/* Lane legend — lines up with the picking row above the strings. */}
                   <span
@@ -2718,6 +2860,11 @@ export default function TabEditor() {
                                       const note = beat.notes.find(
                                         (n) => n.string === sIdx + 1,
                                       );
+                                      const tie = note
+                                        ? undefined
+                                        : beat.ties?.find(
+                                            (held) => held.string === sIdx + 1,
+                                          );
                                       const isSelected =
                                         selectedCell?.measureIdx === mIdx &&
                                         selectedCell?.beatIdx === bIdx &&
@@ -2808,7 +2955,17 @@ export default function TabEditor() {
                                               {note.isPalmMute && (
                                                 <div className='pointer-events-none absolute inset-x-1.5 bottom-0.5 z-10 h-0.5 rounded-full bg-amber-500/70' />
                                               )}
+                                              {note.finger && (
+                                                <span className='pointer-events-none absolute bottom-0 right-0.5 z-10 text-[8px] font-black leading-none text-zinc-400'>
+                                                  {note.finger}
+                                                </span>
+                                              )}
                                             </>
+                                          )}
+                                          {tie && (
+                                            <span className='relative z-10 flex min-w-[18px] items-center justify-center px-0.5 text-xs font-bold text-zinc-500'>
+                                              ({tie.fret})
+                                            </span>
                                           )}
                                         </button>
                                       );
@@ -3058,6 +3215,20 @@ export default function TabEditor() {
                     <span className='text-sm font-black leading-none'>·</span>
                     {t("tab_editor.dotted")}
                   </button>
+                  <button
+                    onClick={toggleTieOnSelection}
+                    disabled={!canToggleTie}
+                    aria-pressed={selectedTieCount > 0}
+                    title={t("tab_editor.tie_title")}
+                    className={cn(
+                      "flex h-8 flex-1 items-center justify-center gap-2 rounded text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30",
+                      selectedTieCount > 0
+                        ? "bg-cyan-500/20 text-cyan-400 ring-1 ring-cyan-500/40"
+                        : "bg-zinc-800/40 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200",
+                    )}>
+                    <TieIcon size={14} />
+                    {t("tab_editor.tie")}
+                  </button>
                   <Button
                     type='button'
                     variant='subtle'
@@ -3134,6 +3305,37 @@ export default function TabEditor() {
                     </motion.div>
                   )}
                 </AnimatePresence>
+              </div>
+
+              <div className='space-y-2'>
+                <div className='flex items-baseline justify-between gap-2'>
+                  <span className='text-[11px] font-semibold text-zinc-500'>
+                    {t("tab_editor.finger")}
+                  </span>
+                  {selectedFinger !== null && (
+                    <span className='text-[11px] font-semibold text-zinc-400'>
+                      {t(`tab_editor.fingers.f${selectedFinger}`)}
+                    </span>
+                  )}
+                </div>
+                <div className='flex gap-1.5'>
+                  {FINGERS.map((finger) => (
+                    <button
+                      key={finger}
+                      onClick={() => applyFinger(finger)}
+                      disabled={frettedNotes.length === 0}
+                      aria-pressed={selectedFinger === finger}
+                      title={t(`tab_editor.fingers.f${finger}`)}
+                      className={cn(
+                        "flex h-8 flex-1 items-center justify-center rounded text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30",
+                        selectedFinger === finger
+                          ? "bg-cyan-500/20 text-cyan-400 ring-1 ring-cyan-500/40"
+                          : "bg-zinc-800/40 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200",
+                      )}>
+                      {finger}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className='space-y-2'>
@@ -3336,6 +3538,10 @@ export default function TabEditor() {
                 <div className='flex items-center justify-between'>
                   <span>{t("tab_editor.keys.rest")}</span>
                   <span className='text-zinc-300'>R</span>
+                </div>
+                <div className='flex items-center justify-between'>
+                  <span>{t("tab_editor.keys.tie")}</span>
+                  <span className='text-zinc-300'>L</span>
                 </div>
                 <div className='flex items-center justify-between'>
                   <span>{t("tab_editor.keys.select_run")}</span>

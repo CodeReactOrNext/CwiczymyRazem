@@ -109,7 +109,7 @@ const MyExercisesPage: NextPageWithLayout = () => {
   // Straight to the details form. The draft is re-seeded from the exercise's own
   // saved tab so a leftover draft can't overwrite it on save.
   const openDetailsForm = (ex: CommunityExercise, publish = false) => {
-    saveTabEditorDraft(ex.id, ex.tablature ?? [], ex.instrument);
+    saveTabEditorDraft(ex.id, ex.tablature ?? [], ex.instrument, ex.tuningId);
     router.push(`/tab-editor/publish?edit=${ex.id}${publish ? "&publish=1" : ""}`);
   };
 
@@ -120,7 +120,7 @@ const MyExercisesPage: NextPageWithLayout = () => {
       openDetailsForm(ex);
       return;
     }
-    saveTabEditorDraft(ex.id, ex.tablature ?? [], ex.instrument);
+    saveTabEditorDraft(ex.id, ex.tablature ?? [], ex.instrument, ex.tuningId);
     router.push(`/tab-editor?edit=${ex.id}`);
   };
 

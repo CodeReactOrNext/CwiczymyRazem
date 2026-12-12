@@ -718,6 +718,7 @@
     "open": "Otwórz utwór"
   },
   "hud": {
+    "multiplier": "Mnożnik",
     "idle_hint": "Dokładność pojawi się po pierwszym dźwięku",
     "silent_hint": "Wykrywanie nie dopasowało jeszcze żadnego dźwięku — sprawdź, czy mikrofon słyszy gitarę",
     "no_notes": "Nie słychać dźwięków",
@@ -996,6 +997,33 @@
     "mic_off": "Graj bez mikrofonu",
     "mic_off_detail": "Czas ćwiczenia i tak się liczy"
   },
+  "start_note": {
+    "setting": "Start struną A",
+    "title": "Zagraj pustą strunę A",
+    "hearing": "Słyszę strunę A…",
+    "hearing_detail": "Niech wybrzmi",
+    "hearing_short": "Słyszę A…",
+    "start": {
+      "detail": "żeby zacząć",
+      "short": "Pusta A, żeby zacząć",
+      "done": "Zaczynamy…"
+    },
+    "resume": {
+      "detail": "żeby grać dalej",
+      "short": "Pusta A, żeby wznowić",
+      "done": "Gramy dalej…"
+    },
+    "again": {
+      "detail": "żeby zagrać jeszcze raz",
+      "short": "Pusta A, żeby powtórzyć",
+      "done": "Jeszcze raz…"
+    },
+    "retake": {
+      "detail": "żeby podejść do egzaminu jeszcze raz",
+      "short": "Pusta A, żeby powtórzyć",
+      "done": "Jeszcze raz…"
+    }
+  },
   "mic_open_failed": {
     "title": "Mikrofon się nie włączył",
     "action": "Ustawienia wejścia",
@@ -1048,12 +1076,22 @@
     "camera": {
       "label": "Kamera",
       "off": "Wyłączona",
-      "layout_label": "Układ",
-      "layout": {
-        "below": "Gryf pod spodem",
-        "over": "Gryf na obrazie",
-        "tab": "Tab pod spodem",
-        "vertical": "Pionowo"
+      "show_label": "Obok ciebie",
+      "show": {
+        "neck": "Gryf",
+        "tab": "Tab",
+        "none": "Nic"
+      },
+      "place_label": "Gdzie",
+      "place": {
+        "above": "Nad",
+        "below": "Pod",
+        "over": "Na obrazie"
+      },
+      "shape_label": "Obraz",
+      "shape": {
+        "wide": "Poziomy",
+        "tall": "Pionowy (Shorts)"
       },
       "delay": "Opóźnienie kamery",
       "not_measured": "Nie zmierzone",
@@ -1161,5 +1199,59 @@
     "title": "Przerwa",
     "over": "Możesz grać dalej",
     "more": "+1 min"
+  },
+  "scale_hunt": {
+    "box_label": "{{scale}} · Boks {{box}}",
+    "box": "Boks {{box}}",
+    "scales": {
+      "minor_pentatonic": "{{root}} pentatonika molowa",
+      "major_pentatonic": "{{root}} pentatonika durowa"
+    },
+    "scale_names": {
+      "minor_pentatonic": "Pentatonika molowa",
+      "major_pentatonic": "Pentatonika durowa"
+    },
+    "picker": {
+      "scale": "Skala",
+      "key": "Tonacja",
+      "box": "Boks",
+      "hints": "Podpowiedzi",
+      "order": "Kolejność"
+    },
+    "orders": {
+      "any": "Dowolnie",
+      "up": "Od niskich",
+      "down": "Od wysokich",
+      "upAndBack": "W górę i z powrotem"
+    },
+    "hints": {
+      "all": "Wszystkie nuty",
+      "roots": "Tylko toniki",
+      "none": "Bez podpowiedzi"
+    },
+    "learn_title": "Poznaj boks",
+    "learn_hint": "{{count}} nut. Toniki to {{root}}.",
+    "hear_box": "Posłuchaj boksu",
+    "practise": "Ćwicz",
+    "show_box": "Pokaż boks",
+    "find_all": "Znajdź wszystkie {{count}} nut",
+    "play_all": "Zagraj wszystkie {{count}} nut",
+    "title_up": "Od niskich do wysokich",
+    "title_down": "Od wysokich do niskich",
+    "title_upAndBack": "W górę i z powrotem",
+    "hint_any": "W dowolnej kolejności, we własnym tempie.",
+    "hint_up": "Zacznij na grubej strunie E.",
+    "hint_down": "Zacznij na cienkiej strunie e.",
+    "hint_upAndBack_up": "Najpierw w górę, do cienkiej struny e.",
+    "hint_upAndBack_down": "Teraz z powrotem w dół.",
+    "not_in_box": "{{note}} nie ma w tym boksie.",
+    "early_lower": "Jeszcze nie. Najpierw niższa nuta.",
+    "early_higher": "Jeszcze nie. Najpierw wyższa nuta.",
+    "solved": "Boks znaleziony",
+    "solved_hint": "Wszystkie {{count}} w {{time}}.",
+    "again": "Jeszcze raz",
+    "pays": "Za trafienie {{percent}}% punktów",
+    "mic_off": "Włącz mikrofon, żeby grać nuty.",
+    "turn_on_mic": "Włącz mikrofon"
   }
 }

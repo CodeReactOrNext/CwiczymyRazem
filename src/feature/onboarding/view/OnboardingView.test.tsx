@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { addPlayerJoinedLog } from "feature/logs/services/addPlayerJoinedLog.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTourHref } from "../tour/tourSteps";
@@ -140,6 +141,31 @@ describe("OnboardingView", () => {
       expect(router.push).toHaveBeenCalledWith(getTourHref(null)),
     );
   });
+
+  it("moves on with a spinner when the save never comes back (no signal)", async () => {
+    // A Firestore write with no connection: it settles only once back online.
+    saveOnboarding.mockReturnValue(new Promise(() => {}));
+    vi.mocked(addPlayerJoinedLog).mockClear();
+    render(<OnboardingView />);
+    await answerUpToFirstMinute("levels.new.label", "5");
+
+    fireEvent.click(screen.getByText("first_step.hunt_title"));
+    const key = screen.getByText("first_step.hunt_title").closest("button");
+
+    await vi.waitFor(() =>
+      expect(key?.querySelector(".animate-spin")).toBeTruthy(),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    await vi.waitFor(
+      () =>
+        expect(router.push).toHaveBeenCalledWith(
+          "/onboarding/first-hunt?level=new&from=direct",
+        ),
+      { timeout: 4000 },
+    );
+    // The feed's welcome row still waits for the save it reads.
+    expect(addPlayerJoinedLog).not.toHaveBeenCalled();
+  }, 10_000);
 
   it("goes back one question with the back key", async () => {
     render(<OnboardingView />);

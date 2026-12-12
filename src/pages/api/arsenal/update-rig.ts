@@ -12,7 +12,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { idToken, rig, selectedGuitar, selectedGuitarYear, selectedGuitarCountry } = req.body as { idToken: string; rig: RigSetup; selectedGuitar?: string | number | null; selectedGuitarYear?: number; selectedGuitarCountry?: string };
+  // Only the rig: the guitar on the profile is set by equip-guitar alone. A rack
+  // that also wrote `selectedGuitar` left the picture on its first hook while
+  // `arsenal.equippedItemId` still named the guitar the player had equipped.
+  const { idToken, rig } = req.body as { idToken: string; rig: RigSetup };
 
   if (!idToken) return res.status(401).json({ error: "Unauthorized" });
   if (!rig) return res.status(400).json({ error: "Missing rig" });
@@ -66,11 +69,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         rig,
       }),
     };
-    if (selectedGuitar !== undefined) {
-      updates.selectedGuitar = selectedGuitar ?? null;
-      updates.selectedGuitarYear = selectedGuitarYear ?? null;
-      updates.selectedGuitarCountry = selectedGuitarCountry ?? null;
-    }
     await userRef.update(updates);
     return res.status(200).json({ success: true });
   } catch (error) {

@@ -42,9 +42,10 @@ describe("ChangesBoard", () => {
     setup({ unit: 1, beatsLeft: 3 });
     expect(screen.getAllByText("F").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "3 beats left" })).toBeTruthy();
-    expect(screen.getByText("Now")).toBeTruthy();
     expect(screen.getByText("Next in 3 beats")).toBeTruthy();
-    expect(screen.getByText("Then")).toBeTruthy();
+    // The white card is now and the faded one then by themselves: no label says so.
+    expect(screen.queryByText("Now")).toBeNull();
+    expect(screen.queryByText("Then")).toBeNull();
   });
 
   it("shows the chord's notes in one place — on the neck, by name — and the next chord by name only", () => {

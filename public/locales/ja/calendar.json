@@ -204,7 +204,7 @@
     "custom_submit": "この日に追加",
     "custom_added": "{{title}}を追加しました",
     "length_minutes": "長さ（分）",
-    "routine_hint": "各項目はルーティンでの長さのままです。",
+    "routine_hint": "ルーティンは1つの枠として入ります。Playで休憩も含めてそのまま再生し、終わるとチェックが付きます。",
     "routine_summary_one": "{{count}}項目 · {{time}}",
     "routine_summary_other": "{{count}}項目 · {{time}}",
     "routine_added": "{{title}}を追加しました",

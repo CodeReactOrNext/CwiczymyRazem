@@ -1,12 +1,18 @@
 import { buttonVariants } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
-import { BackLink } from "components/BackLink/BackLink";
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'hooks/useTranslation';
-import { Menu, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  findBlocker,
+  findPlayableBlocker,
+  type NodeFacts,
+  nodeName,
+  prerequisiteName,
+} from '../data/nodeNaming';
 import { BASE_ROOT_NOTE, isScaleTreeKey, transposeFret } from '../data/scaleTreeKeys';
 import { useScaleTree } from '../hooks/useScaleTree';
 import { ScaleNodeModal } from './ScaleNodeModal';
@@ -121,6 +127,43 @@ export function ScaleTreeView() {
     setSelectedNodeId(null);
   }, [setSelectedNodeId]);
 
+  // What a locked sheet says and where it leads: the prerequisite still to
+  // pass, and the nearest node down that chain the player can play right now,
+  // so "go there" never opens one more locked sheet.
+  const unlock = useMemo(() => {
+    if (!selectedNode || selectedNodeStatus !== 'locked') return null;
+    const lookup = (id: string) =>
+      rfNodes.find((n) => n.id === id)?.data as NodeFacts | undefined;
+    const self = lookup(selectedNode.id);
+    const blocker = self && findBlocker(self, lookup);
+    if (!self || !blocker) return null;
+    const target = findPlayableBlocker(self, lookup);
+    const opts = { rootNote, scaleType: selectedNode.scaleType };
+    return {
+      requirement: prerequisiteName(t, self, blocker, opts),
+      target: target
+        ? {
+            id: target.id,
+            scaleType: target.scaleType,
+            name:
+              target.id === blocker.id
+                ? prerequisiteName(t, self, target, opts)
+                : nodeName(t, target, opts),
+          }
+        : null,
+    };
+  }, [selectedNode, selectedNodeStatus, rfNodes, rootNote, t]);
+
+  // A prerequisite can sit in another tree (a gate opened by the previous
+  // scale), so opening it moves the board there too.
+  const handleOpenNode = useCallback(
+    (nodeId: string, scaleType: string) => {
+      setActiveScaleType(scaleType);
+      setSelectedNodeId(nodeId);
+    },
+    [setSelectedNodeId]
+  );
+
   const handleSelectScale = useCallback((scaleType: string) => {
     setActiveScaleType(scaleType);
     setIsSidebarOpen(false);
@@ -184,21 +227,9 @@ export function ScaleTreeView() {
         rfEdges={rfEdges}
         selectedNodeId={selectedNodeId}
         onNodeClick={setSelectedNodeId}
-      />
-
-      <button
-        onClick={() => setIsSidebarOpen(true)}
-        className="absolute left-3 top-3 z-10 flex h-9 items-center gap-2 rounded-lg bg-zinc-900/80 px-3 backdrop-blur-md transition-background hover:bg-zinc-800/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:hidden"
-        aria-label={t('view.open_selector')}
-      >
-        <Menu className="h-4 w-4 text-zinc-400" />
-        <span className="text-xs font-semibold text-zinc-300">{t('view.scales')}</span>
-      </button>
-
-      <BackLink
-        label={t('view.practice')}
-        onClick={() => router.push('/timer')}
-        className='absolute right-3 top-3 z-10'
+        onOpenNode={handleOpenNode}
+        onBack={() => router.push('/timer')}
+        onOpenSelector={() => setIsSidebarOpen(true)}
       />
 
       <ScaleNodeModal
@@ -206,6 +237,8 @@ export function ScaleTreeView() {
         status={selectedNodeStatus}
         rootNote={rootNote}
         record={selectedNodeRecord}
+        unlock={unlock}
+        onOpenNode={handleOpenNode}
         onClose={handleCloseModal}
         onStartExam={handleStartExam}
         onStartPractice={handleStartPractice}

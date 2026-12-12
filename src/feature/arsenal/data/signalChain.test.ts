@@ -31,6 +31,7 @@ const ALL_TYPES: EffectType[] = [
   "Overdrive",
   "Distortion",
   "Delay",
+  "Looper",
   "Reverb",
   "Chorus",
   "Wah",

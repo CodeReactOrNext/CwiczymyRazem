@@ -17,6 +17,7 @@ import { memo, useRef, useState } from "react";
 
 import type { Exercise } from "../../../types/exercise.types";
 import { sumSessionTime, useSessionTimeStore } from "../hooks/sessionTimeStore";
+import { StartByNoteMenuItem } from "../startByNote/StartByNoteMenuItem";
 import { FinishSessionDialog } from "./FinishSessionDialog";
 import { SessionTransport } from "./SessionTransport";
 import { VERDICT_GROUND, type VerdictTone } from "./SessionVerdict";
@@ -183,6 +184,7 @@ const SessionBottomBarComponent = ({
                   <Keyboard className="size-4 text-zinc-400" aria-hidden />
                   {t("session:shortcuts.title")}
                 </DropdownMenuItem>
+                <StartByNoteMenuItem />
                 {/* Not offered before there is anything to save. */}
                 {canFinishEarly && !finishDisabled && (
                   <DropdownMenuItem className="gap-3 py-2.5 font-semibold" onSelect={() => setShowFinishEarlyDialog(true)}>

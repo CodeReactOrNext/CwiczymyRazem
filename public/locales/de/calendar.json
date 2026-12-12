@@ -204,7 +204,7 @@
     "custom_submit": "Zu diesem Tag hinzufügen",
     "custom_added": "{{title}} hinzugefügt",
     "length_minutes": "Länge (Min.)",
-    "routine_hint": "Jeder Eintrag behält die Länge aus der Routine.",
+    "routine_hint": "Die Routine kommt als ein Eintrag in den Kalender. Play spielt sie komplett, mit Pausen, und hakt sie am Ende ab.",
     "routine_summary_one": "{{count}} Eintrag · {{time}}",
     "routine_summary_other": "{{count}} Einträge · {{time}}",
     "routine_added": "{{title}} hinzugefügt",

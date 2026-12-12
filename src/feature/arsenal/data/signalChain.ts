@@ -161,8 +161,8 @@ export const SIGNAL_STAGES: readonly SignalStage[] = [
   },
   {
     id: "delay",
-    label: "Delay",
-    types: ["Delay"],
+    label: "Delay / Looper",
+    types: ["Delay", "Looper"],
     why: "Repeats the finished sound. Ahead of the dirt it repeats mush.",
   },
   {

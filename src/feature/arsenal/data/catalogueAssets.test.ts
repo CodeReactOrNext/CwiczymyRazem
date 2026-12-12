@@ -81,40 +81,58 @@ describe("arsenal catalogue assets", () => {
       expect(metadata.width!, guitar.name).toBeGreaterThan(metadata.height!);
     }
   });
-  it("ships the Vintage Classics drop: transparent art in every size, droppable", async () => {
-    expect(vintageGuitars).toHaveLength(9);
-    expect(vintageEffects).toHaveLength(6);
-    for (const guitar of vintageGuitars) {
-      expect(DROPPABLE_GUITARS).toContain(guitar);
-      for (const size of ["small", "medium", "large"] as const) {
-        const src = getRankBadgeSrc(guitar.imageId, size);
-        expect(existsSync(join(process.cwd(), "public", src)), src).toBe(true);
+  it.each([
+    ["Vintage Classics", vintageGuitars, vintageEffects],
+    [
+      "Ambient & Space",
+      GUITAR_DEFINITIONS.filter(
+        (g) => Number(g.id) >= 99 && Number(g.id) <= 107,
+      ),
+      EFFECT_DEFINITIONS.filter(
+        (e) => Number(e.id) >= 61 && Number(e.id) <= 66,
+      ),
+    ],
+  ] as const)(
+    "ships %s with transparent art in every size, droppable",
+    async (_, guitars, effects) => {
+      expect(guitars).toHaveLength(9);
+      expect(effects).toHaveLength(6);
+      for (const guitar of guitars) {
+        expect(DROPPABLE_GUITARS).toContain(guitar);
+        for (const size of ["small", "medium", "large"] as const) {
+          const src = getRankBadgeSrc(guitar.imageId, size);
+          expect(existsSync(join(process.cwd(), "public", src)), src).toBe(
+            true,
+          );
+        }
+        const file = join(
+          process.cwd(),
+          "public",
+          getRankBadgeSrc(guitar.imageId, "large"),
+        );
+        const metadata = await sharp(file).metadata();
+        expect(metadata.hasAlpha, guitar.name).toBe(true);
+        expect(metadata.width!, guitar.name).toBeGreaterThan(metadata.height!);
       }
-      const file = join(
-        process.cwd(),
-        "public",
-        getRankBadgeSrc(guitar.imageId, "large"),
-      );
-      const metadata = await sharp(file).metadata();
-      expect(metadata.hasAlpha, guitar.name).toBe(true);
-      expect(metadata.width!, guitar.name).toBeGreaterThan(metadata.height!);
-    }
-    for (const effect of vintageEffects) {
-      for (const size of ["small", "medium", "full"] as const) {
-        const src = getEffectImageSrc(effect.imageId, size);
-        expect(existsSync(join(process.cwd(), "public", src)), src).toBe(true);
+      for (const effect of effects) {
+        for (const size of ["small", "medium", "full"] as const) {
+          const src = getEffectImageSrc(effect.imageId, size);
+          expect(existsSync(join(process.cwd(), "public", src)), src).toBe(
+            true,
+          );
+        }
+        const file = join(
+          process.cwd(),
+          "public",
+          getEffectImageSrc(effect.imageId, "full"),
+        );
+        const metadata = await sharp(file).metadata();
+        expect(metadata.hasAlpha, effect.name).toBe(true);
+        expect(EFFECT_IMAGE_ASPECT[effect.imageId], effect.name).toBeCloseTo(
+          metadata.width! / metadata.height!,
+          5,
+        );
       }
-      const file = join(
-        process.cwd(),
-        "public",
-        getEffectImageSrc(effect.imageId, "full"),
-      );
-      const metadata = await sharp(file).metadata();
-      expect(metadata.hasAlpha, effect.name).toBe(true);
-      expect(EFFECT_IMAGE_ASPECT[effect.imageId], effect.name).toBeCloseTo(
-        metadata.width! / metadata.height!,
-        5,
-      );
-    }
-  });
+    },
+  );
 });

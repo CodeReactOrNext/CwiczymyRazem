@@ -216,6 +216,9 @@ export function validateTablature(
   // The previous note on each string, to tell whether a hammer-on or pull-off
   // has a note to start from — the app flags the note you arrive at.
   const lastFretOnString = new Map<number, number>();
+  // The strings still ringing after the beat before, with their frets — what a
+  // tie can hold on. A beat that neither picks nor ties a string ends its ring.
+  let ringing = new Map<number, number>();
 
   measures.forEach((measure, measureIndex) => {
     const m = measureIndex + 1;
@@ -251,6 +254,7 @@ export function validateTablature(
     beats.forEach((beat, beatIndex) => {
       const at = { measure: m, beat: beatIndex + 1 };
       const notes = beat.notes ?? [];
+      const ties = beat.ties ?? [];
       stats.beats += 1;
       stats.notes += notes.length;
 
@@ -279,13 +283,13 @@ export function validateTablature(
         });
       }
 
-      if (notes.length > stringCount) {
+      if (notes.length + ties.length > stringCount) {
         errors.push({
           ...at,
           message: `at most ${stringCount} notes in one beat`,
         });
       }
-      const strings = notes.map((note) => note.string);
+      const strings = [...notes, ...ties].map((note) => note.string);
       if (new Set(strings).size !== strings.length) {
         errors.push({
           ...at,
@@ -318,6 +322,28 @@ export function validateTablature(
         }
         if (isInt(note.fret)) lastFretOnString.set(note.string, note.fret);
       });
+
+      ties.forEach((tie) => {
+        checkNote(tie, at, errors, warnings, instrument);
+        const held = ringing.get(tie.string);
+        if (held === undefined) {
+          errors.push({
+            ...at,
+            message: `tie on string ${tie.string} has nothing to hold — the beat before has no note ringing on that string`,
+          });
+        } else if (held !== tie.fret) {
+          errors.push({
+            ...at,
+            message: `tie on string ${tie.string} holds fret ${tie.fret}, but fret ${held} rings there — a tie keeps the pitch, so write the fret it holds or pick a new note`,
+          });
+        }
+      });
+      ringing = new Map([
+        ...ties.map((tie): [number, number] => [tie.string, tie.fret]),
+        ...notes
+          .filter((note) => !note.isDead)
+          .map((note): [number, number] => [note.string, note.fret]),
+      ]);
     });
 
     if (

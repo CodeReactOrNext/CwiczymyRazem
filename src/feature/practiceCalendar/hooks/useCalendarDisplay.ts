@@ -3,7 +3,7 @@ import { useRotationDisplay } from "feature/rotation/hooks/useRotationDisplay";
 import { useTranslation } from "hooks/useTranslation";
 import { useIntlLocale } from "lib/i18n/dateLocale";
 import type { LucideIcon } from "lucide-react";
-import { Bookmark, Gauge, Signpost } from "lucide-react";
+import { Bookmark, Gauge, ListChecks, Signpost } from "lucide-react";
 import { useCallback } from "react";
 import type { IconType } from "react-icons";
 
@@ -65,6 +65,13 @@ export const useCalendarDisplay = () => {
           subtitle: item.note ?? t("kinds.roadmap"),
           coverUrl: item.song?.coverUrl,
           Icon: Signpost,
+        };
+      }
+      if (item.kind === "plan") {
+        return {
+          title: item.title ?? "",
+          subtitle: t("kinds.routine"),
+          Icon: ListChecks,
         };
       }
       if (item.kind === "custom") {

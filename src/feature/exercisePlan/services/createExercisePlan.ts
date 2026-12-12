@@ -37,6 +37,9 @@ export const createExercisePlan = async (
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     });
+    // A copy of a community plan starts with no plays or ratings of its own;
+    // the rules refuse a new plan that carries them.
+    delete planToSave.stats;
 
     const docRef = await addDoc(
       collection(db, EXERCISE_PLANS_COLLECTION),

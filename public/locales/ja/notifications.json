@@ -56,6 +56,7 @@
     "duel_opponent_played": "相手がデュエルをプレイしました — あなたの番です",
     "duel_opponent_played_named": "{{name}}がデュエルをプレイしました — あなたの番です",
     "duel_challenge": "があなたにデュエルを挑んでいます",
-    "open_challenge": "挑戦を開く"
+    "open_challenge": "挑戦を開く",
+    "request_filled": "があなたに{{item}}を{{fame}}で売りました"
   }
 }

@@ -64,6 +64,7 @@
     "feedback_closed_completed": "zamyka twój wątek #{{number}} jako zrobiony",
     "feedback_closed_not_planned": "zamyka twój wątek #{{number}} jako niezaplanowany",
     "feedback_closed_duplicate": "zamyka twój wątek #{{number}} jako duplikat",
-    "feedback_tokens": "+{{count}} tokeny za twoje zgłoszenie"
+    "feedback_tokens": "+{{count}} tokeny za twoje zgłoszenie",
+    "request_filled": "sprzedał(a) ci {{item}} za {{fame}}"
   }
 }

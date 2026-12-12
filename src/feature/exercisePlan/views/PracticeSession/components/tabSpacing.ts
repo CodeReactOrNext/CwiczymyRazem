@@ -31,6 +31,8 @@ export interface SpacedBeat {
   offsetX: number;
   duration: number;
   notes: readonly { fret: number; isGhost?: boolean }[];
+  /** Notes held on from the beat before; one opening a bar shows its fret in brackets. */
+  ties?: readonly { fret: number; opensBar: boolean }[];
 }
 
 /** The beat width at zoom 1 for a board this wide, in world px. */
@@ -45,11 +47,14 @@ export function pillHeadWidth(chars: number, { pillHeight, fretFontScale }: Pill
 
 /** The least room a beat needs: its widest pill plus the gaps around it. 0 for a rest. */
 export function minBeatWidth(beat: SpacedBeat, metrics: PillMetrics): number {
-  if (beat.notes.length === 0 || beat.duration <= 0) return 0;
+  const labelledTies = beat.ties?.filter((tie) => tie.opensBar) ?? [];
+  if ((beat.notes.length === 0 && labelledTies.length === 0) || beat.duration <= 0) return 0;
   let chars = 1;
   for (const note of beat.notes) {
     chars = Math.max(chars, String(note.fret).length + (note.isGhost ? 2 : 0));
   }
+  // "(12)": the held fret in brackets, on a mark smaller than a pill's digits.
+  for (const tie of labelledTies) chars = Math.max(chars, String(tie.fret).length + 2);
   return BLOCK_PAD + pillHeadWidth(chars, metrics) + BLOCK_GAP;
 }
 

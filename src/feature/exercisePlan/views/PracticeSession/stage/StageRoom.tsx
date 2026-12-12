@@ -13,6 +13,7 @@ import {
   registerStageCameraElement,
   setStageCameraStill,
   STAGE_ORIGIN,
+  STAGE_ORIGIN_Y,
   STAGE_PERSPECTIVE,
 } from "./stageCamera";
 import { StageCoverFrame } from "./StageCoverFrame";
@@ -29,7 +30,7 @@ const MAX_MULTIPLIER = 8;
 /** The room's light with no score to follow (mic off). */
 const RESTING_HEAT = 0.3;
 /** The whole picture's brightness at a heat (0…1): brighter with the multiplier. */
-const brightnessAt = (heat: number) => 0.95 + heat * 0.5;
+const brightnessAt = (heat: number) => 1.04 + heat * 0.26;
 /**
  * The room's light is one filter over the whole picture, eased on the
  * compositor: walls, floor, cases and the cover change in one step, and a
@@ -77,7 +78,7 @@ const BACK_WALL = plane(
   150,
   48,
   "translate(-50%, -50%) translate3d(0, -4vw, -70vw)",
-  `#0c0806 url(${ART}/back.webp) center / cover`,
+  `#0c0806 url(${ART}/walnut.webp) center / 100% 100%`,
 );
 const LEFT_WALL = plane(
   130,
@@ -128,7 +129,7 @@ const COVE_ON_CEILING = overlay(
 );
 /** On the back wall, from its top. */
 const COVE_ON_WALL = overlay(
-  "linear-gradient(to bottom, rgba(255,202,152,0.34) 0%, rgba(255,202,152,0.13) 9%, rgba(255,202,152,0.04) 22%, rgba(255,202,152,0) 36%)",
+  "linear-gradient(to bottom, rgba(255,211,162,0.18) 0%, rgba(255,184,110,0.05) 10%, transparent 28%)",
 );
 const CORNER_LINE = overlay(
   "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.85) 0.5%, rgba(0,0,0,0) 1.4%)",
@@ -179,8 +180,8 @@ const Downlights = ({ spots }: { spots: number[] }) => (
 const scallops = (spots: number[]) =>
   spots
     .flatMap((spot) => [
-      `radial-gradient(ellipse 2.6% 13% at ${spot}% 0%, rgba(255,236,210,0.2), rgba(255,236,210,0) 100%)`,
-      `radial-gradient(ellipse 6% 40% at ${spot}% 0%, rgba(255,222,184,0.16), rgba(255,222,184,0) 100%)`,
+      `radial-gradient(ellipse 2.6% 13% at ${spot}% 0%, rgba(255,206,140,0.36), rgba(255,236,210,0) 100%)`,
+      `radial-gradient(ellipse 6% 40% at ${spot}% 0%, rgba(255,167,84,0.19), rgba(255,222,184,0) 100%)`,
     ])
     .join(", ");
 const RUG = {
@@ -205,7 +206,9 @@ const RIGHT_WALL_SHADE = overlay(
 const FLOOR_SHADE = overlay(
   [
     "linear-gradient(to bottom, rgba(0,0,0,0.7), rgba(0,0,0,0) 3%)",
-    "radial-gradient(ellipse 20% 14% at 7% 5%, rgba(255,170,90,0.42), rgba(255,170,90,0) 100%)",
+    "radial-gradient(ellipse 17% 16% at 7% 5%, rgba(255,177,94,0.32), transparent)",
+    "radial-gradient(ellipse 8% 30% at 14% 0%, rgba(255,140,38,0.52), transparent)",
+    "radial-gradient(ellipse 9% 30% at 86% 0%, rgba(255,146,40,0.54), transparent)",
     "linear-gradient(to bottom, rgba(0,0,0,0.2), rgba(0,0,0,0.5) 45%, rgba(0,0,0,0.9))",
   ].join(", "),
 );
@@ -216,7 +219,8 @@ const RUG_SHADE = overlay(
 // floor for the tab to stand out against, and soft corners.
 const VIGNETTE = overlay(
   [
-    "linear-gradient(to bottom, rgba(0,0,0,0.62), rgba(0,0,0,0) 24%)",
+    "linear-gradient(to bottom, rgba(0,0,0,0.68), rgba(0,0,0,0) 18%)",
+    "radial-gradient(ellipse 24% 31% at 50% 30%, rgba(9,6,5,0.56), transparent)",
     "linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0) 50%)",
     "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.5) 100%)",
   ].join(", "),
@@ -225,7 +229,7 @@ const VIGNETTE = overlay(
 /** How often the grain moves on — a film's frame rate, not the screen's. */
 const GRAIN_FPS = 14;
 /** How strong the grain is over the room. */
-const GRAIN_OPACITY = 0.04;
+const GRAIN_OPACITY = 0.018;
 /**
  * How far the grain jumps, in % of its own layer. The layer overhangs the
  * screen by 12% a side (124% of it), so a jump of 8% of the layer (under 10%
@@ -300,8 +304,11 @@ const Room = memo(function Room({
     <>
       <div
         ref={roomRef}
-        className='absolute left-1/2 top-[40%] h-0 w-0'
-        style={{ transformStyle: "preserve-3d" }}>
+        className='absolute left-1/2 h-0 w-0'
+        style={{
+          top: STAGE_ORIGIN_Y * 100 + "%",
+          transformStyle: "preserve-3d",
+        }}>
         <div style={CEILING}>
           <div style={CEILING_SHADE} />
           <div style={COVE_ON_CEILING} />
@@ -311,7 +318,11 @@ const Room = memo(function Room({
         <div style={{ ...BACK_WALL, ...wallHolesMask(guitars, besideVideo) }}>
           <div
             className='absolute inset-0 mix-blend-screen'
-            style={{ background: scallops(lightSpots) }}
+            style={{
+              background: scallops(
+                besideVideo ? lightSpots : [...lightSpots, 50],
+              ),
+            }}
           />
           <div className='mix-blend-screen' style={COVE_ON_WALL} />
           <div style={CORNER_LINE} />
@@ -461,14 +472,15 @@ export const StageRoom = memo(function StageRoom({
       // The keys never take focus: Space stays the session's play key.
       onMouseDown={(event) => event.preventDefault()}
       className={cn(
-        "flex flex-wrap items-center gap-3 transition-opacity duration-slow",
+        "flex items-center gap-3 transition-opacity duration-slow focus-within:pointer-events-auto focus-within:opacity-100",
+        layout ? "flex-wrap" : "justify-center",
         visible ? "pointer-events-auto opacity-100" : "opacity-0",
       )}>
       <Button
         type='button'
-        variant='secondary'
-        size='sm'
-        className='gap-1.5'
+        variant='ghost'
+        size={layout ? "sm" : "lg"}
+        className='border-transparent bg-transparent text-zinc-100 hover:bg-white/10'
         onClick={onTogglePlay}>
         {isPlaying ? <Pause /> : <Play />}
         {isPlaying ? t("controls.pause") : t("controls.resume")}
@@ -478,21 +490,18 @@ export const StageRoom = memo(function StageRoom({
           type='button'
           variant='subtle'
           size='sm'
-          className='gap-1.5'
+          className={cn(
+            "border-transparent bg-transparent hover:bg-white/10",
+            !layout && "absolute left-full",
+          )}
+          title={t("tab.from_start")}
           onClick={toStart}>
           <SkipBack />
-          {t("tab.from_start")}
+          <span className={cn(!layout && "sr-only")}>
+            {t("tab.from_start")}
+          </span>
         </Button>
       )}
-      <Button
-        type='button'
-        variant='subtle'
-        size='sm'
-        className='gap-1.5'
-        onClick={onExit}>
-        <Minimize2 />
-        {t("tab.stage_exit")}
-      </Button>
     </div>
   );
 
@@ -516,14 +525,16 @@ export const StageRoom = memo(function StageRoom({
       <div className='force-dark pointer-events-none fixed inset-0 z-40'>
         <div
           className={cn(
-            "absolute left-8 max-w-[40vw] space-y-4",
+            "absolute left-8 max-w-[65vw] space-y-4",
             belowTitlebar ? "top-16" : "top-7",
           )}
           // Beside a video: the column left of it, and not a pixel over it.
           style={layout ? { maxWidth: layout.video.left - 56 } : undefined}>
-          <p className='flex items-baseline gap-3 text-lg font-semibold text-zinc-100'>
+          <p className='flex items-center gap-3 text-base font-semibold text-zinc-100'>
             <span className='truncate'>{title}</span>
-            <span className='shrink-0 font-normal tabular-nums text-zinc-400'>{Math.round(bpm)} BPM</span>
+            <span className='flex shrink-0 items-center text-sm font-normal tabular-nums text-zinc-300'>
+              {Math.round(bpm)} BPM
+            </span>
           </p>
           {isVideoStarting && (
             <p role='status' className='text-sm font-semibold text-zinc-300'>
@@ -533,8 +544,26 @@ export const StageRoom = memo(function StageRoom({
           {/* The tab goes down to the screen's edge there, so the keys stand up here. */}
           {layout && keys}
         </div>
+        <Button
+          type='button'
+          variant='subtle'
+          onMouseDown={(event) => event.preventDefault()}
+          title={t("tab.stage_exit")}
+          onClick={onExit}
+          className={cn(
+            "absolute right-6 border-transparent bg-transparent transition-opacity duration-slow focus-visible:pointer-events-auto focus-visible:opacity-100 hover:bg-white/10",
+            belowTitlebar ? "top-14" : "top-6",
+            visible ? "pointer-events-auto" : "opacity-0",
+          )}>
+          <Minimize2 />
+          <span className='sr-only'>{t("tab.stage_exit")}</span>
+        </Button>
         {/* On the glass, in the strip under the board (STAGE_GLASS_BOTTOM_PX). */}
-        {!layout && <div className='absolute bottom-2.5 left-8'>{keys}</div>}
+        {!layout && (
+          <div className='absolute bottom-3 left-1/2 -translate-x-1/2'>
+            {keys}
+          </div>
+        )}
       </div>
     </>
   );

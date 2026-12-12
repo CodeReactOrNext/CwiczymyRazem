@@ -14,6 +14,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 
 import { sumSessionTime, useSessionTimeStore } from "../hooks/sessionTimeStore";
+import { StartByNoteCue } from "../startByNote/StartByNoteCue";
+import { useStartByNoteKey } from "../startByNote/useStartByNoteKey";
 import { CLEAN_RUN_ACCURACY } from "../utils/runVerdict";
 import type { RunNote, TimingCounts } from "../utils/timingGrade";
 import type { TimingPrecision } from "../utils/timingPrecision";
@@ -242,6 +244,13 @@ export const ExerciseSuccessView = ({
 
   // What the next star still asks for — only what the run fell short of.
   const nextStar = isExam ? nextStarGaps(passAccuracy, examOnTimePct) : null;
+
+  const canRestart = ((isExam && !isPassed) || offerRestart) && !!onRestart;
+  // Over the session's bar, which has its own Again under this card.
+  const retakeKey = useStartByNoteKey(() => onRestart?.(), {
+    enabled: canRestart && isVisible && !moment && !isBusy,
+    priority: 2,
+  });
 
   const hasTimeline = !!timeline && timeline.length > 0;
   // Graded runs chart what they were graded on, note by note; exams keep the
@@ -479,7 +488,8 @@ export const ExerciseSuccessView = ({
           {/* Actions */}
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: hasChart ? 1.3 : 1 }}
-            className="relative order-6 flex gap-3 px-7 pb-7 pt-5 shortwide:pb-5 shortwide:pt-3">
+            className="relative order-6 px-7 pb-7 pt-5 shortwide:pb-5 shortwide:pt-3">
+            <div className="flex gap-3">
             {weakMeasure !== null && onDrill && !isExam && (
               <Button
                 variant='secondary'
@@ -492,8 +502,9 @@ export const ExerciseSuccessView = ({
             )}
             {/* A failed exam's way forward is another go: the main key, on the
                 right after Back to Menu. */}
-            {((isExam && !isPassed) || offerRestart) && onRestart && (
+            {canRestart && (
               <Button
+                {...retakeKey.keyProps}
                 variant={isExam && !isPassed ? 'default' : 'secondary'}
                 size='lg'
                 onClick={onRestart}
@@ -526,6 +537,14 @@ export const ExerciseSuccessView = ({
                 </>
               )}
             </Button>
+            </div>
+            {retakeKey.isLive && (
+              <StartByNoteCue
+                action={isExam ? "retake" : "again"}
+                phase={retakeKey.phase}
+                className="mt-3"
+              />
+            )}
           </motion.div>
           </div>
 

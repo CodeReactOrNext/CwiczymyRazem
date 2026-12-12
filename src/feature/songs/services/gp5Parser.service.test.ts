@@ -133,6 +133,34 @@ describe("parseGpFile", () => {
     expect(measures[1].beats).toEqual([{ notes: [], duration: 4 }]);
   });
 
+  it("keeps a note tied over the bar line as a tie, not a pick and not a rest", async () => {
+    const score = scoreWithBars(2);
+    const [first, second] = score.tracks[0].staves[0].bars;
+    // Bar 1: fret 5 on the low E with the middle finger, held on into bar 2
+    // for a half note, then a half rest.
+    first.voices[0].beats[0].notes = [{ fret: 5, string: 1, leftHandFinger: 2 } as never];
+    second.voices[0].beats = [
+      { displayDuration: 1920, notes: [{ fret: 5, string: 1, isTieDestination: true }] },
+      { displayDuration: 1920, isRest: true, notes: [] },
+    ] as never;
+    loadScoreFromBytes.mockReturnValue(score);
+    const { measures } = (await parseGpFile(file())).tracks[0];
+
+    expect(measures[0].beats[0].notes[0]).toMatchObject({ string: 6, fret: 5, finger: 2 });
+    expect(measures[1].beats).toHaveLength(2);
+    expect(measures[1].beats[0].notes).toEqual([]);
+    expect(measures[1].beats[0].ties).toEqual([{ string: 6, fret: 5 }]);
+    expect(measures[1].beats[1].ties).toBeUndefined();
+  });
+
+  it("leaves the thumb and unknown fingers off the note", async () => {
+    const score = scoreWithBars(1);
+    score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes = [{ fret: 3, string: 1, leftHandFinger: 0 } as never];
+    loadScoreFromBytes.mockReturnValue(score);
+    const { measures } = (await parseGpFile(file())).tracks[0];
+    expect(measures[0].beats[0].notes[0].finger).toBeUndefined();
+  });
+
   it("reads the file once when its names decode as UTF-8", async () => {
     loadScoreFromBytes.mockReturnValue(scoreWithTracks("Lead", "Rhythm"));
     const parsed = await parseGpFile(file());

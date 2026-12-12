@@ -7,6 +7,7 @@ import {
   clearTabEditorDraft,
   readTabEditorDraft,
   readTabEditorDraftInstrument,
+  readTabEditorDraftTuningId,
   saveTabEditorDraft,
 } from "./tabEditorDraft";
 
@@ -81,5 +82,22 @@ describe("tabEditorDraft instrument", () => {
   it("reads a draft from before the bass as guitar", () => {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ exerciseId: null, measures: measures(1) }));
     expect(readTabEditorDraftInstrument(null)).toBe("guitar");
+  });
+});
+
+describe("tabEditorDraft tuning", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("remembers the tuning with its own exercise only", () => {
+    saveTabEditorDraft("ex-1", measures(3), "guitar", "drop-d");
+    expect(readTabEditorDraftTuningId("ex-1")).toBe("drop-d");
+    expect(readTabEditorDraftTuningId("ex-2")).toBeNull();
+  });
+
+  it("has no tuning on a draft saved without one", () => {
+    saveTabEditorDraft(null, measures(1));
+    expect(readTabEditorDraftTuningId(null)).toBeNull();
   });
 });

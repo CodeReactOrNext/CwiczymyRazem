@@ -3760,6 +3760,38 @@
         "2": "Nutę basu graj odrobinę głośniej niż akord, żeby linię było dobrze słychać.",
         "3": "Zacznij od 40–50 BPM. Gdy wszystkie dwanaście taktów jest czystych, podnieś tempo o 5 BPM."
       }
+    },
+    "scale_note_hunt": {
+      "title": "Szukanie nut skali — klikanie",
+      "description": "Wybierz skalę, tonację i boks, poznaj jego nuty, a potem kliknij każdą z nich. Bez tabu, bez tempa.",
+      "whyItMatters": "Granie boksu w tempie działa dopiero wtedy, gdy wiesz, gdzie leżą jego nuty. To krok wcześniej: jeden boks naraz, we własnym tempie, aż zobaczysz go na pustym gryfie.",
+      "instructions": {
+        "0": "Pod gryfem wybierz skalę, tonację i boks.",
+        "1": "Najpierw poznaj boks: każda nuta jest pokazana z nazwą, toniki na bursztynowo. „Posłuchaj boksu” zagra go po kolei.",
+        "2": "Naciśnij „Ćwicz” i kliknij każdą nutę boksu. Zdejmuj podpowiedzi, kiedy zaczyna wchodzić: wszystkie nuty, tylko toniki, potem żadne.",
+        "3": "Żeby było trudniej, wybierz kolejność: od niskich, od wysokich albo w górę i z powrotem."
+      },
+      "tips": {
+        "0": "Mów nazwę każdej nuty, kiedy ją znajdziesz, żeby nazwa i miejsce zapamiętały się razem.",
+        "1": "Najpierw znajdź toniki. Reszta boksu leży wokół nich, w tym samym kształcie w każdej tonacji.",
+        "2": "Kiedy wszystkie pięć boksów pójdzie bez podpowiedzi, weź jeden na Mapę skal i zagraj go w tempie."
+      }
+    },
+    "scale_note_hunt_mic": {
+      "title": "Szukanie nut skali — z mikrofonem",
+      "description": "Wybierz skalę, tonację i boks, poznaj jego nuty, a potem zagraj każdą z nich do mikrofonu. Bez tabu, bez tempa.",
+      "whyItMatters": "Granie boksu w tempie działa dopiero wtedy, gdy wiesz, gdzie leżą jego nuty. To krok wcześniej: jeden boks naraz, we własnym tempie, aż zobaczysz go na pustym gryfie.",
+      "instructions": {
+        "0": "Pod gryfem wybierz skalę, tonację i boks.",
+        "1": "Najpierw poznaj boks: każda nuta jest pokazana z nazwą, toniki na bursztynowo. „Posłuchaj boksu” zagra go po kolei.",
+        "2": "Naciśnij „Ćwicz” i zagraj każdą nutę boksu. Mikrofon zaznacza każdą, kiedy ją usłyszy, we właściwej oktawie.",
+        "3": "Zdejmuj podpowiedzi, kiedy zaczyna wchodzić, i wybierz kolejność: od niskich, od wysokich albo w górę i z powrotem."
+      },
+      "tips": {
+        "0": "Mów nazwę każdej nuty, kiedy ją znajdziesz, żeby nazwa i miejsce zapamiętały się razem.",
+        "1": "Najpierw znajdź toniki. Reszta boksu leży wokół nich, w tym samym kształcie w każdej tonacji.",
+        "2": "Kiedy wszystkie pięć boksów pójdzie bez podpowiedzi, weź jeden na Mapę skal i zagraj go w tempie."
+      }
     }
   },
   "plan": {

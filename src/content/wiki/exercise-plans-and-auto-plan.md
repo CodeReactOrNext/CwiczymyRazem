@@ -24,6 +24,18 @@ The difficulty label on a generated plan is worked out from the exercises that a
 
 <ClickPath steps="Practice|Auto Plan" caption="Pick a length, press start, play." />
 
+## Plans shared by other players
+
+Public plans made by other players sit on the Community tab as a ranking, so the ones people actually come back to are at the top.
+
+<ClickPath steps="Practice|Practice Plans|Community" caption="Search by plan or author, sort, and open any plan to see what's inside before you start." />
+
+<Checklist items="Popular::Most plays first. When two plans are level, the one more people have opened wins|Top rated::Thumbs up and down from players who have played the plan. A plan with a handful of thumbs up won't jump ahead of one with hundreds just by being new|New::The latest shared plans first, so fresh ones get a chance" />
+
+A play counts when someone finishes a session from the plan and it earns points, once per player per day. Opening a plan counts as a view, also once a day. Your own plays and views never count towards your own plan.
+
+After a session from someone else's plan, the summary asks how the plan was: thumb up or thumb down. You can change your mind later in the plan's preview. The share of thumbs up shows once a plan has three ratings.
+
 ## What's inside an exercise
 
 <Checklist items="Difficulty and category::So it can be filtered and so your time is tagged correctly|An estimated length::Which is what Auto Plan uses to fill your session|Instructions and tips::Step by step, written to be followed while holding a guitar|A suggested tempo::Where a metronome range makes sense|Related skills::What the exercise feeds on your skills screen|Tab or a backing track::When the exercise comes with one" />
@@ -50,6 +62,6 @@ Muted notes, the percussive scratch you get from resting the fretting hand on th
 
 ## Questions people ask
 
-<FaqList items="Do I have to finish a routine for it to count?::No, whatever you actually played gets logged. Finishing simply means everything is ticked off|Can I edit a ready-made plan?::Not in place, but you can build your own version with the exercises you like|Is a routine worth more points than free practice?::No. Time is time. Following a plan does let you tick the Exercise plan habit, which is worth a point|What happens to a shared exercise if I make it private again?::It leaves the community list. Ratings and Fame you already earned stay" />
+<FaqList items="Do I have to finish a routine for it to count?::No, whatever you actually played gets logged. Finishing simply means everything is ticked off|Can I edit a ready-made plan?::Not in place, but you can build your own version with the exercises you like|Is a routine worth more points than free practice?::No. Time is time. Following a plan does let you tick the Exercise plan habit, which is worth a point|What happens to a shared exercise if I make it private again?::It leaves the community list. Ratings and Fame you already earned stay|Can I rate a community plan I haven't played?::No. The thumbs open up once you've finished a session from it, so ratings come from people who tried the plan" />
 
 <ReadNext links="Ways to practise::/wiki/practice-modes-overview|Logging a practice session::/wiki/practice-sessions-and-logging|Skills & achievements::/wiki/skills-and-achievements" />

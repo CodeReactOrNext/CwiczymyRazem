@@ -4,6 +4,7 @@ import {
   hexToHsl,
   hslToRgb,
   paintBody,
+  paintHead,
   type PaintOptions,
   remapLightness,
   rgbToHsl,
@@ -114,6 +115,32 @@ describe("paintBody", () => {
       return rgbToHsl(pixels[0], pixels[1], pixels[2])[2];
     };
     expect(run(255)).toBeGreaterThan(run(0));
+  });
+});
+
+describe("paintHead", () => {
+  const headOptions = { width: 1, finishL: rgbToHsl(150, 210, 190)[2] };
+
+  it("gives a painted face the body's finish", () => {
+    const { pixels, maps } = pixel([150, 210, 190], [255, 255, 0]);
+    paintHead(pixels, maps, { ...headOptions, finish: "#b0101a", top: null });
+    const [h] = rgbToHsl(pixels[0], pixels[1], pixels[2]);
+    expect(h * 360).toBeCloseTo(hexToHsl("#b0101a")[0] * 360, 0);
+  });
+
+  it("leaves tuners and strings off the mask alone", () => {
+    const { pixels, maps } = pixel([180, 180, 180], [0, 255, 0]);
+    paintHead(pixels, maps, { ...headOptions, finish: "#b0101a", top: null });
+    expect([...pixels]).toEqual([180, 180, 180, 255]);
+  });
+
+  it("never darkens a head's edge with the body's burst", () => {
+    const run = (edgeDistance: number) => {
+      const { pixels, maps } = pixel([150, 210, 190], [255, edgeDistance, 0]);
+      paintHead(pixels, maps, { ...headOptions, finish: "#c8781e", top: null });
+      return [...pixels];
+    };
+    expect(run(0)).toEqual(run(255));
   });
 });
 

@@ -1,4 +1,5 @@
 import { getNotePositionsInRange } from "feature/exercisePlan/scales/fretboardMapper";
+import type { DetectedNoteEvent } from "hooks/guitarBufferProcessor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getNoteFromFrequency, NOTES } from "utils/audio/noteUtils";
 
@@ -39,6 +40,16 @@ export interface NoteHuntState {
   tally: { hits: number; misses: number } | null;
 }
 
+/**
+ * Whether the question on screen has been answered (the prompt drills: Interval
+ * Hunt, Degree Hunt). Only an octave the round grades answers it: `foundOctaves`
+ * also holds the right note heard in an octave outside the window, and ending
+ * the round on that moved the player on while the grade counted a miss.
+ */
+export function isPromptAnswered(state: Pick<NoteHuntState, "octaves" | "foundOctaves">): boolean {
+  return state.octaves.some(octave => state.foundOctaves.includes(octave));
+}
+
 /** The neck's end for the whole-neck hunts. Every guitar has this many frets —
  *  asking for every octave up to the 24th made E impossible to finish on 22. */
 export const HUNT_MAX_FRET = 15;
@@ -49,6 +60,54 @@ const CONFIRM_SAMPLES = 2;       // require ~100ms of a stable pitch before coun
 const VOLUME_THRESHOLD = 0.01;
 
 type FreqRef = React.RefObject<number> | React.MutableRefObject<number> | undefined;
+
+// ── Strict answers (Interval Hunt, noteHuntConfig.strictAnswer) ──────────────
+// The shared rule above takes anything that reads as the note for two samples,
+// which in an interval round is too much: the last round's answer still
+// ringing, the root's overtones, a finger sliding past. Only this drill's
+// acceptance changes; the detector and every other hunt keep their rule.
+
+/** How long a strict answer has to stay at its pitch before it counts. */
+export const STRICT_HOLD_MS = 150;
+/** How far off the note's pitch a strict answer may be. The readout itself
+ *  rounds anything within ±50 cents to the nearest note. */
+export const STRICT_CENTS = 40;
+/** An attack this shortly before a reading came up is the attack the reading
+ *  came from. A struck root reads as its own overtones for a moment. */
+const ATTACK_SOURCE_MS = 200;
+
+/** Where the strict rule reads the attacks from (AudioRefs.noteEventsRef). */
+export interface StrictAnswerSource {
+  noteEventsRef: React.RefObject<DetectedNoteEvent[]>;
+}
+
+/**
+ * Whether a reading of `note` that came up at `startMs` was played in the round
+ * that opened at `openedMs`. Either an attack since then turned out to be this
+ * note (picked, or picked again while it still rang), or the note came up in
+ * the round on a string already ringing — legato — rather than out of an
+ * attack on another note just before it, which is how a struck root's
+ * overtone reads. A note still ringing from before the round is neither.
+ */
+export function isFreshAnswer(
+  note: string,
+  startMs: number,
+  openedMs: number,
+  events: readonly DetectedNoteEvent[],
+): boolean {
+  let cameFromAnotherNote = false;
+  for (const event of events) {
+    // A soft event (bass) is a change in the sound, not surely a struck note.
+    if (event.soft || event.pitchHz <= 0) continue;
+    const struck = getNoteFromFrequency(event.pitchHz)?.note;
+    if (struck === note) {
+      if (event.onsetMs >= openedMs) return true;
+    } else if (event.onsetMs <= startMs && startMs - event.onsetMs <= ATTACK_SOURCE_MS) {
+      cameFromAnotherNote = true;
+    }
+  }
+  return startMs >= openedMs && !cameFromAnotherNote;
+}
 
 /**
  * Octaves of `note` reachable on a standard-tuned guitar, roughly E2 (MIDI 40)
@@ -240,10 +299,16 @@ export function useNoteHunt(
    *  scored and when the target is banked, so switching mid-run only changes
    *  the notes from there on. */
   scoreFactor = 1,
+  /** The stricter answer the Interval Hunts take: played in this round (see
+   *  isFreshAnswer), held STRICT_HOLD_MS, within STRICT_CENTS. Null keeps the
+   *  shared rule. */
+  strict: StrictAnswerSource | null = null,
 ): NoteHuntControls {
   const runKeyRef = useRef(runKey);
   const countingRef = useRef(counting);
   useEffect(() => { countingRef.current = counting; });
+  const strictRef = useRef(strict);
+  useEffect(() => { strictRef.current = strict; });
   const scoreFactorRef = useRef(scoreFactor);
   const shiftedTargetNote = shiftNote(targetNote, tuningShift);
   // Every octave hunt is graded over the whole run. Without the bank a region
@@ -287,6 +352,11 @@ export function useNoteHunt(
   // swapped out before the clock ever ran on it was never asked.
   const bankedRef = useRef<{ found: number; total: number } | null>(gradesWholeRun ? { found: 0, total: 0 } : null);
   const roundLiveRef = useRef(false);
+  // Strict answers: the pitch sounding now and since when, kept across rounds
+  // (a note that began before the round opened must not answer it), and when
+  // the round on screen opened — retargeted, or its clock started again.
+  const soundingRef = useRef<{ note: string; octave: number; startMs: number } | null>(null);
+  const roundOpenedAtRef = useRef(0);
 
   // Retarget in place when the goal note or region changes (no remount). Refs
   // only — the RAF loop pushes the cleared state on its next tick.
@@ -312,6 +382,7 @@ export function useNoteHunt(
       }
     }
     roundLiveRef.current = countingRef.current;
+    roundOpenedAtRef.current = Date.now();
     firstTargetRef.current = false;
     targetRef.current     = shiftedTargetNote;
     octavesRef.current    = targetOctaves(shiftedTargetNote, fretRange, strings, roundGraded);
@@ -334,7 +405,13 @@ export function useNoteHunt(
   useEffect(() => { scoreFactorRef.current = scoreFactor; }, [scoreFactor]);
 
   // After the retarget above, so a round that opens on a running clock counts as live.
-  useEffect(() => { if (counting) roundLiveRef.current = true; }, [counting]);
+  // A clock that starts (Start, or Resume) opens the round again: a note left
+  // ringing across it has to be played again to answer.
+  useEffect(() => {
+    if (!counting) return;
+    roundLiveRef.current = true;
+    roundOpenedAtRef.current = Date.now();
+  }, [counting]);
 
   useEffect(() => {
     if (!active) return () => { /* nothing to clean up */ };
@@ -364,7 +441,22 @@ export function useNoteHunt(
               entry = { note: data.note, octave: data.octave, count: 1 };
               stableRef.current = entry;
             }
-            const confirmed = entry.count >= CONFIRM_SAMPLES;
+
+            // Strict answers time the pitch instead, and a reading out of tune
+            // is no reading of the note at all: it breaks the hold.
+            const strictSource = strictRef.current;
+            if (strictSource) {
+              const sounding = soundingRef.current;
+              if (Math.abs(data.cents) > STRICT_CENTS) soundingRef.current = null;
+              else if (!sounding || sounding.note !== data.note || sounding.octave !== data.octave) {
+                soundingRef.current = { note: data.note, octave: data.octave, startMs: now };
+              }
+            }
+            const held = soundingRef.current;
+            const confirmed = strictSource
+              ? matchesTarget && !!held && now - held.startMs >= STRICT_HOLD_MS
+                && isFreshAnswer(data.note, held.startMs, roundOpenedAtRef.current, strictSource.noteEventsRef.current ?? [])
+              : entry.count >= CONFIRM_SAMPLES;
             const isMatch = matchesTarget && confirmed && countingRef.current;
 
             if (isMatch) {
@@ -389,6 +481,7 @@ export function useNoteHunt(
         } else {
           // Silence — drop the live readout but keep the found-octaves progress.
           stableRef.current = null;
+          soundingRef.current = null;
           wasMatchingRef.current = false;
           setState(prev =>
             prev.detectedNote === null && !prev.isMatch

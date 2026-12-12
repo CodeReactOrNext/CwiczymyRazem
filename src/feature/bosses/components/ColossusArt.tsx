@@ -14,7 +14,7 @@ interface ColossusArtProps {
   biteTick?: number;
   /** Bumped when a quake lands — both fists into the ground, which cracks. */
   slamTick?: number;
-  /** A quake is coming: it rears up with its fists raised. */
+  /** A quake is coming: it rears up with its fists raised, its eyes the orange of what hurts. */
   windup?: boolean;
   /** A quake is under way: the whole colossus shakes. */
   quaking?: boolean;
@@ -52,6 +52,7 @@ const CSS = `
 .cl-mark { transition: fill 400ms; }
 .cl-drop { transition: transform 500ms cubic-bezier(0.22,1,0.36,1), opacity 500ms; }
 .cl-lost { transform: translateY(90px) rotate(var(--cl-tumble)); opacity: 0; }
+.cl-windup { --cl-eye: #fb923c; }
 .cl-windup .cl-body { transform: translateY(-12px); transition-duration: 300ms; }
 .cl-windup .cl-arm { transform: rotate(26deg) translateY(-18px); }
 .cl-quaking .cl-breathe { animation: cl-shake 0.12s linear infinite; }
@@ -64,7 +65,7 @@ const CSS = `
 .cl-defeated .cl-arm { transform: rotate(-10deg) translateY(16px); }
 .cl-victorious .cl-arm { transform: rotate(18deg) translateY(-10px); }
 .cl-hitstop, .cl-hitstop * { animation-play-state: paused !important; }
-.cl-exposed .cl-rune { animation: cl-expose 0.45s ease-in-out infinite alternate; }
+.cl-exposed .cl-rune { animation: cl-expose 0.9s ease-in-out infinite alternate; }
 @keyframes cl-expose { from { stroke: var(--cl-mark); } to { stroke: #f4f4f5; } }
 @keyframes cl-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 @keyframes cl-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(2.5deg); } }

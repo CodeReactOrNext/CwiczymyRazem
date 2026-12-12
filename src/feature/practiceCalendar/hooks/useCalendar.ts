@@ -163,8 +163,6 @@ export const useCalendar = (uid: string | null) => {
     savePrefs: (prefs: PlannerPrefs) => prefsMutation.mutateAsync(prefs),
     addItem: (date: string, item: CalendarItem) =>
       countTick(setDays({ [date]: [...dayItems(date), item] })),
-    addItems: (date: string, items: CalendarItem[]) =>
-      countTick(setDays({ [date]: [...dayItems(date), ...items] })),
     removeItem: (date: string, itemId: string) =>
       setDays({ [date]: dayItems(date).filter((item) => item.id !== itemId) }),
     updateItem,

@@ -3760,6 +3760,38 @@
         "2": "Toca la nota de bajo un poco más fuerte que el acorde para que la línea se oiga bien.",
         "3": "Empieza a 40–50 BPM; cuando los doce compases salgan limpios, sube el tempo 5 BPM."
       }
+    },
+    "scale_note_hunt": {
+      "title": "Caza de notas de escala — Clic",
+      "description": "Elige escala, tonalidad y caja, aprende dónde están sus notas y luego haz clic en cada una. Sin tablatura, sin tempo.",
+      "whyItMatters": "Tocar una caja a tempo solo funciona cuando sabes dónde están sus notas. Este es el paso anterior: una caja cada vez, a tu ritmo, hasta que la veas en el mástil vacío.",
+      "instructions": {
+        "0": "Bajo el mástil, elige una escala, una tonalidad y una caja.",
+        "1": "Primero aprende la caja: cada nota aparece con su nombre y las raíces en ámbar. «Escuchar la caja» la toca de principio a fin.",
+        "2": "Pulsa «Practicar» y haz clic en cada nota de la caja. Quita las pistas a medida que se te quede: todas las notas, solo raíces y luego ninguna.",
+        "3": "Para ponerlo más difícil, elige un orden: de grave a agudo, de agudo a grave o subir y bajar."
+      },
+      "tips": {
+        "0": "Di el nombre de cada nota cuando la encuentres, para que el nombre y el lugar se queden juntos.",
+        "1": "Encuentra primero las raíces. El resto de la caja está a su alrededor, con la misma forma en cualquier tonalidad.",
+        "2": "Cuando las cinco cajas salgan sin pistas, lleva una al Mapa de escalas y tócala a tempo."
+      }
+    },
+    "scale_note_hunt_mic": {
+      "title": "Caza de notas de escala — Con micrófono",
+      "description": "Elige escala, tonalidad y caja, aprende dónde están sus notas y luego toca cada una al micrófono. Sin tablatura, sin tempo.",
+      "whyItMatters": "Tocar una caja a tempo solo funciona cuando sabes dónde están sus notas. Este es el paso anterior: una caja cada vez, a tu ritmo, hasta que la veas en el mástil vacío.",
+      "instructions": {
+        "0": "Bajo el mástil, elige una escala, una tonalidad y una caja.",
+        "1": "Primero aprende la caja: cada nota aparece con su nombre y las raíces en ámbar. «Escuchar la caja» la toca de principio a fin.",
+        "2": "Pulsa «Practicar» y toca cada nota de la caja. El micrófono marca cada una cuando la oye, en su propia octava.",
+        "3": "Quita las pistas a medida que se te quede y elige un orden: de grave a agudo, de agudo a grave o subir y bajar."
+      },
+      "tips": {
+        "0": "Di el nombre de cada nota cuando la encuentres, para que el nombre y el lugar se queden juntos.",
+        "1": "Encuentra primero las raíces. El resto de la caja está a su alrededor, con la misma forma en cualquier tonalidad.",
+        "2": "Cuando las cinco cajas salgan sin pistas, lleva una al Mapa de escalas y tócala a tempo."
+      }
     }
   },
   "plan": {

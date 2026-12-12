@@ -8,7 +8,6 @@ import { createPortal } from "react-dom";
 import { useResponsiveStore } from "store/useResponsiveStore";
 
 import { readBoardSkins, wornRackLooks } from "../../data/boardSkins";
-import { GUITARS_BY_ID } from "../../data/guitarDefinitions";
 import { useUpdatePedalboard } from "../../hooks/useUpdatePedalboard";
 import { useUpdateRig } from "../../hooks/useUpdateRig";
 import type { ArsenalUserData, RigSetup } from "../../types/arsenal.types";
@@ -54,21 +53,6 @@ export const RigView = ({ data, fame }: RigViewProps) => {
 
   const rig = data.rig;
 
-  const getSelectedGuitarMeta = (slots: RigSetup["guitarSlots"]) => {
-    const slot0ItemId = slots[0];
-    if (!slot0ItemId) return { imageId: null };
-    const inventoryItem = data.inventory.find(
-      (item) => item.id === slot0ItemId,
-    );
-    if (!inventoryItem) return { imageId: null };
-    const guitarDef = GUITARS_BY_ID.get(inventoryItem.guitarId);
-    return {
-      imageId: guitarDef?.imageId ?? null,
-      year: inventoryItem.year,
-      country: inventoryItem.country,
-    };
-  };
-
   const handleGuitarSelect = (itemId: string | null) => {
     if (pickerSlot === null) return;
     // A guitar instance can occupy only one slot — clear it from any other slot first.
@@ -76,25 +60,15 @@ export const RigView = ({ data, fame }: RigViewProps) => {
       itemId && id === itemId ? null : id,
     ) as RigSetup["guitarSlots"];
     newSlots[pickerSlot] = itemId;
-    const meta = getSelectedGuitarMeta(newSlots);
-    saveRig({
-      rig: { ...rig, guitarSlots: newSlots },
-      selectedGuitar: meta.imageId,
-      selectedGuitarYear: meta.year,
-      selectedGuitarCountry: meta.country,
-    });
+    // The rack is not the profile: the guitar a player wears there is picked
+    // with Equip alone, so hanging one here leaves the profile picture alone.
+    saveRig({ rig: { ...rig, guitarSlots: newSlots } });
   };
 
   const handleGuitarRemove = (slotIndex: number) => {
     const newSlots = [...rig.guitarSlots] as RigSetup["guitarSlots"];
     newSlots[slotIndex] = null;
-    const meta = getSelectedGuitarMeta(newSlots);
-    saveRig({
-      rig: { ...rig, guitarSlots: newSlots },
-      selectedGuitar: meta.imageId,
-      selectedGuitarYear: meta.year,
-      selectedGuitarCountry: meta.country,
-    });
+    saveRig({ rig: { ...rig, guitarSlots: newSlots } });
   };
 
   return (

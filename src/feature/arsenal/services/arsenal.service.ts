@@ -103,20 +103,9 @@ export const clearNewFlags = async (): Promise<void> => {
   await axios.post("/api/arsenal/clear-new-flags", { idToken });
 };
 
-export const updateRig = async (
-  rig: RigSetup,
-  selectedGuitar?: string | number | null,
-  selectedGuitarYear?: number,
-  selectedGuitarCountry?: string,
-): Promise<void> => {
+export const updateRig = async (rig: RigSetup): Promise<void> => {
   const idToken = await getIdToken();
-  await axios.post("/api/arsenal/update-rig", {
-    idToken,
-    rig,
-    selectedGuitar,
-    selectedGuitarYear,
-    selectedGuitarCountry,
-  });
+  await axios.post("/api/arsenal/update-rig", { idToken, rig });
 };
 
 export const updateStashLayout = async (

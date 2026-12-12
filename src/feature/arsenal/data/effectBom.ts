@@ -45,6 +45,11 @@ export const EFFECT_BOM_BY_TYPE: Record<EffectType, ScrapBom> = {
     { partId: "enclosure", qty: 1 },
     { partId: "pot", qty: 1 },
   ],
+  Looper: [
+    { partId: "opamp", qty: 2 },
+    { partId: "enclosure", qty: 1 },
+    { partId: "pot", qty: 1 },
+  ],
   Reverb: [
     { partId: "opamp", qty: 2 },
     { partId: "enclosure", qty: 1 },
@@ -106,4 +111,6 @@ export const EFFECT_BOM_OVERRIDES: Record<number, ScrapBom> = {
 };
 
 export const getEffectBom = (id: number | string, type: EffectType): ScrapBom =>
-  EFFECT_BOM_OVERRIDES[Number(id)] ?? EFFECT_BOM_BY_TYPE[type] ?? EFFECT_BOM_BY_TYPE.Overdrive;
+  EFFECT_BOM_OVERRIDES[Number(id)] ??
+  EFFECT_BOM_BY_TYPE[type] ??
+  EFFECT_BOM_BY_TYPE.Overdrive;

@@ -183,6 +183,29 @@ describe("tablatureToAlphaTex", () => {
     expect(tex).toContain("8.6{lf 5}");
   });
 
+  it("ties a held note over the bar line, and starts a slur after it from the tie", () => {
+    const measures: TablatureMeasure[] = [
+      { timeSignature: [4, 4], beats: [{ duration: 4, notes: [{ string: 3, fret: 5 }] }] },
+      {
+        timeSignature: [4, 4],
+        beats: [
+          { duration: 2, notes: [{ string: 1, fret: 0 }], ties: [{ string: 3, fret: 5 }] },
+          { duration: 2, notes: [{ string: 3, fret: 7, isHammerOn: true }] },
+        ],
+      },
+    ];
+    expect(tablatureToAlphaTex(measures, 120)).toBe(
+      "\\tempo 120 \\ts 4 4 5.3.1 |\n(0.1 5.3{t h}).2 7.3.2 |",
+    );
+  });
+
+  it("writes a beat that only holds a note on as that note, not a rest", () => {
+    const measures: TablatureMeasure[] = [
+      { timeSignature: [2, 4], beats: [{ duration: 1, notes: [{ string: 6, fret: 3 }] }, { duration: 1, notes: [], ties: [{ string: 6, fret: 3 }] }] },
+    ];
+    expect(tablatureToAlphaTex(measures, 120)).toContain("3.6.4 3.6{t}.4");
+  });
+
   it("un-compresses a triplet's real sounding duration back to its notated base + {tu 3}", () => {
     // Real sounding duration of a triplet eighth is 1/3 of a quarter (3 fit in the time
     // of 2 eighths = 1 quarter). The previous conversion fed that real fraction straight

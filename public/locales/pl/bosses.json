@@ -192,11 +192,10 @@
   },
   "arena": {
     "you": "Ty",
-    "record": "Rekord: faza {{phase}}",
     "your_hp": "HP",
     "sword": "Miecz",
     "poisoned": "Jad — ładuje się o połowę wolniej",
-    "streak": "Seria {{count}} · ×{{multiplier}}",
+    "streak": "Seria {{count}}",
     "phase": "Faza {{phase}}",
     "phase_caption": "Faza {{phase}} · {{bpm}} BPM",
     "slam_coming": "Nadchodzi uderzenie — miej serię {{streak}}",
@@ -232,7 +231,6 @@
   },
   "result": {
     "title": "Sieć się zamknęła",
-    "body": "Twój bieg skończył się w fazie {{phase}}.",
     "new_record": "Nowy rekord",
     "phase": "Osiągnięta faza",
     "damage": "Zadane obrażenia",
@@ -275,7 +273,7 @@
     "skip_note_few": "Pomijasz {{count}} fazy — pokonaj fazę {{phase}}, a ich HP doliczy się do wyniku.",
     "skip_note_many": "Pomijasz {{count}} faz — pokonaj fazę {{phase}}, a ich HP doliczy się do wyniku.",
     "skip_note_other": "Pomijasz {{count}} fazy — pokonaj fazę {{phase}}, a ich HP doliczy się do wyniku.",
-    "phase_label": "Faza",
+    "record_label": "Rekord: faza",
     "on_computer": "Walcz na komputerze",
     "skill": "Przebiegi chromatyczne"
   },
@@ -283,6 +281,7 @@
     "eyebrow": "Zaczyna się faza {{phase}}",
     "title": "Wybierz ulepszenie",
     "reroll": "Przetasuj ({{count}})",
+    "take": "Weź",
     "owned": "Masz: {{count}}",
     "counters": "Pomaga na: {{threat}}",
     "pairs": "Pasuje do: {{list}}"
@@ -441,13 +440,11 @@
     "sevenths": "akordy septymowe"
   },
   "board": {
-    "now": "Teraz",
     "first_chord": "Pierwszy akord",
     "first_in_one": "Pierwszy akord za {{count}} miarę",
     "first_in_few": "Pierwszy akord za {{count}} miary",
     "first_in_many": "Pierwszy akord za {{count}} miar",
     "first_in_other": "Pierwszy akord za {{count}} miary",
-    "then": "Potem",
     "next": "Następny",
     "next_in_one": "Następny za {{count}} miarę",
     "next_in_few": "Następny za {{count}} miary",

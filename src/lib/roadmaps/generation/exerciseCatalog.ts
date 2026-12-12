@@ -29,6 +29,7 @@ export interface CatalogEntry {
 const kindOf = (exercise: Exercise): CatalogKind => {
   if (
     exercise.noteHuntConfig ||
+    exercise.scaleHuntConfig ||
     exercise.rollHuntTarget ||
     exercise.customGoalPrompt
   ) {

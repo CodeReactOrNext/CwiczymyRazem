@@ -22,7 +22,7 @@ export const WALL_W = 150;
 export const WALL_TOP = -28;
 export const WALL_H = 48;
 /** How deep a case goes into the wall. */
-const DEPTH = 7;
+const DEPTH = 5.5;
 /** How far in front of its back panel a guitar hangs: close, so it moves with the case's own scene. */
 const GUITAR_OFF_BACK = 1.1;
 /** Where a guitar hangs in an opening, as fractions of its height: the Rig's own case box, and the studio niche's. */
@@ -73,12 +73,11 @@ export const lampLightAt = (spot: number) =>
 
 /** The studio's own case photograph (864 × 1068): a bronze-framed niche with a strip of wall either side. */
 const STUDIO_ASPECT = 864 / 1068;
-/** Its frame's outer edge and its opening, in fractions of the photograph. */
-const STUDIO_FRAME = { left: 0.145, right: 0.86, top: 0.037, bottom: 0.988 };
+/** Crop the photo to its opening. Both types of case share the same trim. */
 const STUDIO_OPENING = { left: 0.168, right: 0.833, top: 0.056, bottom: 0.964 };
 /** The Rig's case photographs are 3:4 and are all opening; a trim frames them on the wall. */
 const LOOK_ASPECT = 3 / 4;
-const LOOK_TRIM = 0.42;
+const TRIM = 0.38;
 
 /**
  * A case's surface as soft as the wall. The room's light is not in here: it is
@@ -153,7 +152,7 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
       className='absolute inset-0'
       style={{
         background:
-          "linear-gradient(to bottom, rgba(255,228,196,0.13) 0%, rgba(255,228,196,0.03) 45%, rgba(255,228,196,0) 70%)",
+          "linear-gradient(to bottom, rgba(255,197,122,0.25) 0%, rgba(255,179,93,0.03) 46%, transparent 70%, rgba(215,129,53,0.16) 100%)",
       }}
     />
   );
@@ -167,7 +166,7 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
         h={o.h}
         turn='rotateY(90deg)'
         style={{
-          background: `linear-gradient(to right, ${woodFalloff(0.62, 0.9, shade)}), ${SIDE_WOOD}`,
+          background: `linear-gradient(to right, ${woodFalloff(0.46, 0.9, shade)}), ${SIDE_WOOD}`,
         }}>
         {graze}
       </Piece>
@@ -179,7 +178,7 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
         h={o.h}
         turn='rotateY(-90deg)'
         style={{
-          background: `linear-gradient(to left, ${woodFalloff(0.62, 0.9, shade)}), ${SIDE_WOOD}`,
+          background: `linear-gradient(to left, ${woodFalloff(0.46, 0.9, shade)}), ${SIDE_WOOD}`,
         }}>
         {graze}
       </Piece>
@@ -208,7 +207,7 @@ const InnerSides = ({ o, shade }: { o: Rect; shade: number }) => {
           className='absolute inset-0'
           style={{
             background:
-              "radial-gradient(ellipse 34% 90% at 50% 55%, rgba(255,228,196,0.2), rgba(255,228,196,0) 100%)",
+              "radial-gradient(ellipse 46% 88% at 50% 55%, rgba(255,182,89,0.36), transparent 100%)",
           }}
         />
       </Piece>
@@ -246,7 +245,8 @@ const Glass = ({ o, lamp }: { o: Rect; lamp: number }) => (
       background: [
         GLASS_STREAK,
         `linear-gradient(104deg, rgba(255,190,120,${(0.14 * lamp).toFixed(3)}) 0%, rgba(255,190,120,0) 32%)`,
-        "rgba(12,12,14,0.08)",
+        "radial-gradient(ellipse 75% 22% at 50% 110%, rgba(255,168,75,0.25), transparent)",
+        "linear-gradient(to bottom, rgba(28,14,5,0.16), transparent 16%, transparent 77%, rgba(38,19,6,0.1))",
       ].join(", "),
     }}
   />
@@ -311,7 +311,7 @@ const HungGuitar = ({
         </Upright>
       </Piece>
       <Piece x={o.x} y={y} z={-DEPTH + GUITAR_OFF_BACK} w={o.w} h={h}>
-        <Upright style={{ filter: surface(0.98 * (1 - shade * 0.5)) }}>
+        <Upright style={{ filter: surface(1.16 * (1 - shade * 0.5)) }}>
           {/* A plain img: it lives on a CSS 3D plane, and next/image's box would fight the transform. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -352,56 +352,42 @@ const LightCone = ({ o }: { o: Rect }) => (
     h={o.h}
     style={{
       background:
-        "radial-gradient(ellipse 30% 78% at 50% 0%, rgba(255,236,212,0.09), rgba(255,236,212,0.03) 55%, rgba(255,236,212,0) 100%)",
+        "radial-gradient(ellipse 30% 78% at 50% 0%, rgba(255,215,151,0.16), rgba(255,194,111,0.04) 55%, transparent 100%)",
     }}
   />
 );
 
-/**
- * The niche's light reaching out past its frame onto the slats — a breath round
- * it and a pool under it — and, for the studio case, the frame's own shadow
- * thrown down and to the right (the lamp is on the left).
- */
-const OnTheWall = ({
-  w,
-  frame,
-  lamp,
-}: {
-  w: number;
-  frame?: Rect;
-  lamp: number;
-}) => {
-  const dim = 1 - 0.4 * lamp;
-  return (
-    <>
-      <Piece
-        y={CASE_H * 0.13}
-        z={0.01}
-        w={w * 1.8}
-        h={CASE_H * 1.5}
-        style={{
-          background: [
-            `radial-gradient(ellipse 30% 16% at 50% 86%, rgba(255,214,170,${(0.11 * dim).toFixed(3)}), rgba(255,214,170,0) 100%)`,
-            `radial-gradient(ellipse 42% 46% at 50% 44%, rgba(255,214,170,${(0.05 * dim).toFixed(3)}), rgba(255,214,170,0) 100%)`,
-          ].join(", "),
-        }}
-      />
-      {frame && (
-        <Piece
-          x={frame.x}
-          y={frame.y}
-          z={0.02}
-          w={frame.w}
-          h={frame.h}
-          style={{
-            boxShadow:
-              "0.35vw 0.55vw 1.1vw rgba(0,0,0,0.6), 0 0 0.25vw rgba(0,0,0,0.7)",
-          }}
-        />
-      )}
-    </>
-  );
-};
+/** Reflected light on the slats and a bronze lip catching the ceiling and floor lights. */
+const CaseTrim = ({ o, lamp }: { o: Rect; lamp: number }) => (
+  <>
+    <Piece
+      x={o.x}
+      y={o.y + o.h / 2}
+      z={0.01}
+      w={o.w * 1.45}
+      h={o.h * 0.48}
+      style={{
+        background: "radial-gradient(ellipse 48% 49% at 50% 52%, rgba(255,160,63,0.23), transparent)",
+      }}
+    />
+    <Piece
+      x={o.x}
+      y={o.y}
+      z={0.06}
+      w={o.w + TRIM * 2}
+      h={o.h + TRIM * 2}
+      style={{
+        padding: `${TRIM}vw`,
+        background: [
+          `radial-gradient(ellipse 8% 52% at 0% 50%, rgba(255,186,95,${0.54 * lamp}), transparent)`,
+          "linear-gradient(180deg, #ae7f4e, #392412 1%, #160e09 9%, #2f1b0e 90%, #704421 99%, #241609)",
+        ].join(", "),
+        mask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+        maskComposite: "exclude",
+      }}
+    />
+  </>
+);
 
 const rectOf = (
   r: { left: number; right: number; top: number; bottom: number },
@@ -415,7 +401,13 @@ const rectOf = (
 });
 
 /** The studio's own case: its bronze frame cut from the photograph, the niche's back set DEPTH behind it. */
-const StudioCase = ({
+// The same opening drives the wall cutout, the sides and the glass.
+const openingFor = (guitar: StageGuitar): Rect =>
+  guitar.look
+    ? { x: 0, y: 0, w: CASE_H * LOOK_ASPECT, h: CASE_H }
+    : rectOf(STUDIO_OPENING, CASE_H * STUDIO_ASPECT, CASE_H);
+
+const WallCase = ({
   guitar,
   lamp,
   shade,
@@ -424,127 +416,47 @@ const StudioCase = ({
   lamp: number;
   shade: number;
 }) => {
+  const level = useMotionValue(1);
+  const o = openingFor(guitar);
   const w = CASE_H * STUDIO_ASPECT;
-  const h = CASE_H;
-  const frame = rectOf(STUDIO_FRAME, w, h);
-  const o = rectOf(STUDIO_OPENING, w, h);
-  // The frame alone: the photograph inside the frame's outer edge, less the opening.
-  const sizes = `${frame.w}vw ${frame.h}vw, ${o.w}vw ${o.h}vw`;
-  const places = `${STUDIO_FRAME.left * w}vw ${STUDIO_FRAME.top * h}vw, ${STUDIO_OPENING.left * w}vw ${STUDIO_OPENING.top * h}vw`;
-  const ring: CSSProperties = {
-    maskImage: "linear-gradient(#000, #000), linear-gradient(#000, #000)",
-    WebkitMaskImage: "linear-gradient(#000, #000), linear-gradient(#000, #000)",
-    maskSize: sizes,
-    WebkitMaskSize: sizes,
-    maskPosition: places,
-    WebkitMaskPosition: places,
-    maskRepeat: "no-repeat",
-    WebkitMaskRepeat: "no-repeat",
-    maskComposite: "exclude",
-    WebkitMaskComposite: "xor",
-  };
-  const photo = {
-    backgroundImage: `url(${ART}/case.webp)`,
-    backgroundSize: `${w}vw ${h}vw`,
-  };
   return (
     <>
-      <OnTheWall w={w} frame={frame} lamp={lamp} />
-      {/* The back panel, with its downlight — the photograph's own, cut to the opening. */}
       <Piece
         x={o.x}
         y={o.y}
         z={-DEPTH}
         w={o.w}
         h={o.h}
-        style={{
-          ...photo,
-          backgroundPosition: `${-STUDIO_OPENING.left * w}vw ${-STUDIO_OPENING.top * h}vw`,
-          filter: surface(1),
-        }}>
-        <div
-          className='absolute inset-0 mix-blend-color'
-          style={{
-            background: guitar.color,
-            opacity: 0.22,
-            maskImage: LAMP_MASK,
-            WebkitMaskImage: LAMP_MASK,
-          }}
-        />
-        <RoomLight lamp={lamp} shade={shade} />
-      </Piece>
-      <InnerSides o={o} shade={shade} />
-      <HungGuitar guitar={guitar} o={o} shade={shade} box={STUDIO_GUITAR} />
-      <LightCone o={o} />
-      <Glass o={o} lamp={lamp} />
-      <Piece
-        z={0.06}
-        w={w}
-        h={h}
-        style={{ ...photo, ...ring, filter: surface(1) }}>
-        <RoomLight lamp={lamp} shade={shade} />
-      </Piece>
-    </>
-  );
-};
-
-/** A case the player put in that bay of their Rig: its scene as the back panel, a dark trim round the opening. */
-const LookCase = ({
-  guitar,
-  lamp,
-  shade,
-}: {
-  guitar: StageGuitar;
-  lamp: number;
-  shade: number;
-}) => {
-  // Always fully lit: on the stage every case holds a guitar.
-  const level = useMotionValue(1);
-  const w = CASE_H * LOOK_ASPECT;
-  const o: Rect = { x: 0, y: 0, w, h: CASE_H };
-  return (
-    <>
-      <OnTheWall w={w} lamp={lamp} />
-      <Piece
-        z={-DEPTH}
-        w={w}
-        h={CASE_H}
         style={{ overflow: "hidden", filter: surface(1) }}>
-        {guitar.look && (
-          <RackScene
-            look={guitar.look}
-            color={guitar.color}
-            level={level}
-            still
-          />
+        {guitar.look ? (
+          <RackScene look={guitar.look} color={guitar.color} level={level} still />
+        ) : (
+          <div
+            className='absolute inset-0'
+            style={{
+              background: [
+                "radial-gradient(ellipse 46% 74% at 50% 0%, rgba(255,185,93,0.38), transparent)",
+                "linear-gradient(to bottom, rgba(69,32,8,0.32), rgba(41,20,7,0.48))",
+                `url(${ART}/case.webp) ${-STUDIO_OPENING.left * w}vw ${-STUDIO_OPENING.top * CASE_H}vw / ${w}vw ${CASE_H}vw`,
+              ].join(", "),
+            }}>
+            <div
+              className='absolute inset-0 mix-blend-color'
+              style={{ background: guitar.color, opacity: 0.18, maskImage: LAMP_MASK }}
+            />
+          </div>
         )}
         <RoomLight lamp={lamp} shade={shade} />
       </Piece>
       <InnerSides o={o} shade={shade} />
-      <HungGuitar guitar={guitar} o={o} shade={shade} box={LOOK_GUITAR} />
+      <HungGuitar guitar={guitar} o={o} shade={shade} box={guitar.look ? LOOK_GUITAR : STUDIO_GUITAR} />
       <LightCone o={o} />
       <Glass o={o} lamp={lamp} />
-      <Piece
-        z={0.06}
-        w={w + LOOK_TRIM * 2}
-        h={CASE_H + LOOK_TRIM * 2}
-        style={{
-          border: `${LOOK_TRIM}vw solid #140e0a`,
-          boxShadow:
-            "inset 0 0 0 0.1vw rgba(201,162,88,0.22), 0 1.4vw 2.4vw rgba(0,0,0,0.55)",
-          filter: surface(1 - shade),
-        }}
-      />
+      <CaseTrim o={o} lamp={lamp} />
     </>
   );
 };
 
-/**
- * The player's own guitars on the studio's back wall, each in a display case
- * set into it — the case they chose for that bay of their Rig, or the studio's
- * own. Rendered beside the wall inside the room's preserve-3d space: the wall
- * itself is flattened by its filter, so nothing inside it could have depth.
- */
 export const StageWallCases = ({
   guitars,
   besideVideo = false,
@@ -559,7 +471,7 @@ export const StageWallCases = ({
         const spot = spots[i];
         const lamp = lampLightAt(spot);
         // A little shadow away from the lamp, enough to sit in the room, not so much the cases go dull.
-        const shade = 0.1 + 0.16 * (1 - lamp);
+        const shade = 0.06 + 0.1 * (1 - lamp);
         const x = -WALL_W / 2 + (spot / 100) * WALL_W;
         const y = WALL_TOP + CASE_MIDDLE * WALL_H;
         const scale = caseScale(guitar, besideVideo);
@@ -571,11 +483,7 @@ export const StageWallCases = ({
               transform: `translate3d(${x}vw, ${y}vw, ${WALL_Z}vw) scale3d(${scale}, ${scale}, ${scale})`,
               transformStyle: "preserve-3d",
             }}>
-            {guitar.look ? (
-              <LookCase guitar={guitar} lamp={lamp} shade={shade} />
-            ) : (
-              <StudioCase guitar={guitar} lamp={lamp} shade={shade} />
-            )}
+            <WallCase guitar={guitar} lamp={lamp} shade={shade} />
           </div>
         );
       })}
@@ -589,9 +497,7 @@ const openingOnWall = (
   spot: number,
   scale: number,
 ): Rect => {
-  const o = guitar.look
-    ? { x: 0, y: 0, w: CASE_H * LOOK_ASPECT, h: CASE_H }
-    : rectOf(STUDIO_OPENING, CASE_H * STUDIO_ASPECT, CASE_H);
+  const o = openingFor(guitar);
   return {
     w: o.w * scale,
     h: o.h * scale,

@@ -21,6 +21,7 @@ import {
   StatusBadge,
   useTimeAgo,
 } from "feature/feedbackBoard/components/FeedbackBits";
+import { FeedbackEditForm } from "feature/feedbackBoard/components/FeedbackEditForm";
 import {
   FeedbackEntryCard,
   FeedbackEventRow,
@@ -28,6 +29,7 @@ import {
 import { FeedbackLikeButton } from "feature/feedbackBoard/components/FeedbackLikeButton";
 import { FeedbackShareButton } from "feature/feedbackBoard/components/FeedbackShareButton";
 import {
+  FEEDBACK_BODY_MAX,
   FEEDBACK_COMMENT_MAX,
   FEEDBACK_DONE_REWARD_SINCE,
   FEEDBACK_DONE_REWARD_TOKENS,
@@ -132,6 +134,9 @@ const SidebarSection = ({
     <div className='mt-2.5'>{children}</div>
   </section>
 );
+
+/** What `editing` holds while the opening post is open for changes; comments go by their id. */
+const OPENING_POST = "opening-post";
 
 /**
  * Replies started and not sent, by thread. Beside the list another thread is
@@ -258,11 +263,12 @@ const ThreadBody = ({
   const { t } = useTranslation("feedback");
   const userAuth = useAppSelector(selectUserAuth);
   const timeAgo = useTimeAgo();
-  const { relabel, removeComment, removeThread } = useFeedbackThreadActions(
-    thread.number,
-  );
+  const { relabel, edit, editComment, removeComment, removeThread } =
+    useFeedbackThreadActions(thread.number);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+  // One thing open for changes at a time: the opening post or a comment's id.
+  const [editing, setEditing] = useState<string | null>(null);
 
   const participants = participantsOf(thread);
   const likes = feedbackLikes(thread);
@@ -315,6 +321,23 @@ const ThreadBody = ({
             createdAt={thread.createdAt}
             source='site'
             isThreadAuthor
+            editedAt={thread.editedAt}
+            onEdit={thread.canEdit ? () => setEditing(OPENING_POST) : undefined}
+            editor={
+              editing === OPENING_POST && (
+                <FeedbackEditForm
+                  title={thread.title}
+                  body={thread.body}
+                  bodyMax={FEEDBACK_BODY_MAX}
+                  saving={edit.isPending}
+                  onCancel={() => setEditing(null)}
+                  onSave={async (next) => {
+                    await edit.mutateAsync(next);
+                    setEditing(null);
+                  }}
+                />
+              )
+            }
             footer={
               thread.client && (
                 <span className='flex items-center gap-1.5 text-xs text-zinc-400'>
@@ -335,6 +358,32 @@ const ThreadBody = ({
                 source={entry.source}
                 isThreadAuthor={
                   !!entry.author.uid && entry.author.uid === thread.author.uid
+                }
+                editedAt={entry.editedAt}
+                onEdit={
+                  // Mirrors canEditFeedbackPost: your own, written on the site.
+                  entry.source === "site" &&
+                  !!userAuth &&
+                  entry.author.uid === userAuth
+                    ? () => setEditing(entry.id)
+                    : undefined
+                }
+                editor={
+                  editing === entry.id && (
+                    <FeedbackEditForm
+                      body={entry.body}
+                      bodyMax={FEEDBACK_COMMENT_MAX}
+                      saving={editComment.isPending}
+                      onCancel={() => setEditing(null)}
+                      onSave={async ({ body }) => {
+                        await editComment.mutateAsync({
+                          entryId: entry.id,
+                          body,
+                        });
+                        setEditing(null);
+                      }}
+                    />
+                  )
                 }
                 onDelete={
                   thread.canModerate ||
@@ -537,7 +586,13 @@ export const FeedbackThreadContent = ({
       skeleton={<ThreadSkeleton layout={layout} />}>
       {() =>
         thread && (
-          <ThreadBody thread={thread} layout={layout} onDeleted={onDeleted} />
+          // Keyed, so moving to another thread never carries an open edit along.
+          <ThreadBody
+            key={thread.number}
+            thread={thread}
+            layout={layout}
+            onDeleted={onDeleted}
+          />
         )
       }
     </LoadingSwap>

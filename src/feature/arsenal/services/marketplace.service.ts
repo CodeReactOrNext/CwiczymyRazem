@@ -1,11 +1,16 @@
 import axios from "axios";
 import { auth } from "utils/firebase/client/firebase.utils";
 
+import type { PartId, PartTier } from "../types/arsenal.types";
 import type {
   BuyItemResult,
+  CancelPartRequestResult,
+  CreatePartRequestResult,
+  FillPartRequestResult,
   ListItemResult,
   MarketplaceItemType,
   MarketplaceListing,
+  PartRequest,
 } from "../types/marketplace.types";
 
 async function getIdToken(): Promise<string> {
@@ -49,4 +54,52 @@ export const buyItem = async (listingId: string): Promise<BuyItemResult> => {
 export const cancelListing = async (listingId: string): Promise<void> => {
   const idToken = await getIdToken();
   await axios.post("/api/arsenal/marketplace/cancel-listing", { idToken, listingId });
+};
+
+// ─── Part requests ───────────────────────────────────────────────────────────
+
+export const fetchPartRequests = async (): Promise<PartRequest[]> => {
+  const idToken = await getIdToken();
+  const { data } = await axios.post<{ requests: PartRequest[] }>(
+    "/api/arsenal/marketplace/part-requests",
+    { idToken },
+  );
+  return data.requests;
+};
+
+export const createPartRequest = async (request: {
+  partId: PartId;
+  tier: PartTier;
+  qty: number;
+  price: number;
+}): Promise<CreatePartRequestResult> => {
+  const idToken = await getIdToken();
+  const { data } = await axios.post<CreatePartRequestResult>(
+    "/api/arsenal/marketplace/request-parts",
+    { idToken, ...request },
+  );
+  return data;
+};
+
+export const fillPartRequest = async (
+  requestId: string,
+  qty: number,
+): Promise<FillPartRequestResult> => {
+  const idToken = await getIdToken();
+  const { data } = await axios.post<FillPartRequestResult>(
+    "/api/arsenal/marketplace/fill-part-request",
+    { idToken, requestId, qty },
+  );
+  return data;
+};
+
+export const cancelPartRequest = async (
+  requestId: string,
+): Promise<CancelPartRequestResult> => {
+  const idToken = await getIdToken();
+  const { data } = await axios.post<CancelPartRequestResult>(
+    "/api/arsenal/marketplace/cancel-part-request",
+    { idToken, requestId },
+  );
+  return data;
 };

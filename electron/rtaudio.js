@@ -5,7 +5,7 @@
 // breaks duplex (input & output are separate devices on WASAPI) and makes device
 // ids inconsistent between the device picker and the amp. One instance keeps the
 // API and device-id space consistent, and guarantees only one stream is open.
-const { RtAudio, RtAudioApi } = require("audify");
+const { RtAudio, RtAudioApi } = require("./audify");
 
 let rt = null;
 

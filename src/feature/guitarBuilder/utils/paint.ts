@@ -494,3 +494,36 @@ export function paintBody(
   }
   return pixels;
 }
+
+export interface HeadPaintOptions {
+  width: number;
+  /** The head's average paint lightness (HeadPart.finishL). */
+  finishL: number;
+  finish: string | null;
+  top: TopTexture | null;
+  style?: FinishStyle;
+}
+
+/**
+ * A matching headstock: the body's colour, figure and paint style on a head
+ * whose face is plain paint (HeadPart.maps). A burst stays on the body — its
+ * maps put every head pixel far from the outline — and there is no guard or
+ * pickup up there.
+ */
+export function paintHead(
+  pixels: Uint8ClampedArray,
+  maps: Uint8ClampedArray,
+  options: HeadPaintOptions,
+) {
+  return paintBody(pixels, maps, {
+    width: options.width,
+    finish: options.finish,
+    top: options.top,
+    burst: false,
+    burstColor: null,
+    style: options.style,
+    pickguard: null,
+    finishL: options.finishL,
+    pickguardL: null,
+  });
+}

@@ -21,6 +21,7 @@ import { MetronomeGapTest } from "./MetronomeGapTest";
 import { MicHud } from "./MicHud";
 import { NoteHuntDetector } from "./NoteHuntDetector";
 import { OpenExercisePanel } from "./OpenExercisePanel";
+import { ScaleHuntPanel } from "./ScaleHuntPanel";
 import { SongPracticePanel } from "./SongPracticePanel";
 import { StrummingSection } from "./StrummingSection";
 import { TablatureSection } from "./TablatureSection";
@@ -111,6 +112,7 @@ interface ExerciseContentAreaProps {
   songSectionMapSlot?: React.ReactNode;
   /** Stage mode — see StageRoom. Only the tab stays; the card around it goes. */
   stage?: boolean;
+  stageHasCover?: boolean;
   /** The way into stage mode, where the session can offer it. */
   onEnterStage?: () => void;
   /** The alignment screen is open over the session. Playback continues — that
@@ -130,7 +132,6 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   activeExercise,
   rawGpFile,
   showAlphaTabScore,
-  onToggleAlphaTabScore,
   isAudioPlaying,
   startTime,
   effectiveBpm,
@@ -176,6 +177,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
   isVideoRun = false,
   songSectionMapSlot,
   stage = false,
+  stageHasCover = false,
   onEnterStage,
   obscured = false,
   startGate,
@@ -268,6 +270,18 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
             )}
           </div>
         </div>
+      ) : currentExercise.scaleHuntConfig ? (
+        <div className="relative flex w-full justify-center px-3 py-6 sm:px-5 sm:py-8">
+          {/* The phone view has its own copy; a hidden one would sound along. */}
+          {!suppressVideo && (
+            <ScaleHuntPanel
+              input={currentExercise.scaleHuntConfig.input}
+              isPlaying={isPlaying}
+              onStart={startTimer}
+              isMicEnabled={!!isMicEnabled}
+            />
+          )}
+        </div>
       ) : currentExercise.id === "metronome_gap_test" ? (
         <div className="p-4">
           <MetronomeGapTest isSessionRunning={isPlaying} onStartSession={startTimer} />
@@ -331,6 +345,7 @@ export const ExerciseContentArea = memo(function ExerciseContentArea({
         {!suppressTablature && <TablatureSection
           exerciseId={currentExercise.id}
           stage={stage}
+          stageHasCover={stageHasCover}
           onEnterStage={onEnterStage}
           activeTablature={activeTablature!}
           rawGpFile={rawGpFile}

@@ -24,6 +24,18 @@ Das Schwierigkeitslabel eines erzeugten Plans wird aus den tatsächlich gewählt
 
 <ClickPath steps="Üben|Auto-Plan" caption="Wähle eine Länge, drück Start, spiel." />
 
+## Von anderen Spielern geteilte Pläne
+
+Öffentliche Pläne anderer Spieler stehen im Tab Community als Rangliste, sodass die Pläne oben landen, zu denen die Leute wirklich zurückkommen.
+
+<ClickPath steps="Üben|Übungspläne|Community" caption="Suche nach Plan oder Autor, sortiere und öffne einen Plan, um vor dem Start zu sehen, was drinsteckt." />
+
+<Checklist items="Beliebt::Die meisten Durchläufe zuerst. Bei Gleichstand gewinnt der Plan, den mehr Leute geöffnet haben|Top bewertet::Daumen hoch und runter von Spielern, die den Plan gespielt haben. Ein Plan mit einer Handvoll Daumen hoch überholt keinen mit Hunderten, nur weil er neu ist|Neu::Die zuletzt geteilten Pläne zuerst, damit frische Pläne eine Chance bekommen" />
+
+Ein Durchlauf zählt, wenn jemand eine Session aus dem Plan beendet und dafür Punkte bekommt, einmal pro Spieler und Tag. Einen Plan zu öffnen zählt als Aufruf, ebenfalls einmal am Tag. Deine eigenen Durchläufe und Aufrufe zählen nie für deinen eigenen Plan.
+
+Nach einer Session aus dem Plan eines anderen fragt die Zusammenfassung, wie der Plan war: Daumen hoch oder runter. Du kannst es dir später in der Vorschau des Plans anders überlegen. Der Anteil der Daumen hoch erscheint, sobald ein Plan drei Bewertungen hat.
+
 ## Was in einer Übung steckt
 
 <Checklist items="Schwierigkeit und Kategorie::Damit sie gefiltert werden kann und deine Zeit richtig markiert wird|Eine geschätzte Länge::Die der Auto-Plan nutzt, um deine Session zu füllen|Anleitung und Tipps::Schritt für Schritt, geschrieben, um mit einer Gitarre in der Hand befolgt zu werden|Ein empfohlenes Tempo::Wo ein Metronom-Bereich sinnvoll ist|Verwandte Fähigkeiten::Was die Übung auf deinem Fähigkeiten-Bildschirm speist|Tab oder ein Backing Track::Wenn die Übung einen mitbringt" />
@@ -50,6 +62,6 @@ Gedämpfte Noten, das perkussive Kratzen, wenn die Greifhand nur auf den Saiten 
 
 ## Fragen, die Leute stellen
 
-<FaqList items="Muss ich eine Routine beenden, damit sie zählt?::Nein, was du tatsächlich gespielt hast, wird eingetragen. Beenden heißt nur, dass alles abgehakt ist|Kann ich einen fertigen Plan bearbeiten?::Nicht direkt, aber du kannst deine eigene Version mit den Übungen bauen, die dir gefallen|Ist eine Routine mehr Punkte wert als freies Üben?::Nein. Zeit ist Zeit. Einem Plan zu folgen lässt dich die Gewohnheit Übungsplan abhaken, die einen Punkt wert ist|Was passiert mit einer geteilten Übung, wenn ich sie wieder privat mache?::Sie verlässt die Community-Liste. Bewertungen und Fame, die du schon verdient hast, bleiben" />
+<FaqList items="Muss ich eine Routine beenden, damit sie zählt?::Nein, was du tatsächlich gespielt hast, wird eingetragen. Beenden heißt nur, dass alles abgehakt ist|Kann ich einen fertigen Plan bearbeiten?::Nicht direkt, aber du kannst deine eigene Version mit den Übungen bauen, die dir gefallen|Ist eine Routine mehr Punkte wert als freies Üben?::Nein. Zeit ist Zeit. Einem Plan zu folgen lässt dich die Gewohnheit Übungsplan abhaken, die einen Punkt wert ist|Was passiert mit einer geteilten Übung, wenn ich sie wieder privat mache?::Sie verlässt die Community-Liste. Bewertungen und Fame, die du schon verdient hast, bleiben|Kann ich einen Community-Plan bewerten, den ich nicht gespielt habe?::Nein. Die Daumen werden frei, sobald du eine Session aus dem Plan beendet hast, damit Bewertungen von Leuten kommen, die ihn ausprobiert haben" />
 
 <ReadNext links="Wege zu üben::/wiki/practice-modes-overview|Eine Übungssession eintragen::/wiki/practice-sessions-and-logging|Fähigkeiten & Erfolge::/wiki/skills-and-achievements" />

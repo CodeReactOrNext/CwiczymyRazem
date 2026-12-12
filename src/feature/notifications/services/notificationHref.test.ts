@@ -81,6 +81,9 @@ describe("notificationHref", () => {
     expect(notificationHref(notification({ type: "marketplace_sold" }))).toBe(
       "/arsenal?tab=market",
     );
+    expect(
+      notificationHref(notification({ type: "marketplace_request_filled" })),
+    ).toBe("/arsenal?tab=market&market=requests");
     expect(notificationHref(notification({ type: "exercise_thanked" }))).toBe(
       "/profile/skills?tab=community",
     );

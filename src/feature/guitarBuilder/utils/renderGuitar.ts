@@ -8,10 +8,11 @@ import {
 import type {
   BodyPart,
   GuitarBuild,
+  HeadPart,
   PlacedSticker,
 } from "../types/guitarBuilder.types";
 import { layoutGuitar } from "./layout";
-import { paintBody } from "./paint";
+import { paintBody, paintHead } from "./paint";
 import { applyStickers } from "./stickers";
 
 const images = new Map<string, Promise<HTMLImageElement>>();
@@ -102,6 +103,44 @@ async function paintedBody(body: BodyPart, build: GuitarBuild) {
   return { painted: paintedCache.pixels, base: bodyPixels, maps, surface };
 }
 
+/** Last painted headstock, for the same reason. */
+let paintedHeadCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+/** The head's own art, or — on a plain-painted head — the build's finish on it. */
+async function headSource(
+  head: HeadPart,
+  build: GuitarBuild,
+): Promise<CanvasImageSource> {
+  const { maps, finishL } = head;
+  if (!maps || finishL === undefined || !build.finish) {
+    return loadImage(head.src);
+  }
+  const key = JSON.stringify([head.key, build.finish, build.top, build.style]);
+  if (paintedHeadCache?.key === key) return paintedHeadCache.canvas;
+
+  const top = getTop(build.top);
+  const [headPixels, mapPixels, topPixels] = await Promise.all([
+    loadPixels(head.src),
+    loadPixels(maps),
+    top ? loadPixels(top.src) : Promise.resolve(null),
+  ]);
+  const pixels = new Uint8ClampedArray(headPixels);
+  paintHead(pixels, mapPixels, {
+    width: head.width,
+    finishL,
+    finish: build.finish,
+    top:
+      top && topPixels
+        ? { pixels: topPixels, size: top.size, depth: top.depth }
+        : null,
+    style: build.style,
+  });
+  const { canvas, ctx } = canvasOf(head.width, head.height);
+  ctx.putImageData(new ImageData(pixels, head.width, head.height), 0, 0);
+  paintedHeadCache = { key, canvas };
+  return canvas;
+}
+
 async function stickerLayer(body: BodyPart, stickers: PlacedSticker[]) {
   const arts = await Promise.all(
     stickers.map((sticker) => loadImage(getSticker(sticker.key).src)),
@@ -142,7 +181,7 @@ export async function renderGuitar(
     await Promise.all([
       paintedBody(body, build),
       loadImage(neck.src),
-      loadImage(head.src),
+      headSource(head, build),
       build.stickers.length ? stickerLayer(body, build.stickers) : null,
     ]);
   if (isStale()) return;

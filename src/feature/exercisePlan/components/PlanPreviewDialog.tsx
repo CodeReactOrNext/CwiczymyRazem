@@ -7,9 +7,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "assets/components/ui/dialog";
+import { localizedText } from "feature/exercisePlan/components/CommunityPlans/communityPlanFormat";
+import { CommunityPlanStats } from "feature/exercisePlan/components/CommunityPlans/CommunityPlanStats";
 import { useLocalizePlan } from "feature/exercisePlan/hooks/useLocalizedExercises";
 import type { ExercisePlan } from "feature/exercisePlan/types/exercise.types";
 import { formatBreak, getBreakAfter } from "feature/exercisePlan/utils/planBreaks";
+import { displayPlanTitle } from "feature/exercisePlan/utils/planTitle";
 import { useTranslation } from "hooks/useTranslation";
 import { Clock, Coffee, ListIcon,Music, Play } from "lucide-react";
 import { Fragment } from "react";
@@ -19,6 +22,11 @@ interface PlanPreviewDialogProps {
   onClose: () => void;
   onOpenPlan: (planId: string) => void;
   isLoading?: boolean;
+  /**
+   * A plan from the Community tab: its name as the list shows it, its author,
+   * and its plays, views and rating. Opening the preview counts as a view.
+   */
+  community?: boolean;
 }
 
 /**
@@ -30,11 +38,14 @@ export const PlanPreviewDialog = ({
   onClose,
   onOpenPlan,
   isLoading,
+  community = false,
 }: PlanPreviewDialogProps) => {
-  const { t } = useTranslation(["exercises", "common", "plans"]);
+  const { t } = useTranslation(["exercises", "common", "plans", "practice_hub"]);
   const localizePlan = useLocalizePlan();
 
   const shown = plan ? localizePlan(plan) : null;
+  const title = community && shown ? displayPlanTitle(localizedText(shown.title)) : shown?.title;
+  const author = community ? plan?.authorUsername : undefined;
   const totalDuration = plan
     ? Math.round(plan.exercises.reduce((acc, ex) => acc + ex.timeInMinutes, 0))
     : 0;
@@ -46,12 +57,18 @@ export const PlanPreviewDialog = ({
           <>
             <DialogHeader className='space-y-3 pr-10 text-left'>
               <p className='text-xs font-medium text-zinc-500'>
+                {author && (
+                  <>
+                    {t("practice_hub:community_plans.by", { name: author })}
+                    {" · "}
+                  </>
+                )}
                 {t(`exercises:categories.${plan.category}` as any)}
                 {" · "}
                 {t(`exercises:difficulty.${plan.difficulty}` as any)}
               </p>
               <DialogTitle className='text-xl font-bold leading-tight text-zinc-50'>
-                {shown?.title}
+                {title}
               </DialogTitle>
               <DialogDescription className='text-sm leading-relaxed text-zinc-400'>
                 {shown?.description}
@@ -67,6 +84,7 @@ export const PlanPreviewDialog = ({
                   {plan.exercises.length === 1 ? "exercise" : "exercises"}
                 </span>
               </div>
+              {community && <CommunityPlanStats plan={plan} />}
             </DialogHeader>
 
             <ol className='space-y-1.5'>

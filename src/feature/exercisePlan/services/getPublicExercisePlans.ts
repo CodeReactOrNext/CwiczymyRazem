@@ -2,10 +2,11 @@ import { logger } from "feature/logger/Logger";
 import { collection, doc, getDoc, getDocs, orderBy, query, where } from "firebase/firestore";
 import { db } from "utils/firebase/client/firebase.utils";
 
-import type { ExercisePlan } from "../types/exercise.types";
+import type { CommunityPlan } from "../types/planStats.types";
 import { EXERCISE_PLANS_COLLECTION } from "./constants";
 
-export const getPublicExercisePlans = async (): Promise<ExercisePlan[]> => {
+/** Published plans, newest first, with their community counters (`stats`) where they have any. */
+export const getPublicExercisePlans = async (): Promise<CommunityPlan[]> => {
   try {
     const q = query(
       collection(db, EXERCISE_PLANS_COLLECTION),
@@ -13,7 +14,7 @@ export const getPublicExercisePlans = async (): Promise<ExercisePlan[]> => {
       orderBy("createdAt", "desc")
     );
     const snap = await getDocs(q);
-    const plans = snap.docs.map(d => ({ id: d.id, ...d.data() } as ExercisePlan));
+    const plans = snap.docs.map(d => ({ id: d.id, ...d.data() } as CommunityPlan));
 
     // authorUsername/authorAvatar are only written when a plan is toggled public
     // from the UI (see MyPlans.handleTogglePublic) — older or manually-published

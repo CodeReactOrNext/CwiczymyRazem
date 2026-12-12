@@ -1,4 +1,7 @@
-import type { Exercise } from "feature/exercisePlan/types/exercise.types";
+import type {
+  Exercise,
+  ExercisePlan,
+} from "feature/exercisePlan/types/exercise.types";
 import { describe, expect, it } from "vitest";
 
 import { nextRoadmapStep } from "../hooks/usePlannerSources";
@@ -7,7 +10,9 @@ import {
   buildDayPlan,
   isItemDone,
   itemHref,
+  planMinutes,
   planToItems,
+  planToSlot,
 } from "./calendarItems";
 
 const exercise = (id: string): Exercise => ({
@@ -265,5 +270,98 @@ describe("buildDayPlan with a goal outside the catalog", () => {
       title: "My own drill",
       timeInMinutes: 8,
     });
+  });
+});
+
+describe("plan slots", () => {
+  const routine: ExercisePlan = {
+    id: "plan-1",
+    title: "Morning routine",
+    description: "",
+    difficulty: "medium",
+    category: "mixed",
+    userId: "u1",
+    image: null,
+    exercises: [
+      { ...exercise("ex1"), timeInMinutes: 5, breakAfter: 2 },
+      {
+        ...exercise("community-x"),
+        title: "My drill",
+        category: "creativity",
+        timeInMinutes: 3,
+      },
+      {
+        ...exercise("song-s1"),
+        timeInMinutes: 12,
+        songData: { songId: "s1", title: "T", artist: "A" },
+      },
+    ],
+  };
+  const PLANS = new Map([[routine.id, routine]]);
+
+  it("puts the whole routine on as one slot, breaks counted", () => {
+    expect(planMinutes(routine)).toBe(22);
+    expect(planToSlot(routine)).toMatchObject({
+      kind: "plan",
+      planId: "plan-1",
+      title: "Morning routine",
+      minutes: 22,
+      area: "songs",
+      auto: false,
+      done: false,
+    });
+  });
+
+  it("plays a routine on its own as the routine itself", () => {
+    const slot = planToSlot(routine);
+    expect(buildDayPlan("2026-12-12", [slot], CATALOG, new Set(), PLANS)).toBe(
+      routine,
+    );
+  });
+
+  it("brings the routine's own items into a day, after other slots", () => {
+    const plan = buildDayPlan(
+      "2026-12-12",
+      [item({ id: "a", exerciseId: "ex2" }), planToSlot(routine)],
+      CATALOG,
+      new Set(),
+      PLANS,
+    );
+    expect(plan?.exercises.map((entry) => entry.id)).toEqual([
+      "ex2",
+      "ex1",
+      "community-x",
+      "song-s1",
+    ]);
+    expect(plan?.exercises[1].breakAfter).toBe(2);
+  });
+
+  it("leaves out a routine that no longer exists", () => {
+    const gone = { ...planToSlot(routine), planId: "deleted" };
+    expect(buildDayPlan("2026-12-12", [gone], CATALOG, new Set(), PLANS)).toBe(
+      null,
+    );
+    expect(
+      buildDayPlan(
+        "2026-12-12",
+        [item({ exerciseId: "ex1" }), gone],
+        CATALOG,
+        new Set(),
+        PLANS,
+      )?.exercises.map((entry) => entry.id),
+    ).toEqual(["ex1"]);
+  });
+
+  it("counts as done only once ticked", () => {
+    const slot = planToSlot(routine);
+    expect(
+      isItemDone(slot, "2026-12-12", {
+        exercise: { ex1: new Date(2026, 11, 12, 9).getTime() },
+        song: {},
+        skill: {},
+        custom: {},
+      }),
+    ).toBe(false);
+    expect(isItemDone({ ...slot, done: true }, "2026-12-12", null)).toBe(true);
   });
 });

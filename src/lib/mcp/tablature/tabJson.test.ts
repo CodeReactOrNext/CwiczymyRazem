@@ -46,7 +46,9 @@ const playable = (measures: TablatureMeasure[]) =>
         slideIn: note.slideIn || null,
         slideOut: note.slideOut ? Math.min(note.slideOut, 2) : null,
         harmonic: note.harmonicType || null,
+        finger: note.finger ?? null,
       })),
+      ties: beat.ties ?? [],
     })),
   }));
 
@@ -188,6 +190,55 @@ describe("tabToMeasures", () => {
         beat: 3,
         message: expect.stringMatching(/^tuplet 4 isn't supported/),
       },
+    ]);
+  });
+
+  it("keeps a note's fingering", () => {
+    const { measures } = tabToMeasures({
+      measures: [{ beats: [{ duration: "whole", notes: [{ string: 6, fret: 5, finger: 1 }] }] }],
+    });
+    expect(measures[0].beats[0].notes[0]).toEqual({ string: 6, fret: 5, finger: 1 });
+    expect(measuresToTab(measures).measures[0].beats[0].notes).toEqual([{ string: 6, fret: 5, finger: 1 }]);
+  });
+
+  it("holds a tied note over the bar line instead of picking it again", () => {
+    const tab: TabJson = {
+      measures: [
+        { beats: [{ duration: "half", rest: true }, { duration: "half", notes: [{ string: 3, fret: 7 }] }] },
+        {
+          beats: [
+            { duration: "quarter", notes: [{ string: 3, fret: 7, tie: true }, { string: 1, fret: 0 }] },
+            { duration: "half", dots: 1, rest: true },
+          ],
+        },
+      ],
+    };
+    const { measures, validation } = checkTab(tab);
+    expect(validation.errors).toEqual([]);
+    expect(measures[1].beats[0]).toMatchObject({ notes: [{ string: 1, fret: 0 }], ties: [{ string: 3, fret: 7 }] });
+    expect(measuresToTab(measures).measures[1].beats[0].notes).toEqual([
+      { string: 1, fret: 0 },
+      { string: 3, fret: 7, tie: true },
+    ]);
+  });
+
+  it("says when a tie has nothing to hold, changes the fret, or carries techniques", () => {
+    const { validation } = checkTab({
+      timeSignature: "3/4",
+      measures: [
+        {
+          beats: [
+            { duration: "quarter", notes: [{ string: 3, fret: 5, tie: true }] },
+            { duration: "quarter", notes: [{ string: 2, fret: 5 }] },
+            { duration: "quarter", notes: [{ string: 2, fret: 7, tie: true, techniques: ["vibrato"] }] },
+          ],
+        },
+      ],
+    });
+    expect(validation.errors.map((e) => [e.beat, e.message.slice(0, 40)])).toEqual([
+      [3, "a tied note is held, not played — give i"],
+      [1, "tie on string 3 has nothing to hold — th"],
+      [3, "tie on string 2 holds fret 7, but fret 5"],
     ]);
   });
 

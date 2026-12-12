@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, render as rtlRender, renderHook, screen } from "@testing-library/react";
+import { TooltipProvider } from "assets/components/ui/tooltip";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { COLOSSUS } from "../data/colossus";
@@ -15,6 +17,9 @@ import { chordFightWith } from "../utils/fightFixtures";
 import { BossArena } from "./BossArena";
 import { BossDraft } from "./BossDraft";
 import { BossWebOverlay } from "./BossWebOverlay";
+
+/** Rendered as on the site: the app's tooltips need their provider (it sits in _app there). */
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: TooltipProvider });
 
 vi.mock("store/hooks", () => ({
   useAppSelector: () => undefined,
@@ -33,7 +38,7 @@ const tone = (noteKey: string, hit = true) => ({
 
 const renderArena = (fight: BossFightState) => {
   useBossFightStore.setState({ fight, draftOpen: false });
-  return render(<BossArena boss={COLOSSUS} record={EMPTY_RECORD} />);
+  return render(<BossArena boss={COLOSSUS} />);
 };
 
 describe("the colossus in the arena", () => {
@@ -43,8 +48,9 @@ describe("the colossus in the arena", () => {
     renderArena(chordFightWith());
     expect(screen.getByText("The Stone Colossus")).toBeTruthy();
     expect(screen.getByText(/BPM · half notes/)).toBeTruthy();
-    expect(screen.getByLabelText("Fists")).toBeTruthy();
+    // Its threats under its own names; its fists, every phase's, aren't one of them.
     expect(screen.getByLabelText("Quakes")).toBeTruthy();
+    expect(screen.queryByLabelText("Fists")).toBeNull();
   });
 
   it("calls a quake out a bar ahead, then counts its chords down", () => {
@@ -56,13 +62,18 @@ describe("the colossus in the arena", () => {
     expect(screen.getByText("Quake — play every chord clean · 8 left")).toBeTruthy();
   });
 
-  it("shows its weak change, and calls it when it is next", () => {
+  it("shows its weak change, and calls it — once, not twice — when it is next", () => {
     // No quake in this pass — a quake coming would be called out first.
     const units = dealUnits(["G", "C", "D"], 2, 4, []);
     const fight = chordFightWith(quiet, { units, weakChange: "C>D" });
-    renderArena(applyJudgement(fight, strum(1)));
+    renderArena(fight);
     expect(screen.getByText("C → D")).toBeTruthy();
+    expect(screen.queryByText(/^Weak change now/)).toBeNull();
+    cleanup();
+    renderArena(applyJudgement(fight, strum(1)));
     expect(screen.getByText("Weak change now: C → D — sword ×2")).toBeTruthy();
+    // The label under the threats steps aside while the alert calls it.
+    expect(screen.queryByText("C → D")).toBeNull();
   });
 });
 

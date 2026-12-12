@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import type { TakeLayout } from "../utils/cameraLayout";
-import { isTakeLayout } from "../utils/cameraLayout";
+import { DEFAULT_TAKE_LAYOUT, parseTakeLayout } from "../utils/cameraLayout";
 
 export type TakeStatus = "idle" | "starting" | "recording" | "saving";
 
@@ -42,8 +42,9 @@ interface TakeState {
   /** Its name — what its measurement is kept under, since a name outlives a device id. */
   cameraLabel: string;
   setCamera: (camera: { deviceId: string; label: string } | null) => void;
+  /** What goes in the picture with the camera, where, and the picture's shape. */
   layout: TakeLayout;
-  setLayout: (layout: TakeLayout) => void;
+  setLayout: (change: Partial<TakeLayout>) => void;
   /** Each camera's measurement, by name. */
   cameraSync: Record<string, CameraSync>;
   setCameraSync: (label: string, sync: CameraSync) => void;
@@ -113,8 +114,8 @@ export const useTakeStore = create<TakeState>()(
       cameraId: null,
       cameraLabel: "",
       setCamera: (camera) => set({ cameraId: camera?.deviceId ?? null, cameraLabel: camera?.label ?? "" }),
-      layout: "below",
-      setLayout: (layout) => set({ layout }),
+      layout: DEFAULT_TAKE_LAYOUT,
+      setLayout: (change) => set((state) => ({ layout: { ...state.layout, ...change } })),
       cameraSync: {},
       setCameraSync: (label, sync) =>
         set((state) => ({ cameraSync: { ...state.cameraSync, [label]: sync } })),
@@ -149,7 +150,7 @@ export const useTakeStore = create<TakeState>()(
           trimMs: clampTrim(stored.trimMs),
           cameraId,
           cameraLabel: cameraId && typeof stored.cameraLabel === "string" ? stored.cameraLabel : "",
-          layout: isTakeLayout(stored.layout) ? stored.layout : "below",
+          layout: parseTakeLayout(stored.layout) ?? DEFAULT_TAKE_LAYOUT,
           cameraSync: cleanCameraSync(stored.cameraSync),
         };
       },

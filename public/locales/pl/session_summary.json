@@ -114,5 +114,8 @@
     "streak_score_many": "{{count}} nut z rzędu, najwięcej · wynik {{score}}",
     "streak_score_other": "{{count}} nuty z rzędu, najwięcej · wynik {{score}}",
     "score_label": "Wynik"
+  },
+  "plan_rating": {
+    "heading": "Jak oceniasz ten plan?"
   }
 }

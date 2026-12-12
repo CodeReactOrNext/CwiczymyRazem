@@ -1,3 +1,4 @@
+import { PRESSABLE } from "assets/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -9,7 +10,7 @@ import { RewardSummary } from "components/Rewards/RewardSummary";
 import { PartIcon } from "feature/arsenal/components/Parts/PartIcon";
 import { useClaimScaleReward, useRewardLedger } from "hooks/useRewardLedger";
 import { useTranslation } from "hooks/useTranslation";
-import { Check, Gift } from "lucide-react";
+import { Check } from "lucide-react";
 
 import { boxRewardId, getBoxReward } from "../data/scaleTreeRewards";
 
@@ -20,8 +21,6 @@ interface BoxRewardBlockProps {
   /** How many of the row's shapes are cleared, and how many there are. */
   done: number;
   total: number;
-  /** The family's accent, so the block belongs to the row it closes. */
-  accentColor: string;
 }
 
 /**
@@ -42,7 +41,6 @@ export const BoxRewardBlock = ({
   position,
   done,
   total,
-  accentColor,
 }: BoxRewardBlockProps) => {
   const { t } = useTranslation("scale_tree");
   const reward = getBoxReward(scaleType, position);
@@ -75,72 +73,53 @@ export const BoxRewardBlock = ({
       className={cn(
         "relative flex h-[52px] w-[64px] shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg transition-colors sm:h-[68px] sm:w-[92px]",
         "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        // A finished box turns into a gold key, the same one Arsenal opens a
+        // case with: the one thing on the board that is asking to be pressed.
         canClaim
-          ? "cursor-pointer bg-zinc-800/70 hover:bg-zinc-700/70"
-          : "cursor-default bg-zinc-900/50",
+          ? cn(PRESSABLE, "cursor-pointer border-b-black/30 bg-amber-400 text-zinc-950 hover:bg-amber-300")
+          : "cursor-default bg-zinc-900/60",
         isPending && "cursor-wait opacity-70",
       )}>
-      {/* The row's accent, washed up from the bottom edge — only on the block
-          that is actually ready, so a finished row reads down the whole grid. */}
-      {canClaim && (
-        <span
-          aria-hidden
-          className='pointer-events-none absolute inset-0'
-          style={{
-            background: `radial-gradient(100% 80% at 50% 100%, ${accentColor}33 0%, transparent 75%)`,
-          }}
-        />
-      )}
-
-      {/* The box that finishes the tree is the only one carrying a free case,
-          and it says so from the first visit — locked or not. It is the thing
-          at the top of the ladder, and a ladder is climbed towards something
-          visible. */}
-      {holdsFreeCase && !isClaimed && (
-        <FreeCaseIcon
-          size={14}
-          className={cn(
-            "absolute right-1.5 top-1.5",
-            !canClaim && "opacity-40",
-          )}
-        />
-      )}
-
       {isClaimed ? (
         <Check
           size={20}
           className='relative text-emerald-400'
           strokeWidth={2.5}
         />
-      ) : canClaim ? (
+      ) : (
         <>
-          <Gift
-            size={18}
-            strokeWidth={2.5}
-            className='relative'
-            style={{ color: accentColor }}
-          />
-          <span className='relative flex items-center gap-1 text-[11px] font-bold tabular-nums leading-none text-amber-400'>
+          {canClaim && (
+            <span className='text-[13px] font-extrabold leading-none'>
+              {t("reward.collect_short")}
+            </span>
+          )}
+          {/* The stake, on every rung from the first visit: what this box pays,
+              and on the box that finishes the tree its free case, in full
+              colour. A ladder is climbed towards something visible. */}
+          <span
+            className={cn(
+              "relative flex items-center gap-1 text-[11px] font-bold tabular-nums leading-none",
+              canClaim ? "text-zinc-950/70" : "text-zinc-300",
+            )}>
             <img
               src='/images/tokens/coin.png'
               alt=''
               className='h-3 w-3 object-contain'
             />
             {reward.fame}
-            {part && (
-              <>
+            {canClaim && part && (
+              <span className='hidden items-center gap-1 sm:flex'>
                 <PartIcon partId={part.partId} size={12} className='ml-0.5' />
                 {part.qty}
-              </>
+              </span>
             )}
+            {holdsFreeCase && <FreeCaseIcon size={14} className='ml-0.5' />}
           </span>
-        </>
-      ) : (
-        <>
-          <Gift size={16} className='relative text-zinc-600' strokeWidth={2} />
-          <span className='relative text-[11px] font-semibold tabular-nums leading-none text-zinc-500'>
-            {done}/{total}
-          </span>
+          {!canClaim && (
+            <span className='relative text-[11px] font-semibold tabular-nums leading-none text-zinc-400'>
+              {done}/{total}
+            </span>
+          )}
         </>
       )}
     </button>

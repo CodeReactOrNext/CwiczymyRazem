@@ -20,7 +20,7 @@ import type { PhasePlan } from "../utils/phaseGenerator";
 
 interface UseBossFightOptions {
   boss: BossDefinition;
-  /** The player's record so far — shown in the arena, beaten or not at the end. */
+  /** The player's record so far — beaten or not at the end. */
   record: BossRecord;
   difficulty: BossDifficulty;
   /** The savepoint the run starts at, 1-based. */
@@ -102,8 +102,8 @@ export const useBossFight = ({ boss, record, difficulty, startPhase, onRunEnd }:
       // The changeling is soloed over: its band comps instead of riffing.
       score: boss.drill === "changes" ? "changes" : "battle",
       enraged,
-      arena: <BossArena boss={boss} record={record} />,
-      compactArena: <BossArena boss={boss} record={record} compact />,
+      arena: <BossArena boss={boss} />,
+      compactArena: <BossArena boss={boss} compact />,
       onNoteJudged: judge,
       onAudioClock: bossCuePlayer.setClock,
       // The changeling has no notes to match: it hears the solo itself.

@@ -195,6 +195,16 @@
     "permanent": true
   },
   {
+    "source": "/exercises/scale-note-hunt",
+    "destination": "/guitar-scale-practice-routine",
+    "permanent": true
+  },
+  {
+    "source": "/exercises/scale-note-hunt-mic",
+    "destination": "/guitar-scale-practice-routine",
+    "permanent": true
+  },
+  {
     "source": "/exercises/fretboard-region-hunt",
     "destination": "/guitar-scale-practice-routine",
     "permanent": true

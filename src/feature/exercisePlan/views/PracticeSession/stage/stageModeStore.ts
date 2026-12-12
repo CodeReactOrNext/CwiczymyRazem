@@ -38,48 +38,53 @@ export const useStageModeStore = create<StageModeStore>((set) => ({
   setToStart: (toStart) => set({ toStart }),
 }));
 
-/** The stage tab is cut to the screen's width, not to the page: a share of it… */
-const TAB_SHARE = 0.2;
-/** …and more of it where the window is tall enough to keep the wall over the glass in sight. */
-const TAB_SHARE_TALL = 0.225;
-/** A tab this much of the window's height still leaves the guitars' cases whole. */
-const TAB_HEIGHT_SHARE = 0.4;
+const VIDEO_TAB_SHARE = 0.2;
 export const STAGE_TAB_MIN_PX = 220;
-/** Its most, before the floor is added. */
-export const STAGE_TAB_MAX_PX = 500;
+/** Limit the board on ultrawide displays. */
+export const STAGE_TAB_MAX_PX = 440;
 /** Over the tab of a session that plays to a video, the room is the video's. */
 export const STAGE_VIDEO_TAB_MAX_PX = 440;
 
 /** Under the board, on the glass: the strip the room's keys come up in. */
-export const STAGE_GLASS_BOTTOM_PX = 48;
-/** The floor the glass once stood off, as a share of the window's height… */
-const FLOOR_SHARE = 0.08;
-/** …and what of it the keys' strip keeps. The rest is the board's, so the glass's top stays where it was. */
-const FLOOR_KEPT_PX = 44;
+export const STAGE_GLASS_BOTTOM_PX = 64;
 
-const clampTab = (height: number, max: number) => Math.round(Math.min(max, Math.max(STAGE_TAB_MIN_PX, height)));
+const clampTab = (height: number, max: number) =>
+  Math.round(Math.min(max, Math.max(STAGE_TAB_MIN_PX, height)));
 
 export const stageTabHeight = (windowWidth: number, windowHeight: number) =>
-  clampTab(
-    Math.max(windowWidth * TAB_SHARE, Math.min(windowWidth * TAB_SHARE_TALL, windowHeight * TAB_HEIGHT_SHARE)),
-    STAGE_TAB_MAX_PX,
-  ) + Math.max(0, Math.round(windowHeight * FLOOR_SHARE) - FLOOR_KEPT_PX);
+  clampTab(Math.min(windowWidth * 0.18, windowHeight * 0.33), STAGE_TAB_MAX_PX);
 
 /** The tallest the board gets under a video. */
-export const stageVideoTabHeight = (windowWidth: number) => clampTab(windowWidth * TAB_SHARE, STAGE_VIDEO_TAB_MAX_PX);
+export const stageVideoTabHeight = (windowWidth: number) =>
+  clampTab(windowWidth * VIDEO_TAB_SHARE, STAGE_VIDEO_TAB_MAX_PX);
 
-/** Height of the board on the stage; follows the window. */
-export function useStageTabHeight(enabled: boolean): number {
-  const [height, setHeight] = useState(() =>
-    typeof window === "undefined" ? STAGE_TAB_MIN_PX : stageTabHeight(window.innerWidth, window.innerHeight),
+/** The score over the glass, its margin included (StageScore). */
+export const stageScoreSpace = (height: number) => ({
+  height: Math.min(186, Math.max(90, height * 0.16)),
+  gap: Math.max(12, Math.min(height * 0.135, height - 520)),
+});
+
+function measureStage() {
+  const height = typeof window === "undefined" ? 0 : window.innerHeight;
+  const width = typeof window === "undefined" ? 0 : window.innerWidth;
+  const tab = stageTabHeight(width, height);
+  const score = stageScoreSpace(height);
+  // Without a cover, centre the score between the guitar cases.
+  const centeredGap = Math.max(
+    score.gap,
+    height * 0.7 - tab - STAGE_GLASS_BOTTOM_PX - 20 - score.height / 2,
   );
+  return { tab, score: { ...score, centeredGap } };
+}
+
+export function useStageLayout(enabled: boolean) {
+  const [layout, setLayout] = useState(measureStage);
   useEffect(() => {
     if (!enabled) return undefined;
-    const measure = () => setHeight(stageTabHeight(window.innerWidth, window.innerHeight));
+    const measure = () => setLayout(measureStage());
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [enabled]);
-  return height;
+  return layout;
 }
-

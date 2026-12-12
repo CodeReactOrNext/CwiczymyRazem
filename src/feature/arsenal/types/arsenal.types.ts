@@ -11,6 +11,7 @@ export type EffectType =
   | "Overdrive"
   | "Distortion"
   | "Delay"
+  | "Looper"
   | "Reverb"
   | "Chorus"
   | "Wah"
@@ -221,20 +222,6 @@ type ProductionCountry =
   | "UK"
   | "Canada"
   | "Sweden";
-
-const PRODUCTION_COUNTRIES: ProductionCountry[] = [
-  "USA",
-  "Japan",
-  "Korea",
-  "China",
-  "Mexico",
-  "Indonesia",
-  "Czech Republic",
-  "Germany",
-  "UK",
-  "Canada",
-  "Sweden",
-];
 
 /**
  * The bridge the model was built with — the most restrictive fact about a guitar.

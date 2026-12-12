@@ -1,5 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
-import type { BendPoint,TablatureBeat, TablatureMeasure, TablatureNote } from 'feature/exercisePlan/types/exercise.types';
+import type { BendPoint,TablatureBeat, TablatureMeasure, TablatureNote, TiedNote } from 'feature/exercisePlan/types/exercise.types';
+import { isFretFinger } from 'feature/exercisePlan/utils/importedTabNote';
+import { isRestBeat } from 'feature/exercisePlan/utils/tabTies';
 
 interface GpTrack {
   name: string;
@@ -304,12 +306,19 @@ export const parseGpFile = async (file: File): Promise<ParsedGp> => {
             else if (altBeat.dots === 2) durationInQuarterNotes *= 1.75;
           }
 
-          // ── Skip tied-note destinations — they extend the previous note,
-          //    not create a new one.  The beat itself still occupies time (below).
           // ── Skip rests — no audible/visual content.
-          const isRestBeat = altBeat.isRest === true;
+          const isRestAltBeat = altBeat.isRest === true;
+          const stringCount = staff.stringCount || 6;
+          const altNotes: any[] = isRestAltBeat ? [] : (altBeat.notes || []);
 
-          const notes: TablatureNote[] = isRestBeat ? [] : (altBeat.notes || [])
+          // ── Tied-note destinations extend the note before them instead of
+          //    being picked again: they go to the beat's ties, which nothing
+          //    scores. AlphaTab gives a destination its origin's fret.
+          const ties: TiedNote[] = altNotes
+            .filter((altNote: any) => altNote.isTieDestination && typeof altNote.fret === 'number')
+            .map((altNote: any) => ({ string: stringCount - altNote.string + 1, fret: altNote.fret }));
+
+          const notes: TablatureNote[] = altNotes
             .filter((altNote: any) => !altNote.isTieDestination)
             .map((altNote: any) => {
             // ── Bend curve — full point-by-point automation ───────────────
@@ -336,7 +345,6 @@ export const parseGpFile = async (file: File): Promise<ParsedGp> => {
               else if (altNote.fret < altNote.hammerPullOrigin.fret) isPullOff = true;
             }
 
-            const stringCount = staff.stringCount || 6;
             const mappedString = stringCount - altNote.string + 1;
 
             // For vocals: note.value holds the direct MIDI pitch (standard notation track)
@@ -418,6 +426,9 @@ export const parseGpFile = async (file: File): Promise<ParsedGp> => {
               harmonicType: typeof altNote.harmonicType === 'number' ? altNote.harmonicType : 0,
               slideIn:      typeof altNote.slideInType  === 'number' ? altNote.slideInType  : 0,
               slideOut:     typeof altNote.slideOutType === 'number' ? altNote.slideOutType : 0,
+              // Fretting-hand finger, as AlphaTab's Fingers enum numbers them:
+              // 1 = index … 4 = little finger. The thumb (0) and "none" stay off.
+              ...(isFretFinger(altNote.leftHandFinger) ? { finger: altNote.leftHandFinger } : {}),
             };
           }); // end .map — closes filter().map() chain started above
 
@@ -431,6 +442,7 @@ export const parseGpFile = async (file: File): Promise<ParsedGp> => {
             duration: durationInQuarterNotes,
             chordName: altBeat.chord?.name || (altBeat.chordId ? "Chord" : undefined),
             ...(pickStroke ? { pickStroke } : {}),
+            ...(ties.length > 0 ? { ties } : {}),
           });
         });
       }
@@ -445,7 +457,8 @@ export const parseGpFile = async (file: File): Promise<ParsedGp> => {
         beats.push({ notes: [], duration: expectedMeasureDuration });
       } else {
         const parsedTotal = beats.reduce((s, b) => s + b.duration, 0);
-        const allRests    = beats.every(b => b.notes.length === 0);
+        // A bar that only holds a note over from the one before isn't silent.
+        const allRests    = beats.every(isRestBeat);
         if (parsedTotal < expectedMeasureDuration * 0.1 || allRests) {
           // Either near-zero total (bad parse) or all rests — use full-measure rest
           beats.length = 0;

@@ -44,6 +44,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAppSelector } from "store/hooks";
 import type { Instrument } from "utils/audio/tunings";
+import { FILE_TUNING_ID, getFileTuning } from "utils/audio/tunings";
 
 interface CreateCustomExerciseDialogProps {
   open: boolean;
@@ -90,6 +91,8 @@ export const CreateCustomExerciseDialog = ({
   const [gpTablature, setGpTablature] = useState<TablatureMeasure[] | null>(null);
   const [gpBackingTracks, setGpBackingTracks] = useState<BackingTrack[] | null>(null);
   const [gpInstrument, setGpInstrument] = useState<Instrument>("guitar");
+  // The preset the tab is written in (read from the file) — null for standard or a tuning no preset covers.
+  const [gpTuningId, setGpTuningId] = useState<string | null>(null);
   const [gpFileName, setGpFileName] = useState<string | null>(null);
   const [gpRawFile, setGpRawFile] = useState<File | null>(null);
   const [gpFileCleared, setGpFileCleared] = useState(false);
@@ -128,6 +131,7 @@ export const CreateCustomExerciseDialog = ({
         }
 
         setGpFileCleared(false);
+        setGpTuningId(initialData.tuningId ?? null);
         if (initialData.gpFileUrl) {
           setGpFileName("(uploaded GP file)");
           setGpTablature(null);
@@ -155,10 +159,13 @@ export const CreateCustomExerciseDialog = ({
     trackName: string,
     backingTracks: BackingTrack[],
     rawFile: File,
-    instrument: Instrument
+    instrument: Instrument,
+    openStringMidi?: number[]
   ) => {
+    const fileTuning = getFileTuning(openStringMidi, instrument);
     setGpTablature(measures);
     setGpInstrument(instrument);
+    setGpTuningId(fileTuning && fileTuning.id !== FILE_TUNING_ID ? fileTuning.id : null);
     setGpBackingTracks(backingTracks);
     setGpFileName(fileName);
     setGpRawFile(rawFile);
@@ -182,6 +189,7 @@ export const CreateCustomExerciseDialog = ({
     setGpBackingTracks(null);
     setGpFileName(null);
     setGpRawFile(null);
+    setGpTuningId(null);
     setGpFileCleared(true);
   };
 
@@ -265,6 +273,7 @@ export const CreateCustomExerciseDialog = ({
       ...(!hasGpFile && gpTablature && { tablature: gpTablature }),
       ...(!hasGpFile && gpBackingTracks && gpBackingTracks.length > 0 && { backingTracks: gpBackingTracks }),
       ...(!hasGpFile && gpTablature && gpInstrument === "bass" && { instrument: gpInstrument }),
+      ...((gpTablature || hasGpFile) && gpTuningId && { tuningId: gpTuningId }),
       ...(effectiveGpFileUrl && { gpFileUrl: effectiveGpFileUrl }),
     };
 
@@ -286,6 +295,7 @@ export const CreateCustomExerciseDialog = ({
         ...(newExercise.gpFileUrl && { gpFileUrl: newExercise.gpFileUrl }),
         ...(newExercise.backingTracks && { backingTracks: newExercise.backingTracks }),
         ...(newExercise.instrument && { instrument: newExercise.instrument }),
+        ...(newExercise.tuningId && { tuningId: newExercise.tuningId }),
         // Always private — the plan creator is not a publishing flow. The user
         // can publish it later from My Exercises.
         isPublic: false,
@@ -345,6 +355,7 @@ export const CreateCustomExerciseDialog = ({
       setGpBackingTracks(null);
       setGpFileName(null);
       setGpRawFile(null);
+      setGpTuningId(null);
       setGpFileCleared(false);
   };
 

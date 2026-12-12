@@ -204,7 +204,7 @@
     "custom_submit": "Add to this day",
     "custom_added": "Added {{title}}",
     "length_minutes": "Length (min)",
-    "routine_hint": "Each item keeps the length it has in the routine.",
+    "routine_hint": "The routine goes on as one slot. Play runs it as it is, breaks included, and ticks it off when you finish.",
     "routine_summary_one": "{{count}} item · {{time}}",
     "routine_summary_other": "{{count}} items · {{time}}",
     "routine_added": "Added {{title}}",

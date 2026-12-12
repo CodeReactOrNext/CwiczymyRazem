@@ -1,4 +1,5 @@
 import type { CourseSessionPayload } from "feature/courses/utils/courseSession";
+import type { CommunityPlanPrompt } from "feature/exercisePlan/types/planStats.types";
 import type { SongArrangement } from "feature/songs/types/songs.type";
 
 export type HabbitsType =
@@ -105,4 +106,6 @@ export interface ReportDataInterface {
   skillRewardSkillId?: string; // Legacy support or new usage? keeping for now just in case
   skillRewardAmount?: number; // Legacy support or new usage? keeping for now just in case
   skillPointsGained?: Record<string, number>;
+  /** The session was someone else's community plan: the summary asks for a rating. */
+  communityPlan?: CommunityPlanPrompt;
 }

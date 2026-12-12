@@ -36,6 +36,10 @@ export interface HuntPrompt {
   /** Interval drills that place the root for the player: the cell it sits on
    *  (string 1 = high e). The player then only clicks the interval above it. */
   anchor?: { string: number; fret: number };
+  /** Interval drills answered on the guitar: the root's cells inside the
+   *  round's window (string 1 = high e), marked on the neck so the player
+   *  starts from a root. The answer's cells are never given. */
+  rootCells?: { string: number; fret: number }[];
 }
 
 export interface BendPoint {
@@ -85,6 +89,13 @@ export interface TablatureNote {
 /** Picking direction marked above the tab: "down" = ⊓ (downstroke), "up" = ⋁ (upstroke). */
 export type PickStroke = "down" | "up";
 
+/** A string still ringing from the beat before — a note held on with a tie,
+ *  often over a bar line. `fret` is the held note's own. */
+export interface TiedNote {
+  string: number;
+  fret: number;
+}
+
 export interface TablatureBeat {
   notes: TablatureNote[];
   duration: number; // 1 = quarter note, 0.5 = eighth note
@@ -94,6 +105,12 @@ export interface TablatureBeat {
    *  Rendered above the staff in both the flat tab and the standard notation
    *  (alphaTex `{sd}` / `{su}`). Omitted = no marking. */
   pickStroke?: PickStroke;
+  /** Notes held on from the beat before (utils/tabTies). Kept out of `notes` on
+   *  purpose: nothing is picked here, so scoring, detection and the backing —
+   *  everything that reads `notes` as attacks — must not see them. The board
+   *  draws them, the playback rings the held note on, the notation ties it.
+   *  A beat with ties and no notes is not a rest. */
+  ties?: TiedNote[];
 }
 
 export interface TablatureMeasure {
@@ -312,6 +329,15 @@ export interface Exercise {
      *  so a round is one click, the interval. Without it the player picks the
      *  root first. */
     rootGiven?: boolean;
+    /** "interval" only: the round's frets are shown as a place to look, but the
+     *  answer counts in any octave the guitar has. Without it only an octave the
+     *  lit frets hold counts. */
+    anyOctave?: boolean;
+    /** "interval" only: a stricter answer than the shared detection takes — the
+     *  note has to be played in the round (its own attack, or legato on a
+     *  ringing string), hold ~150 ms and sit within ±40 cents. See useNoteHunt
+     *  (isFreshAnswer, STRICT_*). */
+    strictAnswer?: boolean;
   };
   /** Restricts which strings (1-6, 1 = high e) are in play. Omitted = all 6.
    *  Combined with customGoalRegion's fret window to compute the exact set of
@@ -339,6 +365,10 @@ export interface Exercise {
    *  in customGoal for detection. Re-rolled alongside customGoal. */
   customGoalPrompt?: HuntPrompt;
   riddleConfig?: ExerciseRiddleConfig;
+  /** Scale Note Hunt: the player picks a scale box under the neck and finds
+   *  every note of it, clicking the diagram or playing into the mic. No tab, no
+   *  tempo. See ScaleHuntPanel / feature/exercisePlan/logic/scaleHunt. */
+  scaleHuntConfig?: { input: "click" | "mic" };
   /** Turns the exercise into one of the click-to-answer listening quizzes
    *  (chord quality, progression, tuning by ear, scale/mode). The panel plays
    *  the question and grades the answer itself — no mic, no tablature.

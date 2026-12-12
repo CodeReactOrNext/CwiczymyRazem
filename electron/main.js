@@ -31,6 +31,7 @@ const vstScanner = require("./vst/vstScanner");
 const backingTrackStore = require("./backingTrackStore");
 const gpFileStore = require("./gpFileStore");
 const courseStore = require("./courseStore");
+const tabFolderStore = require("./tabFolderStore");
 const courseProtocol = require("./courseProtocol");
 const { createTakeRecorder } = require("./takeRecorder");
 const { requireMicrophoneAccess } = require("./macPermissions");
@@ -804,6 +805,39 @@ ipcMain.handle("courses:open-file", async (_e, id, fileId) => {
   if (!filePath) return false;
   await shell.openPath(filePath);
   return true;
+});
+
+// ── Tab folders (Guitar Pro folders on this computer — see tabFolderStore.js) ─
+// Read in place: linking a folder copies nothing, and the page names tabs by id.
+ipcMain.handle("tab-folders:pick-folder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Select a folder of tabs",
+    properties: ["openDirectory"],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return tabFolderStore.scanFolder(result.filePaths[0]);
+});
+ipcMain.handle("tab-folders:add-scanned", (_e, scanId) => tabFolderStore.addScanned(scanId));
+ipcMain.handle("tab-folders:list", () => tabFolderStore.listAll());
+ipcMain.handle("tab-folders:remove", (_e, id) => tabFolderStore.removeFolder(id));
+ipcMain.handle("tab-folders:find-file", (_e, fileId) => tabFolderStore.findFile(fileId));
+ipcMain.handle("tab-folders:read-file", (_e, fileId) => tabFolderStore.readFile(fileId));
+// "Open in Guitar Pro": the system's own app for the file, to edit it there.
+ipcMain.handle("tab-folders:open-file", async (_e, fileId) => {
+  const filePath = tabFolderStore.resolveFile(fileId);
+  if (!filePath) return false;
+  return (await shell.openPath(filePath)) === "";
+});
+ipcMain.handle("tab-folders:show-file", (_e, fileId) => {
+  const filePath = tabFolderStore.resolveFile(fileId);
+  if (!filePath) return false;
+  shell.showItemInFolder(filePath);
+  return true;
+});
+ipcMain.handle("tab-folders:show-folder", async (_e, id) => {
+  const rootPath = tabFolderStore.rootPathOf(id);
+  if (!rootPath) return false;
+  return (await shell.openPath(rootPath)) === "";
 });
 
 // ── Tray / dock integration ──────────────────────────────────────────────────

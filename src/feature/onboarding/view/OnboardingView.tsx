@@ -1,8 +1,4 @@
-import {
-  Button,
-  buttonVariants,
-  PRESSABLE_KEY,
-} from "assets/components/ui/button";
+import { Button, buttonVariants, PRESSABLE } from "assets/components/ui/button";
 import { cn } from "assets/lib/utils";
 import { type KostekMood, KostekSays } from "components/Mascot/Kostek";
 import { addPlayerJoinedLog } from "feature/logs/services/addPlayerJoinedLog.service";
@@ -15,6 +11,7 @@ import {
   ArrowRight,
   Check,
   Guitar,
+  Loader2,
   MousePointerClick,
 } from "lucide-react";
 import Image from "next/image";
@@ -71,11 +68,19 @@ const STEP_MOOD: Record<OnboardingStep, KostekMood> = {
 /** How long a picked answer stays green before the next question comes in. */
 const PICK_MS = 350;
 
+/**
+ * The longest the last answer waits for its save before the page moves on.
+ * A Firestore write settles only when the server confirms it, so with no
+ * signal it never does; it still lands once the phone is back online.
+ */
+const SAVE_WAIT_MS = 2000;
+
 const FIRST_CHOICES: OnboardingPlayChoice[] = ["play", "hunt", "browse"];
 
 /**
  * One thick bar for the three questions, the same as the goal bar on the
- * session summary: emerald, with the white highlight along its top.
+ * session summary: emerald, with the white highlight along its top. It counts
+ * answers, not questions: empty on the first one, and the last pick fills it.
  */
 const ProgressBar = ({ value, label }: { value: number; label: string }) => {
   const percent = (value / STEPS.length) * 100;
@@ -83,7 +88,7 @@ const ProgressBar = ({ value, label }: { value: number; label: string }) => {
     <div
       role='progressbar'
       aria-label={label}
-      aria-valuemin={1}
+      aria-valuemin={0}
       aria-valuemax={STEPS.length}
       aria-valuenow={value}
       className='relative h-3.5 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-800'>
@@ -103,19 +108,25 @@ const ProgressBar = ({ value, label }: { value: number; label: string }) => {
 
 /** The number key that picks an answer; only where there is a keyboard. */
 const ShortcutKey = ({ children }: { children: ReactNode }) => (
-  <kbd className='hidden h-6 min-w-6 place-items-center rounded-md border-b-2 border-black bg-zinc-800 px-1.5 font-sans text-xs font-semibold text-zinc-400 lg:grid'>
+  <kbd className='hidden h-6 min-w-6 place-items-center rounded border-b-2 border-black/40 bg-zinc-700 px-1.5 font-sans text-xs font-semibold text-zinc-300 lg:grid'>
     {children}
   </kbd>
 );
 
 /**
  * Every answer is a key: a face, the lip, and a press. Picked, it turns green
- * with a tick for a moment before the next question; the others fade.
+ * with a tick for a moment before the next question; the others fade. One
+ * that opens a page swaps the tick for a spinner while that page loads.
+ *
+ * The ghost key's face and lip, with the face painted under the lip, so the
+ * lip sits between face and page. PRESSABLE_KEY's lip is black/30 over the
+ * page itself, which on this near-black page is no lip at all.
  */
 const AnswerKey = ({
   picked,
   dimmed,
   disabled,
+  loading = false,
   shortcut,
   onClick,
   className,
@@ -125,6 +136,8 @@ const AnswerKey = ({
   picked: boolean;
   dimmed: boolean;
   disabled: boolean;
+  /** The picked answer's page is on its way: a spinner in place of the tick. */
+  loading?: boolean;
   shortcut?: number;
   onClick: () => void;
   className?: string;
@@ -138,9 +151,9 @@ const AnswerKey = ({
     onClick={onClick}
     data-picked={picked}
     className={cn(
-      PRESSABLE_KEY,
-      "group relative flex rounded-lg text-left font-normal transition-[background-color,opacity] duration-fast disabled:cursor-default",
-      picked ? "bg-emerald-500/15" : "bg-zinc-900 enabled:hover:bg-zinc-800/80",
+      PRESSABLE,
+      "group relative flex rounded-lg border-b-black/25 text-left font-normal transition-[background-color,opacity] duration-fast disabled:cursor-default",
+      picked ? "bg-emerald-500/15" : "bg-zinc-800/60 enabled:hover:bg-zinc-800",
       dimmed && "opacity-40",
       FOCUS_RING,
       className,
@@ -148,7 +161,11 @@ const AnswerKey = ({
     <span className={cn("absolute right-3 top-3 z-10 flex", cornerClassName)}>
       {picked ? (
         <span className='grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-zinc-950'>
-          <Check className='h-3.5 w-3.5' strokeWidth={3.5} />
+          {loading ? (
+            <Loader2 className='h-3.5 w-3.5 animate-spin' strokeWidth={3} />
+          ) : (
+            <Check className='h-3.5 w-3.5' strokeWidth={3.5} />
+          )}
         </span>
       ) : (
         shortcut !== undefined && <ShortcutKey>{shortcut}</ShortcutKey>
@@ -212,6 +229,8 @@ const OnboardingView = () => {
   const [dailyGoal, setDailyGoal] = useState<number | null>(null);
   // The answer showing green before the next question, or the one being opened.
   const [picked, setPicked] = useState<string | null>(null);
+  // The last answer is saved and its page is loading.
+  const [opening, setOpening] = useState(false);
   // Where the player came from (?from=signup / google_signup), read once.
   const source = parseOnboardingSource(router.query.from);
   // Time-on-step and total duration for the events below.
@@ -285,6 +304,7 @@ const OnboardingView = () => {
 
   const handleFirst = (choice: OnboardingPlayChoice) =>
     confirm(choice, async () => {
+      setOpening(true);
       trackOnboardingPlayChosen({
         choice,
         level,
@@ -305,13 +325,19 @@ const OnboardingView = () => {
         durationMs: clock.total(),
         source,
       });
-      await firebaseSaveOnboarding({
+      const saved = firebaseSaveOnboarding({
         level,
         dailyGoalMinutes: dailyGoal,
         playChoice: choice,
       }).catch(() => null);
       // After the save: the feed's welcome row reads the user document.
-      void addPlayerJoinedLog();
+      void saved.then(() => addPlayerJoinedLog());
+      // Usually the save is in by then; with no signal it would never be, and
+      // the page would stand on the green answer for good.
+      await Promise.race([
+        saved,
+        new Promise((resolve) => setTimeout(resolve, SAVE_WAIT_MS)),
+      ]);
       await router.push(href);
     });
 
@@ -378,22 +404,28 @@ const OnboardingView = () => {
           className='mr-4 hidden max-h-5 w-auto lg:block'
           priority
         />
+        {/* Not disabled while an answer shows green: goBack waits it out,
+            and a disabled key would fade for that moment. */}
         <Button
           type='button'
           variant='ghost'
           size='icon'
           aria-label={t("back")}
           onClick={goBack}
-          disabled={busy}
           className={cn("shrink-0", !PREVIOUS[step] && "invisible")}>
           <ArrowLeft />
         </Button>
-        <ProgressBar value={STEPS.indexOf(step) + 1} label={t("progress")} />
+        {/* Answers so far; a pick counts the moment it turns green. */}
+        <ProgressBar
+          value={STEPS.indexOf(step) + (busy ? 1 : 0)}
+          label={t("progress")}
+        />
         <Link
           href={getTourHref(null)}
           onClick={handleSkip}
           className={cn(
-            buttonVariants({ variant: "ghost", size: "sm" }),
+            // The Back key's height, so the header is one row of keys.
+            buttonVariants({ variant: "ghost" }),
             "shrink-0",
           )}>
           {t("skip")}
@@ -449,7 +481,7 @@ const OnboardingView = () => {
                         )}>
                         {option.years}
                       </span>
-                      <span className='text-sm text-zinc-500'>
+                      <span className='text-sm text-zinc-400'>
                         {t(`levels.${option.level}.unit`, option.unit)}
                       </span>
                     </span>
@@ -475,9 +507,6 @@ const OnboardingView = () => {
 
             {step === "daily" && (
               <>
-                <p className='-mt-2 mb-5 text-sm text-zinc-400 sm:-mt-4 sm:mb-8 sm:text-center'>
-                  {t("daily_step.hint")}
-                </p>
                 <div className='grid gap-3 sm:grid-cols-4 sm:gap-4'>
                   {DAILY_GOAL_CHOICES.map((choice, index) => {
                     const key = `daily-${choice.minutes}`;
@@ -501,13 +530,13 @@ const OnboardingView = () => {
                             )}>
                             {choice.minutes}
                           </span>
-                          <span className='text-sm text-zinc-500'>
+                          <span className='text-sm text-zinc-400'>
                             {t("daily_step.unit")}
                           </span>
                         </span>
                         <span
                           className={cn(
-                            "ml-auto text-sm text-zinc-400 sm:ml-0",
+                            "ml-auto text-base font-medium text-zinc-100 sm:ml-0",
                             PICKED_TEXT,
                           )}>
                           {t(`daily_step.vibes.${choice.vibe}`)}
@@ -516,6 +545,10 @@ const OnboardingView = () => {
                     );
                   })}
                 </div>
+                {/* Under the answers, so the question runs straight into them. */}
+                <p className='mt-5 text-sm text-zinc-400 sm:mt-8 sm:text-center'>
+                  {t("daily_step.hint")}
+                </p>
               </>
             )}
 
@@ -526,6 +559,7 @@ const OnboardingView = () => {
                     picked={isPicked("play")}
                     dimmed={isDimmed("play")}
                     disabled={busy}
+                    loading={opening}
                     shortcut={1}
                     onClick={() => handleFirst("play")}
                     cornerClassName='left-2.5 top-auto bottom-2.5 right-auto sm:bottom-auto sm:left-auto sm:right-3 sm:top-3'
@@ -552,6 +586,7 @@ const OnboardingView = () => {
                     picked={isPicked("hunt")}
                     dimmed={isDimmed("hunt")}
                     disabled={busy}
+                    loading={opening}
                     shortcut={2}
                     onClick={() => handleFirst("hunt")}
                     cornerClassName='left-2.5 top-auto bottom-2.5 right-auto sm:bottom-auto sm:left-auto sm:right-3 sm:top-3'
@@ -570,7 +605,7 @@ const OnboardingView = () => {
                       duration={FIRST_HUNT_DURATION_LABEL}
                       description={t(`first_step.hunt_levels.${level}`)}
                       needs={
-                        <span className='inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300'>
+                        <span className='inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400'>
                           <MousePointerClick className='h-3.5 w-3.5' />
                           {t("first_step.hunt_needs")}
                         </span>
@@ -582,6 +617,7 @@ const OnboardingView = () => {
                 <AnswerKey
                   picked={isPicked("browse")}
                   dimmed={isDimmed("browse")}
+                  loading={opening}
                   disabled={busy}
                   shortcut={3}
                   onClick={() => handleFirst("browse")}

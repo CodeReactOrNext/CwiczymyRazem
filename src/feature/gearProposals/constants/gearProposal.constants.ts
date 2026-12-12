@@ -12,6 +12,7 @@ export const EFFECT_TYPES: EffectType[] = [
   "Fuzz",
   "Boost",
   "Delay",
+  "Looper",
   "Reverb",
   "Chorus",
   "Phaser",

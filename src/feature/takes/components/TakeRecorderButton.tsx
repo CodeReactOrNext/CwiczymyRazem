@@ -19,7 +19,7 @@ import type { TakeEntry, TakeMode } from "types/takes";
 import { listCameras } from "../services/cameraStream";
 import { isTakeRecordingAvailable, startTake, stopTake } from "../services/takeController";
 import { chosenCameraSync, MAX_TAKE_TRIM_MS, useTakeStore } from "../store/takeStore";
-import { TAKE_LAYOUTS } from "../utils/cameraLayout";
+import { FRAME_PLACES, FRAME_SHAPES, FRAME_SHOWS } from "../utils/cameraLayout";
 import { CameraSyncDialog } from "./CameraSyncDialog";
 
 interface TakeRecorderButtonProps {
@@ -70,6 +70,16 @@ function ChoiceKey({
       {selected && <span className='h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400' />}
       <span className='truncate'>{children}</span>
     </button>
+  );
+}
+
+/** A labelled line of choices — one question of the layout. */
+function ChoiceRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className='flex flex-col gap-2'>
+      <span className='text-xs text-zinc-400'>{label}</span>
+      <div className='flex flex-wrap gap-1.5'>{children}</div>
+    </div>
   );
 }
 
@@ -393,16 +403,32 @@ export const TakeRecorderButton = ({ title = "", compact = false, h = "h-12" }: 
 
                     {cameraId && (
                       <>
-                        <div className='flex flex-col gap-2'>
-                          <span className='text-xs text-zinc-400'>{t("takes.camera.layout_label")}</span>
-                          <div className='grid grid-cols-2 gap-1.5'>
-                            {TAKE_LAYOUTS.map((choice) => (
-                              <ChoiceKey key={choice} selected={choice === layout} onClick={() => setLayout(choice)}>
-                                {t(`takes.camera.layout.${choice}`)}
+                        <ChoiceRow label={t("takes.camera.show_label")}>
+                          {FRAME_SHOWS.map((show) => (
+                            <ChoiceKey key={show} selected={layout.show === show} onClick={() => setLayout({ show })}>
+                              {t(`takes.camera.show.${show}`)}
+                            </ChoiceKey>
+                          ))}
+                        </ChoiceRow>
+                        {layout.show !== "none" && (
+                          <ChoiceRow label={t("takes.camera.place_label")}>
+                            {FRAME_PLACES.map((place) => (
+                              <ChoiceKey
+                                key={place}
+                                selected={layout.place === place}
+                                onClick={() => setLayout({ place })}>
+                                {t(`takes.camera.place.${place}`)}
                               </ChoiceKey>
                             ))}
-                          </div>
-                        </div>
+                          </ChoiceRow>
+                        )}
+                        <ChoiceRow label={t("takes.camera.shape_label")}>
+                          {FRAME_SHAPES.map((shape) => (
+                            <ChoiceKey key={shape} selected={layout.shape === shape} onClick={() => setLayout({ shape })}>
+                              {t(`takes.camera.shape.${shape}`)}
+                            </ChoiceKey>
+                          ))}
+                        </ChoiceRow>
 
                         <div className='flex items-center justify-between gap-3'>
                           <div className='flex min-w-0 flex-col gap-0.5'>

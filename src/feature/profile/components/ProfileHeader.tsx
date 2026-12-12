@@ -3,7 +3,10 @@ import Avatar from "components/UI/Avatar";
 import { achievementsMap } from "feature/achievements/data/achievementsData";
 import { achievementsRarity } from "feature/achievements/data/achievementsRarity";
 import { getRarityColor } from "feature/arsenal/components/RarityBadge";
-import { getEquippedRarity } from "feature/arsenal/data/equippedGuitar";
+import {
+  getEquippedRarity,
+  resolveProfileGuitarImage,
+} from "feature/arsenal/data/equippedGuitar";
 import { guitarDefinitionByImageId } from "feature/arsenal/data/guitarDefinitions";
 import { useEquippedGuitar } from "feature/arsenal/hooks/useUserArsenal";
 import { getRankBadgeSrc, isGuitarImageId } from "feature/arsenal/utils/guitarImage";
@@ -121,7 +124,7 @@ export const ProfileHeader = ({
   const lastPractice = formatDaysAgo(new Date(statistics.lastReportDate), undefined, t);
 
   const { item: equippedGuitar } = useEquippedGuitar(userAuth);
-  const imgPath = selectedGuitar;
+  const imgPath = resolveProfileGuitarImage(equippedGuitar, selectedGuitar);
   const isSpecialGuitar = isGuitarImageId(imgPath);
   const specialGuitarDef = isSpecialGuitar
     ? guitarDefinitionByImageId(imgPath)

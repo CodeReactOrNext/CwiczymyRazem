@@ -174,7 +174,15 @@ export const EFFECT_FEATURES: EffectFeatureDef[] = [
     category: "versatility",
     min: 2,
     max: 5,
-    appliesTo: ["Delay", "Reverb", "Chorus", "Phaser", "Flanger", "Vibrato"],
+    appliesTo: [
+      "Delay",
+      "Looper",
+      "Reverb",
+      "Chorus",
+      "Phaser",
+      "Flanger",
+      "Vibrato",
+    ],
   },
   {
     id: "tap-tempo",
@@ -182,7 +190,15 @@ export const EFFECT_FEATURES: EffectFeatureDef[] = [
     category: "versatility",
     min: 2,
     max: 4,
-    appliesTo: ["Delay", "Chorus", "Phaser", "Flanger", "Vibrato", "Tremolo"],
+    appliesTo: [
+      "Delay",
+      "Looper",
+      "Chorus",
+      "Phaser",
+      "Flanger",
+      "Vibrato",
+      "Tremolo",
+    ],
   },
   {
     id: "stereo-io",
@@ -190,7 +206,15 @@ export const EFFECT_FEATURES: EffectFeatureDef[] = [
     category: "versatility",
     min: 2,
     max: 4,
-    appliesTo: ["Delay", "Reverb", "Chorus", "Phaser", "Flanger", "Vibrato"],
+    appliesTo: [
+      "Delay",
+      "Looper",
+      "Reverb",
+      "Chorus",
+      "Phaser",
+      "Flanger",
+      "Vibrato",
+    ],
   },
   {
     id: "presets",
@@ -200,6 +224,7 @@ export const EFFECT_FEATURES: EffectFeatureDef[] = [
     max: 4,
     appliesTo: [
       "Delay",
+      "Looper",
       "Reverb",
       "Chorus",
       "Phaser",
@@ -217,6 +242,7 @@ export const EFFECT_FEATURES: EffectFeatureDef[] = [
     max: 3,
     appliesTo: [
       "Delay",
+      "Looper",
       "Reverb",
       "Wah",
       "Phaser",

@@ -68,6 +68,7 @@ const api = vi.hoisted(() => ({
   fetchFeedbackBoard: vi.fn(),
   fetchFeedbackThread: vi.fn(),
   toggleFeedbackVote: vi.fn(),
+  editFeedbackThread: vi.fn(),
 }));
 vi.mock(
   "feature/feedbackBoard/services/feedbackBoard.service",
@@ -95,9 +96,11 @@ const thread = (number: number): FeedbackThread => ({
   body: `Body of ${number}`,
   client: null,
   entries: [],
+  editedAt: null,
   discordUrl: null,
   likers: [],
   canClose: false,
+  canEdit: false,
   canModerate: false,
 });
 
@@ -252,6 +255,64 @@ describe("FeedbackBoardView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Mine/ }));
     await waitFor(() => expect(order()).toEqual(["Mine to fix"]));
     expect(nav.query).toEqual({ sort: "newest", mine: "1" });
+  });
+
+  it("lets the author fix their thread's title and text in place", async () => {
+    const mine: FeedbackThread = {
+      ...thread(86),
+      author: { uid: "me", name: "Me", avatar: null, isOwner: false },
+      canEdit: true,
+    };
+    api.fetchFeedbackThread.mockResolvedValue(mine);
+    api.editFeedbackThread.mockResolvedValue({
+      ...mine,
+      title: "Split view on wide screens",
+      body: "Body of 86, now clearer",
+      editedAt: "2026-12-11T10:00:00Z",
+    });
+    nav.query = { thread: "86" };
+    renderBoard();
+
+    const panel = await screen.findByRole("region", { name: "#86" });
+    fireEvent.keyDown(
+      await within(panel).findByRole("button", { name: "More" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+
+    const save = within(panel).getByRole("button", { name: "Save" });
+    // Nothing changed yet: nothing to save.
+    expect(save.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(within(panel).getByLabelText("Title"), {
+      target: { value: "Split view on wide screens" },
+    });
+    fireEvent.change(within(panel).getByLabelText("Details"), {
+      target: { value: "Body of 86, now clearer " },
+    });
+    fireEvent.click(save);
+
+    // Once the server answers, the form gives way to the new text.
+    expect(await within(panel).findByText("edited")).toBeTruthy();
+    expect(api.editFeedbackThread).toHaveBeenCalledWith(86, {
+      title: "Split view on wide screens",
+      body: "Body of 86, now clearer",
+    });
+    expect(within(panel).queryByRole("button", { name: "Save" })).toBeNull();
+    expect(within(panel).getByText("Body of 86, now clearer")).toBeTruthy();
+    expect(
+      within(panel).getByRole("heading", {
+        name: "Split view on wide screens",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("offers no edit on somebody else's thread", async () => {
+    nav.query = { thread: "86" };
+    renderBoard();
+
+    const panel = await screen.findByRole("region", { name: "#86" });
+    await within(panel).findByText("Body of 86");
+    expect(within(panel).queryByRole("button", { name: "More" })).toBeNull();
   });
 
   it("sends a split-view link opened on a narrow screen to the thread's page", async () => {

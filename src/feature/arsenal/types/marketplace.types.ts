@@ -3,7 +3,10 @@ import type { OwnedComponent } from "feature/guitarBuilder/types/guitarBuilder.t
 import type {
   EffectInventoryItem,
   InventoryItem,
+  PartId,
+  PartTier,
   SalvagedMod,
+  ScrapPart,
   TraitExtractor,
   TraitImprint,
 } from "./arsenal.types";
@@ -83,6 +86,49 @@ export interface MarketplaceListing {
 
 /** The 5-Fame fee charged up-front when listing an item (non-refundable). */
 export const MARKETPLACE_LISTING_FEE = 5;
+
+export type PartRequestStatus = "active" | "filled" | "cancelled";
+
+/**
+ * A buyer's standing offer for loose parts. One Firestore doc in
+ * `marketPartRequests`. The Fame for every piece still wanted sits in escrow
+ * here, taken from the buyer when the request went up. See `data/partRequests.ts`.
+ */
+export interface PartRequest {
+  id: string;
+  buyerId: string;
+  buyerName: string;
+  buyerAvatarUrl: string | null;
+  buyerFrame: number;
+  partId: PartId;
+  tier: PartTier;
+  /** Pieces asked for. */
+  qty: number;
+  /** Pieces handed over so far. */
+  filled: number;
+  /** Fame per piece. */
+  price: number;
+  status: PartRequestStatus;
+  createdAt: number;
+  /** When the last piece arrived or the buyer called it off. */
+  closedAt?: number;
+}
+
+export interface CreatePartRequestResult {
+  requestId: string;
+  newFame: number;
+}
+
+export interface FillPartRequestResult {
+  /** Fame paid to the seller. */
+  fameEarned: number;
+  newParts: ScrapPart[];
+}
+
+export interface CancelPartRequestResult {
+  /** Escrow handed back to the buyer. */
+  refunded: number;
+}
 
 export interface ListItemResult {
   listingId: string;

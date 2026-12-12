@@ -9,6 +9,7 @@ import { TIME_POINTS_VALUE } from "constants/ratingValue";
 import { STREAK_MILESTONES } from "constants/streakMilestones";
 import type { AchievementList } from "feature/achievements";
 import { AchievementCard, useAchievementContext } from "feature/achievements";
+import { PlanRatingStep } from "feature/exercisePlan/components/CommunityPlans/PlanRatingStep";
 import type { ScoredRun } from "feature/exercisePlan/types/exercise.types";
 import type { SessionRun } from "feature/exercisePlan/views/PracticeSession/utils/planRuns";
 import { LiveFameSummary } from "feature/liveMotivate/components/LiveFameSummary";
@@ -43,10 +44,11 @@ import { useRatingPopUp } from "./hooks/useRatingPopUp";
 import { buildFameBreakdown, buildPointsBreakdown } from "./utils/rewardBreakdown";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Post-session summary, three steps at most: what the session came to (with the
-// level, the next reward and the streak, and where the numbers came from under
-// them), how each exercise was played (only where one was timed or scored), and
-// picks to toss at other players beside the note for next time.
+// Post-session summary in steps: what the session came to (with the level, the
+// next reward and the streak, and where the numbers came from under them), how
+// each exercise was played (only where one was timed or scored), a rating of
+// the plan (only after someone else's community plan), and picks to toss at
+// other players beside the note for next time.
 // Styleguide: colour = meaning — cyan points and level, amber Fame and rewards,
 // orange streak.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -65,7 +67,7 @@ type ActivityDay = {
   creativityTime: number;
 };
 
-type SummaryStep = "result" | "exercise" | "after";
+type SummaryStep = "result" | "exercise" | "plan" | "after";
 
 type CatKey = "technique" | "theory" | "hearing" | "creativity";
 
@@ -216,10 +218,14 @@ const RatingPopUpLayout = ({
   const showPicks = picksLocked ?? picksAvailable;
   const picksHere = showPicks && !!pickData;
 
+  // Someone else's community plan: the player is asked to rate it.
+  const planPrompt = examFailed ? undefined : ratingData.communityPlan;
+
   // ── Steps ──
   const steps: SummaryStep[] = [
     "result",
     ...(hasPlayStep(playedRuns, scoredRuns) ? ["exercise" as const] : []),
+    ...(planPrompt ? ["plan" as const] : []),
     ...(picksHere || noteCard ? ["after" as const] : []),
   ];
   const [stepIndex, setStepIndex] = useState(0);
@@ -503,6 +509,8 @@ const RatingPopUpLayout = ({
                   </div>
                 ) : step === "exercise" ? (
                   <SessionPlayStep played={playedRuns} scoredRuns={scoredRuns} />
+                ) : step === "plan" && planPrompt ? (
+                  <PlanRatingStep prompt={planPrompt} />
                 ) : (
                   /* Picks for other players beside the note for next time; either
                      alone takes the middle. */
